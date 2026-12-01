@@ -5,6 +5,7 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
     public var id: UUID
     public var name: String
     public var presetID: UUID
+    public var systemPrompt: String
     public var template: String
     public var legacyMode: QueryMode?
     public var capability: ActionCapability
@@ -12,12 +13,14 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
     public var imageInput: String?
 
     public init(
-        id: UUID = UUID(), name: String, presetID: UUID, template: String, legacyMode: QueryMode? = nil,
+        id: UUID = UUID(), name: String, presetID: UUID, systemPrompt: String = "", template: String,
+        legacyMode: QueryMode? = nil,
         capability: ActionCapability = .write, webSearch: Bool = false, imageInput: String? = nil
     ) {
         self.id = id
         self.name = name
         self.presetID = presetID
+        self.systemPrompt = systemPrompt
         self.template = template
         self.legacyMode = legacyMode
         self.capability = capability
@@ -26,13 +29,14 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, presetID, template, legacyMode, capability, webSearch, imageInput
+        case id, name, presetID, systemPrompt, template, legacyMode, capability, webSearch, imageInput
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
         name = try c.decode(String.self, forKey: .name)
         presetID = try c.decode(UUID.self, forKey: .presetID)
+        systemPrompt = try c.decodeIfPresent(String.self, forKey: .systemPrompt) ?? ""
         template = try c.decode(String.self, forKey: .template)
         legacyMode = try c.decodeIfPresent(QueryMode.self, forKey: .legacyMode)
         capability = try c.decodeIfPresent(ActionCapability.self, forKey: .capability) ?? .write
@@ -47,6 +51,9 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
     }
 
     public func validateInputs() throws {
+        guard systemPrompt.utf8.count <= 32_768 else {
+            throw EZError("System prompt is too large (32 KB maximum).")
+        }
         if webSearch && capability != .write { throw EZError("Web search requires Write.") }
         if let imageInput {
             guard capability == .draw, !imageInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -85,7 +92,7 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
             entry.actionSnapshot = action
             entry.presetSnapshot = preset
             entry.inputValues = values
-            entry.instructions = ""
+            entry.instructions = action.capability == .write ? action.systemPrompt : ""
             entry.inputImage = source
             return entry
         }
@@ -183,6 +190,9 @@ public struct PromptTemplate {
 }
 
 public struct Configuration: Codable, Equatable {
+    private static let lookupInstructions =
+        "Identify the intended term from the candidate and context. Correct any confusion with a related term."
+    private static let lookupInput = "Candidate term: {{fuzzy term}}\nContext: {{fuzzy context}}"
     public var schemaVersion = 1
     public var sharedPresetRevision: Int?
     public var presets: [ModelPreset]
@@ -219,18 +229,37 @@ public struct Configuration: Codable, Equatable {
         let preset = ModelPreset(name: "Current", model: model, effort: effort, fast: fast)
         var actions = QueryMode.allCases.map { mode in
             Action(
-                name: mode.rawValue, presetID: preset.id,
-                template: mode.instruction + "\n\n{{text}}", legacyMode: mode)
+                name: mode.rawValue, presetID: preset.id, systemPrompt: mode.instruction,
+                template: "{{text}}", legacyMode: mode)
         }
         actions.append(
             Action(
                 name: "Lookup", presetID: preset.id,
-                template:
-                    "I am looking for {{fuzzy term}} for describing {{fuzzy context}}. Please help me find the term, or I might be mistaking it for another adjacent term; then correct me."
+                systemPrompt: Self.lookupInstructions, template: Self.lookupInput
             ))
         var result = Configuration(presets: [preset], actions: actions)
         if model.isEmpty { result.unassignedStarterID = preset.id }
         return result
+    }
+
+    /// Move the instructions out of unchanged starter templates without guessing at edited ones.
+    public mutating func updateStarterPrompts() {
+        for index in actions.indices
+        where actions[index].capability == .write && actions[index].systemPrompt.isEmpty {
+            let action = actions[index]
+            if let mode = action.legacyMode, action.template == mode.instruction + "\n\n{{text}}" {
+                actions[index].systemPrompt = mode.instruction
+                actions[index].template = "{{text}}"
+            } else if action.template
+                == "I am looking for {{fuzzy term}} for describing {{fuzzy context}}. Please help me find the term, or I might be mistaking it for another adjacent term; then correct me."
+            {
+                actions[index].systemPrompt = Self.lookupInstructions
+                actions[index].template = Self.lookupInput
+            } else if action.webSearch, action.template == Self.researchInstructions + "\n\n{{Question}}" {
+                actions[index].systemPrompt = Self.researchInstructions
+                actions[index].template = "{{Question}}"
+            }
+        }
     }
 
     public func validate() throws {
@@ -283,6 +312,8 @@ public struct Configuration: Codable, Equatable {
         return true
     }
     public static let makeMemeActionID = UUID(uuidString: "8ED3A908-D0BF-4FB8-8A61-86549BE9ED49")!
+    private static let researchInstructions =
+        "Search the web to answer the following question. Answer directly in the user's language, cite sources inline, and state material uncertainty."
 
     /// Versioned seeding belongs to configuration; removed starters stay removed.
     @discardableResult public mutating func addSearchAndMeme() -> Bool {
@@ -299,8 +330,7 @@ public struct Configuration: Codable, Equatable {
                 Action(
                     id: researchID, name: uniqueName("Research", in: actions.map(\.name)),
                     presetID: researchPreset.id,
-                    template:
-                        "Search the web to answer the following question. Answer directly in the user's language, cite sources inline, and state material uncertainty.\n\n{{Question}}",
+                    systemPrompt: Self.researchInstructions, template: "{{Question}}",
                     webSearch: true))
         }
         let memeID = Self.makeMemeActionID

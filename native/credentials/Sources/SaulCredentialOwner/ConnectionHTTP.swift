@@ -19,6 +19,43 @@ public struct CredentialHTTPError: LocalizedError, Sendable {
   }
 }
 
+public struct CredentialResponseError: LocalizedError, Sendable {
+  public let reason: String
+  let code: String?
+  let incomplete: Bool
+
+  init(code: String?, incomplete: Bool) {
+    self.code = code
+    self.incomplete = incomplete
+    self.reason = incomplete ? "incomplete" : code ?? "provider-error"
+  }
+
+  public var errorDescription: String? {
+    if incomplete {
+      switch code {
+      case "max_output_tokens":
+        return "OpenAI reached its output limit before completing the response."
+      case "content_filter":
+        return "OpenAI stopped the response because of its content filter."
+      default:
+        return "OpenAI returned an incomplete response."
+      }
+    }
+    switch code {
+    case "subscription_sharing_usage_limit_exceeded":
+      return
+        "ChatGPT plan or app usage limit reached. Review ChatGPT Settings → Usage before retrying."
+    case "subscription_sharing_usage_unavailable":
+      return "ChatGPT plan usage is temporarily unavailable. Try again later."
+    case "context_length_exceeded":
+      return "The saved conversation is too long for this model. Start a new explanation."
+    default:
+      let detail = code.map { " [\($0)]" } ?? ""
+      return "OpenAI could not complete the response\(detail). Retry when ready."
+    }
+  }
+}
+
 /// The credential owner supplies an endpoint bound to the saved key, never an arbitrary caller URL.
 /// Provider error bodies never leave this owner, because they can echo credentials.
 public struct ConnectionHTTP: Sendable {
@@ -70,7 +107,9 @@ public struct ConnectionHTTP: Sendable {
     let request = try Self.request(
       route: route, body: body, credential: credential, endpoint: endpoint)
     let (bytes, response) = try await session.bytes(for: request, delegate: NoCredentialRedirect())
-    guard let response = response as? HTTPURLResponse else { throw CredentialHTTPError(status: 0) }
+    guard let response = response as? HTTPURLResponse else {
+      throw CredentialStorageError("OpenAI returned an invalid HTTP reply.")
+    }
     var data = Data()
     for try await byte in bytes {
       try Task.checkCancellation()
@@ -96,7 +135,9 @@ public struct ConnectionHTTP: Sendable {
       route: route, body: body, credential: credential, endpoint: endpoint)
     let start = ContinuousClock.now
     let (bytes, response) = try await session.bytes(for: request, delegate: NoCredentialRedirect())
-    guard let response = response as? HTTPURLResponse else { throw CredentialHTTPError(status: 0) }
+    guard let response = response as? HTTPURLResponse else {
+      throw CredentialStorageError("OpenAI returned an invalid HTTP reply.")
+    }
     guard (200..<300).contains(response.statusCode) else {
       var error = Data()
       for try await byte in bytes {

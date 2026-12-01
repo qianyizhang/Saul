@@ -263,7 +263,7 @@ struct ContentView: View {
                 LookupDetails(entry: entry)
             case .inspect:
                 InputOutputInspector(
-                    entry: entry, minimum: model.minimumMode,
+                    entry: entry,
                     transientFailure: model.isTransientFailure(entry)
                 ).id(entry.id)
             }

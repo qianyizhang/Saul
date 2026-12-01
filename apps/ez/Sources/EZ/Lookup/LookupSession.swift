@@ -593,7 +593,8 @@ import SaulNativeValues
                 fast: entry.requestedServiceTier != nil)
             saved.actionSnapshot = Action(
                 name: entry.mode.rawValue, presetID: preset.id,
-                template: entry.mode.instruction + "\n\n{{text}}", legacyMode: entry.mode)
+                systemPrompt: entry.instructions ?? entry.mode.instruction,
+                template: "{{text}}", legacyMode: entry.mode)
             saved.presetSnapshot = preset
             saved.inputValues = ["text": entry.query]
         }

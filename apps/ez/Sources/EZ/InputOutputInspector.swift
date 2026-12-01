@@ -5,15 +5,14 @@ import SwiftUI
 
 struct InputOutputInspector: View {
     let entry: HistoryEntry
-    let minimum: Bool
     let transientFailure: Bool
 
-    private var textOrigin: String {
+    private var textOrigin: String? {
         if transientFailure { return "Text from the failed request." }
         switch entry.status {
         case "unsaved": return "This answer has not been saved."
         case "pending": return "Text for this running lookup."
-        default: return "Input fields are included in the assembled prompt."
+        default: return nil
         }
     }
 
@@ -21,33 +20,26 @@ struct InputOutputInspector: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(entry.status.capitalized)
                 .font(AppStyle.caption).foregroundStyle(.secondary)
-            if transientFailure || entry.status == "pending" || entry.status == "unsaved" || !minimum {
+            if let textOrigin {
                 Text(textOrigin)
                     .font(AppStyle.caption).foregroundStyle(.secondary)
             }
             if let error = entry.error {
                 Text(error).font(AppStyle.caption).foregroundStyle(.red)
             }
-            if let instructions = entry.instructions {
+            if let instructions = entry.instructions, !instructions.isEmpty {
                 InspectionTextBlock(label: "Instructions", text: instructions)
-            } else {
+            } else if entry.instructions == nil && entry.capability == .write {
                 Text(
                     "Legacy instructions were not saved with this lookup. The exact instruction text is unavailable."
                 )
                 .font(AppStyle.caption).foregroundStyle(.secondary)
             }
-            if let values = entry.inputValues, !values.isEmpty {
-                ForEach(values.keys.sorted(), id: \.self) { field in
-                    InspectionTextBlock(label: "Input · \(field)", text: values[field] ?? "")
-                }
-            } else {
-                Text("See the assembled prompt below for the input.")
-                    .font(AppStyle.caption).foregroundStyle(.secondary)
-            }
             if let image = entry.inputImage {
                 MetadataRow("Input image", value: "\(image.name) · \(image.mediaType)")
             }
-            InspectionTextBlock(label: "Prompt · user", text: entry.query)
+            InspectionTextBlock(
+                label: entry.capability == .draw ? "Image prompt" : "Prompt · user", text: entry.query)
             if entry.capability == .draw {
                 Text(
                     entry.hasImage

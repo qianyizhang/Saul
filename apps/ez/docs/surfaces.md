@@ -92,7 +92,9 @@ catalog and preset guarantees.
 
 See [Speak preview](design.md#speak-preview) for Settings playback.
 
-Actions hold instructions, type and a compatible default preset. For example,
+Write actions hold a **System prompt** for reusable instructions and a **User
+input template** for submitted text. Draw actions use one image prompt template.
+Each action selects a compatible default model preset. For example,
 `{{fuzzy term}}` and `{{fuzzy context}}` create two required inputs; repeated names
 share a field. Choose an action, fill its inputs and press **⌘ Return**. Save edited
 configuration explicitly. Section changes preserve drafts; changing items or
@@ -103,7 +105,8 @@ and [native configuration](architecture.md#unified-configuration).
 ## Reading and inspection
 
 The main window follows the [shared History reader](../../../DESIGN.md#history-reader).
-Long text has a bounded native Find view. Quick Lookup offers **Inspect** in
+Inspect shows the recorded instructions, assembled user or image prompt, and
+raw response once each. Long text has a bounded native Find view. Quick Lookup offers **Inspect** in
 its Details popover, alongside recorded choices and the separate Next lookup
 settings. Metrics are saved with new
 lookups; older history may have none. See [metrics](architecture.md#metrics-and-activity)

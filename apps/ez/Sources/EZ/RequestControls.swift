@@ -124,7 +124,7 @@ struct RequestDetails: View {
                     LookupDetails(entry: entry)
                     DisclosureGroup("Inspect") {
                         InputOutputInspector(
-                            entry: entry, minimum: model.minimumMode,
+                            entry: entry,
                             transientFailure: model.isTransientFailure(entry)
                         ).id(entry.id)
                     }.disclosureGroupStyle(FullRowDisclosureStyle())

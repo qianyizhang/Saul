@@ -120,8 +120,9 @@ unknown values explicitly. Separate requested speed from actual tier. Current
 draft choices are shown while composing or behind **Next lookup**.
 
 Offer on-demand inspection for the selected attempt and earlier attempts in
-both modes. Use labelled selectable blocks for instructions, context/inputs,
-assembled prompt and literal response. Preserve whitespace and markup; allow
+both modes. Use labelled selectable blocks for recorded instructions, the
+assembled prompt and literal response. Include separate context when it adds
+information. Preserve whitespace and markup; allow
 per-block Copy with error feedback. Show unavailable, partial and prepared data
 honestly. Saved inspection never fetches current input, reruns the model or
 reveals credentials, raw traffic or hidden reasoning. Large blocks use bounded
@@ -143,11 +144,11 @@ Open a History selection or Saul's explanation card on **Answer**. Put **Answer*
 panel at a time and keep the selection and any draft through tab changes. A
 different selection opens on Answer. Tab changes send no provider request.
 
-| Tab     | Contents                                                                                                               |
-| ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Answer  | Readable output or image, with eligible follow-up and answer actions.                                                  |
-| Details | Recorded action, model and other run facts, with metrics grouped by unit where available. Identify missing values.     |
-| Inspect | Literal instructions, inputs, assembled prompt and response where recorded. Identify pending, unsaved or partial text. |
+| Tab     | Contents                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Answer  | Readable output or image, with eligible follow-up and answer actions.                                                                 |
+| Details | Recorded action, model and other run facts, with metrics grouped by unit where available. Identify missing values.                    |
+| Inspect | Literal instructions, assembled prompt, response, and any distinct context where recorded. Identify pending, unsaved or partial text. |
 
 Keep essential status and errors visible across tabs. EZ Quick Lookup uses a
 Details popover to keep inspection beside the current answer and composer.

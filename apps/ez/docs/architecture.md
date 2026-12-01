@@ -36,9 +36,9 @@ EZ sends plan, official API and bound custom endpoint requests through a pipe
 to the signed Saul owner. There is no app-local secret-reading adapter,
 fallback or tool executor; offline tests inject disposable credentials.
 
-Plan Write sends the compiled template as one user message, without hidden
-starter instructions, tools, temperature, max-output settings or saved
-response IDs. It sets `store: false`, `stream: true` and the chosen/default
+Plan Write sends the action's system prompt in `instructions` and the compiled
+input template as one user message. It omits tools, temperature, max-output
+settings and saved response IDs. It sets `store: false`, `stream: true` and the chosen/default
 tier; effort requires support. Legacy history retains its saved instruction
 semantics. Unavailable model, effort or Fast blocks. Text completion requires
 `response.completed`. [Shared execution](../../../contracts/actions-and-attempts.md#execution)

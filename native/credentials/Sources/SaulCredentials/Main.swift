@@ -109,6 +109,7 @@ import SaulNativeValues
             {
               reply["reason"] = code
             }
+            if let error = error as? CredentialResponseError { reply["reason"] = error.reason }
             self.send(id: request.id, event: reply)
           }
         }
@@ -126,6 +127,7 @@ import SaulNativeValues
     if let error = error as? ConnectionCoordinationError { return error.localizedDescription }
     if let error = error as? CredentialStorageError { return error.localizedDescription }
     if let error = error as? CredentialHTTPError { return error.localizedDescription }
+    if let error = error as? CredentialResponseError { return error.localizedDescription }
     if let error = error as? APIError {
       return
         "OpenAI request failed (HTTP \(error.status)). Check the Saul connection and retry explicitly."

@@ -168,10 +168,11 @@ enum SettingsSection: String, CaseIterable {
             do {
                 configuration = try configStore.load() ?? configStore.save(initialConfiguration)
                 configurationLoaded = true
-                if upgradeActions, (configuration.actionTypesVersion ?? 0) < 2 {
+                if upgradeActions {
                     var upgraded = configuration
                     upgraded.addSearchAndMeme()
-                    configuration = try configStore.save(upgraded)
+                    upgraded.updateStarterPrompts()
+                    if upgraded != configuration { configuration = try configStore.save(upgraded) }
                 }
                 connectionChecks.reconcile(configuration.connections)
                 lookup.initializeDraft(actionID: configuration.actions.first?.id)

@@ -56,7 +56,7 @@ it('follow-ups retain source, model and earlier exchanges without changing the s
   const first = prepareFollowUpRun(
     settings,
     original,
-    'First answer',
+    '<term note="Presentation-only note">First answer</term>',
     'Why does that happen?',
   ).input;
   const second = prepareFollowUpRun(
@@ -69,6 +69,10 @@ it('follow-ups retain source, model and earlier exchanges without changing the s
   expect(second.remote).toEqual(original.remote);
   expect(second.preset).toEqual(original.preset);
   expect(second.userPrompt).toContain(original.userPrompt);
+  expect(second.userPrompt).not.toContain('<term');
+  expect(second.userPrompt).not.toContain('Answer the latest follow-up');
+  expect(first.systemPrompt).toContain('Answer the latest follow-up');
+  expect(second.systemPrompt).toBe(first.systemPrompt);
   for (const text of [
     'First answer',
     'Why does that happen?',

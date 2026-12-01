@@ -55,7 +55,14 @@ evidence for an [annotation reply](annotations.md#records-and-replies). Requests
 `store: false`, `stream: true`, and catalog-supported reasoning effort and
 service tier.
 
-This route sends no temperature, output-token limit, stored conversation ID, background job, or tools. It sends the captured context needed for each explanation or follow-up. Only `response.completed` marks successful generation; failed, incomplete and disconnected streams retain honest partial-output status. A usage-limit failure pauses new requests for that account. Review usage in ChatGPT; a successful model listing does not prove that the limit has reset.
+This route sends no temperature, output-token limit, stored conversation ID,
+background job, or tools. Follow-ups send the captured passage, earlier exchanges,
+and latest question using the saved model choices.
+
+Only `response.completed` marks successful generation. The signed owner reports
+stream failures separately from HTTP errors and retains any partial text. A
+usage-limit failure pauses new requests for that account. Review usage in ChatGPT.
+A successful model listing does not prove that the limit has reset.
 
 Standard requests the default service tier. Fast requests the account catalog's
 advertised faster tier and may use more plan allowance; it does not promise a

@@ -355,12 +355,12 @@ struct ConfigurationView: View {
                     .textFieldStyle(.roundedBorder).accessibilityLabel("Image input name")
                 }
             }
-            Text("Prompt").font(.subheadline.weight(.medium))
-            TextEditor(text: actionBinding(\.template)).font(.system(size: 12, design: .monospaced))
-                .frame(height: 125).padding(6)
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
-                .accessibilityLabel("Prompt template")
+            if action?.capability == .write {
+                promptEditor("System prompt", text: actionBinding(\.systemPrompt), height: 125)
+            }
+            promptEditor(
+                action?.capability == .draw ? "Image prompt template" : "User input template",
+                text: actionBinding(\.template), height: action?.capability == .draw ? 125 : 64)
             if !model.minimumMode { templateHint }
             if let template = try? PromptTemplate(action?.template ?? "") {
                 DisclosureGroup(
@@ -395,6 +395,17 @@ struct ConfigurationView: View {
                 }
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func promptEditor(_ title: String, text: Binding<String>, height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.weight(.medium))
+            TextEditor(text: text).font(.system(size: 12, design: .monospaced))
+                .frame(height: height).padding(6)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                .accessibilityLabel(title)
+        }
     }
 
     private var templateHint: some View {

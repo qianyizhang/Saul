@@ -85,7 +85,7 @@ private let planUsageLimit = """
       defer { pauseHTTP.close() }
       let pauseFixture = try PlanCatalogFixture(directory, http: pauseHTTP)
       for id in ["a", "direct"] {
-        try await expectAsyncThrows(CredentialHTTPError.self) {
+        try await expectAsyncThrows(CredentialResponseError.self) {
           _ = try await pauseFixture.generate(id)
         }
       }
@@ -206,7 +206,9 @@ private let planUsageLimit = """
       }
       defer { pauseHTTP.close() }
       let pause = try PlanCatalogFixture(directory, http: pauseHTTP)
-      try await expectAsyncThrows(CredentialHTTPError.self) { _ = try await pause.generate("a") }
+      try await expectAsyncThrows(CredentialResponseError.self) {
+        _ = try await pause.generate("a")
+      }
       let cache = directory.appendingPathComponent("connection-catalogs.json")
       let prior = try Data(contentsOf: cache)
 
@@ -235,6 +237,43 @@ private let planUsageLimit = """
       }
       try expectEqual(cancelled.requests.count, 1, "Cancelled Check cleared the usage pause")
       try expectEqual(changed.requests.count, 1, "Retargeted Check cleared the usage pause")
+    },
+    CheckCase(
+      "connections: plan stream errors preserve their safe cause and distinguish incomplete output"
+    ) {
+      directory in
+      var terminal = ""
+      let http = HTTPFixture { request in
+        HTTPReply(request.httpMethod == "GET" ? planModels : "data: \(terminal)\n\n")
+      }
+      defer { http.close() }
+      let fixture = try PlanCatalogFixture(directory, http: http)
+      _ = try await fixture.catalog("plan-a", intent: "check")
+      for (event, reason, message) in [
+        (
+          #"{"type":"error","code":"server_error","message":"private provider detail"}"#,
+          "server_error", "[server_error]"
+        ),
+        (
+          #"{"type":"response.failed","response":{"error":{"code":"context_length_exceeded","message":"private provider detail"}}}"#,
+          "context_length_exceeded", "conversation is too long"
+        ),
+        (
+          #"{"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"}}}"#,
+          "incomplete", "output limit"
+        ),
+      ] {
+        terminal = event
+        let failure = try await expectAsyncThrows(CredentialResponseError.self) {
+          _ = try await fixture.generate("a")
+        }
+        try expectEqual(failure.reason, reason, "Stream failure lost its reason")
+        try expect(failure.localizedDescription.contains(message), "Wrong stream failure message")
+        try expect(
+          !failure.localizedDescription.contains("private provider detail"),
+          "Provider error text escaped the owner")
+      }
+      try expectEqual(http.requests.count, 4, "A failed request was replayed or changed route")
     },
     CheckCase("connections: native Responses also requires the bound account and advertised tier") {
       directory in

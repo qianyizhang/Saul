@@ -199,9 +199,11 @@ test('failed different-recipe attempts keep shown-answer metadata; Retry and fol
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('completed');
     const followup = sentRequest(server, 3);
     expect(followup.model).toBe('test-model');
-    expect(followup.messages.find((message) => message.role === 'system')).toEqual(
-      sentRequest(server, 0).messages.find((message) => message.role === 'system'),
+    const system = followup.messages.find((message) => message.role === 'system')!.content;
+    expect(system).toContain(
+      sentRequest(server, 0).messages.find((message) => message.role === 'system')!.content,
     );
+    expect(system).toContain('Answer the latest follow-up question');
     expect(followup.messages.find((message) => message.role === 'user')!.content).toContain(
       '--- Follow-up question ---\nSimpler',
     );

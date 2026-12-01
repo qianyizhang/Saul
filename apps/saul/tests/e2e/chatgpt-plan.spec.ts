@@ -1,5 +1,4 @@
 import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
-import { readingMore } from './driver.ts';
 import { settingsSection } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
@@ -307,14 +306,64 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
   await openFirstPageExplanation(page);
   await card.getByRole('tab', { name: 'Details' }).click();
   await expect(page.getByRole('link', { name: 'Manage usage' })).toBeVisible();
-  await worker.evaluate(() => {
-    (globalThis as unknown as { planFixture: { fail: boolean } }).planFixture.fail = true;
+  await card.getByRole('tab', { name: 'Answer' }).click();
+  const question = card.getByRole('textbox', { name: 'Ask a follow-up' });
+  const sendFollowUp = card.getByRole('button', { name: 'Send follow-up' });
+  await question.fill('How does it work?');
+  await sendFollowUp.click();
+  await expect.poll(async () => (await getFirstHistory(popup)).latest.id).not.toBe(row.latest.id);
+  await expect.poll(async () => (await getFirstHistory(popup)).latest.status).toBe('completed');
+  const followUp = await getFirstHistory(popup);
+  expect(
+    await worker.evaluate(() =>
+      (globalThis as unknown as { planFixture: { requests: PlanRequest[] } }).planFixture.requests
+        .filter((request) => request.action === 'generate')
+        .at(-1),
+    ),
+  ).toMatchObject({
+    connectionKey: 'gpt-plan',
+    model: 'plan-fixture-model',
+    effort: 'high',
+    fast: true,
+    systemPrompt: expect.stringContaining('Answer the latest follow-up question'),
+    userPrompt: expect.stringContaining(
+      'A plan-backed explanation.\n\n--- Follow-up question ---\nHow does it work?',
+    ),
   });
-  await readingMore(page);
-  await page.getByRole('button', { name: 'Regenerate', exact: true }).click();
-  await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('failed');
-  expect((await getFirstHistory(popup)).latest.responseRaw).toBe('A plan-backed explanation.');
-  expect((await getFirstHistory(popup)).completed?.id).toBe(row.completed?.id);
+  await worker.evaluate(() => {
+    (globalThis as unknown as { planFixture: { phased: boolean } }).planFixture.phased = true;
+  });
+  const requestCount = () =>
+    worker.evaluate(
+      () =>
+        (
+          globalThis as unknown as { planFixture: { requests: PlanRequest[] } }
+        ).planFixture.requests.filter((request) => request.action === 'generate').length,
+    );
+  const beforeIncomplete = await requestCount();
+  await question.fill('Could you give another example?');
+  await sendFollowUp.click();
+  await expect.poll(requestCount).toBe(beforeIncomplete + 1);
+  await expect.poll(async () => (await getFirstHistory(popup)).latest.status).toBe('running');
+  await send({ type: 'delta', text: 'Some partial text.' });
+  await send({
+    type: 'error',
+    message: 'OpenAI returned an incomplete response.',
+    reason: 'incomplete',
+  });
+  await expect.poll(async () => (await getFirstHistory(popup)).latest.status).toBe('interrupted');
+  expect((await getFirstHistory(popup)).latest.responseRaw).toBe('Some partial text.');
+  expect((await getFirstHistory(popup)).completed?.id).toBe(followUp.latest.id);
+  await expect(card.getByRole('alert')).toContainText('OpenAI returned an incomplete response.');
+  await worker.evaluate(() => {
+    const state = (globalThis as unknown as { planFixture: { fail: boolean; phased: boolean } })
+      .planFixture;
+    state.fail = true;
+    state.phased = false;
+  });
+  await page.getByRole('button', { name: 'Retry explanation', exact: true }).click();
+  await expect.poll(async () => (await getFirstHistory(popup)).latest.status).toBe('failed');
+  expect((await getFirstHistory(popup)).completed?.id).toBe(followUp.latest.id);
   await worker.evaluate(() => {
     (globalThis as unknown as { planFixture: { hold: boolean } }).planFixture.hold = true;
   });

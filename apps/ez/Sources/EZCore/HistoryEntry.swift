@@ -110,31 +110,27 @@ public struct HistoryEntry: Codable, Identifiable, Equatable, Sendable {
             presetSnapshot
             ?? ModelPreset(name: "Saved", model: model, effort: effort, fast: requestedServiceTier != nil)
         if let issue = preset.availabilityError(in: models, provider: provider) { throw EZError(issue) }
-        let originalInstructions = instructions ?? mode.instruction
-        let context =
-            parentID == nil && !originalInstructions.isEmpty
-            ? "--- Original instructions ---\n" + originalInstructions + "\n\n--- Original request ---\n"
-                + query
-            : query
         let prompt =
-            context + "\n\n--- Previous answer ---\n" + citedResponse
+            query + "\n\n--- Previous answer ---\n" + citedResponse
             + "\n\n--- Follow-up question ---\n" + question
-            + "\n\nAnswer the follow-up question directly using the saved context above."
         guard prompt.utf16.count <= 120_000 else {
             throw EZError("This conversation is too long. Start a new lookup.")
         }
         var entry = HistoryEntry(
             mode: .ask, query: prompt, model: model, effort: effort,
             requestedServiceTier: requestedServiceTier)
-        entry.instructions =
+        let systemPrompt =
             usesWebSearch
             ? "Answer the follow-up using web search. Cite sources inline and distinguish current sources from the saved context."
             : QueryMode.ask.instruction
+                + " Answer the latest follow-up question using the earlier exchange as context."
+        entry.instructions = systemPrompt
         entry.followUpQuestion = question
         entry.parentID = id
         entry.presetSnapshot = preset
         entry.actionSnapshot = Action(
-            name: "Follow-up", presetID: preset.id, template: "{{text}}", legacyMode: .ask,
+            name: "Follow-up", presetID: preset.id, systemPrompt: systemPrompt, template: "{{text}}",
+            legacyMode: .ask,
             webSearch: usesWebSearch)
         entry.inputValues = ["text": prompt]
         return entry
@@ -149,7 +145,11 @@ public struct HistoryEntry: Codable, Identifiable, Equatable, Sendable {
         return WebCitation.markdown(text, citations: citations ?? [])
     }
     public var markdown: String {
-        "# \(actionName)\n\n\(createdAt.formatted()) · \(model) · \(effort) · \(serviceDescription) · \(status)\n\n## Query\n\n\(displayQuery)\n\n## Compiled prompt\n\n\(query)\n\n## Response\n\n\(citedResponse)\n"
+        let recordedInstructions = instructions ?? ""
+        let systemPrompt =
+            recordedInstructions.isEmpty ? "" : "\n\n## Instructions\n\n\(recordedInstructions)"
+        return
+            "# \(actionName)\n\n\(createdAt.formatted()) · \(model) · \(effort) · \(serviceDescription) · \(status)\n\n## Query\n\n\(displayQuery)\(systemPrompt)\n\n## Compiled prompt\n\n\(query)\n\n## Response\n\n\(citedResponse)\n"
             + (error.map { "\nError: \($0)\n" } ?? "")
     }
 }

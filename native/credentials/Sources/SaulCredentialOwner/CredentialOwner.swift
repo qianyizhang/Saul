@@ -388,15 +388,18 @@ import SaulNativeValues
       route: .responses, body: body, credential: token
     ) { data, elapsed in
       if String(data: data, encoding: .utf8) == "[DONE]" { return true }
-      guard var event = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+      guard let event = try JSONSerialization.jsonObject(with: data) as? [String: Any],
         let type = event["type"] as? String
       else {
         throw CredentialStorageError("OpenAI returned an invalid response event.")
       }
       if ["response.failed", "response.incomplete", "error"].contains(type) {
         let response = event["response"] as? [String: Any]
-        let error = response?["error"] as? [String: Any] ?? event["error"] as? [String: Any]
-        let code = (error?["code"] as? String).flatMap {
+        let error =
+          response?["error"] as? [String: Any] ?? event["error"] as? [String: Any] ?? event
+        let incomplete = type == "response.incomplete"
+        let details = response?["incomplete_details"] as? [String: Any]
+        let code = ((incomplete ? details?["reason"] : error["code"]) as? String).flatMap {
           $0.range(of: "^[a-z][a-z0-9_]{0,127}$", options: .regularExpression) == nil ? nil : $0
         }
         if let accountID,
@@ -405,24 +408,27 @@ import SaulNativeValues
         {
           _ = try await self.locked { _ in try self.storage.pause(accountID, value: true) }
         }
+        let failure = CredentialResponseError(code: code, incomplete: incomplete)
         if native {
           let safe: [String: Any] = [
-            "code": code ?? "request_failed", "message": "OpenAI did not complete the response.",
+            "code": failure.reason, "message": failure.localizedDescription,
           ]
-          if var response {
-            response["error"] = safe
-            event["response"] = response
+          var terminal: [String: Any] = ["type": type]
+          if let response {
+            var recorded: [String: Any] = ["error": safe]
+            recorded["usage"] = response["usage"]
+            terminal["response"] = recorded
           } else {
-            event["error"] = safe
+            terminal["error"] = safe
           }
           self.emit([
             "type": "response-event",
             "data": String(
-              decoding: try JSONSerialization.data(withJSONObject: event), as: UTF8.self),
+              decoding: try JSONSerialization.data(withJSONObject: terminal), as: UTF8.self),
             "elapsed": elapsed,
           ])
         }
-        throw CredentialHTTPError(status: 0, code: code)
+        throw failure
       }
       if native {
         self.emit([
@@ -443,7 +449,7 @@ import SaulNativeValues
       }
       if type == "response.completed" {
         guard (event["response"] as? [String: Any])?["status"] as? String == "completed" else {
-          throw CredentialStorageError("OpenAI did not complete the response.")
+          throw CredentialResponseError(code: nil, incomplete: true)
         }
         complete = true
         return true

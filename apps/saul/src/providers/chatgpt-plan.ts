@@ -7,8 +7,9 @@ import {
   type PlanResult,
 } from '../../shared/protocol/credential-plan.mts';
 import type { CredentialRequest } from '../../shared/protocol/credentials-contract.mts';
-import { credentialEvents } from '../native/credentials';
+import { CredentialRequestError, credentialEvents } from '../native/credentials';
 import { SELECT_NEW_PRESET } from '../../shared/model/execution-route';
+import { IncompleteGeneration } from '../../shared/model/model-events.ts';
 
 export async function* planEvents(
   request: Extract<CredentialRequest, { action: PlanRequest['action'] }>,
@@ -20,8 +21,14 @@ export async function* planEvents(
   if (expectedOwner === 'local') throw new Error(SELECT_NEW_PRESET);
   if (mode !== 'saul')
     throw new Error('Connect this app to the signed Saul helper to use ChatGPT.');
-  for await (const event of credentialEvents(request, signal)) {
-    if (event.type !== 'authorize') yield event as PlanEvent;
+  try {
+    for await (const event of credentialEvents(request, signal)) {
+      if (event.type !== 'authorize') yield event as PlanEvent;
+    }
+  } catch (error) {
+    if (error instanceof CredentialRequestError && error.reason === 'incomplete')
+      throw new IncompleteGeneration(error.reason, error.message);
+    throw error;
   }
 }
 export async function planCall<T extends PlanControlRequest>(

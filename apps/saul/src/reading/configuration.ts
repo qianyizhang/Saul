@@ -6,6 +6,10 @@ import { renderRecipePrompt } from './prompts';
 import { preparePreset, prepareFrozenPreset } from '../configuration/resolver';
 import { validateModelPrompts } from '../../shared/model/execution-route.ts';
 import { readingContext, frozenReadingRecipe } from '../../shared/protocol/reading-history.mts';
+import { TagStreamParser } from '../../shared/model/tag-stream-parser.ts';
+
+const FOLLOW_UP_INSTRUCTION =
+  'Answer the latest follow-up question directly. Use the original passage and earlier exchanges as context.';
 
 export function prepareRecipeRun(
   settings: Configuration,
@@ -58,9 +62,18 @@ export function prepareFollowUpRun(
     throw new Error('Select the passage and Illustrate to create another image.');
   if (!question.trim() || question.length > 2000)
     throw new Error('Enter a follow-up question of up to 2,000 characters.');
-  if (!answer.trim()) throw new Error('Wait for a completed answer before asking a follow-up.');
+  const previousAnswer = new TagStreamParser()
+    .feed(answer)
+    .map((segment) => (segment.type === 'text' ? segment.text : segment.term))
+    .join('');
+  if (!previousAnswer.trim())
+    throw new Error('Wait for a completed answer before asking a follow-up.');
   const prepared = prepareFrozenRun(settings, original);
-  prepared.input.userPrompt += `\n\n--- Previous answer ---\n${answer}\n\n--- Follow-up question ---\n${question}\n\nAnswer the follow-up question directly using the saved context above.`;
+  if (!prepared.input.systemPrompt.endsWith(FOLLOW_UP_INSTRUCTION))
+    prepared.input.systemPrompt = [prepared.input.systemPrompt, FOLLOW_UP_INSTRUCTION]
+      .filter(Boolean)
+      .join('\n\n');
+  prepared.input.userPrompt += `\n\n--- Previous answer ---\n${previousAnswer}\n\n--- Follow-up question ---\n${question}`;
   if (prepared.input.userPrompt.length > 120000)
     throw new Error('This conversation is too long. Start a new explanation.');
   prepared.input.followUpQuestion = question;

@@ -9,7 +9,8 @@ import SaulTestSupport
             let f = RecipeFixture()
             let option = f.option
             let preset = f.preset
-            let action = f.action
+            var action = f.action
+            action.systemPrompt = "Identify the best matching term."
 
             let entry = try action.prepare(
                 values: ["fuzzy term": "elicit", "fuzzy context": "draw out"], preset: preset,
@@ -19,7 +20,7 @@ import SaulTestSupport
             try expect(
                 input?.first?["content"] == "Find elicit for draw out; correct elicit.",
                 "Wrong compiled payload")
-            try expect(body["instructions"] == nil, "Hidden legacy-mode instruction contaminated action")
+            try expectEqual(body["instructions"] as? String, action.systemPrompt, "Wrong system prompt")
             try expect(
                 body["model"] as? String == "fixture" && body["service_tier"] as? String == "priority",
                 "Wrong preset sent")
@@ -44,7 +45,36 @@ import SaulTestSupport
                 reloaded.actionName == "Lookup" && reloaded.displayQuery == "elicit · draw out",
                 "History display lost user inputs")
             try expect(reloaded.markdown.contains(entry.query), "Export must contain exact compiled prompt")
+            try expect(reloaded.markdown.contains(action.systemPrompt), "Export lost system prompt")
 
+        },
+        CheckCase("action history: starter prompts and follow-up instructions stay out of user input") { _ in
+            let f = RecipeFixture()
+            var config = Configuration.starters(model: f.preset.model, effort: "", fast: false)
+            let dictionary = config.actions[0]
+            config.actions[0].systemPrompt = ""
+            config.actions[0].template = dictionary.systemPrompt + "\n\n" + dictionary.template
+            config.actions[1].systemPrompt = ""
+            config.actions[1].template = "Custom edit {{text}}"
+            let custom = config.actions[1]
+            config.updateStarterPrompts()
+            try expectEqual(config.actions[0], dictionary, "Existing starter did not adopt the split")
+            try expectEqual(config.actions[1], custom, "Edited action changed")
+            var entry = try dictionary.prepare(
+                values: ["text": "gradient"], preset: config.presets[0],
+                models: [f.option], provider: .chatGPTPlan)
+            try expectEqual(entry.query, "gradient", "Starter sent instructions as user text")
+            try expectEqual(entry.instructions, dictionary.systemPrompt, "Starter instructions lost")
+            entry.response = "A rate of change."
+            entry.status = "completed"
+            let followUp = try entry.prepareFollowUp(
+                "An example?", models: [f.option], provider: .chatGPTPlan)
+            try expectEqual(
+                followUp.query,
+                "gradient\n\n--- Previous answer ---\nA rate of change.\n\n--- Follow-up question ---\nAn example?",
+                "Follow-up input mixed in instructions or lost the exchange")
+            try expectEqual(
+                followUp.instructions, followUp.actionSnapshot?.systemPrompt, "Reuse lost instructions")
         },
         CheckCase("action history: legacy history retains request and display semantics") { _ in
             let decoder = JSONDecoder()

@@ -38,6 +38,8 @@ since evolved:
   adds typed providers/Draw; [Raycast](../raycast.md) submits only single-field Write.
 - [Follow-ups](../architecture.md#follow-ups) explicitly retain conversation context.
   Text success still requires `response.completed`; opening an answer never sends.
+- [Write actions](../surfaces.md#connections-and-actions) edit system instructions
+  separately from the user input template.
 
 Native SwiftUI and screenshot review remain per [ADR 0001](0001-screenshot-first-design-review.md).
 Full Jinja, multi-device sync, action import/export and per-field validation remain
