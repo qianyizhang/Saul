@@ -3,13 +3,6 @@ import EZCore
 import SaulNativeValues
 import SwiftUI
 
-extension AppModel {
-    func inspectionTitle(for entry: HistoryEntry) -> String {
-        isTransientFailure(entry) || entry.status == "pending" || entry.status == "unsaved"
-            ? "Request text" : "Saved text"
-    }
-}
-
 struct InputOutputInspector: View {
     let entry: HistoryEntry
     let minimum: Bool
@@ -20,7 +13,7 @@ struct InputOutputInspector: View {
         switch entry.status {
         case "unsaved": return "This answer has not been saved."
         case "pending": return "Text for this running lookup."
-        default: return "Saved text for this lookup."
+        default: return "Input fields are included in the assembled prompt."
         }
     }
 
@@ -28,8 +21,8 @@ struct InputOutputInspector: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(entry.status.capitalized)
                 .font(AppStyle.caption).foregroundStyle(.secondary)
-            if !minimum {
-                Text("\(textOrigin) Input fields are included in the assembled prompt.")
+            if transientFailure || entry.status == "pending" || entry.status == "unsaved" || !minimum {
+                Text(textOrigin)
                     .font(AppStyle.caption).foregroundStyle(.secondary)
             }
             if let error = entry.error {

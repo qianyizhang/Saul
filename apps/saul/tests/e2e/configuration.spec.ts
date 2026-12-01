@@ -171,9 +171,8 @@ test('failed different-recipe attempts keep shown-answer metadata; Retry and fol
     await openFirstPageExplanation(article);
     const card = article.getByRole('region', { name: 'Saul explanation' });
     await card.getByRole('button', { name: 'More', exact: true }).click();
-    const detailSummary = card.locator(':scope > div > .saul-run-details > summary');
-    await detailSummary.click();
-    const details = detailSummary.locator('..');
+    await card.getByRole('tab', { name: 'Details' }).click();
+    const details = card.getByRole('tabpanel', { name: 'Details' });
     await expect(details).toContainText('Explain');
     await expect(details).toContainText('test-model');
     await expect(details).not.toContainText('model-b');

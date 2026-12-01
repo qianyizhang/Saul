@@ -245,11 +245,10 @@ struct ContentView: View {
                 .lineLimit(2).textSelection(.enabled).help(entry.displayQuery)
             HStack(spacing: 4) {
                 ForEach(NotebookPage.allCases, id: \.self) { item in
-                    let title = item == .text ? model.inspectionTitle(for: entry) : item.rawValue
                     FullRowButton {
                         page = item
                     } label: {
-                        Text(title).notebookRow(selected: page == item)
+                        Text(item.rawValue).notebookRow(selected: page == item)
                     }
                     .accessibilityAddTraits(page == item ? .isSelected : [])
                 }
@@ -262,7 +261,7 @@ struct ContentView: View {
                     imageData: model.imageData(for: entry), imageLoading: model.imageLoading)
             case .details:
                 LookupDetails(entry: entry)
-            case .text:
+            case .inspect:
                 InputOutputInspector(
                     entry: entry, minimum: model.minimumMode,
                     transientFailure: model.isTransientFailure(entry)
@@ -412,5 +411,5 @@ struct ContentView: View {
 private enum NotebookPage: String, CaseIterable {
     case answer = "Answer"
     case details = "Details"
-    case text
+    case inspect = "Inspect"
 }

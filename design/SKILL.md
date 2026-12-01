@@ -23,6 +23,9 @@ a separate design document is needed only for a new reusable decision.
 1. **Frame the task.** Inspect the current rendered surface. State who is using it,
    what they need to decide or do, and which answer/draft/configuration the UI
    describes. List the affected sibling surfaces and meaningful states before coding.
+   For a feature shared by Saul and EZ, link the canonical journey from both
+   app docs. Review names, defaults and actions in both implementations in the
+   same change, and record any platform adaptation and its reason in the shared owner.
    Done when the default view and primary action are unambiguous.
 2. **Budget the information.** Assign each fact or control to the default view,
    a named disclosure, or Settings. Remove duplicates; label values and units;

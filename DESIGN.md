@@ -83,7 +83,7 @@ Use sentence case and the names and action meanings in the [glossary](GLOSSARY.m
 Show status only when observed. Keep dirty drafts behind an explicit confirmation
 when Reload would replace them.
 
-Use one clear word or familiar symbol. Copy, Send, Refresh and sidebar toggles
+Use one clear word or familiar symbol. Copy, Send, Regenerate, Refresh and sidebar toggles
 use symbols in both modes with accessible names. Keep text when consequential
 actions need scope. Copy reports a failed clipboard write; show confirmation
 only after the clipboard accepts the write. Use native sidebar controls on macOS. See the
@@ -128,10 +128,35 @@ reveals credentials, raw traffic or hidden reasoning. Large blocks use bounded
 searchable sections with full-text Copy.
 
 Put a labelled follow-up field below eligible answers; keep prior attempts
-reachable. Only explicit Send submits. A Draw result uses Download for original
-bytes, with exact saved format and billing route visible at the point of choice.
+reachable. In the compact in-page card, the empty field can use a placeholder
+with a persistent accessible name. Announce a successful save without a visible
+footer there. Keep active and failure status visible. Only explicit Send submits.
+A Draw result uses Download for original bytes, with exact saved format and
+billing route visible at the point of choice.
 A format override stays in the draft until Run. No launcher, Close, Reuse or
 preview is an implicit Draw send.
+
+### History reader
+
+Open a History selection or Saul's explanation card on **Answer**. Put **Answer**, **Details** and
+**Inspect** in that order above the content in both Min and Standard. Show one
+panel at a time and keep the selection and any draft through tab changes. A
+different selection opens on Answer. Tab changes send no provider request.
+
+| Tab     | Contents                                                                                                               |
+| ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Answer  | Readable output or image, with eligible follow-up and answer actions.                                                  |
+| Details | Recorded action, model and other run facts, with metrics grouped by unit where available. Identify missing values.     |
+| Inspect | Literal instructions, inputs, assembled prompt and response where recorded. Identify pending, unsaved or partial text. |
+
+Keep essential status and errors visible across tabs. EZ Quick Lookup uses a
+Details popover to keep inspection beside the current answer and composer.
+Use the same names for the same content. Platform-specific actions and recorded
+fields depend on the surface and attempt.
+
+Review this journey in both apps when changing the labels, tab order, content
+or selection behavior. Follow the [Saul browser check](apps/saul/tests/e2e/inspection.spec.ts)
+and [EZ preview journey](apps/ez/docs/ui-qa.md#fixed-journey).
 
 ## Keyboard, motion and mobile direction
 

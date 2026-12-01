@@ -17,11 +17,18 @@ test('shows native records in Saul and applies bookmarks and deletion to the sha
     await popup.getByRole('button', { name: 'Bookmark', exact: true }).click();
     await popup.locator('.history-title').click();
     await expect(popup.getByText('Shared native answer 你好', { exact: true })).toBeVisible();
+    await popup.evaluate(() => chrome.storage.local.set({ saul_minimum_mode: false }));
+    await expect(popup.locator('[data-minimum]')).toHaveAttribute('data-minimum', 'false');
+    await popup.getByRole('tab', { name: 'Inspect' }).click();
+    await expect(popup.getByRole('tabpanel', { name: 'Inspect' })).toContainText(
+      'Frozen native prompt',
+    );
     const rows = await runDatabaseFixture<{ selectionId: string; bookmarked: boolean }[]>(popup, {
       action: 'db',
       message: { type: 'DB_GET_HISTORY', payload: { bookmarksOnly: true } },
     });
     expect(rows).toMatchObject([{ selectionId: 'ez:' + id, bookmarked: true }]);
+    await popup.evaluate(() => chrome.storage.local.set({ saul_minimum_mode: true }));
     ({ popup } = await sandbox.launch());
     await popup.getByRole('button', { name: 'History', exact: true }).click();
     await popup.locator('.history-title').click();

@@ -122,7 +122,7 @@ struct RequestDetails: View {
                 if showsAnswer, let entry = lookup.selectedEntry {
                     Text("Answer details").font(.headline)
                     LookupDetails(entry: entry)
-                    DisclosureGroup(model.inspectionTitle(for: entry)) {
+                    DisclosureGroup("Inspect") {
                         InputOutputInspector(
                             entry: entry, minimum: model.minimumMode,
                             transientFailure: model.isTransientFailure(entry)

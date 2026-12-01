@@ -29,11 +29,9 @@ test('Min Mode defaults on, updates open surfaces, and persists independently of
   await card.getByRole('button', { name: 'More', exact: true }).click();
   await expect(card.getByRole('button', { name: 'Simpler', exact: true })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Past attempts', exact: true })).toBeVisible();
-  const details = card.locator('summary').filter({ hasText: /^Details$/ });
+  const details = card.getByRole('tab', { name: 'Details' });
   await details.click();
-  await details.press('Escape');
-  await expect(details.locator('..')).not.toHaveAttribute('open');
-  await expect(details).toBeFocused();
+  await expect(details).toHaveAttribute('aria-selected', 'true');
   await expect(card.getByRole('button', { name: 'More', exact: true })).toHaveAttribute(
     'aria-expanded',
     'true',
@@ -44,6 +42,7 @@ test('Min Mode defaults on, updates open surfaces, and persists independently of
     'false',
   );
   await expect(card.getByRole('button', { name: 'More', exact: true })).toBeFocused();
+  await expect(details).toHaveAttribute('aria-selected', 'true');
   await expect(card).toBeVisible();
 
   const library = await context.newPage();

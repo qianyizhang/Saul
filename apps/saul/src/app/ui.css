@@ -244,13 +244,8 @@ a:hover {
 .history-preview {
   display: block;
 }
-.history-entry .answer {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-  white-space: pre-wrap;
-  font-size: var(--design-size-body);
-  line-height: var(--design-leading-body);
+.history-reader {
+  margin-top: 12px;
 }
 .badge {
   display: inline-block;

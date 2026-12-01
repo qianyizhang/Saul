@@ -1,5 +1,6 @@
 import { runLabel } from './run-status';
 import { PastAttemptContent } from './PastAttemptContent';
+import { AttemptTabs } from './AttemptTabs';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { GeneratedImageView } from './GeneratedImageView';
 import { useRef, useState } from 'react';
@@ -69,6 +70,8 @@ export function ExplanationCard({
     generating: 'Generating response…',
   }[activity];
   const statusLabel = latest.status === 'running' ? activityLabel : runLabel(latest.status);
+  const regenerate = latest.status === 'completed';
+  const retryLabel = regenerate ? 'Regenerate' : 'Retry explanation';
   const iconClass =
     'p-2 text-muted hover:bg-subtle rounded-control focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40';
   async function copy() {
@@ -150,36 +153,179 @@ export function ExplanationCard({
         data-activity={latest.status === 'running' ? activity : undefined}
         aria-hidden="true"
       />
-      <div className="px-4 py-3 overflow-y-auto min-h-16">
-        {reuse && (
-          <aside className="saul-reuse" aria-label="Saved result reused">
-            <strong>{active ? 'Existing request reopened' : 'Saved result reused'}</strong>
-            <p>No new model request.</p>
-            <p>
-              {reuse.error ||
-                (reuse.text ? changeLabel(reuse.text) : 'Current input not verified.')}
-            </p>
-            {reuse.fields.length > 0 && <p>Also changed: {reuse.fields.join(', ')}</p>}
-            {!active && onRunCurrent && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={onRunCurrent}
-                aria-label="Run again with current input"
-                title="Run again with current input"
-              >
-                {minimum ? 'Run again' : 'Run again with current input'}
-              </button>
+      <AttemptTabs
+        key={answer.id}
+        run={answer}
+        contentClassName="px-4 py-3 overflow-y-auto min-h-16"
+        notices={
+          <>
+            {reuse && (
+              <aside className="saul-reuse" aria-label="Saved result reused">
+                <strong>{active ? 'Existing request reopened' : 'Saved result reused'}</strong>
+                <p>No new model request.</p>
+                <p>
+                  {reuse.error ||
+                    (reuse.text ? changeLabel(reuse.text) : 'Current input not verified.')}
+                </p>
+                {reuse.fields.length > 0 && <p>Also changed: {reuse.fields.join(', ')}</p>}
+                {!active && onRunCurrent && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={onRunCurrent}
+                    aria-label="Run again with current input"
+                    title="Run again with current input"
+                  >
+                    {minimum ? 'Run again' : 'Run again with current input'}
+                  </button>
+                )}
+              </aside>
             )}
-          </aside>
-        )}
-        {!range && <p className="text-xs text-muted mb-3">Source location unavailable.</p>}
-        {latest.error && (
-          <p role="alert" className="text-sm text-danger bg-danger-wash p-3 rounded-control mb-3">
-            {latest.error}
-          </p>
-        )}
-        {answer.id !== latest.id && <p className="text-xs text-muted mb-2">Previous answer</p>}
+            {!range && <p className="text-xs text-muted mb-3">Source location unavailable.</p>}
+            {latest.error && (
+              <p
+                role="alert"
+                className="text-sm text-danger bg-danger-wash p-3 rounded-control mb-3"
+              >
+                {latest.error}
+              </p>
+            )}
+            {answer.id !== latest.id && <p className="text-xs text-muted mb-2">Previous answer</p>}
+          </>
+        }
+        actions={
+          <>
+            {answer.id !== latest.id && (
+              <details className="text-sm mt-3">
+                <summary>Latest attempt · {runLabel(latest.status)}</summary>
+                {latest.inspection?.followUpQuestion && (
+                  <p className="whitespace-pre-wrap">{latest.inspection.followUpQuestion}</p>
+                )}
+                {latest.hasImage ? (
+                  <GeneratedImageView selectionId={passage.snapshot.id} runId={latest.id} />
+                ) : (
+                  <AnnotatedTextView segments={new TagStreamParser().feed(latest.responseRaw)} />
+                )}
+                <RunDetails run={latest} />
+                <InputOutputInspector key={latest.id} run={latest} />
+              </details>
+            )}
+            {error && (
+              <p role="alert" className="text-sm text-danger mt-2">
+                {error}
+              </p>
+            )}
+            {(!minimum || more) && (
+              <div className="mt-4 text-sm saul-more">
+                {!active && passage.completed && answer.capability !== 'draw' && (
+                  <div className="flex flex-wrap gap-2 mb-3" aria-label="Follow-up explanations">
+                    {['Simpler', 'Give an example', 'Go deeper'].map((label) => (
+                      <button
+                        className="px-2 py-1.5 text-xs rounded-control border border-line hover:bg-wash focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
+                        key={label}
+                        aria-label={label}
+                        title={label}
+                        disabled={busy}
+                        onClick={() => {
+                          setRuns(null);
+                          setMore(false);
+                          void onRetry(label);
+                        }}
+                      >
+                        {minimum
+                          ? {
+                              Simpler: 'Simpler',
+                              'Give an example': 'Example',
+                              'Go deeper': 'Deeper',
+                            }[label]
+                          : label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  className={`${iconClass} text-xs`}
+                  aria-label="Past attempts"
+                  title="Past attempts"
+                  aria-expanded={runs !== null}
+                  onClick={() => {
+                    if (runs) setRuns(null);
+                    else
+                      void loadRuns()
+                        .then(setRuns)
+                        .catch((e) => setError(e.message));
+                  }}
+                >
+                  {minimum ? 'Attempts' : 'Past attempts'}
+                </button>
+                {earlierRuns?.length === 0 && (
+                  <p className="text-xs text-muted">No earlier attempts.</p>
+                )}
+                {earlierRuns?.map((run) => (
+                  <details key={run.id} className="mt-2">
+                    <summary>
+                      {runLabel(run.status)} · {new Date(run.createdAt).toLocaleString()}
+                    </summary>
+                    <PastAttemptContent run={run} selectionId={passage.snapshot.id} />
+                  </details>
+                ))}
+              </div>
+            )}
+          </>
+        }
+        answerFooter={
+          passage.completed &&
+          answer.capability !== 'draw' && (
+            <form
+              className="px-4 pb-2 flex items-end gap-2"
+              aria-label="Ask a follow-up"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (active || busy || !followUpDraft.trim()) return;
+                void onRetry(followUpDraft).then((sent) => {
+                  if (sent) {
+                    onFollowUpDraft('');
+                    setRuns(null);
+                  }
+                });
+              }}
+            >
+              <textarea
+                className="saul-draft min-w-0 flex-1 resize-none text-ink"
+                aria-label="Ask a follow-up"
+                placeholder="Follow up…"
+                rows={2}
+                maxLength={2000}
+                value={followUpDraft}
+                onChange={(event) => onFollowUpDraft(event.target.value)}
+                disabled={active || busy}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'Enter' &&
+                    event.metaKey !== event.ctrlKey &&
+                    !event.altKey &&
+                    !event.shiftKey &&
+                    !event.repeat &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+              />
+              <button
+                className={iconClass}
+                type="submit"
+                aria-label="Send follow-up"
+                title="Send follow-up"
+                disabled={active || busy || !followUpDraft.trim()}
+              >
+                <ControlIcon symbol="send" />
+              </button>
+            </form>
+          )
+        }
+      >
         {answer.inspection?.followUpQuestion && (
           <p className="text-sm font-medium mb-3 whitespace-pre-wrap">
             {answer.inspection.followUpQuestion}
@@ -194,135 +340,7 @@ export function ExplanationCard({
             {active ? 'The response will appear here.' : 'No explanation text was returned.'}
           </p>
         )}
-        {answer.id !== latest.id && (
-          <details className="text-sm mt-3">
-            <summary>Latest attempt · {runLabel(latest.status)}</summary>
-            {latest.inspection?.followUpQuestion && (
-              <p className="whitespace-pre-wrap">{latest.inspection.followUpQuestion}</p>
-            )}
-            {latest.hasImage ? (
-              <GeneratedImageView selectionId={passage.snapshot.id} runId={latest.id} />
-            ) : (
-              <AnnotatedTextView segments={new TagStreamParser().feed(latest.responseRaw)} />
-            )}
-            <RunDetails run={latest} />
-            <InputOutputInspector key={latest.id} run={latest} />
-          </details>
-        )}
-        <RunDetails key={`details-${answer.id}`} run={answer}>
-          {minimum && <InputOutputInspector key={answer.id} run={answer} />}
-        </RunDetails>
-        {!minimum && <InputOutputInspector key={answer.id} run={answer} />}
-        {error && (
-          <p role="alert" className="text-sm text-danger mt-2">
-            {error}
-          </p>
-        )}
-        {(!minimum || more) && (
-          <div className="mt-4 text-sm saul-more">
-            {!active && passage.completed && answer.capability !== 'draw' && (
-              <div className="flex flex-wrap gap-2 mb-3" aria-label="Follow-up explanations">
-                {['Simpler', 'Give an example', 'Go deeper'].map((label) => (
-                  <button
-                    className="px-2 py-1.5 text-xs rounded-control border border-line hover:bg-wash focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
-                    key={label}
-                    aria-label={label}
-                    title={label}
-                    disabled={busy}
-                    onClick={() => {
-                      setRuns(null);
-                      setMore(false);
-                      void onRetry(label);
-                    }}
-                  >
-                    {minimum
-                      ? { Simpler: 'Simpler', 'Give an example': 'Example', 'Go deeper': 'Deeper' }[
-                          label
-                        ]
-                      : label}
-                  </button>
-                ))}
-              </div>
-            )}
-            <button
-              className={`${iconClass} text-xs`}
-              aria-label="Past attempts"
-              title="Past attempts"
-              aria-expanded={runs !== null}
-              onClick={() => {
-                if (runs) setRuns(null);
-                else
-                  void loadRuns()
-                    .then(setRuns)
-                    .catch((e) => setError(e.message));
-              }}
-            >
-              {minimum ? 'Attempts' : 'Past attempts'}
-            </button>
-            {earlierRuns?.length === 0 && (
-              <p className="text-xs text-muted">No earlier attempts.</p>
-            )}
-            {earlierRuns?.map((run) => (
-              <details key={run.id} className="mt-2">
-                <summary>
-                  {runLabel(run.status)} · {new Date(run.createdAt).toLocaleString()}
-                </summary>
-                <PastAttemptContent run={run} selectionId={passage.snapshot.id} />
-              </details>
-            ))}
-          </div>
-        )}
-      </div>
-      {passage.completed && answer.capability !== 'draw' && (
-        <form
-          className="px-4 pb-2 flex items-end gap-2"
-          aria-label="Ask a follow-up"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (active || busy || !followUpDraft.trim()) return;
-            void onRetry(followUpDraft).then((sent) => {
-              if (sent) {
-                onFollowUpDraft('');
-                setRuns(null);
-              }
-            });
-          }}
-        >
-          <label className="flex-1 min-w-0 text-xs text-muted">
-            Ask a follow-up
-            <textarea
-              className="saul-draft mt-1 block w-full resize-none text-ink"
-              rows={2}
-              maxLength={2000}
-              value={followUpDraft}
-              onChange={(event) => onFollowUpDraft(event.target.value)}
-              disabled={active || busy}
-              onKeyDown={(event) => {
-                if (
-                  event.key === 'Enter' &&
-                  event.metaKey !== event.ctrlKey &&
-                  !event.altKey &&
-                  !event.shiftKey &&
-                  !event.repeat &&
-                  !event.nativeEvent.isComposing
-                ) {
-                  event.preventDefault();
-                  event.currentTarget.form?.requestSubmit();
-                }
-              }}
-            />
-          </label>
-          <button
-            className={iconClass}
-            type="submit"
-            aria-label="Send follow-up"
-            title="Send follow-up"
-            disabled={active || busy || !followUpDraft.trim()}
-          >
-            <ControlIcon symbol="send" />
-          </button>
-        </form>
-      )}
+      </AttemptTabs>
       <div className="px-3 pb-1 flex flex-wrap items-center gap-1">
         {!active && copyButton}
         {active ? (
@@ -338,15 +356,15 @@ export function ExplanationCard({
           (!minimum || more || latest.status !== 'completed') && (
             <button
               className={`${iconClass} flex items-center gap-1 text-sm`}
-              aria-label={latest.status === 'completed' ? 'Regenerate' : 'Retry explanation'}
+              aria-label={retryLabel}
+              title={retryLabel}
               disabled={busy}
               onClick={() => {
                 setRuns(null);
                 void onRetry();
               }}
             >
-              {!minimum && <ControlIcon symbol="regenerate" />}
-              {latest.status === 'completed' ? 'Regenerate' : 'Retry'}
+              {regenerate ? <ControlIcon symbol="regenerate" /> : 'Retry'}
             </button>
           )
         )}
@@ -375,7 +393,7 @@ export function ExplanationCard({
           </button>
         )}
       </div>
-      <footer className="px-4 pb-3 text-xs text-muted">
+      <footer className={regenerate ? 'sr-only' : 'px-4 pb-3 text-xs text-muted'}>
         <span role="status">{statusLabel}</span>
       </footer>
     </div>

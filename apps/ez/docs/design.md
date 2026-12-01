@@ -68,7 +68,7 @@ Original/Corrected: removed text has warm tint/strikethrough; additions green/un
 Labels make color nonessential. Wide layouts align paragraph rows in one scroll
 area; narrow layouts show Corrected first and disclose Original. Notes sit under
 Why these changes. Unrecognized formats keep ordinary reading with long original
-text collapsed. Literal output is available in the reader’s Saved text view in both modes.
+text collapsed. Literal output is available in [Inspect](../../../DESIGN.md#history-reader) in both modes.
 [SpellingComparison](../Sources/EZCore/SpellingComparison.swift) compares only
 completed single-input results with recognized headings; long or ambiguous
 inputs keep readable fallback text. It removes Markdown decoration only for the

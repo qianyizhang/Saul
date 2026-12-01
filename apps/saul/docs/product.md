@@ -21,7 +21,7 @@
 
 - **Image attempt** — Choose the Draw preset and PNG/GIF in the selection widget. **Illustrate & open** starts the attempt. Existing libraries can add the starter under Settings → Actions.
 - **Saved image** — Each attempt keeps its own image. Download preserves original bytes. GIF Play/Pause respects Reduce Motion. Reading an image leaves the request unchanged.
-- **Activity** — [Answer divider](../assets/surface.css) shows warning while waiting, green on a provider thinking signal and a static light under Reduce Motion. Retain its space. Clear the light at answer/refusal text. **Waiting…**, **Generating response…**, **Saving…** and saved/error status remain visible, including in Min Mode.
+- **Activity** — [Answer divider](../assets/surface.css) shows warning while waiting, green on a provider thinking signal and a static light under Reduce Motion. Retain its space. Clear the light at answer/refusal text. Active and failure status stay visible in both modes. The card announces completion through its accessible status.
 
 ### Page markers
 
@@ -33,7 +33,8 @@
 
 ### Explanation card
 
-- **Inspect input/output** reveals the selected attempt's saved instructions,
+- The card uses the [shared reader tabs](../../../DESIGN.md#history-reader).
+  **Inspect** reveals the selected attempt's saved instructions,
   context fields, assembled user prompt and literal response text on one left edge. Each block can
   be selected or copied. History and past attempts use the same inspector. Status
   distinguishes prepared, completed and incomplete attempts. Missing older input
@@ -42,12 +43,15 @@
 - Pin keeps the card open while interacting with the page.
 - Concept terms expose notes on hover, focus, or click.
 - **Simpler**, **Give an example**, and **Go deeper** retain the captured source context and include the previous explanation.
-- **Ask a follow-up** labels the borderless draft below an eligible saved answer. Send or Command/Ctrl+Enter submits it with the saved source, earlier exchanges and the same model choices. The question appears with its answer, and earlier answers remain in Past attempts. Closing the card preserves the draft on the page. Stop or failure preserves the last successful answer.
+- **Follow up…** is the placeholder below an eligible saved answer. The accessible name is **Ask a follow-up**. Send or Command/Ctrl+Enter submits the draft with the saved source, earlier exchanges and the same model choices. The question appears with its answer, and earlier answers remain in Past attempts. Closing the card preserves the draft on the page. Stop or failure preserves the last successful answer. The **Regenerate** symbol starts a new attempt from the recorded request.
 - Follow-ups reject questions over 2,000 characters or compiled conversations
   over 120,000 characters. Context stays intact.
 - Copy reports clipboard failures rather than claiming success.
 
 ## History
+
+Passages in the popup and workspace use the [shared History reader](../../../DESIGN.md#history-reader).
+Open earlier attempts or find Delete in Min Mode under **More**.
 
 Right-click an article and choose **Save & deep dive** to save its link in
 **History → Deep dives** and send your instruction and the article URL from a

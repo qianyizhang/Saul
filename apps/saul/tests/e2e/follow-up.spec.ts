@@ -25,6 +25,11 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
     const card = page.getByRole('region', { name: 'Saul explanation' });
     const question = card.getByRole('textbox', { name: 'Ask a follow-up' });
     const send = card.getByRole('button', { name: 'Send follow-up' });
+    await expect(question).toHaveAttribute('placeholder', 'Follow up…');
+    await expect(question).toHaveValue('');
+    await expect(card.getByText('Ask a follow-up', { exact: true })).toHaveCount(0);
+    await expect(card.getByRole('status')).toHaveText('Saved');
+    await expect(card.locator('footer')).toHaveClass('sr-only');
     await expect(send).toBeDisabled();
     await expect(send).toHaveText('');
     await expect(send).toHaveAttribute('title', 'Send follow-up');
@@ -40,6 +45,10 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
     await expect(copy).toHaveAttribute('title', 'Copied explanation');
     expect(fixtureServer.requests).toHaveLength(1);
     await question.fill('Why does that happen?');
+    await card.getByRole('tab', { name: 'Details' }).click();
+    await expect(question).toHaveCount(0);
+    await card.getByRole('tab', { name: 'Answer' }).click();
+    await expect(question).toHaveValue('Why does that happen?');
     await card.getByRole('button', { name: 'Close explanation' }).click();
     await openFirstPageExplanation(page);
     await expect(question).toHaveValue('Why does that happen?');
@@ -109,7 +118,7 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
     });
     await earlierHistory.locator(':scope > summary').click();
     await expect(earlierHistory.getByText('Why does that happen?', { exact: true })).toBeVisible();
-    await earlierHistory.locator('.saul-inspector > summary').click();
+    await earlierHistory.getByRole('tab', { name: 'Inspect' }).click();
     await expect(
       earlierHistory.getByRole('region', { name: 'Prompt · user', exact: true }).locator('pre'),
     ).toHaveText(first.messages[1].content);
@@ -126,6 +135,12 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
         await chrome.storage.local.set({ saul_minimum_mode: minimum });
       }, minimum);
       await expect(card).toHaveAttribute('data-minimum', String(minimum));
+      const more = card.getByRole('button', { name: 'More', exact: true });
+      if (minimum) await more.click();
+      const regenerate = card.getByRole('button', { name: 'Regenerate', exact: true });
+      await expect(regenerate).toHaveText('');
+      await expect(regenerate).toHaveAttribute('title', 'Regenerate');
+      await expect(regenerate.locator('svg')).toBeVisible();
       await expect(send).toHaveText('');
       await expect(copy).toHaveText('');
       for (const colorScheme of ['light', 'dark'] as const) {
@@ -142,6 +157,7 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
             });
         }
       }
+      if (minimum) await more.click();
     }
     fixtureServer.setEnding('eof');
     await question.fill('What happens if it fails?');

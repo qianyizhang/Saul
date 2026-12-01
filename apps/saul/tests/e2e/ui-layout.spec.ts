@@ -243,11 +243,9 @@ test('answer metadata stays aligned and readable in cards and history at compact
     ['card', article],
     ['history', popup],
   ] as const) {
-    const details = page.locator('.saul-run-details').first();
-    // Details is available without opening More; native summary supports keyboard activation.
-    await details.locator(':scope > summary').focus();
-    await page.keyboard.press('Enter');
-    await expect(details).toHaveAttribute('open');
+    const details = page.getByRole('tabpanel', { name: 'Details' });
+    await page.getByRole('tab', { name: 'Details' }).press('Enter');
+    await expect(details).toBeVisible();
     await expect(details.locator('dt')).toHaveText([
       'Created',
       'Action',

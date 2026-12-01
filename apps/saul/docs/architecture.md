@@ -164,8 +164,8 @@ IDs and revisions. Provider tests use the current draft without replacing unread
 records are preserved for explicit backed-up reset. Credential adapters do
 not own Chrome storage; route lookup reads mode without upgrading configuration.
 
-Popup and workspace share app views; History and the explanation card share
-past-attempt rendering. Settings sections stay mounted, preserving search
+Popup and workspace share app views. History and the explanation card share
+[reader tabs](../../../DESIGN.md#history-reader) and past-attempt content. Settings sections stay mounted, preserving search
 and stoppable provider tests; leaving Presets unmounts the speech preview.
 Presentation and notification preferences are separate from provider drafts.
 Min Mode can change despite an unreadable configuration; subscribers receive

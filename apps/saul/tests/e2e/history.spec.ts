@@ -62,6 +62,17 @@ test('deleting a saved passage updates its page and clearing history survives re
   await popup.reload();
   const sample = popup.locator('.history-entry').first();
   await sample.locator('.history-title').click();
+  await sample.getByRole('tab', { name: 'Inspect' }).click();
+  await expect(
+    sample
+      .getByRole('tabpanel', { name: 'Inspect' })
+      .getByRole('region', { name: 'Prompt · user' }),
+  ).toBeVisible();
+  const second = popup.locator('.history-entry').nth(1);
+  await second.locator('.history-title').click();
+  await expect(second.getByRole('tab', { name: 'Answer', selected: true })).toBeVisible();
+  await sample.locator('.history-title').click();
+  await expect(sample.getByRole('tab', { name: 'Answer', selected: true })).toBeVisible();
   await sample.locator('.history-more > summary').click();
   await sample.getByRole('button', { name: 'Delete highlight' }).click();
   await expect(popup.locator('.history-entry')).toHaveCount(1);
@@ -90,6 +101,8 @@ test('Stop and delete settles active reading before moving it out of Passages', 
     await expect(article.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await popup.getByRole('button', { name: 'History', exact: true }).click();
     await popup.locator('.history-title').click();
+    await popup.getByRole('tab', { name: 'Inspect' }).click();
+    await expect(popup.getByRole('status')).toContainText('Explaining');
     await popup.locator('.history-more > summary').click();
     await popup.getByRole('button', { name: 'Stop and delete', exact: true }).click();
     await expect(popup.getByText('No highlights recorded yet.')).toBeVisible();

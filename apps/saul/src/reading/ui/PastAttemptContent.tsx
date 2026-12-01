@@ -4,6 +4,7 @@ import { AnnotatedTextView } from './AnnotatedTextView';
 import { GeneratedImageView } from './GeneratedImageView';
 import { RunDetails } from '../../ui/RunDetails';
 import { InputOutputInspector } from '../../ui/InputOutputInspector';
+import { AttemptTabs } from './AttemptTabs';
 
 /** Callers own attempt selection and disclosure; this content never starts an attempt. */
 export function PastAttemptContent({
@@ -15,9 +16,8 @@ export function PastAttemptContent({
   selectionId: string;
   workspace?: boolean;
 }) {
-  return (
+  const answer = (
     <>
-      {run.error && <p>{run.error}</p>}
       {run.inspection?.followUpQuestion && (
         <p
           {...(workspace
@@ -32,8 +32,20 @@ export function PastAttemptContent({
       ) : (
         <AnnotatedTextView segments={new TagStreamParser().feed(run.responseRaw)} />
       )}
-      <RunDetails run={run} />
-      <InputOutputInspector run={run} />
+    </>
+  );
+  return (
+    <>
+      {run.error && <p>{run.error}</p>}
+      {workspace ? (
+        <AttemptTabs run={run}>{answer}</AttemptTabs>
+      ) : (
+        <>
+          {answer}
+          <RunDetails run={run} />
+          <InputOutputInspector run={run} />
+        </>
+      )}
     </>
   );
 }

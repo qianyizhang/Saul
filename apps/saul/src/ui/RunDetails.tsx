@@ -1,9 +1,17 @@
-import type { ReactNode } from 'react';
 import { ActionLabel } from './ActionLabel';
 import type { RunResult } from '../../shared/protocol/history-types.ts';
 
+export function RunDetails({ run }: { run: RunResult }) {
+  return (
+    <details className="saul-run-details">
+      <summary>Details</summary>
+      <RunMetadata run={run} />
+    </details>
+  );
+}
+
 /** Recorded facts for the displayed attempt, never the current provider draft. */
-export function RunDetails({ run, children }: { run: RunResult; children?: ReactNode }) {
+export function RunMetadata({ run }: { run: RunResult }) {
   const provider =
     {
       'chatgpt-plan': 'ChatGPT plan',
@@ -29,8 +37,7 @@ export function RunDetails({ run, children }: { run: RunResult; children?: React
     ],
   ];
   return (
-    <details className="saul-run-details">
-      <summary>Details</summary>
+    <>
       <dl className="saul-metadata">
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -51,7 +58,6 @@ export function RunDetails({ run, children }: { run: RunResult; children?: React
           <ActionLabel short="Usage" full="Manage usage" />
         </a>
       )}
-      {children}
-    </details>
+    </>
   );
 }

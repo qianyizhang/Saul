@@ -305,11 +305,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
     fast: true,
   });
   await openFirstPageExplanation(page);
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page
-    .locator('summary')
-    .filter({ hasText: /^Details$/ })
-    .click();
+  await card.getByRole('tab', { name: 'Details' }).click();
   await expect(page.getByRole('link', { name: 'Manage usage' })).toBeVisible();
   await worker.evaluate(() => {
     (globalThis as unknown as { planFixture: { fail: boolean } }).planFixture.fail = true;

@@ -29,9 +29,9 @@ test('inspection matches the submitted request, retains literal output, and surv
   expect(saved.latest.inspection!.systemPrompt).toBe(body.messages[0]!.content);
   expect(saved.latest.inspection!.userPrompt).toBe(body.messages[1]!.content);
   await openFirstPageExplanation(article);
-  await article.locator('.saul-card > div > .saul-run-details > summary').click();
-  const inspector = article.locator('.saul-card > div > .saul-run-details > .saul-inspector');
-  await inspector.locator(':scope > summary').click();
+  const card = article.getByRole('region', { name: 'Saul explanation' });
+  await card.getByRole('tab', { name: 'Inspect' }).click();
+  const inspector = card.getByRole('tabpanel', { name: 'Inspect' });
   expect(
     await inspector
       .getByRole('region', { name: 'Prompt · user', exact: true })
@@ -62,9 +62,22 @@ test('inspection matches the submitted request, retains literal output, and surv
   const restored = await getFirstHistory(popup);
   expect(restored.latest.inspection).toEqual(saved.latest.inspection);
   await popup.locator('.history-title').click();
-  await popup.locator('.answer > .saul-run-details > summary').click();
-  const historyInspector = popup.locator('.answer > .saul-run-details > .saul-inspector');
-  await historyInspector.locator(':scope > summary').click();
+  const tabs = popup.getByRole('tablist', { name: 'Attempt views' });
+  await expect(tabs.getByRole('tab')).toHaveText(['Answer', 'Details', 'Inspect']);
+  const answerTab = tabs.getByRole('tab', { name: 'Answer' });
+  const detailsTab = tabs.getByRole('tab', { name: 'Details' });
+  const inspectTab = tabs.getByRole('tab', { name: 'Inspect' });
+  await expect(popup.getByRole('tabpanel', { name: 'Answer' })).toBeVisible();
+  await answerTab.press('ArrowRight');
+  await expect(detailsTab).toBeFocused();
+  await expect(answerTab).toHaveAttribute('aria-selected', 'true');
+  await detailsTab.press('Enter');
+  await expect(popup.getByRole('tabpanel', { name: 'Details' })).toContainText(saved.latest.model);
+  await detailsTab.press('End');
+  await expect(inspectTab).toBeFocused();
+  await inspectTab.press('Space');
+  const historyInspector = popup.getByRole('tabpanel', { name: 'Inspect' });
+  await expect(popup.getByRole('tabpanel')).toHaveCount(1);
   expect(
     await historyInspector
       .getByRole('region', { name: 'Instructions', exact: true })
@@ -84,6 +97,12 @@ test('inspection matches the submitted request, retains literal output, and surv
   await expect(historyInspector.getByRole('status')).toHaveText(
     'Could not copy. Select the text and copy it manually.',
   );
+  await inspectTab.press('Home');
+  await expect(answerTab).toBeFocused();
+  await answerTab.press('Enter');
+  await expect(popup.getByRole('tabpanel', { name: 'Answer' })).toBeVisible();
+  await inspectTab.click();
+  await expect(historyInspector.getByRole('status')).toContainText('Could not copy.');
   for (const width of [360, 900]) {
     for (const colorScheme of ['light', 'dark'] as const) {
       await popup.setViewportSize({ width, height: 850 });
@@ -113,10 +132,10 @@ test('interrupted inspection preserves literal markup and identifies incomplete 
     await explainSelection(article);
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('interrupted');
     await openFirstPageExplanation(article);
-    await article.locator('.saul-card > div > .saul-run-details > summary').click();
-    const inspector = article.locator('.saul-card > div > .saul-run-details > .saul-inspector');
-    await inspector.locator(':scope > summary').click();
-    await expect(inspector).toContainText('interrupted');
+    const card = article.getByRole('region', { name: 'Saul explanation' });
+    await card.getByRole('tab', { name: 'Inspect' }).click();
+    const inspector = card.getByRole('tabpanel', { name: 'Inspect' });
+    await expect(card.getByRole('status')).toHaveText('Interrupted');
     const response = inspector.getByRole('region', { name: 'Response · raw text', exact: true });
     expect(await response.locator('pre').textContent()).toBe(taggedAnswer);
     await expect(response.locator('term')).toHaveCount(0);

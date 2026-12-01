@@ -7,6 +7,7 @@ transactions serialize writes; both adapters use owner-only files, a busy
 timeout, foreign keys and secure deletion. Loss of the store blocks access.
 
 Both apps can read, search, copy and delete saved passages and native lookups.
+The [History reader design](../DESIGN.md#history-reader) owns shared navigation and labels.
 Only Saul runs browser work and presents saved summaries. Active execution and
 drafts remain app-owned; browser recovery is scoped to the originating profile.
 History reloads on focus or activation without periodic polling.
