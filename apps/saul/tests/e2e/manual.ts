@@ -4,6 +4,7 @@ import {
   taggedAnswer,
   configureFixtureProvider,
 } from './support.ts';
+import { explainSelection } from './driver.ts';
 
 // Uses Node's native TypeScript support (Node >=22.18); no extra runner needed.
 const smoke = process.argv.includes('--smoke');
@@ -29,11 +30,11 @@ try {
     `Saul user-test sandbox\nArticle: ${article.url()}\nPopup: ${popup.url()}\nProfile: ${sandbox.profile}\nMock provider only. Close the browser or press Ctrl+C to clean up.`,
   );
   if (smoke) {
-    await article.locator('saul-root').waitFor({ state: 'attached' });
-    await article.locator('#concept').click({ clickCount: 3 });
-    await article.getByRole('button', { name: 'Explain & open', exact: true }).click();
-    await article.getByRole('button', { name: 'View', exact: true }).click();
-    await article.getByRole('button', { name: 'Copy explanation', exact: true }).waitFor();
+    await explainSelection(article);
+    await article
+      .getByRole('region', { name: 'Saul explanation' })
+      .getByText('Saved', { exact: true })
+      .waitFor();
     await popup.getByRole('button', { name: 'History', exact: true }).click();
     await popup
       .locator('.history-title')

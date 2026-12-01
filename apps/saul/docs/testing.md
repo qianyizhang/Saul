@@ -8,6 +8,19 @@
 - Follow `$CODEX_HOME/practices/macos-browser-testing.md` before launching Chrome. Default location `~/.codex/practices`.
 - Keep browser crash notifications and the startup probe enabled. The first launch failure stops relaunches.
 
+## Routine local browser checks
+
+From `apps/saul`, run `pnpm test:user --smoke` for a quick check. It starts one
+headless Chrome for Testing session and checks selection, Explain, and saved
+History with offline fixtures. Each browser launch can briefly register with
+the macOS Dock, including launches in headless mode.
+
+For hands-on debugging, run `pnpm test:user` and leave that disposable session
+open while you inspect the same build and fixture state. Close the browser or
+press Ctrl+C when finished. Run focused Playwright tests locally when a change
+needs restart or macOS-specific coverage. The [full browser suite](../../../docs/ci.md#main-and-manual-runs)
+runs in CI.
+
 ## Commands
 
 | Goal                                            | Command from `apps/saul`                                        |
@@ -17,7 +30,7 @@
 | Rebuild and run browser checks                  | `pnpm test:e2e` or `pnpm test:e2e:headed`                       |
 | Reproduce Chromium PR smoke                     | `pnpm test:e2e --grep @smoke`. [PR gate](../../../docs/ci.md)   |
 | Run a fixture-only change against a known build | `pnpm test:e2e:reuse tests/e2e/<spec>`                          |
-| Open an isolated browser for hands-on review    | `pnpm test:user`. Use `--smoke` for setup acceptance.           |
+| Routine smoke or hands-on review                | `pnpm test:user --smoke` or `pnpm test:user`                    |
 | Check fixture types                             | `pnpm exec tsc --noEmit -p tests/e2e/tsconfig.json`             |
 | Run optional live GitHub fixture                | `SAUL_LIVE_GITHUB=1 pnpm exec playwright test -g 'live GitHub'` |
 | Reproduce performance evidence                  | `pnpm benchmark`. [Benchmarks](benchmarks/README.md)            |
