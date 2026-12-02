@@ -10,7 +10,8 @@
   },
   "scripts": {
     "design:generate": "node ../../design/generate.mts --css assets/design-tokens.css --typescript src/design/tokens.ts",
-    "design:check": "node ../../design/generate-symbols.mts --web-only --check && pnpm design:generate --check",
+    "design:check": "node ../../design/generate-symbols.mts --web-only --check && pnpm design:generate --check && pnpm design:check:uses",
+    "design:check:uses": "node ../../design/check-saul-token-uses.mts",
     "dev": "wxt",
     "build": "pnpm build:native && wxt build",
     "zip": "pnpm build:native && wxt zip",

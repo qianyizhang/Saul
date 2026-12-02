@@ -155,9 +155,10 @@ test('a failed terminal write preserves the saved answer and Retry starts one ne
     );
     await readingMore(page);
     await page.getByRole('button', { name: 'Regenerate', exact: true }).click();
-    await expect(
-      page.getByRole('region', { name: 'Saul explanation' }).getByRole('alert'),
-    ).toContainText('Could not save');
+    const card = page.getByRole('region', { name: 'Saul explanation' });
+    await expect(card).toHaveAttribute('data-minimum', 'true');
+    const saveError = card.getByRole('alert').filter({ hasText: 'Could not save' });
+    await expect(saveError).toBeVisible();
     await expect.poll(async () => (await history(popup))[0]?.latest.status).toBe('failed');
     expect((await getFirstHistory(popup)).completed?.id).toBe(saved.latest.id);
     expect(server.requests).toHaveLength(2);

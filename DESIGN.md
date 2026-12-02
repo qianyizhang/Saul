@@ -77,6 +77,10 @@ execution, clears drafts, alters retention or skips confirmation. Compact preset
 labels omit routine Standard; Fast remains visible. Preserve full accessible
 names, tooltips and focus cues.
 
+Verify that a terminal save error is visible in Min Mode with the
+[automated Saul reading test](apps/saul/tests/e2e/reading.spec.ts) and the
+[manual EZ preview](apps/ez/docs/ui-qa.md#terminal-history-save-failure).
+
 ## Language, actions and symbols
 
 Use sentence case and the names and action meanings in the [glossary](GLOSSARY.md).

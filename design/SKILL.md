@@ -24,7 +24,9 @@ a separate design document is needed only for a new reusable decision.
    what they need to decide or do, and which answer/draft/configuration the UI
    describes. List the affected sibling surfaces and meaningful states before coding.
    For a feature shared by Saul and EZ, link the canonical journey from both
-   app docs. Review names, defaults and actions in both implementations in the
+   app docs. Use the same synthetic input, state and failure trigger in both apps
+   when comparing a shared rule. Link the automated check or manual preview journey
+   from the rule. Review names, defaults and actions in both implementations in the
    same change, and record any platform adaptation and its reason in the shared owner.
    Done when the default view and primary action are unambiguous.
 2. **Budget the information.** Assign each fact or control to the default view,
@@ -47,7 +49,11 @@ a separate design document is needed only for a new reusable decision.
 ## Generate
 
 From the repository root, run `pnpm design:generate` to regenerate tokens and
-symbols, then `pnpm design:check` to verify them. After a symbol-only edit,
+symbols, then `pnpm design:check` to verify them. In Saul this also checks static
+`var(--design-…)` references in stylesheets and TypeScript style strings against
+the generated CSS. Each undefined name is reported with its source file and line.
+
+After a symbol-only edit,
 `pnpm symbols:generate` runs [generate-symbols.mts](generate-symbols.mts) on
 [symbols.json](symbols.json). It emits the web and Swift mappings and the
 [symbol sheet](symbols.html). The main generator includes this step via `--symbols`.
