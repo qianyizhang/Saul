@@ -18,6 +18,8 @@ export type ReadingMessage =
   | { target: typeof READING_EVENTS_TARGET; url: string };
 export type OpenSourceMessage = { type: 'SAUL_OPEN'; selectionId: string };
 export type OpenSourceReply = { received: boolean };
+export type ReadingReply<T> =
+  { success: true; result: T } | { success: false; error: string; repairProfileId?: string };
 export type ReadingEvent =
   | { type: 'changed' }
   | { type: 'notifications'; muted: boolean }
@@ -58,6 +60,10 @@ export interface ReadingOperations {
   };
   'choose-preset': {
     request: { action: 'choose-preset'; recipeId: string };
+    result: EmptyResult;
+  };
+  'open-api-profile': {
+    request: { action: 'open-api-profile'; profileId: string };
     result: EmptyResult;
   };
   submit: {
@@ -177,6 +183,9 @@ export function validateReading(v: unknown): asserts v is ReadingRequest {
       break;
     case 'choose-preset':
       valid = isId(v.recipeId);
+      break;
+    case 'open-api-profile':
+      valid = isId(v.profileId);
       break;
     case 'regenerate':
       valid =

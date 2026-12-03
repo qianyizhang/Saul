@@ -17,6 +17,12 @@ export interface PreparedModel {
   credential: string;
 }
 
+export class MissingApiKeyError extends Error {
+  constructor(readonly profileId: string) {
+    super('API key is missing. Configure it in Saul Settings.');
+  }
+}
+
 export function validateSettingsConnections(settings: Configuration): void {
   for (const profile of settings.profiles ?? [])
     if (profile.config.baseUrl) validateEndpoint(profile.config.baseUrl);
@@ -170,9 +176,10 @@ function credentialForChoices(settings: Configuration, input: FrozenModel): stri
   if (route.owner !== (selected.remote.credentialOwner ?? 'local'))
     throw new Error(SELECT_NEW_PRESET);
   if (route.owner === 'saul') return '';
-  if (selected.profileId !== route.binding.id) throw new Error(SELECT_NEW_PRESET);
+  if (!selected.profileId || selected.profileId !== route.binding.id)
+    throw new Error(SELECT_NEW_PRESET);
   if (!selected.remote.apiKey && !loopback(endpoint))
-    throw new Error('API key is missing. Configure it in Saul Settings.');
+    throw new MissingApiKeyError(selected.profileId);
   return selected.remote.apiKey;
 }
 

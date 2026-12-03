@@ -262,16 +262,16 @@ export function ApiPresetFields({
   return (
     <>
       {!selectedPreset.connectionKey && (
-        <label className="field">
-          Connection
+        <label className="field" htmlFor="preset-api-profile">
+          API profile
           <select
-            aria-label="Preset connection"
+            id="preset-api-profile"
             value={selectedPreset.profileId ?? ''}
             onChange={(e) => selectProfile(e.target.value)}
           >
             {!profiles?.some((p) => p.id === selectedPreset.profileId) && (
               <option value={selectedPreset.profileId ?? ''}>
-                {selectedPreset.profileId ? 'Unavailable connection' : 'Choose a connection'}
+                {selectedPreset.profileId ? 'Unavailable API profile' : 'Choose an API profile'}
               </option>
             )}
             {profiles?.map((p) => (

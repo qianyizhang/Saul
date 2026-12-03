@@ -24,6 +24,10 @@ struct QuickLookupView: View {
                     })
             }
             actions
+            if let runIssue {
+                Text(runIssue).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if !notices.isEmpty || setupSection != nil {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
@@ -221,6 +225,12 @@ struct QuickLookupView: View {
             return .configuration
         }
         return nil
+    }
+    private var runIssue: String? {
+        guard showsInputs, !lookup.busy, !lookup.launcherPending,
+            setupSection == nil, lookup.connectionIssue == nil
+        else { return nil }
+        return lookup.requestIssue
     }
     private var layout: QuickLookupLayout {
         QuickLookupLayout(

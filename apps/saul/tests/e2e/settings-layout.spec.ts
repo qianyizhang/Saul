@@ -124,6 +124,12 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
   await popup.reload();
   await settingsSection(popup, 'Presets');
+  await expect(popup.getByRole('combobox', { name: 'Connection', exact: true })).toHaveValue(
+    'openai-compatible',
+  );
+  await expect(popup.getByRole('combobox', { name: 'API profile', exact: true })).toHaveValue(
+    'default',
+  );
   await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('draft-model');
   await settingsSection(popup, 'Actions');
   await edit.click();

@@ -7,7 +7,7 @@ import {
 } from './contract';
 import { useEffect, useState, useRef } from 'react';
 import { captureSelection, buildResolvedContext } from '../capture/selection';
-import { sendReadingMessage } from '../reading/client';
+import { ReadingRequestError, sendReadingMessage } from '../reading/client';
 import type { ReadingRequest } from './contract';
 import type { ReadingOperations } from './contract';
 import { EXPLAIN_RECIPE_ID } from '../../shared/model/action-ids.ts';
@@ -22,7 +22,12 @@ export function useReadingSession(isContextValid: () => boolean) {
     [pinned, setPinned] = useState(false),
     [list, setList] = useState(false);
   const [busy, setBusy] = useState(false),
-    [toast, setToast] = useState<{ text: string; id?: string; error?: boolean } | null>(null);
+    [toast, setToast] = useState<{
+      text: string;
+      id?: string;
+      error?: boolean;
+      repairProfileId?: string;
+    } | null>(null);
   const [, redraw] = useState(0);
   const [errorsMuted, setErrorsMuted] = useState<boolean | null>(null);
   const [minimum, setMinimum] = useState(true);
@@ -98,7 +103,7 @@ export function useReadingSession(isContextValid: () => boolean) {
     }
   }, []);
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toast.repairProfileId) return;
     const timer = setTimeout(() => setToast(null), toast.error ? 10000 : 6000);
     return () => clearTimeout(timer);
   }, [toast]);
@@ -319,7 +324,12 @@ export function useReadingSession(isContextValid: () => boolean) {
       const result = await work(matchesRoute);
       return matchesRoute() ? result : undefined;
     } catch (error) {
-      if (matchesRoute()) setToast({ text: (error as Error).message, error: true });
+      if (matchesRoute())
+        setToast({
+          text: (error as Error).message,
+          error: true,
+          repairProfileId: error instanceof ReadingRequestError ? error.repairProfileId : undefined,
+        });
     } finally {
       if (command.current === identity) {
         command.current = undefined;
@@ -334,10 +344,10 @@ export function useReadingSession(isContextValid: () => boolean) {
       return result;
     });
   }
-  async function choosePreset(recipeId: string) {
+  async function openSettings(message: ReadingRequest<'choose-preset' | 'open-api-profile'>) {
     const owner = routeIdentity();
     try {
-      await sendReadingMessage({ action: 'choose-preset', recipeId });
+      await sendReadingMessage(message);
       if (currentRoute(owner)) setToast(null);
     } catch (error) {
       if (currentRoute(owner)) setToast({ text: (error as Error).message, error: true });
@@ -536,7 +546,8 @@ export function useReadingSession(isContextValid: () => boolean) {
       setRecipeChoice(id);
       setOutputFormat(undefined);
     },
-    choosePreset,
+    choosePreset: (recipeId: string) => openSettings({ action: 'choose-preset', recipeId }),
+    openApiProfile: (profileId: string) => openSettings({ action: 'open-api-profile', profileId }),
     explain,
     pinned,
     minimum,

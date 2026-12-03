@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSettingsEditor } from './useSettingsEditor';
 import { useProviderTest } from './useProviderTest';
 import { configurationFor } from '../../configuration/definition';
+import { localProfile } from '../../configuration/connections';
 import { CallSettings } from '../../calls/ui/CallSettings';
 import type { SettingsSection } from './settings-sections';
 import { SettingsRecovery } from './SettingsRecovery';
@@ -21,16 +22,19 @@ export function Settings({
   onDirty,
   initialPresetId,
   initialActionId,
+  initialProfileId,
   section = 'overview',
   onSectionChange = () => {},
 }: {
   initialPresetId?: string;
   initialActionId?: string;
+  initialProfileId?: string;
   onDirty?: (dirty: boolean) => void;
   section?: SettingsSection;
   onSectionChange?: (section: SettingsSection) => void;
 }) {
   const [connectionDirty, setConnectionDirty] = useState(false);
+  const [repairProfile, setRepairProfile] = useState(initialProfileId);
   const [returnError, setReturnError] = useState('');
   const draft = useSettingsEditor((value) => onDirty?.(value || connectionDirty));
   const { configuration: settings, inspection, loaded, dirty, saved, saving, save } = draft;
@@ -51,6 +55,7 @@ export function Settings({
   const [actionBuilding, setActionBuilding] = useState(false);
   const configuration = configurationFor(settings);
   const selectedPreset = draft.selectedPreset;
+  const linkedProfile = localProfile(settings, repairProfile);
   const appliedPresetLink = useRef(false);
   const selectPreset = draft.edit;
   const linkedPreset = configuration.presets.find((preset) => preset.id === initialPresetId)?.id;
@@ -143,9 +148,15 @@ export function Settings({
               }}
             />
           ))}
-        {settings.sharedCredentials !== 'saul' ? (
+        {settings.sharedCredentials !== 'saul' || linkedProfile ? (
           <StandaloneConnectionSettings
             settings={settings}
+            initialProfileId={linkedProfile?.id}
+            allConnections={
+              settings.sharedCredentials === 'saul' && linkedProfile
+                ? () => setRepairProfile(undefined)
+                : undefined
+            }
             edit={draft.edit}
             disabled={locked}
             managementDisabled={locked || dirty || draft.blocked}
@@ -275,14 +286,17 @@ export function Settings({
           saveButton={saveButton}
           reviewButton={reviewButton}
         />
-        {initialActionId && section === 'reading' && saved && (
-          <div className="row">
-            <button type="button" className="btn" onClick={() => void returnToSelection()}>
-              Return to selection
-            </button>
-            {returnError && <span role="alert">{returnError}</span>}
-          </div>
-        )}
+        {((initialActionId && section === 'reading') ||
+          (initialProfileId && section === 'connections')) &&
+          saved &&
+          !connectionDirty && (
+            <div className="row">
+              <button type="button" className="btn" onClick={() => void returnToSelection()}>
+                Return to selection
+              </button>
+              {returnError && <span role="alert">{returnError}</span>}
+            </div>
+          )}
       </fieldset>
     </>
   );

@@ -2,6 +2,7 @@ import { settingsSection } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer, taggedAnswer } from './support.ts';
+import type { Configuration } from '../../src/configuration/definition';
 
 test('compact workspace supports reading, tab controls and reachable settings', async ({
   sandbox,
@@ -202,11 +203,41 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
     await article.getByRole('button', { name: 'Close explanation' }).click();
     // A missing remote key rejects at submission, before any network request.
     await configureFixtureProvider(popup, 'https://api.openai.com');
+    await popup.evaluate(async () => {
+      const stored = await chrome.storage.local.get('saul_user_settings');
+      const settings = stored.saul_user_settings as Configuration;
+      settings.profiles!.push({
+        ...settings.profiles![0]!,
+        id: 'reading-profile',
+        name: 'Reading profile',
+      });
+      settings.configuration!.presets[0]!.profileId = 'reading-profile';
+      await chrome.storage.local.set({ saul_user_settings: settings });
+    });
     await article.locator('#third').click({ clickCount: 3 });
     await article.getByRole('button', { name: 'Explain & open', exact: true }).click();
     await expect(article.getByRole('alert')).toContainText('API key is missing');
     if (reviewScreenshots)
       await article.screenshot({ path: info.outputPath('12-error-notification-dark.png') });
+    const repair = article.getByRole('button', { name: 'Open API profile', exact: true });
+    const [settings] = await Promise.all([context.waitForEvent('page'), repair.press('Enter')]);
+    await expect(settings.getByRole('region', { name: 'Connections', exact: true })).toBeVisible();
+    await expect(settings.getByLabel('Saved profile', { exact: true })).toHaveValue(
+      'reading-profile',
+    );
+    await expect(settings.getByLabel('API key', { exact: true })).toBeVisible();
+    const url = settings.getByLabel('Base URL', { exact: true });
+    await expect(url).toHaveValue('https://api.openai.com/v1');
+    await url.fill(server.origin + '/v1');
+    await settings.getByRole('button', { name: 'Save', exact: true }).click();
+    await settings.getByRole('button', { name: 'Return to selection', exact: true }).click();
+    server.setEnding('done');
+    await article.getByRole('button', { name: 'Explain & open', exact: true }).click();
+    await expect.poll(() => server.pendingCount()).toBe(1);
+    server.releaseAll();
+    await expect(
+      article.getByRole('region', { name: 'Saul explanation' }).getByRole('status'),
+    ).toHaveText('Saved');
   } finally {
     await server.close();
   }

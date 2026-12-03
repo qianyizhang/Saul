@@ -14,6 +14,8 @@ import {
 
 export function StandaloneConnectionSettings({
   settings,
+  initialProfileId,
+  allConnections,
   edit,
   disabled,
   managementDisabled,
@@ -23,6 +25,8 @@ export function StandaloneConnectionSettings({
   integrations,
 }: {
   settings: DraftInspectionSettings;
+  initialProfileId?: string;
+  allConnections?: () => void;
   edit: (edit: SettingsEdit) => void;
   disabled: boolean;
   managementDisabled: boolean;
@@ -31,9 +35,9 @@ export function StandaloneConnectionSettings({
   visible: boolean;
   integrations: () => void;
 }) {
-  const connections = settings.connections;
-  const [key, setKey] = useState('gpt-plan'),
-    [profileId, setProfileId] = useState(''),
+  const connections = allConnections ? [] : settings.connections;
+  const [key, setKey] = useState(initialProfileId ? 'local-api-connections' : 'gpt-plan'),
+    [profileId, setProfileId] = useState(initialProfileId || ''),
     [showKey, setShowKey] = useState(false);
   const [management, setManagement] = useState<ConnectionManagementAction>();
   const connection = connections.find((p) => p.key === key);
@@ -85,6 +89,16 @@ export function StandaloneConnectionSettings({
   return (
     <section hidden={!visible} className="settings-section" aria-label="Connections">
       <h2 className="view-title">Connections</h2>
+      {allConnections && (
+        <button
+          type="button"
+          className="btn"
+          disabled={managementDisabled}
+          onClick={allConnections}
+        >
+          All connections
+        </button>
+      )}
       <div className="settings-models">
         <div className="preset-browser">
           <div className="preset-list" aria-label="Connections">

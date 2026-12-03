@@ -40,6 +40,26 @@ the pinned Chromium. EZ captures the production SwiftUI views in its
 Window chrome, native menus and OS compositing need a live visual check. The
 offscreen notebook capture can render the selected History row as a solid fill.
 
+### Visual QA rubric
+
+Review each current gallery entry before handing the gallery to a human reviewer.
+Start with the intended surface, fixture, theme and viewport. Open the original
+PNG when a thumbnail obscures text, control edges or apparent clipping.
+
+| Check                     | What to look for                                                                                                                                    |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capture integrity         | The expected fixture and viewport appear once. Key content is visible. Retake tiled, stale, incomplete or unreliable captures.                      |
+| Task and recovery         | The primary action, selected item and current state are clear. Empty, busy, blocked and failed states explain the next useful action.               |
+| Readability and reflow    | Text, controls and focus indicators remain legible in both themes. Check clipping, collisions and wrapping at the panel's narrowest captured width. |
+| Hierarchy and consistency | Related controls stay together. Labels distinguish different choices. Visual emphasis matches the action's importance and risk.                     |
+| Evidence limits           | Confirm suspected behavior in the real flow. Use keyboard, assistive technology or composited window checks where the question requires them.       |
+
+Record one verdict and a short observation per entry. Use **Pass** for a clear
+frame, **Fix** for a task or readability defect, **Polish** for avoidable friction,
+and **Retake** when the capture cannot establish the UI state. For **Fix** and
+**Retake**, link the PNG and record what would verify the finding. Summarize
+repeated issues once and link their affected frames.
+
 ## Historical references
 
 | Reference                                                                                                                                                   | Evidence                                                                                                                                     |

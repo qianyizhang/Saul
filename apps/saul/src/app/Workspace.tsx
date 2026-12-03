@@ -209,6 +209,7 @@ export function Workspace({ popup = false }: { popup?: boolean }) {
             <Settings
               initialPresetId={settingsLink.get('preset') ?? undefined}
               initialActionId={settingsLink.get('action') ?? undefined}
+              initialProfileId={settingsLink.get('profile') ?? undefined}
               onDirty={markSettingsDirty}
               section={settingsSection}
               onSectionChange={setSettingsSection}

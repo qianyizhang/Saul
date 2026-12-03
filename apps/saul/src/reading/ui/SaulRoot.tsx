@@ -24,6 +24,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
     setOutputFormat,
     chooseRecipe,
     choosePreset,
+    openApiProfile,
     explain,
     pinned,
     minimum,
@@ -49,6 +50,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
   const annotationCount = useSyncExternalStore(subscribeAnnotationCount, getAnnotationCount);
   const hasExplanations = passages.length > 0 || list;
   const hasAnnotations = annotationCount > 0;
+  const repairProfileId = toast?.repairProfileId;
   return (
     <>
       {captured && !busy && (
@@ -185,7 +187,20 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
           className="fixed bottom-14 right-3 max-w-xs bg-surface text-ink font-sans text-sm border border-line rounded-control saul-elevated px-3 py-2"
           style={{ zIndex: 2147483647 }}
         >
-          <span>{toast.text}</span>
+          <span className={repairProfileId ? 'block pr-6' : undefined}>
+            {repairProfileId ? 'API key is missing.' : toast.text}
+          </span>
+          {repairProfileId && (
+            <button
+              type="button"
+              className="mt-1 min-h-6 text-accent underline"
+              onClick={(event) => {
+                if (event.isTrusted) void openApiProfile(repairProfileId);
+              }}
+            >
+              Open API profile
+            </button>
+          )}
           {toast.error && (
             <button
               className="ml-3 text-accent underline"
@@ -203,7 +218,11 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
             </button>
           )}
           <button
-            className="ml-3 text-muted"
+            className={
+              repairProfileId
+                ? 'absolute right-1 top-1 min-h-6 min-w-6 text-muted'
+                : 'ml-3 text-muted'
+            }
             aria-label="Dismiss notification"
             onClick={dismissToast}
           >

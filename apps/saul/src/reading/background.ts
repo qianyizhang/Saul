@@ -1,6 +1,7 @@
 import { isId, isRecord } from '../../shared/model/value.mts';
 import type { Passage } from '../../shared/protocol/history-types.ts';
 import { configurationFor, recipePreset, type Configuration } from '../configuration/definition';
+import { MissingApiKeyError } from '../configuration/resolver';
 import { SETTINGS_STORAGE_KEY } from '../configuration/store';
 import { HISTORY_WORKSPACE_TARGET, validateWorkspace } from '../contracts/workspace';
 import { runnerRequest, type RunnerDbCall } from '../platform/chrome/runner';
@@ -63,8 +64,13 @@ export function initReadingHost(db: RunnerDbCall, currentSettings: () => Promise
       case 'mute-errors':
         await setErrorNotificationsMuted(request.muted);
         return {};
-      case 'choose-preset': {
-        const search = new URLSearchParams({ section: 'reading', action: request.recipeId });
+      case 'choose-preset':
+      case 'open-api-profile': {
+        const search = new URLSearchParams(
+          request.action === 'choose-preset'
+            ? { section: 'reading', action: request.recipeId }
+            : { section: 'connections', profile: request.profileId },
+        );
         await chrome.tabs.create({
           url: chrome.runtime.getURL(`library.html?${search}#settings`),
           windowId: sender.tab!.windowId,
@@ -266,7 +272,13 @@ export function initReadingHost(db: RunnerDbCall, currentSettings: () => Promise
     })().then(
       (result) => reply({ success: true, result }),
       (error) =>
-        reply({ success: false, error: error instanceof Error ? error.message : String(error) }),
+        reply({
+          success: false,
+          error: error instanceof Error ? error.message : String(error),
+          ...(request.target === READING_TARGET && error instanceof MissingApiKeyError
+            ? { repairProfileId: error.profileId }
+            : {}),
+        }),
     );
     return true;
   });

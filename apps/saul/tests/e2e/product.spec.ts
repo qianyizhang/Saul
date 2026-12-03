@@ -96,7 +96,7 @@ test('provider profiles preserve their own credentials and clear keys across ori
   await expect(popup.getByPlaceholder('Optional for local models')).toHaveValue('fixture-key-one');
   await settingsSection(popup, 'Presets');
   await popup
-    .getByLabel('Preset connection', { exact: true })
+    .getByRole('combobox', { name: 'API profile', exact: true })
     .selectOption({ label: 'Local test' });
   await popup.getByLabel('Model name', { exact: true }).fill('fixture-model');
   await popup.getByLabel('Model options and tests', { exact: true }).click();
