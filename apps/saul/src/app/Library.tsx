@@ -293,11 +293,16 @@ export function Library({
           </p>
           {!deleted && (
             <p className="muted small">
-              {!hasEntries
-                ? `Select text on a webpage and click Explain, or press ${explainSelectionShortcuts[1].label}.`
-                : query
-                  ? 'Try another word, source title, or phrase.'
-                  : 'Use the bookmark button on a saved explanation.'}
+              {!hasEntries ? (
+                <>
+                  Select text on a page, then choose Explain or press{' '}
+                  <kbd>{explainSelectionShortcuts[1].label}</kbd>.
+                </>
+              ) : query ? (
+                'Try another word, source title, or phrase.'
+              ) : (
+                'Use the bookmark button on a saved explanation.'
+              )}
             </p>
           )}
         </div>

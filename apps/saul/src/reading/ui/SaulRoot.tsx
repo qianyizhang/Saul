@@ -184,7 +184,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
                 if (event.isTrusted) void openApiProfile(repairProfileId);
               }}
             >
-              Open API profile
+              Add API key
             </button>
           )}
           {toast.error && (

@@ -342,6 +342,10 @@ input[type='checkbox'] {
   padding-bottom: 8px;
   border-bottom: 0;
 }
+.empty kbd {
+  font: inherit;
+  white-space: nowrap;
+}
 [data-minimum='true'] .empty {
   background: none;
 }

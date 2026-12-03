@@ -43,7 +43,7 @@ test('History moves shared records recoverably and preserves previous masks thro
   await popup.locator('.history-more > summary').click();
   await popup.getByRole('button', { name: 'Delete entry' }).click();
   await expect(popup.getByText(visibleHistory)).toBeVisible();
-  await expect(popup.getByText(/Select text on a webpage and click Explain/)).toBeVisible();
+  await expect(popup.getByText(/Select text on a page, then choose Explain/)).toBeVisible();
   await expect(exportLibrary).toHaveCount(0);
   await searchHistory.clear();
   await expect(popup.getByText(visibleHistory)).toBeVisible();

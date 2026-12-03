@@ -13,13 +13,14 @@ test('compact workspace supports reading, tab controls and reachable settings', 
   const { popup, context } = await sandbox.launch();
   await popup.emulateMedia({ colorScheme: 'light' });
   await popup.setViewportSize({ width: 440, height: 600 });
+  // Paint the initial review frame at its target size before capturing the empty Library.
+  if (reviewScreenshots) await popup.reload();
   await expect(popup.getByRole('button', { name: 'History', exact: true })).toBeVisible();
   await expect(popup.getByText('No history yet.')).toBeVisible();
-  await expect(popup.getByText(/Select text on a webpage and click Explain/)).toBeVisible();
+  await expect(popup.getByText(/Select text on a page, then choose Explain/)).toBeVisible();
   const exportLibrary = popup.getByRole('button', { name: 'Export Library to Markdown' });
   await expect(exportLibrary).toHaveCount(0);
-  if (reviewScreenshots)
-    await popup.screenshot({ path: info.outputPath('01-reading.png'), fullPage: true });
+  if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('01-reading.png') });
   await configureFixtureProvider(popup, fixtureServer.origin);
   const article = await context.newPage();
   await article.goto(fixtureServer.origin + '/article');
@@ -293,7 +294,7 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
     await article.locator('#third').click({ clickCount: 3 });
     await article.getByRole('button', { name: 'Explain & open', exact: true }).click();
     await expect(article.getByRole('alert')).toContainText('API key is missing');
-    const repair = article.getByRole('button', { name: 'Open API profile', exact: true });
+    const repair = article.getByRole('button', { name: 'Add API key', exact: true });
     const mute = article.getByRole('button', { name: 'Mute error notifications' });
     for (const scheme of ['light', 'dark'] as const) {
       await article.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
