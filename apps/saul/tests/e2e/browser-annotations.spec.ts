@@ -17,6 +17,81 @@ async function savePageComment(page: import('@playwright/test').Page, text = 'A 
   await expect(page.getByRole('button', { name: 'Open annotation', exact: true })).toBeVisible();
 }
 
+test('typing in an annotation stays out of the page chat composer', async ({
+  sandbox,
+  fixtureServer,
+}, info) => {
+  const { context, popup } = await sandbox.launch();
+  const page = await context.newPage();
+  await page.goto(fixtureServer.origin + '/article');
+  await page.bringToFront();
+  await page.evaluate(() => {
+    const composer = document.createElement('div');
+    composer.contentEditable = 'true';
+    composer.setAttribute('aria-label', 'Chat composer');
+    document.body.append(composer);
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        const target = event.target;
+        if (
+          event.key.length === 1 &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          target instanceof HTMLElement &&
+          !target.isContentEditable &&
+          !target.matches('input, textarea')
+        ) {
+          composer.focus();
+        }
+      },
+      true,
+    );
+  });
+
+  const composer = page.getByLabel('Chat composer');
+  await page.keyboard.type('Page draft');
+  await expect(composer).toHaveText('Page draft');
+
+  await page.locator('#concept').click({ clickCount: 3 });
+  await page.getByRole('button', { name: 'Annotate', exact: true }).click();
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.localName))
+    .toBe('saul-annotation-card');
+  await page.keyboard.type('First line');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Second line');
+  await expect(composer).toHaveText('Page draft');
+  if (reviewScreenshots) await page.screenshot({ path: info.outputPath('annotation-typing.png') });
+
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  const marker = page.getByRole('button', { name: 'Open annotation 1', exact: true });
+  await expect(marker).toBeVisible();
+  const comments = await popup.evaluate(async (url) => {
+    const response = await chrome.runtime.sendMessage({
+      target: 'saul-annotation',
+      action: 'operate',
+      url,
+      operation: { action: 'list', url, filter: 'all', offset: 0 },
+    });
+    return response.result.records.map((record: Annotation) => record.comment);
+  }, page.url());
+  expect(comments).toEqual(['First line\nSecond line']);
+
+  await marker.click();
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.localName))
+    .toBe('saul-annotation-card');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('saul-annotation-card')).toHaveCount(0);
+  await page.locator('#concept').click();
+  await page.keyboard.type('x');
+  await expect(composer).toBeFocused();
+  await expect(composer).toContainText('x');
+});
+
 test('annotation status recovers at startup and attaches an image at the same revision', async ({
   sandbox,
   fixtureServer,

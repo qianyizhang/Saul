@@ -54,11 +54,23 @@ export function openAnnotationCard(card: Card) {
   let pending = false;
   const previous = document.activeElement;
   let disposed = false;
+  const keyboardEvents = ['keydown', 'keypress', 'keyup'] as const;
+  const handleKeyboard = (e: KeyboardEvent) => {
+    if (e.target !== host || !shadow.activeElement) return;
+    // Outside the closed shadow root the target looks like a non-editable host.
+    // Stop page shortcuts before document capture while preserving native editing.
+    e.stopImmediatePropagation();
+    if (e.type === 'keydown' && e.key === 'Escape' && !e.isComposing && !pending) {
+      e.preventDefault();
+      close();
+    }
+  };
   const close = () => {
     if (disposed) return;
     disposed = true;
     removeEventListener('popstate', close);
     removeEventListener('hashchange', close);
+    for (const type of keyboardEvents) window.removeEventListener(type, handleKeyboard, true);
     root.unmount();
     host.remove();
     current = undefined;
@@ -68,6 +80,7 @@ export function openAnnotationCard(card: Card) {
   current = { close, busy: () => pending };
   addEventListener('popstate', close);
   addEventListener('hashchange', close);
+  for (const type of keyboardEvents) window.addEventListener(type, handleKeyboard, true);
   root.render(
     <CommentCard
       card={card}
@@ -258,16 +271,7 @@ function CommentCard({
     }
   }
   return (
-    <section
-      role="dialog"
-      aria-label="Annotation"
-      ref={frame}
-      tabIndex={-1}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === 'Escape' && !busy) close();
-      }}
-    >
+    <section role="dialog" aria-label="Annotation" ref={frame} tabIndex={-1}>
       <header>
         <strong>
           {record ? 'Annotation ' + record.number : card.existing ? 'Annotation' : 'New annotation'}
