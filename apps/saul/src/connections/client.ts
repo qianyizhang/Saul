@@ -5,7 +5,7 @@ import {
 import type { ConnectionDefinition } from '../../shared/protocol/shared-presets-contract.mts';
 import { requestSettings } from '../configuration/client';
 import { connectionDefinition } from '../configuration/connections';
-import { credentialCall } from '../native/credentials';
+import { credentialCall, CredentialRequestError } from '../native/credentials';
 import {
   ConnectionSetupNotAdmitted,
   connectionSetupLock,
@@ -34,6 +34,8 @@ export async function requestConnection<T extends ConnectionRequest>(
   });
   if (!reply?.success) {
     if (reply?.setupNotAdmitted) throw new ConnectionSetupNotAdmitted(reply.error);
+    if (reply?.chromeError)
+      throw new CredentialRequestError(reply.error, undefined, reply.chromeError);
     throw new Error(reply?.error ?? 'Connection setup was interrupted. Review the current setup.');
   }
   return reply.result;
@@ -112,14 +114,13 @@ export async function withReviewedConnectionSetup(
   });
   port.onMessage.addListener((reply: unknown) => {
     if (isRecord(reply) && validConnectionToken(reply.token)) ready.resolve(reply.token);
-    else
+    else if (isRecord(reply) && typeof reply.error === 'string')
       stop(
-        new Error(
-          isRecord(reply) && typeof reply.error === 'string'
-            ? reply.error
-            : 'Invalid connection setup response.',
-        ),
+        typeof reply.chromeError === 'string'
+          ? new CredentialRequestError(reply.error, undefined, reply.chromeError)
+          : new Error(reply.error),
       );
+    else stop(new Error('Invalid connection setup response.'));
   });
   const deadline = setTimeout(() => stop(new Error('Connection setup review timed out.')), 20_000);
   try {

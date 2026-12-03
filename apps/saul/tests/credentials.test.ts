@@ -104,11 +104,12 @@ it('keeps stored-option and credential-request policies separate', () => {
 function harness() {
   let accept: (port: chrome.runtime.Port) => void = () => {};
   const nativeListeners: ((value: unknown) => void)[] = [];
+  const nativeDisconnectListeners: (() => void)[] = [];
   const native = {
     postMessage: vi.fn(),
     disconnect: vi.fn(),
     onMessage: { addListener: (fn: (v: unknown) => void) => nativeListeners.push(fn) },
-    onDisconnect: { addListener: vi.fn() },
+    onDisconnect: { addListener: (fn: () => void) => nativeDisconnectListeners.push(fn) },
   };
   const connectNative = vi.fn(() => native);
   vi.stubGlobal('chrome', {
@@ -154,11 +155,45 @@ function harness() {
     connectNative,
     connect,
     emit: (value: unknown) => nativeListeners.forEach((fn) => fn(value)),
+    disconnectNative(message: string) {
+      Object.defineProperty(chrome.runtime, 'lastError', {
+        configurable: true,
+        value: { message },
+      });
+      try {
+        nativeDisconnectListeners.forEach((fn) => fn());
+      } finally {
+        Reflect.deleteProperty(chrome.runtime, 'lastError');
+      }
+    },
   };
 }
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+it.each([
+  ['Native host has exited.', 'Fully quit Chrome'],
+  ['Specified native messaging host not found.', 'Install the signed Saul helper'],
+  ['Unexpected fixture disconnect.', 'Reload Saul'],
+])('reports the Chrome disconnect in credential requests (%s)', async (chromeError, recovery) => {
+  const direct = harness();
+  const result = nativeCredentialCall({ action: 'status' });
+  direct.disconnectNative(chromeError);
+  await expect(result).rejects.toMatchObject({
+    message: expect.stringContaining(recovery),
+    chromeError,
+  });
+
+  const bridged = harness();
+  const client = bridged.connect('chrome-extension://extension/popup.html');
+  client.receive({ action: 'api-key-status' });
+  bridged.disconnectNative(chromeError);
+  expect(client.port.postMessage).toHaveBeenCalledExactlyOnceWith({
+    type: 'error',
+    message: expect.stringContaining(recovery),
+    chromeError,
+  });
 });
 it('checks a correlated credential reply against the requested operation', async () => {
   const h = harness();

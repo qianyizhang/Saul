@@ -118,6 +118,21 @@ pnpm exec playwright show-trace ../../.artifacts/saul/e2e/latest/results/<case>/
 
 ## Connections
 
+When the credential helper closes, expand **Details** in Settings to see what
+Chrome reported. If Chrome reports `Native host has exited`, fully quit Chrome,
+reopen it, and retry. When Chrome reports a missing host, check the [signed
+credential helper installation](../../../docs/setup.md#shared-saul-credentials-on-macos).
+
+To diagnose a caller rejection on macOS, reproduce the failure and run:
+
+```sh
+log show --last 5m --predicate 'subsystem == "local.saul.credentials" AND category == "Caller"'
+```
+
+The helper logs the stage and macOS status code locally. Code `-67034` means the
+running program differs from the code on disk, which can occur when Chrome is
+updated while open. The browser’s generic exit message also covers other causes.
+
 Exercise [Settings recovery and sign-in](../tests/e2e/connections.spec.ts) in
 disposable Chromium. Cases include abrupt tab closure during sign-in, completed
 credential work after view closure, and explicit release from the other app.

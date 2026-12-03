@@ -10,7 +10,7 @@ import type { ConnectionSetup } from './setup';
 export const CONNECTION_TARGET = 'saul-connection';
 export const CONNECTION_REVIEW_PORT = 'saul-connection-review';
 export type ConnectionReviewRequest = { key: string; id: string; phase: ConnectionSetup['phase'] };
-export type ConnectionReviewEvent = { token: string } | { error: string };
+export type ConnectionReviewEvent = { token: string } | { error: string; chromeError?: string };
 type ConnectionOperations = {
   save: {
     input: { setup: ConnectionSetup; key: string; resume: boolean };
@@ -29,4 +29,5 @@ export type ConnectionRequest = {
 export type ConnectionResult<K extends ConnectionAction> = ConnectionOperations[K]['result'];
 export type ConnectionReply<K extends ConnectionAction> = Reply<ConnectionResult<K>> & {
   setupNotAdmitted?: true;
+  chromeError?: string;
 };

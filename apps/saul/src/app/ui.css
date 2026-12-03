@@ -207,6 +207,9 @@ a:hover {
   background: var(--design-color-danger-wash);
   color: var(--design-color-danger);
 }
+.notice .error-details {
+  margin-block-start: var(--design-space-sm);
+}
 .notice.success {
   background: var(--design-color-wash);
   color: var(--accent);

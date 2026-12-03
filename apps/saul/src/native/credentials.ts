@@ -13,14 +13,70 @@ import {
 } from '../../shared/protocol/credentials-contract.mts';
 import { Fragments } from '../../shared/protocol/fragments.mts';
 import { offscreenSender, workspaceSender } from '../platform/chrome/sender';
+import { isRecord } from '../../shared/model/value.mts';
+
+type CredentialBridgeEvent =
+  | CredentialEvent
+  | {
+      type: 'error';
+      message: string;
+      reason?: string;
+      chromeError: string;
+    };
 
 export class CredentialRequestError extends Error {
   constructor(
     message: string,
     readonly reason?: string,
+    readonly chromeError?: string,
   ) {
     super(message);
   }
+}
+
+export function credentialErrorDetails(error: unknown) {
+  return error instanceof CredentialRequestError ? error.chromeError : undefined;
+}
+
+function credentialDisconnect(): Extract<CredentialBridgeEvent, { type: 'error' }> {
+  const chromeError = chrome.runtime.lastError?.message?.slice(0, 512);
+  const diagnostic = chromeError?.toLowerCase().replace(/\.$/, '');
+  let message = 'Chrome lost its connection to Saul’s credential helper. Reload Saul and retry.';
+  if (diagnostic === 'native host has exited')
+    message = 'Saul’s credential helper exited. Fully quit Chrome with ⌘Q, reopen it, then retry.';
+  else if (diagnostic === 'specified native messaging host not found')
+    message =
+      'Chrome couldn’t find Saul’s credential helper. Install the signed Saul helper, then retry.';
+  else if (diagnostic === 'failed to start native messaging host')
+    message =
+      'Chrome couldn’t start Saul’s credential helper. Check the helper installation, then retry.';
+  else if (diagnostic === 'access to the specified native messaging host is forbidden')
+    message =
+      'Chrome denied Saul access to its credential helper. Check that the helper is registered for this extension.';
+  return chromeError ? { type: 'error', message, chromeError } : { type: 'error', message };
+}
+
+function bridgeEvent(packet: unknown): CredentialBridgeEvent {
+  if (
+    isRecord(packet) &&
+    packet.type === 'error' &&
+    typeof packet.chromeError === 'string' &&
+    packet.chromeError.length <= 512
+  ) {
+    const { chromeError, ...event } = packet;
+    validateCredentialEvent(event);
+    if (event.type === 'error') return { ...event, chromeError };
+  }
+  validateCredentialEvent(packet);
+  return packet;
+}
+
+function requestError(event: Extract<CredentialBridgeEvent, { type: 'error' }>) {
+  return new CredentialRequestError(
+    event.message,
+    event.reason,
+    'chromeError' in event ? event.chromeError : undefined,
+  );
 }
 
 function openCredentialPort() {
@@ -69,7 +125,7 @@ export async function* credentialEvents(
   signal?.throwIfAborted();
   const native = direct ? openCredentialPort() : undefined;
   const port = native?.port ?? chrome.runtime.connect({ name: CREDENTIALS_PORT });
-  const queue: CredentialEvent[] = [];
+  const queue: CredentialBridgeEvent[] = [];
   let ended = false,
     wake = () => {};
   const abort = () => {
@@ -89,22 +145,24 @@ export async function* credentialEvents(
         const event = native.read(packet);
         if (event === undefined) return;
         queue.push(event);
-      } else {
-        validateCredentialEvent(packet);
-        queue.push(packet);
-      }
+      } else queue.push(bridgeEvent(packet));
     } catch {
       queue.push({ type: 'error', message: 'Saul returned an invalid credential reply.' });
     }
     wake();
   });
   port.onDisconnect.addListener(() => {
-    void chrome.runtime.lastError;
-    if (!ended)
-      queue.push({
-        type: 'error',
-        message: 'Saul credentials disconnected. Install or update the signed helper, then retry.',
-      });
+    if (native) {
+      const event = credentialDisconnect();
+      if (!ended) queue.push(event);
+    } else {
+      void chrome.runtime.lastError;
+      if (!ended)
+        queue.push({
+          type: 'error',
+          message: 'Saul’s credential connection was interrupted. Reload Saul and retry.',
+        });
+    }
     wake();
   });
   signal?.addEventListener('abort', abort, { once: true });
@@ -119,7 +177,7 @@ export async function* credentialEvents(
       signal?.throwIfAborted();
       const event = queue.shift();
       if (!event) continue;
-      if (event.type === 'error') throw new CredentialRequestError(event.message, event.reason);
+      if (event.type === 'error') throw requestError(event);
       if (event.type === 'complete' || event.type === 'result') ended = true;
       yield event;
     }
@@ -171,14 +229,13 @@ export async function nativeCredentialCall<T extends NativeCredentialRequest>(
       190_000,
     );
     port.onDisconnect.addListener(() => {
-      void chrome.runtime.lastError;
-      finish(new Error('Install or update the signed Saul credential helper, then retry.'));
+      finish(requestError(credentialDisconnect()));
     });
     port.onMessage.addListener((packet: unknown) => {
       try {
         const event = native.read(packet);
         if (event === undefined) return;
-        if (event.type === 'error') finish(new CredentialRequestError(event.message, event.reason));
+        if (event.type === 'error') finish(requestError(event));
         else if (event.type === 'result') {
           validateCredentialResult(request, event);
           finish(undefined, event);
@@ -210,7 +267,7 @@ export function initCredentialBridge() {
     let started = false,
       login = false,
       closed = false;
-    const finish = (event?: CredentialEvent) => {
+    const finish = (event?: CredentialBridgeEvent) => {
       if (closed) return;
       closed = true;
       clearTimeout(timer);
@@ -284,12 +341,7 @@ export function initCredentialBridge() {
           }
         });
         channel.port.onDisconnect.addListener(() => {
-          void chrome.runtime.lastError;
-          finish({
-            type: 'error',
-            message:
-              'Saul credential helper disconnected or is not installed. Update it and retry.',
-          });
+          finish(credentialDisconnect());
         });
         if (
           message.action !== 'connection-run-hold' &&

@@ -11,7 +11,7 @@ import {
 } from '../../shared/protocol/credential-plan.mts';
 import { requireConnectionSettings } from '../native/config-transport';
 import { workspaceSender } from '../platform/chrome/sender';
-import { nativeCredentialCall } from '../native/credentials';
+import { credentialErrorDetails, nativeCredentialCall } from '../native/credentials';
 import {
   CONNECTION_REVIEW_PORT,
   type ConnectionReviewEvent,
@@ -188,6 +188,7 @@ export function createConnectionService(settings: (request: unknown) => Promise<
             post({
               error:
                 error instanceof Error ? error.message : 'Connection setup could not continue.',
+              chromeError: credentialErrorDetails(error),
             });
           });
       });

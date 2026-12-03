@@ -7,7 +7,8 @@ import {
   validConnectionStatus,
   type ConnectionStatus,
 } from '../../../shared/protocol/connections-contract.mts';
-import { credentialCall } from '../../native/credentials';
+import { credentialCall, credentialErrorDetails } from '../../native/credentials';
+import { SettingsError } from './SettingsError';
 import type { ModelPreset } from '../../../shared/model/presets.ts';
 import type { PlanResults } from '../../../shared/protocol/credential-plan.mts';
 import { useConnectionCatalog } from './useConnectionCatalog';
@@ -79,13 +80,13 @@ function ConnectionRow({
   integrations: () => void;
 }) {
   const [status, setStatus] = useState<ConnectionStatus>();
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Error>();
   const [readingStatus, setReadingStatus] = useState(false);
   const statusRequest = useRef<AbortController | null>(null);
   const row = useRef<HTMLElement>(null);
   const ready = enabled && (connection.kind !== 'chatgpt-plan' || !!connection.accountId);
   const signedOut = ready && !!logout && status?.signedIn !== true;
-  const { catalog, loading, checking, check } = useConnectionCatalog(
+  const { catalog, chromeError, loading, checking, check } = useConnectionCatalog(
     connection.key,
     ready && !signedOut,
   );
@@ -108,10 +109,10 @@ function ConnectionRow({
       if (!validConnectionStatus(reply.connection)) throw new Error('Invalid connection status.');
       if (!ac.signal.aborted) {
         setStatus(reply.connection);
-        setError('');
+        setError(undefined);
       }
     } catch (cause) {
-      if (!ac.signal.aborted) setError(message(cause));
+      if (!ac.signal.aborted) setError(cause instanceof Error ? cause : new Error(message(cause)));
     } finally {
       if (!ac.signal.aborted) setReadingStatus(false);
     }
@@ -120,7 +121,7 @@ function ConnectionRow({
     if (ready) void readStatus();
     return () => statusRequest.current?.abort();
   }, [ready, readStatus]);
-  const failure = error || catalog?.error;
+  const failure = error?.message || catalog?.error || '';
   const identity =
     connection.kind === 'chatgpt-plan'
       ? (status?.identity ?? logout?.account.label) ||
@@ -233,11 +234,10 @@ function ConnectionRow({
           {logout.warning}
         </p>
       )}
-      {failure && (
-        <p className="notice error" role="alert">
-          {failure}
-        </p>
-      )}
+      <SettingsError
+        message={failure}
+        chromeError={error ? credentialErrorDetails(error) : chromeError}
+      />
     </article>
   );
 }
@@ -269,7 +269,7 @@ export function ConnectionSettings({
 }: ConnectionSettingsProps) {
   const setup = useConnectionSetup({ settings, onDirty, commit, manageConnection }, visible);
   const { draft, pending, status, plan } = setup;
-  const { busy, error, revision, logouts } = status;
+  const { busy, error, chromeError, revision, logouts } = status;
   const { accounts, selectedAccount, defaultPlanName, needsPlanPermission, recoveryIntent } = plan;
   const [management, setManagement] = useState<{
     key: string;
@@ -334,11 +334,7 @@ export function ConnectionSettings({
       {dirty && (
         <p className="notice">Save the current settings draft before changing connections.</p>
       )}
-      {error && (
-        <p role="alert" className="notice error">
-          {error}
-        </p>
-      )}
+      <SettingsError message={error} chromeError={chromeError} />
       {!editing &&
         setup.foreignSetups.map((reservation) => {
           const name =

@@ -2,7 +2,7 @@ import {
   validConnectionEndpoint,
   type ConnectionDefinition,
 } from '../../shared/protocol/shared-presets-contract.mts';
-import { credentialCall } from '../native/credentials';
+import { credentialCall, credentialErrorDetails } from '../native/credentials';
 import { planCall } from '../providers/chatgpt-plan';
 import type { Configuration } from '../configuration/definition';
 import type { ConnectionReservation } from '../../shared/protocol/connection-coordination.mts';
@@ -22,7 +22,6 @@ import { nextName } from '../settings/draft';
 import type { ConnectionChange } from '../settings/connection-management';
 
 type Logout = PlanResults['logout'];
-const message = (cause: unknown) => (cause instanceof Error ? cause.message : 'Connection failed.');
 const officialEndpoint = 'https://api.openai.com/v1';
 type SetupFields = {
   kind: 'plan' | 'api' | 'custom';
@@ -53,7 +52,7 @@ export function createConnectionEditor(options: ConnectionEditorOptions) {
   let draft: SetupDraft | undefined;
   let accounts: PlanAccount[] = [];
   let logouts: ReadonlyMap<string, Logout> = new Map();
-  let error = '';
+  let error: string | Error = '';
   let revision = 0;
   let pendingSetups: ConnectionSetup[] = [];
   let reviewedSetupId: string | undefined;
@@ -77,8 +76,8 @@ export function createConnectionEditor(options: ConnectionEditorOptions) {
     draft = typeof next === 'function' ? next(draft) : next;
     publish();
   }
-  function setError(next: string) {
-    error = next;
+  function setError(next: unknown) {
+    error = next instanceof Error || typeof next === 'string' ? next : 'Connection failed.';
     publish();
   }
   function updateLogouts(
@@ -129,7 +128,7 @@ export function createConnectionEditor(options: ConnectionEditorOptions) {
         publish();
       }
     } catch (cause) {
-      if (active && token === pendingRead) setError(message(cause));
+      if (active && token === pendingRead) setError(cause);
     }
   }
 
@@ -154,7 +153,7 @@ export function createConnectionEditor(options: ConnectionEditorOptions) {
     try {
       await readAccounts();
     } catch (cause) {
-      if (active) setError(message(cause));
+      if (active) setError(cause);
     }
   }
 
@@ -165,7 +164,7 @@ export function createConnectionEditor(options: ConnectionEditorOptions) {
     try {
       await work();
     } catch (cause) {
-      if (active) setError(message(cause));
+      if (active) setError(cause);
     } finally {
       operation = false;
       if (active) publish();
@@ -547,7 +546,14 @@ export function createConnectionEditor(options: ConnectionEditorOptions) {
       pending: pending(),
       pendingSetups,
       foreignSetups,
-      status: { busy: operation, error, signingIn: !!loginController, revision, logouts },
+      status: {
+        busy: operation,
+        error: typeof error === 'string' ? error : error.message,
+        chromeError: credentialErrorDetails(error),
+        signingIn: !!loginController,
+        revision,
+        logouts,
+      },
       plan: {
         accounts,
         selectedAccount,

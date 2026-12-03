@@ -2,8 +2,10 @@ import Darwin
 import Foundation
 import SaulCredentialClient
 import Security
+import os
 
 public enum NativeCaller {
+  private static let log = Logger(subsystem: "local.saul.credentials", category: "Caller")
   public static func authorize(arguments: [String], extensionIDs: [String]) throws
     -> CredentialCaller
   {
@@ -25,9 +27,15 @@ public enum NativeCaller {
     }
     var parent: SecCode?
     let attributes = [kSecGuestAttributePid as String: getppid()] as CFDictionary
-    guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &parent) == errSecSuccess,
-      let parent, NativeSigning.accepts(parent, requirement)
-    else {
+    let lookup = SecCodeCopyGuestWithAttributes(nil, attributes, [], &parent)
+    guard lookup == errSecSuccess, let parent else {
+      log.error("Could not identify the credential caller (OSStatus \(lookup, privacy: .public)).")
+      throw CredentialStorageError(
+        "Saul credentials require the signed app or its registered Chrome connection.")
+    }
+    let status = NativeSigning.validity(parent, requirement)
+    guard status == errSecSuccess else {
+      log.error("Credential caller signature check failed (OSStatus \(status, privacy: .public)).")
       throw CredentialStorageError(
         "Saul credentials require the signed app or its registered Chrome connection.")
     }

@@ -7,6 +7,94 @@ import type {
 import type { Configuration } from '../../src/configuration/definition';
 import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
 
+test('credential disconnects show recovery and disclose Chrome’s error', async ({
+  sandbox,
+}, info) => {
+  const { worker, popup } = await sandbox.launch();
+  const cases = [
+    { failure: 'Native host has exited.', recovery: /Fully quit Chrome/, enabled: false },
+    {
+      failure: 'Specified native messaging host not found.',
+      recovery: /Install the signed Saul helper/,
+      enabled: true,
+    },
+  ];
+  await worker.evaluate(() => {
+    const original = chrome.runtime.connectNative.bind(chrome.runtime);
+    const fixture = { failure: '' };
+    Object.assign(globalThis, { credentialDisconnectFixture: fixture });
+    chrome.runtime.connectNative = ((host: string) => {
+      if (host !== 'com.saul.credentials') return original(host);
+      const listeners: (() => void)[] = [];
+      return {
+        onMessage: { addListener: () => {} },
+        onDisconnect: { addListener: (fn: () => void) => listeners.push(fn) },
+        disconnect: () => {},
+        postMessage: () =>
+          queueMicrotask(() => {
+            Object.defineProperty(chrome.runtime, 'lastError', {
+              configurable: true,
+              value: { message: fixture.failure },
+            });
+            try {
+              listeners.forEach((fn) => fn());
+            } finally {
+              Reflect.deleteProperty(chrome.runtime, 'lastError');
+            }
+          }),
+      } as unknown as chrome.runtime.Port;
+    }) as typeof chrome.runtime.connectNative;
+  });
+  for (const { failure, recovery, enabled } of cases) {
+    await worker.evaluate(
+      async ({ failure, enabled, defaults }) => {
+        const fixture = (
+          globalThis as unknown as { credentialDisconnectFixture: { failure: string } }
+        ).credentialDisconnectFixture;
+        fixture.failure = failure;
+        const key = 'saul_user_settings';
+        const settings = (await chrome.storage.local.get(key))[key] ?? defaults;
+        await chrome.storage.local.set({
+          [key]: { ...settings, sharedCredentials: enabled ? 'saul' : 'disconnected' },
+        });
+      },
+      { failure, enabled, defaults: DEFAULT_CONFIGURATION },
+    );
+    await popup.setViewportSize({ width: enabled ? 380 : 640, height: 760 });
+    await popup.emulateMedia({ colorScheme: enabled ? 'dark' : 'light' });
+    await popup.reload();
+    await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+    await settingsSection(popup, 'Preferences');
+    const connect = popup.getByRole('button', { name: 'Connect to Saul', exact: true });
+    const shown = popup.getByRole('button', {
+      name: enabled ? 'Disconnect app' : 'Connect to Saul',
+      exact: true,
+    });
+    if (!(await shown.isVisible())) await popup.getByText('Integrations', { exact: true }).click();
+    if (!enabled) await connect.click();
+    const alert = popup.getByRole('alert').filter({ hasText: recovery });
+    await expect(alert).toBeVisible();
+    const details = alert.locator('..').locator('details');
+    await expect(details.getByText(failure, { exact: true })).toBeHidden();
+    const summary = details.locator('summary');
+    await summary.focus();
+    await summary.press('Enter');
+    await expect(details.getByText(failure, { exact: true })).toBeVisible();
+    await alert
+      .locator('..')
+      .screenshot({ path: info.outputPath(enabled ? 'missing-helper.png' : 'exited-helper.png') });
+    await summary.press('Enter');
+    await expect(details.getByText(failure, { exact: true })).toBeHidden();
+    if (enabled) {
+      await settingsSection(popup, 'Connections');
+      const api = popup.getByRole('article', { name: 'OpenAI API', exact: true });
+      await expect(api.getByRole('alert')).toHaveText(recovery);
+      await api.getByText('Details', { exact: true }).click();
+      await expect(api.getByText(failure, { exact: true })).toBeVisible();
+    }
+  }
+});
+
 test('shared credential opt-in preserves saved keys, verifies the owner and disconnects without fallback', async ({
   sandbox,
 }, info) => {

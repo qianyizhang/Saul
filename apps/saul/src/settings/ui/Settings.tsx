@@ -2,6 +2,7 @@ import { PresetSettings } from './PresetSettings';
 import { SettingsShortcuts } from './SettingsShortcuts';
 import { ReadingSettings } from './ReadingSettings';
 import { SettingsFeedback } from './SettingsFeedback';
+import { SettingsError } from './SettingsError';
 import { ConnectionSettings, ConnectionPresetWarnings } from './ConnectionSettings';
 import { NativeBridge } from './NativeBridge';
 import { StandaloneConnectionSettings } from './StandaloneConnectionSettings';
@@ -70,9 +71,7 @@ export function Settings({
   if (!loaded)
     return error ? (
       <div className="stack settings-layout">
-        <p role="alert" className="notice error">
-          {error}
-        </p>
+        <SettingsError message={error} chromeError={draft.chromeError} />
         {draft.canResetInvalidSettings && (
           <button
             type="button"
@@ -254,6 +253,7 @@ export function Settings({
           }}
           providerTest={{ testing, notice, stop: providerTest.stop, clear: providerTest.clear }}
           error={error}
+          chromeError={draft.chromeError}
           speechBusy={speechBusy}
           actionBuilding={actionBuilding}
           section={section}

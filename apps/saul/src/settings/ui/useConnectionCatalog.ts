@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readLocalCatalog } from '../../providers/local-catalog';
-import { credentialCall } from '../../native/credentials';
+import { credentialCall, credentialErrorDetails } from '../../native/credentials';
 import {
   validConnectionCatalog,
   type ConnectionCatalog,
@@ -32,6 +32,7 @@ export function useConnectionCatalog(
   const [state, setState] = useState<{
     source: Source;
     catalog?: ConnectionCatalog;
+    chromeError?: string;
     pending?: Intent;
   }>();
   const active = useRef<{ source: Source; intent: Intent; controller: AbortController } | null>(
@@ -71,6 +72,7 @@ export function useConnectionCatalog(
         if (!controller.signal.aborted)
           setState((current) => ({
             source,
+            chromeError: credentialErrorDetails(cause),
             catalog: {
               models: current?.source === source ? (current.catalog?.models ?? []) : [],
               fetchedAt: current?.source === source ? (current.catalog?.fetchedAt ?? 0) : 0,
@@ -94,6 +96,7 @@ export function useConnectionCatalog(
   const current = state?.source === source ? state : undefined;
   return {
     catalog: current?.catalog,
+    chromeError: current?.chromeError,
     loading: !!source && (!current || !!current.pending),
     checking: current?.pending === 'check',
     check: () => void load('check'),

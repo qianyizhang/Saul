@@ -13,12 +13,17 @@ import { reviewSettings, type RecoveryChoice, type SettingsReview } from './reco
 import type { ConnectionSetup } from '../connections/setup';
 import { saveSetup } from '../connections/client';
 import { changeConnection, type ConnectionChange } from './connection-management';
+import { credentialErrorDetails } from '../native/credentials';
 
 type Ready = Extract<SettingsState, { state: 'ready' }>;
 type Operation = 'save' | 'review' | 'reload' | 'reset' | 'connections' | 'credentials';
 type Phase = 'loading' | 'unavailable' | 'invalid' | 'editing';
 const message = (error: unknown) =>
-  error instanceof Error ? error.message : 'Settings could not be loaded.';
+  typeof error === 'string'
+    ? error
+    : error instanceof Error
+      ? error.message
+      : 'Settings could not be loaded.';
 
 /** One surface's editing lifetime. Transport revisions and draft recovery never escape it. */
 export function createSettingsEditor(
@@ -33,8 +38,8 @@ export function createSettingsEditor(
   let dirty = false,
     needsReview = false,
     saved = false;
-  let error = '',
-    recoveryNotice = '';
+  let error: unknown = '';
+  let recoveryNotice = '';
   let generation = 0;
   const listeners = new Set<() => void>();
   const view = () => {
@@ -56,7 +61,8 @@ export function createSettingsEditor(
       saved,
       saving: operation !== undefined && operation !== 'reset',
       blocked: needsReview,
-      error,
+      error: message(error),
+      chromeError: credentialErrorDetails(error),
       canResetInvalidSettings: phase === 'invalid',
       resettingInvalidSettings: operation === 'reset',
       recoveryNotice,
@@ -137,7 +143,7 @@ export function createSettingsEditor(
       if (token !== generation) return;
       if (submitted) needsReview = true;
       if (kind === 'connections') throw cause;
-      error = message(cause);
+      error = cause;
     } finally {
       finish(token);
     }
@@ -162,7 +168,7 @@ export function createSettingsEditor(
       } catch (cause) {
         if (token === generation) {
           phase = 'unavailable';
-          error = message(cause);
+          error = cause;
         }
       } finally {
         if (token === generation) publish();
@@ -181,7 +187,7 @@ export function createSettingsEditor(
         if (!needsReview) error = '';
         recoveryNotice = '';
       } catch (cause) {
-        error = message(cause);
+        error = cause;
       }
       publish();
     },
@@ -204,7 +210,7 @@ export function createSettingsEditor(
         saved = true;
       } catch (cause) {
         if (token !== generation) return;
-        error = message(cause);
+        error = cause;
         if (submitted) needsReview = true;
       } finally {
         finish(token);
@@ -240,7 +246,7 @@ export function createSettingsEditor(
           ? 'Reviewed edits are in your draft. Save to apply them.'
           : 'Your edits already match the saved settings.';
       } catch (cause) {
-        error = message(cause);
+        error = cause;
       }
       publish();
     },
@@ -261,7 +267,7 @@ export function createSettingsEditor(
           recoveryNotice = '';
         }
       } catch (cause) {
-        if (token === generation) error = message(cause);
+        if (token === generation) error = cause;
       } finally {
         finish(token);
       }
@@ -279,7 +285,7 @@ export function createSettingsEditor(
             : 'Saved settings changed and now load without a reset.';
       } catch (cause) {
         if (token === generation) {
-          error = message(cause);
+          error = cause;
           needsReview = true;
         }
       } finally {

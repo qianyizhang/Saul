@@ -3,6 +3,7 @@ import { ActionLabel } from '../../ui/ActionLabel';
 import type { useSettingsEditor } from './useSettingsEditor';
 import type { useProviderTest } from './useProviderTest';
 import type { SettingsSection } from './settings-sections';
+import { SettingsError } from './SettingsError';
 
 type SaveState = Pick<
   ReturnType<typeof useSettingsEditor>,
@@ -18,6 +19,7 @@ export function SettingsFeedback({
   draft,
   providerTest,
   error,
+  chromeError,
   speechBusy,
   actionBuilding,
   section,
@@ -28,6 +30,7 @@ export function SettingsFeedback({
   draft: SaveState;
   providerTest: ProviderTestState;
   error: string;
+  chromeError?: string;
   speechBusy: boolean;
   actionBuilding: boolean;
   section: SettingsSection;
@@ -76,11 +79,7 @@ export function SettingsFeedback({
           </button>
         </div>
       )}
-      {error && (
-        <p className="notice error" role="alert">
-          {error}
-        </p>
-      )}
+      <SettingsError message={error} chromeError={chromeError} />
       {draft.recoveryNotice && (
         <p className="notice" role="status">
           {draft.recoveryNotice}

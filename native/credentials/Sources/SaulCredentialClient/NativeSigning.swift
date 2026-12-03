@@ -15,15 +15,15 @@ package enum NativeSigning {
       let dictionary = info as? [String: Any],
       let team = dictionary[kSecCodeInfoTeamIdentifier as String] as? String,
       team.range(of: "^[A-Z0-9]{10}$", options: .regularExpression) != nil,
-      accepts(code, "anchor apple generic")
+      validity(code, "anchor apple generic") == errSecSuccess
     else { throw CredentialStorageError("Saul credentials require valid Apple-issued signing.") }
     return team
   }
-  package static func accepts(_ code: SecCode, _ expression: String) -> Bool {
+  package static func validity(_ code: SecCode, _ expression: String) -> OSStatus {
     var requirement: SecRequirement?
-    guard SecRequirementCreateWithString(expression as CFString, [], &requirement) == errSecSuccess,
-      let requirement
-    else { return false }
-    return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
+    let status = SecRequirementCreateWithString(expression as CFString, [], &requirement)
+    guard status == errSecSuccess else { return status }
+    guard let requirement else { return errSecParam }
+    return SecCodeCheckValidity(code, [], requirement)
   }
 }

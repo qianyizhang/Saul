@@ -24,7 +24,7 @@ import { initSummaryActions } from '../src/calls/summary-actions';
 import { pendingPanelCallKey, summaryPanelKey } from '../src/calls/panel-route';
 import { initDeepDives } from '../src/deep-dives/background';
 import { initStorageBridge } from '../src/native/storage-bridge';
-import { initCredentialBridge } from '../src/native/credentials';
+import { credentialErrorDetails, initCredentialBridge } from '../src/native/credentials';
 import { nativeCredentialAccess } from '../src/configuration/credentials';
 import { initSpeechBridge } from '../src/speech/bridge';
 import { initActionBridge } from '../src/custom-actions/bridge';
@@ -191,6 +191,7 @@ export default defineBackground(() => {
         reply({
           success: false,
           error: error instanceof Error ? error.message : String(error),
+          chromeError: credentialErrorDetails(error),
           ...(error instanceof ConnectionSetupNotAdmitted && { setupNotAdmitted: true }),
         }),
     );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Configuration } from '../../configuration/definition';
-import { credentialCall } from '../../native/credentials';
+import { credentialCall, credentialErrorDetails } from '../../native/credentials';
+import { SettingsError } from './SettingsError';
 
 export function SharedCredentialSettings({
   owner,
@@ -14,24 +15,25 @@ export function SharedCredentialSettings({
   change: (owner: 'saul' | 'disconnected') => Promise<void>;
 }) {
   const [connected, setConnected] = useState<boolean | undefined>();
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Error>();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!visible || owner !== 'saul') return;
     let active = true;
     setConnected(undefined);
+    setError(undefined);
     void credentialCall({ action: 'api-key-status' })
       .then((result) => {
         if (typeof result.apiConnected !== 'boolean')
           throw new Error('Saul returned an invalid key status.');
         if (active) {
           setConnected(result.apiConnected);
-          setError('');
+          setError(undefined);
         }
       })
       .catch((cause) => {
         if (active)
-          setError(cause instanceof Error ? cause.message : 'Cannot load Saul credentials.');
+          setError(cause instanceof Error ? cause : new Error('Cannot load Saul credentials.'));
       });
     return () => {
       active = false;
@@ -48,9 +50,9 @@ export function SharedCredentialSettings({
     try {
       await credentialCall({ action: 'api-key-remove' });
       setConnected(false);
-      setError('');
+      setError(undefined);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Cannot remove the shared API key.');
+      setError(cause instanceof Error ? cause : new Error('Cannot remove the shared API key.'));
     } finally {
       setBusy(false);
     }
@@ -77,7 +79,7 @@ export function SharedCredentialSettings({
         The signed Saul helper keeps credentials in this Mac’s Keychain. Sign-out and key removal
         affect Saul and EZ.
       </p>
-      {owner === 'saul' && (
+      {owner === 'saul' && (!error || connected !== undefined) && (
         <div className="row">
           <span>
             {connected === undefined
@@ -98,10 +100,8 @@ export function SharedCredentialSettings({
           )}
         </div>
       )}
-      {error && (
-        <p className="notice error" role="alert">
-          {error}
-        </p>
+      {owner === 'saul' && (
+        <SettingsError message={error?.message ?? ''} chromeError={credentialErrorDetails(error)} />
       )}
     </div>
   );
