@@ -1,0 +1,33 @@
+{
+  "statuses": [
+    { "state": "queued", "label": "Waiting…", "tone": "info" },
+    { "state": "running", "label": "Running…", "tone": "info" },
+    { "state": "saving", "label": "Saving…", "tone": "info" },
+    { "state": "completed", "label": "Saved", "tone": "info" },
+    { "state": "failed", "label": "Incomplete", "tone": "danger" },
+    { "state": "interrupted", "label": "Interrupted", "tone": "warning" },
+    { "state": "cancelled", "label": "Stopped", "tone": "warning" },
+    { "state": "unsaved", "label": "Not saved", "tone": "danger" }
+  ],
+  "options": [
+    { "kind": "capability", "value": "draw", "label": "Draw" },
+    { "kind": "effort", "value": "", "label": "Default" },
+    { "kind": "effort", "value": "minimal", "label": "Minimal" },
+    { "kind": "outputFormat", "value": "png", "label": "PNG" },
+    { "kind": "outputFormat", "value": "gif", "label": "GIF" },
+    { "kind": "imageSize", "value": "1024x1536", "label": "1024 × 1536" },
+    { "kind": "imageSize", "value": "auto", "label": "Auto" },
+    { "kind": "imageQuality", "value": "low", "label": "Low" },
+    { "kind": "voice", "value": "marin", "label": "Marin" }
+  ],
+  "seconds": [
+    { "value": 0, "label": "0.0 s" },
+    { "value": 1.24, "label": "1.2 s" },
+    { "value": null, "label": "—" }
+  ],
+  "tiers": [
+    { "value": "priority", "requested": "Fast", "served": "Priority" },
+    { "value": "default", "requested": "Standard", "served": "Default" },
+    { "value": null, "requested": "Standard", "served": "Not reported" }
+  ]
+}

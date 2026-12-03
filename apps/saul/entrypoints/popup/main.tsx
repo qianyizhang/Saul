@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.tsx';
-import './style.css';
+import '../../src/app/workspace.css';
 
 // Give Chrome an intrinsic popup width. Viewport-relative limits shrink-wrap it.
 // A popup document opened as a tab still follows the normal responsive layout.

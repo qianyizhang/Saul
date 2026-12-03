@@ -6,7 +6,7 @@ export interface ProposalWindow {
   tabIds: number[];
 }
 export interface WorkspaceState {
-  sessions: { session: string; extensionId: string }[];
+  sessions: { session: string; extensionId: string; connectedAt?: string; tabCount?: number }[];
   session?: string;
   snapshot: TabSnapshot | null;
   revision?: string;
@@ -49,7 +49,13 @@ export function workspaceState(value: unknown): WorkspaceState {
     !isRecord(value) ||
     !Array.isArray(value.sessions) ||
     !value.sessions.every(
-      (s) => isRecord(s) && typeof s.session === 'string' && typeof s.extensionId === 'string',
+      (s) =>
+        isRecord(s) &&
+        typeof s.session === 'string' &&
+        typeof s.extensionId === 'string' &&
+        optionalText(s.connectedAt) &&
+        (s.tabCount === undefined ||
+          (number(s.tabCount) && Number.isSafeInteger(s.tabCount) && s.tabCount >= 0)),
     ) ||
     !optionalText(value.session) ||
     !optionalText(value.revision) ||

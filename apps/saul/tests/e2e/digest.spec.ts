@@ -83,7 +83,7 @@ test('summary status recovers from lost reads without repeating a start or infer
       globalThis as typeof globalThis & { summaryStatusProbe: { release: () => void } }
     ).summaryStatusProbe.release();
   });
-  await expect(reader.getByRole('status')).toHaveText('Summary ready');
+  await expect(reader.getByRole('status')).toHaveText('Saved');
   await expect(failure).toHaveCount(0);
   await expect(reader.getByText('A concise source-backed finding.').first()).toBeVisible();
 });
@@ -116,7 +116,7 @@ test('a rejected summary result remains unavailable until the user retries', asy
   await expect(reader.getByRole('alert')).toContainText('Could not save summary progress');
   expect(await calls()).toBe(1);
   await reader.getByRole('button', { name: 'Retry unfinished', exact: true }).click();
-  await expect(reader.getByRole('status')).toContainText('Summary ready');
+  await expect(reader.getByRole('status')).toContainText('Saved');
   await expect(reader.getByText('A concise source-backed finding.').first()).toBeVisible();
   expect(await calls()).toBe(2);
 });

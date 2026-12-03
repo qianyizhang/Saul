@@ -14,29 +14,23 @@ import type { AnnotationChange } from '../../shared/protocol/annotations.ts';
 import { createStatusObserver, type StatusObserver } from '../observation/status-observer';
 
 type CommentDraft =
-  | { phase: 'loading' | 'saved' | 'saving'; text: string }
+  | { phase: 'loading' | 'saved' | 'editing' | 'saving'; text: string }
   | { phase: 'blocked'; text: string; error: string };
 
-type StoredDraft = { text: string; revision?: number };
+type StoredDraft = { text: string; revision?: number; token?: string };
 function storedDraft(value: unknown): StoredDraft | undefined {
   if (!value || typeof value !== 'object' || !('text' in value) || typeof value.text !== 'string')
     return;
   const revision = 'revision' in value ? value.revision : undefined;
   return {
     text: value.text,
+    ...('token' in value && typeof value.token === 'string' ? { token: value.token } : {}),
     ...(typeof revision === 'number' && Number.isSafeInteger(revision) && revision > 0
       ? { revision }
       : {}),
   };
 }
 type EditorRead = { status: AnnotationEditorStatus; recovered?: StoredDraft };
-type CommentSave = {
-  draft: CommentDraft;
-  token: string;
-  persisted: Promise<void>;
-  revision?: number;
-};
-
 export function useAnnotationEditorSession({
   id,
   url,
@@ -63,7 +57,7 @@ export function useAnnotationEditorSession({
   const replyDraft = useRef({ text: '' });
   const submittingReply = useRef(false);
   const latestDraftToken = useRef<string>(undefined);
-  const pendingSave = useRef<{ value: CommentSave } | undefined>(undefined);
+  const persistedDraft = useRef<Promise<void>>(Promise.resolve());
   const statusObserver = useRef<StatusObserver<EditorRead> | null>(null);
   const mounted = useRef(false);
   const visibility = deleted ? 'masked' : undefined;
@@ -91,7 +85,7 @@ export function useAnnotationEditorSession({
     const observer = createStatusObserver<EditorRead>({
       read: async () => {
         const recovered =
-          currentDraft.current.phase === 'loading'
+          !deleted && currentDraft.current.phase === 'loading'
             ? storedDraft((await chrome.storage.local.get(draftKey))[draftKey])
             : undefined;
         return {
@@ -120,11 +114,17 @@ export function useAnnotationEditorSession({
         const phase = currentDraft.current.phase;
         if (phase === 'loading' && recovered) {
           session.setBase(recovered.revision ?? saved.revision);
-          publishDraft({
-            phase: 'blocked',
-            text: recovered.text,
-            error: 'An unsaved draft was restored. Review the current comment before saving it.',
-          });
+          latestDraftToken.current = recovered.token;
+          publishDraft(
+            recovered.revision === saved.revision
+              ? { phase: 'editing', text: recovered.text }
+              : {
+                  phase: 'blocked',
+                  text: recovered.text,
+                  error:
+                    'An unsaved draft was restored. Review the current comment before saving it.',
+                },
+          );
         } else if (phase === 'loading' || phase === 'saved') {
           session.setBase(saved.revision);
           publishDraft({ phase: 'saved', text: saved.comment });
@@ -144,7 +144,7 @@ export function useAnnotationEditorSession({
       observer.dispose();
       chrome.storage.onChanged.removeListener(changed);
     };
-  }, [id, url, visibility, draftKey, publishDraft, session]);
+  }, [deleted, id, url, visibility, draftKey, publishDraft, session]);
   const enqueue = (work: () => Promise<void>) => {
     session.enqueue(work, (cause) => {
       if (mounted.current) setError(String(cause));
@@ -154,70 +154,92 @@ export function useAnnotationEditorSession({
     replyDraft.current = { text };
     showReply(text);
   };
-  const save = (text: string, review = false) => {
+  const beginEdit = () => {
+    const saved = session.current();
+    if (!saved || currentDraft.current.phase !== 'saved') return;
+    session.setBase(saved.revision);
+    publishDraft({ phase: 'editing', text: saved.comment });
+  };
+  const changeDraft = (text: string) => {
     const before = currentDraft.current;
-    const revision = review ? reviewed?.revision : undefined;
-    if (review && revision === undefined) return;
-    const next: CommentDraft =
-      before.phase === 'blocked' && !review ? { ...before, text } : { phase: 'saving', text };
-    publishDraft(next);
+    if (before.phase !== 'editing' && before.phase !== 'blocked') return;
+    publishDraft({ ...before, text });
     const token = crypto.randomUUID();
     latestDraftToken.current = token;
     const persist = annotationMessage({
       action: 'draft',
-      mutation: { action: 'write', id, token, text, revision: revision ?? session.base() },
+      mutation: { action: 'write', id, token, text, revision: session.base() },
     });
     void persist.catch(() => undefined);
-    // Persist recovery text as before. Coalesce only the queued SQLite edits;
-    // commands seal the current slot to keep their order relative to typing.
-    const value = {
-      draft: next,
-      token,
-      persisted: persist,
-      revision: revision ?? pendingSave.current?.value.revision,
-    };
-    if (pendingSave.current) {
-      pendingSave.current.value = value;
-      return;
-    }
-    const slot = { value };
-    pendingSave.current = slot;
+    persistedDraft.current = persist;
+  };
+  const clearDraft = (token: string | undefined) =>
+    annotationMessage({ action: 'draft', mutation: { action: 'clear', id, token } });
+  const closeDraft = () => {
+    const saved = session.current();
+    if (!saved) return;
+    latestDraftToken.current = undefined;
+    session.setBase(saved.revision);
+    if (mounted.current) showReviewed(undefined);
+    publishDraft({ phase: 'saved', text: saved.comment });
+  };
+  const cancelEdit = () => {
+    const before = currentDraft.current;
+    if (before.phase !== 'editing' && before.phase !== 'blocked') return;
+    const token = latestDraftToken.current;
+    publishDraft({ phase: 'saving', text: before.text });
     enqueue(async () => {
-      if (pendingSave.current === slot) pendingSave.current = undefined;
-      const { draft: submitted, token, persisted, revision } = slot.value;
       try {
-        await persisted;
-        if (submitted.phase === 'blocked' || currentDraft.current.phase === 'blocked') return;
-        await session.change('edit', submitted.text, revision);
-        if (mounted.current) showReviewed(undefined);
-        if (currentDraft.current !== submitted) return;
-        await annotationMessage({ action: 'draft', mutation: { action: 'clear', id, token } });
-        if (currentDraft.current === submitted) {
-          const latest = session.current();
-          if (latest && latest.revision >= (session.base() ?? 0)) {
-            // Observation may advance the clean editor only after all local text
-            // was accepted. A queued or blocked draft keeps its own edit base.
-            session.setBase(latest.revision);
-            publishDraft({ phase: 'saved', text: latest.comment });
-          } else publishDraft({ phase: 'saved', text: submitted.text });
-        }
+        await persistedDraft.current.catch(() => undefined);
+        await clearDraft(token);
+        closeDraft();
       } catch (cause) {
-        // Whether this save or a newer queued edit was active, retain its text
-        // and stop sending edits until the author explicitly reviews the base.
-        if (mounted.current) showReviewed(undefined);
-        publishDraft({
-          phase: 'blocked',
-          text: currentDraft.current.text,
-          error: String(cause),
-        });
-        void statusObserver.current?.invalidate();
+        publishDraft(before);
+        if (mounted.current) setError(String(cause));
       }
     });
   };
-  const act = (action: Exclude<AnnotationChange['action'], 'edit' | 'append'>) => {
-    pendingSave.current = undefined;
+  const save = () => {
+    const submitted = currentDraft.current;
+    const revision = submitted.phase === 'blocked' ? reviewed?.revision : session.base();
+    if ((submitted.phase !== 'editing' && submitted.phase !== 'blocked') || revision === undefined)
+      return;
+    const token = latestDraftToken.current;
+    publishDraft({ phase: 'saving', text: submitted.text });
     enqueue(async () => {
-      if (currentDraft.current.phase === 'blocked' && action !== 'purge') return;
+      try {
+        await persistedDraft.current.catch(() =>
+          token
+            ? annotationMessage({
+                action: 'draft',
+                mutation: { action: 'write', id, token, text: submitted.text, revision },
+              })
+            : undefined,
+        );
+        await session.change('edit', submitted.text, revision);
+      } catch (cause) {
+        if (mounted.current) showReviewed(undefined);
+        publishDraft({
+          phase: 'blocked',
+          text: submitted.text,
+          error: cause instanceof Error ? cause.message : String(cause),
+        });
+        void statusObserver.current?.invalidate();
+        return;
+      }
+      closeDraft();
+      try {
+        await clearDraft(token);
+      } catch (cause) {
+        if (mounted.current)
+          setError('Comment saved. Could not remove its recovery draft. ' + String(cause));
+      }
+      if (mounted.current) updated();
+    });
+  };
+  const act = (action: Exclude<AnnotationChange['action'], 'edit' | 'append'>) => {
+    if (currentDraft.current.phase !== 'saved') return;
+    enqueue(async () => {
       await session.change(action, undefined, action === 'purge' ? record?.revision : undefined);
       if (action === 'purge')
         await annotationMessage({ action: 'draft', mutation: { action: 'purge', id } });
@@ -232,7 +254,6 @@ export function useAnnotationEditorSession({
     if (submittingReply.current || !submitted.text.trim()) return;
     submittingReply.current = true;
     setReplyPending(true);
-    pendingSave.current = undefined;
     enqueue(async () => {
       try {
         if (currentDraft.current.phase === 'blocked') return;
@@ -270,16 +291,16 @@ export function useAnnotationEditorSession({
           setReply('');
         const draftAtReview = currentDraft.current;
         const token = latestDraftToken.current;
-        if (confirmed?.action === 'edit' && token && draftAtReview.text === confirmed.text) {
-          await annotationMessage({ action: 'draft', mutation: { action: 'clear', id, token } });
+        if (confirmed?.action === 'edit' && draftAtReview.text === confirmed.text) {
+          await clearDraft(token);
           if (currentDraft.current === draftAtReview) {
-            session.setBase(saved.revision);
-            publishDraft({ phase: 'saved', text: saved.comment });
+            closeDraft();
             setError('');
             return;
           }
         }
-        if (currentDraft.current.phase === 'blocked') showReviewed(saved);
+        if (currentDraft.current.phase === 'blocked' || currentDraft.current.phase === 'editing')
+          showReviewed(saved);
         else {
           session.setBase(saved.revision);
           publishDraft({ phase: 'saved', text: saved.comment });
@@ -314,6 +335,9 @@ export function useAnnotationEditorSession({
         if (mounted.current) setError(String(error));
       }
     },
+    beginEdit,
+    changeDraft,
+    cancelEdit,
     save,
     act,
   };

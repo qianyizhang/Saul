@@ -6,6 +6,74 @@ import SaulTestSupport
 
 @MainActor func historyPagingStateChecks() -> [CheckCase] {
     [
+        CheckCase("previous answer: opens an off-page parent and preserves the child and drafts if masked") {
+            directory in
+            let store = try HistoryStore(directory: directory)
+            var attemptedWork = false
+            let execution = AttemptExecution(
+                generate: { _, _ in
+                    attemptedWork = true
+                    throw EZError("Previous answer must not generate.")
+                },
+                append: { _ in
+                    attemptedWork = true
+                    throw EZError("Previous answer must not begin an attempt.")
+                },
+                delete: { _ in
+                    attemptedWork = true
+                    throw EZError("Previous answer must not remove an attempt.")
+                })
+            var parent = HistoryEntry(
+                mode: .ask, query: "Old parent", model: "fixture", effort: "", requestedServiceTier: nil)
+            parent.createdAt = Date(timeIntervalSince1970: 1)
+            parent.status = "completed"
+            parent.response = "The parent answer."
+            try store.append(parent)
+            var child = parent
+            child.id = UUID()
+            child.query = "Filtered child"
+            child.response = "The follow-up answer."
+            child.parentID = parent.id
+            child.createdAt = Date()
+            try store.append(child)
+            for index in 0..<100 {
+                var filler = parent
+                filler.id = UUID()
+                filler.query = "Filler"
+                filler.createdAt = Date(timeIntervalSince1970: Double(index + 2))
+                try store.append(filler)
+            }
+            let model = fixtureModel(directory: directory, attemptExecution: execution)
+            defer { model.shutdown() }
+            let lookup = model.lookup
+            await model.refreshHistory()?.value
+            try expect(!model.entries.contains { $0.id == parent.id }, "Fixture parent was already paged in")
+            model.search = child.query
+            await model.refreshHistory()?.value
+            try expectEqual(model.entries.map(\.id), [child.id], "Parent survived the filter")
+            lookup.selection = child.id
+            await model.waitForHistorySelection()
+            lookup.query = "Retained lookup draft"
+            lookup.followUpDrafts[child.id] = "Retained follow-up draft"
+            await lookup.openPreviousAnswer(for: child)?.value
+            try expectEqual(
+                lookup.selectedEntry?.id, parent.id, "Previous answer did not load the exact parent")
+            try expectEqual(lookup.query, "Retained lookup draft", "Previous answer changed the lookup draft")
+            try expectEqual(
+                lookup.followUpDrafts[child.id], "Retained follow-up draft", "Follow-up draft was lost")
+            try expect(
+                !attemptedWork && lookup.runningAttempt == nil, "Previous answer tried to run a request")
+            lookup.selection = child.id
+            await model.waitForHistorySelection()
+            try store.delete(parent.recordID)
+            await lookup.openPreviousAnswer(for: child)?.value
+            try expectEqual(
+                lookup.selectedEntry?.id, child.id, "Masked cached parent replaced the selected child")
+            try expect(
+                lookup.previousAnswerError?.contains("Recently deleted") == true, "Recovery was not offered")
+            try expectEqual(
+                lookup.followUpDrafts[child.id], "Retained follow-up draft", "Recovery lost the draft")
+        },
         CheckCase(
             "history state: pages search all records and selection survives unloaded parent and refresh"
         ) { directory in

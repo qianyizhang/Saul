@@ -93,6 +93,10 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, reply) => {
             return runner.updateReadState(request) satisfies Promise<
               DbOperations[typeof request.type]['result']
             >;
+          case 'DB_MASK_LIBRARY':
+            return runner.maskLibrary(request) satisfies Promise<
+              DbOperations[typeof request.type]['result']
+            >;
           case 'DB_HISTORY_PAGE':
           case 'DB_GET_HISTORY':
           case 'DB_RUNS':
@@ -103,6 +107,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, reply) => {
           case 'DB_IMAGE':
           case 'DB_UNREAD':
           case 'DB_EXPORT_MARKDOWN':
+          case 'DB_LIBRARY_MASK_SNAPSHOT':
             return runner.query(request) satisfies Promise<
               DbOperations[typeof request.type]['result']
             >;

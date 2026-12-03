@@ -111,7 +111,7 @@ test('multiline capture preserves paragraph, list, and explicit line breaks in s
   const cardBox = (await card.boundingBox())!;
   expect(Math.abs(cardBox.y - end.bottom - 8)).toBeLessThan(2);
   expect(Math.abs(cardBox.x - lastLine!.x)).toBeLessThan(2);
-  await expect(card.locator('header span')).toHaveAttribute('title', selectedText);
+  await expect(card.locator('header .saul-subject')).toHaveAttribute('title', selectedText);
   expect((await getFirstHistory(popup)).selectedText).toBe(selectedText);
   await card.getByRole('button', { name: 'Close explanation' }).click();
   const points = await page.locator('#breaks').evaluate((paragraph) => {
@@ -134,7 +134,7 @@ test('multiline capture preserves paragraph, list, and explicit line breaks in s
   );
   await page.getByRole('button', { name: 'Explain & open', exact: true }).click();
   await expect(card.getByText('Saved', { exact: true })).toBeVisible();
-  await expect(card.locator('header span')).toHaveAttribute(
+  await expect(card.locator('header .saul-subject')).toHaveAttribute(
     'title',
     'First line\nSecond line\nFinal line',
   );

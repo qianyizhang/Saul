@@ -7,7 +7,7 @@ transactions serialize writes; both adapters use owner-only files, a busy
 timeout, foreign keys and secure deletion. Loss of the store blocks access.
 
 Both apps can read, search, copy and delete saved passages and native lookups.
-The [History reader design](../DESIGN.md#history-reader) owns shared navigation and labels.
+The [History reader design](presentation.md#history-reader) owns shared navigation and labels.
 Only Saul runs browser work and presents saved summaries. Active execution and
 drafts remain app-owned; browser recovery is scoped to the originating profile.
 History reloads on focus or activation without periodic polling.
@@ -51,6 +51,7 @@ to inspect its outcome. The database schema stays at version 5.
 | `attachment(ref, options)`                              | Load bytes on demand under the same scope and visibility as the owning content.                                                                                                                                                                                                                                                                     |
 | `writer.commit(record, changes, write)`                 | Check the authorized change and expected revision (or absence for creation). Commit all semantic events, attachment references and derived state together and assign their per-record order. Return an acknowledgement and revision. Snapshots are sufficient for ordinary documents. Partial streams and transfer chunks are private working data. |
 | `mask(target, write)`, `restore(target, write)`         | Record reversible deletion and restoration of a record or entry. Restore retains the original identity and posting position.                                                                                                                                                                                                                        |
+| `maskLibrary(expectedSnapshot, write)`                  | Mask visible shared Library records in one transaction after validating the confirmed snapshot and active work.                                                                                                                                                                                                                                     |
 | `purge(target, write)`, `clear(collectionScope, write)` | Permanently remove retained content in scope, including masked content, search projections and attachment bytes no longer referenced. A late callback cannot resurrect it.                                                                                                                                                                          |
 
 Every mutation has an operation identity. A recognized repeat with identical input resolves to the
@@ -71,9 +72,21 @@ child masks. Masked items are excluded from automatic reuse. Restore never runs 
 - **Active work** must stop before deletion. The owning feature can offer **Stop and delete** and
   wait for settlement. When the other app owns the work, identify it. Apply the guard atomically
   to the affected scope so a concurrent admission cannot invalidate the decision.
-- **Delete permanently** purges immediately. **Clear History** permanently clears its named scope.
-  Clearing the shared Library covers browser passages and native lookups. Call runs and annotations
-  have independent scopes.
+- **Move all history to Recently deleted…** confirms the visible Saul and EZ
+  Library on this Mac, independent of the current search, filter or page. The
+  app reads the visible snapshot before confirmation. The writer checks it
+  again in the transaction and rejects changed history or active work. A bulk
+  move masks only records and gives them one 365-day retention start. It keeps
+  earlier record and child masks and their original timestamps. Call runs and
+  annotations have independent scopes.
+- After an uncertain bulk acknowledgement, an explicit retry sends the exact
+  operation identity and confirmed snapshot. A committed receipt returns
+  success before testing the current snapshot. The same request with no
+  receipt can commit only while its confirmed snapshot still matches. A stale
+  action needs a fresh review and confirmation. The browser uses a distinct
+  command so an older helper cannot interpret this move as a permanent clear.
+- **Delete permanently…** purges the selected record in Recently deleted at
+  its revision.
 
 ## Feature responsibilities
 
@@ -111,7 +124,7 @@ to history data. Settings, credentials and installation identities have separate
 Run shared fixtures through the Node and Swift production adapters where both support the view,
 and feature fixtures through their owning interface. Verify ordered replies mixed with failed
 attempts, concurrency and uncertain acknowledgements, visible/masked reads and attachments,
-Recently deleted on both surfaces, 365-day expiry, stop-before-delete, scoped purge/clear, masked
+Recently deleted on both surfaces, 365-day expiry, bulk mask receipt replay, stop-before-delete, scoped purge, masked
 reuse exclusion, and a lightweight cutover that reopens without legacy import state. Exercise
 old rows missing a newly added field. Preserve the search, paging, frozen-input and reopen
 guarantees described above. [History fixtures](fixtures/history.json) ·

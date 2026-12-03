@@ -27,7 +27,8 @@ type ReadingQuery =
   | 'DB_INPUT'
   | 'DB_IMAGE'
   | 'DB_UNREAD'
-  | 'DB_EXPORT_MARKDOWN';
+  | 'DB_EXPORT_MARKDOWN'
+  | 'DB_LIBRARY_MASK_SNAPSHOT';
 
 type ReadingAttempt = QueuedRun & {
   credential: string;
@@ -293,58 +294,59 @@ export class ReadingRunner {
       }
     });
   }
-  remove(selectionId?: string, expectedRevision?: number, stopRunId?: string) {
+  remove(selectionId: string, expectedRevision?: number, stopRunId?: string) {
     return this.control(async () => {
-      if (selectionId && stopRunId) {
+      if (stopRunId) {
         const passage = await this.db({ type: 'DB_PASSAGE', payload: { selectionId } });
-        if (!passage || passage.latest.id !== stopRunId)
+        if (
+          !passage ||
+          passage.latest.id !== stopRunId ||
+          (expectedRevision !== undefined && passage.revision !== expectedRevision)
+        )
           throw new Error('History changed. Refresh the record before deleting.');
       }
 
       // Serialize stop and delete with admission in this profile. The store
       // checks the affected scope again atomically, including other profiles.
-      const affected = [...this.attempts.values()].filter(
-        (attempt) => !selectionId || (stopRunId !== undefined && attempt.id === stopRunId),
-      );
-      const settle = affected.map((attempt) => {
+      const attempt = stopRunId === undefined ? undefined : this.attempts.get(stopRunId);
+      if (attempt) {
         if (attempt.task) {
           if (attempt.phase === 'generating') attempt.controller.abort();
-          return attempt.task;
+          await attempt.task;
+        } else {
+          attempt.phase = 'settling';
+          attempt.controller.abort();
+          await this.finishFailure(attempt, {
+            status: 'cancelled',
+            reason: 'stopped',
+            error: 'Stopped before generation.',
+            latencyMs: 0,
+          }).finally(() => this.release(attempt));
         }
-        attempt.phase = 'settling';
-        attempt.controller.abort();
-        return this.finishFailure(attempt, {
-          status: 'cancelled',
-          reason: 'stopped',
-          error: 'Stopped before generation.',
-          latencyMs: 0,
-        }).finally(() => this.release(attempt));
-      });
-      await Promise.all(settle);
-      for (const [passage, failure] of this.stranded) {
-        if (selectionId && (passage !== selectionId || failure.runId !== stopRunId)) continue;
+      }
+      const failure = this.stranded.get(selectionId);
+      if (failure && failure.runId === stopRunId) {
         await this.db({
           type: 'DB_FINISH',
           payload: { ...failure, status: 'failed', reason: 'save-failed' },
         });
-        this.stranded.delete(passage);
+        this.stranded.delete(selectionId);
       }
-      if (selectionId && stopRunId) {
+      if (attempt || (failure && failure.runId === stopRunId)) {
         const passage = await this.db({ type: 'DB_PASSAGE', payload: { selectionId } });
         if (!passage || passage.latest.id !== stopRunId)
           throw new Error('History changed. Refresh the record before deleting.');
         expectedRevision = passage.revision;
       }
-      await this.db(
-        selectionId
-          ? {
-              type: 'DB_DELETE_SELECTION',
-              payload: { selectionId, expectedRevision },
-            }
-          : { type: 'DB_CLEAR_HISTORY', payload: undefined },
-      );
+      await this.db({ type: 'DB_DELETE_SELECTION', payload: { selectionId, expectedRevision } });
       this.changed('*');
       this.pump();
+    });
+  }
+  maskLibrary(message: DbRequest<'DB_MASK_LIBRARY'>) {
+    return this.control(async () => {
+      await this.db(message);
+      this.changed('*');
     });
   }
   resolveReuse(payload: DbRequest<'DB_READING_RESOLVE'>['payload']) {

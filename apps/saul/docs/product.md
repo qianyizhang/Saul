@@ -23,7 +23,7 @@
 
 - **Image attempt** — Choose Illustrate and PNG/GIF in the selection widget. **Illustrate & open** starts the attempt. Existing libraries can add the starter under Settings → Actions.
 - **Saved image** — Each attempt keeps its own image. Download preserves original bytes. GIF Play/Pause respects Reduce Motion. Reading an image leaves the request unchanged.
-- **Activity** — [Answer divider](../assets/surface.css) shows warning while waiting, green on a provider thinking signal and a static light under Reduce Motion. Retain its space. Clear the light at answer/refusal text. Active and failure status stay visible in both modes. The card announces completion through its accessible status.
+- **Activity** — [Answer divider](../assets/primitives.css) shows warning while waiting, green on a provider thinking signal and a static light under Reduce Motion. Retain its space. Clear the light at answer/refusal text. Active and failure status stay visible in both modes. The card announces completion through its accessible status.
 
 ### Page markers
 
@@ -35,7 +35,7 @@
 
 ### Explanation card
 
-- The card uses the [shared reader tabs](../../../DESIGN.md#history-reader).
+- The card uses the [shared reader tabs](../../../contracts/presentation.md#history-reader).
   **Inspect** reveals the selected attempt's saved instructions,
   context fields, assembled user prompt and literal response text on one left edge. Each block can
   be selected or copied. History and past attempts use the same inspector. Status
@@ -52,7 +52,7 @@
 
 ## History
 
-Passages in the popup and workspace use the [shared History reader](../../../DESIGN.md#history-reader).
+Passages in the popup and workspace use the [shared History reader](../../../contracts/presentation.md#history-reader).
 Open earlier attempts or find Delete in Min Mode under **More**.
 
 Right-click an article and choose **Save & deep dive** to save its link in
@@ -67,13 +67,13 @@ ChatGPT tab and send manually. If delivery is unconfirmed, check that tab before
 sending again. Saul keeps the saved article and any confirmed chat link in the
 Chrome profile. Removing the saved entry in Saul leaves the chat in ChatGPT.
 
-| Goal                      | Outcome                                                                                                                                                                                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Find saved work           | Popup opens to History. The workspace offers wider reading with the same views. Search selected text, readable answers, notes, titles and URLs. Bookmark, paginate, reopen sources or inspect past attempts.                                                             |
-| Export or delete          | Markdown includes retained attempts and incomplete labels. **Recently deleted** offers Restore and Delete permanently. **Clear History** permanently clears visible and deleted Library records across both apps. Stop active work before deletion.                      |
-| Use Min Mode              | Default everyday view. Keep essential state, controls and choices visible. More/Details exposes uncommon operations. [Shared design](../../../DESIGN.md#min-mode)                                                                                                        |
-| Change presentation       | Preferences save independently of configuration drafts and update open surfaces, including the summary panel. The board keeps its own mode. Current key assignments appear in Settings → Preferences → Shortcuts. [Keyboard reference](../../../design/keyboard.md#saul) |
-| Preserve or reuse history | [Shared history](../../../contracts/history.md) requires the helper even with API providers and survives browser profile removal. Reuse is disclosed. **Run again with current input** captures a new request. **Regenerate** uses the frozen request.                   |
+| Goal                      | Outcome                                                                                                                                                                                                                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Find saved work           | Popup opens to History. The workspace offers wider reading with the same views. Search selected text, readable answers, notes, titles and URLs. Bookmark, paginate, reopen sources or inspect past attempts.                                                               |
+| Export or delete          | Markdown includes retained attempts and incomplete labels. **Recently deleted** offers Restore and Delete permanently. **Move all history to Recently deleted…** confirms a reversible move of visible Library records across both apps. Stop active work before deletion. |
+| Use Min Mode              | Default everyday view. Keep essential state, controls and choices visible. More/Details exposes uncommon operations. [Shared design](../../../DESIGN.md#min-mode)                                                                                                          |
+| Change presentation       | Preferences save independently of configuration drafts and update open surfaces, including the summary panel. The board keeps its own mode. Current key assignments appear in Settings → Preferences → Shortcuts. [Keyboard reference](../../../design/keyboard.md#saul)   |
+| Preserve or reuse history | [Shared history](../../../contracts/history.md) requires the helper even with API providers and survives browser profile removal. Reuse is disclosed. **Run again with current input** captures a new request. **Regenerate** uses the frozen request.                     |
 
 ## Settings and models
 

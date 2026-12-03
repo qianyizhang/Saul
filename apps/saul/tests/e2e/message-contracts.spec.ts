@@ -76,9 +76,9 @@ test('the actual offscreen runner accepts a supported read and rejects malformed
     { success: false, error: 'Invalid or unavailable workspace operation' },
   ]);
   expect(await records()).toMatchObject({ items: [{ selectionId: 'ez:' + id }] });
-  const cleared = await worker.evaluate(() =>
+  const legacyClear = await worker.evaluate(() =>
     chrome.runtime.sendMessage({ target: 'saul-offscreen', operation: 'delete' }),
   );
-  expect(cleared.success).toBe(true);
-  expect(await records()).toMatchObject({ items: [] });
+  expect(legacyClear).toMatchObject({ success: false });
+  expect(await records()).toMatchObject({ items: [{ selectionId: 'ez:' + id }] });
 });

@@ -266,8 +266,6 @@ export function initReadingHost(db: RunnerDbCall, currentSettings: () => Promise
           operation: 'delete',
           ...request.message.payload,
         });
-      if (request.message.type === 'DB_CLEAR_HISTORY')
-        return runnerRequest({ operation: 'clear-history' });
       return db(request.message);
     })().then(
       (result) => reply({ success: true, result }),

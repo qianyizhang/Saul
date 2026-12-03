@@ -12,7 +12,6 @@
     <main>
       <header>
         <div class="brand">
-          <span class="logo">S</span>
           <div>
             <h1>Tab board</h1>
             <p id="counts" class="standard-only"></p>
@@ -66,7 +65,12 @@
         <span id="manual-notice" role="status"></span><button id="undo" hidden>Undo</button
         ><button id="active-summary" hidden></button>
       </div>
-      <section id="move-controls" class="move-controls" aria-label="Selected tabs" hidden>
+      <section
+        id="move-controls"
+        class="move-controls selection-bar"
+        aria-label="Selected tabs"
+        hidden
+      >
         <div class="row">
           <strong id="moving-title"></strong>
           <button id="group-tabs">Group</button>
@@ -105,10 +109,7 @@
         /></label>
         <p id="preference-error" role="alert" hidden></p>
         <details class="standard-only">
-          <summary aria-label="Shortcuts &amp; details">
-            <span class="minimum-only">Details</span
-            ><span class="standard-only">Shortcuts & details</span>
-          </summary>
+          <summary>Shortcuts &amp; details</summary>
           <p>
             Select tabs with checkboxes. Shift selects a range. Alt+Arrow moves a focused tab; Move
             to also works by keyboard. Escape cancels a drag.

@@ -4,12 +4,6 @@
 controls and `AppStyle` roles backed by generated `DesignTokens.swift`. Use the
 [shared generator](../../../design/SKILL.md#generate) to change those roles.
 
-## Feature UI review
-
-Follow the shared [feature UI review](../../../design/SKILL.md#feature-ui-review).
-Use [surfaces](surfaces.md) for placement, [UI journeys](ui-qa.md) for acceptance
-and [verification](verification.md) for evidence and limits.
-
 ## Offline previews
 
 Run these from `apps/ez`; each builds a separate app under `dist/` from production
@@ -29,11 +23,9 @@ reading/writing the personal preference. Fixture names and actions live in
 
 ## Min Mode and Settings
 
-Follow the shared [Min Mode policy](../../../DESIGN.md#min-mode). Both lookup surfaces share the local preference. The Standard metrics footer
-and routine guidance stay out of Min Mode.
-
-**Reveal history** sits in **Settings → Preferences**. See [surfaces](surfaces.md)
-for the Settings sections, reading and editing journeys.
+Both lookup surfaces share the local [Min Mode](../../../DESIGN.md#min-mode)
+preference. **Reveal history** sits in **Settings → Preferences**. See
+[surfaces](surfaces.md) for Settings and the reading journeys.
 
 ## Controls and metadata
 
@@ -46,9 +38,8 @@ for the Settings sections, reading and editing journeys.
 - Disclosure headers use a full-width button at least 32 points high. Chevron,
   label and whitespace toggle once; expanded content remains interactive.
   Keyboard activation and an accessible Expanded/Collapsed value are required.
-- Details uses stable label/value columns, primary-text values and three-column
-  token/timing groups. Wrap long IDs; show unknown metrics as a dash and missing
-  actual tier as Not reported. Standard footer shows first-text and total time.
+- Details uses label/value rows and three-column token and timing groups. The
+  Standard footer shows first-text and total time.
 - Main composer information describes Next lookup. Quick Lookup shows Answer
   details when selected, with Next lookup collapsed in both modes.
 - Give every draft field a persistent name, including a single text input. Apply the
@@ -58,7 +49,7 @@ for the Settings sections, reading and editing journeys.
 
 ## Activity and answer presentation
 
-[`ThinkingDivider`](../Sources/EZ/ThinkingDivider.swift) uses yellow while waiting,
+[`ThinkingDivider`](../Sources/EZ/Lookup/ThinkingDivider.swift) uses yellow while waiting,
 green after a reasoning-item event and a stationary light with Reduce Motion.
 The light ends at first answer/refusal text or termination. Hidden panels remove it.
 Keep one activity indicator.
@@ -68,7 +59,7 @@ Original/Corrected: removed text has warm tint/strikethrough; additions green/un
 Labels make color nonessential. Wide layouts align paragraph rows in one scroll
 area; narrow layouts show Corrected first and disclose Original. Notes sit under
 Why these changes. Unrecognized formats keep ordinary reading with long original
-text collapsed. Literal output is available in [Inspect](../../../DESIGN.md#history-reader) in both modes.
+text collapsed. Literal output is available in [Inspect](../../../contracts/presentation.md#history-reader) in both modes.
 [SpellingComparison](../Sources/EZCore/SpellingComparison.swift) compares only
 completed single-input results with recognized headings; long or ambiguous
 inputs keep readable fallback text. It removes Markdown decoration only for the

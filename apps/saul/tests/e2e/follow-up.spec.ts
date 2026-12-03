@@ -42,7 +42,7 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
       .toContain('steepest increase');
-    await expect(copy).toHaveAttribute('title', 'Copied explanation');
+    await expect(copy).toHaveAttribute('title', 'Copied');
     expect(fixtureServer.requests).toHaveLength(1);
     await question.fill('Why does that happen?');
     await card.getByRole('tab', { name: 'Details' }).click();
@@ -106,7 +106,7 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
       .last();
     await earlierCard.locator(':scope > summary').click();
     await expect(earlierCard.getByText('Why does that happen?', { exact: true })).toBeVisible();
-    await earlierCard.locator('.saul-inspector > summary').click();
+    await earlierCard.getByRole('tab', { name: 'Inspect' }).click();
     await expect(
       earlierCard.getByRole('region', { name: 'Prompt · user', exact: true }).locator('pre'),
     ).toHaveText(first.messages[1].content);

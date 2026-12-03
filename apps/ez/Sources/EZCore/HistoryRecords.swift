@@ -66,17 +66,9 @@ public enum HistoryTarget: Hashable, Sendable {
     case entry(HistoryStore.RecordID, HistoryEntryID)
 }
 
-public enum HistoryCollectionScope: String, Sendable {
-    case library
+enum HistoryCollectionScope: String, Sendable {
     case libraryBrowser = "library-browser"
     case libraryNative = "library-native"
-
-    var physicalCollections: [String] {
-        switch self {
-        case .library: [Self.libraryBrowser.rawValue, Self.libraryNative.rawValue]
-        default: [rawValue]
-        }
-    }
 }
 
 extension HistoryStore.RecordID {

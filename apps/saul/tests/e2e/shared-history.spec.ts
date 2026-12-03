@@ -33,7 +33,7 @@ test('shows native records in Saul and applies bookmarks and deletion to the sha
     await popup.getByRole('button', { name: 'History', exact: true }).click();
     await popup.locator('.history-title').click();
     await popup.locator('.history-more summary').click();
-    await popup.getByRole('button', { name: 'Delete highlight', exact: true }).click();
+    await popup.getByRole('button', { name: 'Delete entry', exact: true }).click();
     expect(
       await runDatabaseFixture(popup, {
         action: 'db',

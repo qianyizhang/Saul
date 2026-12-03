@@ -17,7 +17,7 @@ export function AnnotatedTextView({
   } | null>(null);
   const tooltipId = useId();
   return (
-    <div className="saul-reading font-normal select-text whitespace-pre-wrap">
+    <div className="saul-reading">
       {segments.map((seg) =>
         seg.type === 'text' ? (
           <span key={seg.id}>{seg.text}</span>
@@ -57,19 +57,13 @@ export function AnnotatedTextView({
                 setTerm(null);
               }
             }}
-            className={`inline rounded-sm border-0 border-b border-accent bg-wash text-accent font-medium cursor-help focus-visible:outline-2 focus-visible:outline-accent ${seg.complete ? '' : 'animate-pulse'}`}
-            style={{ font: 'inherit', padding: '0 2px' }}
+            className={`reading-term ${seg.complete ? '' : 'pulse'}`}
           >
             {seg.term || '…'}
           </button>
         ),
       )}
-      {isStreaming && (
-        <span
-          aria-hidden="true"
-          className="inline-block w-1 h-4 ml-1 bg-accent align-middle animate-pulse"
-        />
-      )}
+      {isStreaming && <span aria-hidden="true" className="reading-caret pulse" />}
       {term && (
         <TooltipPopover id={tooltipId} anchorEl={term.el} term={term.term} note={term.note} />
       )}

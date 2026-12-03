@@ -278,8 +278,7 @@ test('creates and explicitly loads a real local action, renders safely, isolates
       .poll(async () => (await request(popup, { action: 'status' })).selected?.revision.name)
       .toBe(candidate.name);
     expect(calls).toHaveLength(2);
-    await reader.getByLabel('Inspect input/output', { exact: true }).click();
-    await reader.getByLabel('Saved request and response', { exact: true }).click();
+    await reader.getByRole('tab', { name: 'Inspect', exact: true }).click();
     await expect(
       reader.getByText('Model call 1 · complete response', { exact: true }),
     ).toBeVisible();
@@ -385,8 +384,7 @@ test('retains incomplete model output on helper loss and Stop; no replay or comp
     helper.kill();
     await expect(reader.getByRole('button', { name: 'Retry unfinished' })).toBeVisible();
     await expect(reader.locator('.action-answer')).toHaveCount(0);
-    await reader.getByLabel('Inspect input/output', { exact: true }).click();
-    await reader.getByLabel('Saved request and response', { exact: true }).click();
+    await reader.getByRole('tab', { name: 'Inspect', exact: true }).click();
     await expect(
       reader.getByText('Model call 1 · incomplete response', { exact: true }),
     ).toBeVisible();
@@ -399,7 +397,7 @@ test('retains incomplete model output on helper loss and Stop; no replay or comp
     await reader.getByRole('button', { name: 'Retry unfinished' }).click();
     await expect.poll(() => requests).toBe(2);
     await reader.getByRole('button', { name: 'Stop', exact: true }).click();
-    await expect(reader.getByRole('status').filter({ hasText: /^Call stopped$/ })).toBeVisible();
+    await expect(reader.getByRole('status').filter({ hasText: /^Stopped$/ })).toBeVisible();
     expect(requests).toBe(2);
     await expect(reader.locator('.action-answer')).toHaveCount(0);
   } finally {

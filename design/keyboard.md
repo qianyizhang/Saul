@@ -31,7 +31,7 @@ In Shortcuts, **Use Chrome navigation** assigns ⌘⌥← / ⌘⌥→ to previou
 
 Owners: [draft editing](../apps/ez/Sources/EZ/MultilineDraftReturn.swift),
 [configurable commands](../apps/ez/Sources/EZCore/KeyboardShortcuts.swift),
-[panel and routing](../apps/ez/Sources/EZ/QuickLookupController.swift).
+[panel and routing](../apps/ez/Sources/EZ/Lookup/QuickLookupController.swift).
 Check with [native UI checks](../apps/ez/Tests/README.md#offline-checks).
 
 ## Saul

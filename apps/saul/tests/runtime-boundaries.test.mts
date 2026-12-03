@@ -88,3 +88,18 @@ it.each([
     ),
   ).toBe(true);
 });
+
+it.each([
+  ['src/ui/probe.tsx', "import '../reading/client';"],
+  ['src/ui/probe.tsx', "export const load = () => import('../settings/client');"],
+  ['src/reading/ui/probe.tsx', "import { Copy } from 'lucide-react'; export { Copy };"],
+  ['src/calls/ui/probe.tsx', "export const ask = () => window.confirm('Move all?');"],
+  ['board/probe.ts', "export const copy = () => navigator.clipboard.writeText('example');"],
+])('keeps presentation primitives within their owner from %s', async (filePath, source) => {
+  const [result] = await lint.lintText(source, { filePath });
+  expect(
+    result!.messages.some((message) =>
+      ['no-restricted-imports', 'no-restricted-syntax'].includes(message.ruleId ?? ''),
+    ),
+  ).toBe(true);
+});

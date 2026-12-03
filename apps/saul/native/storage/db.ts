@@ -382,7 +382,8 @@ export class SaulDatabase {
       }
       case 'DB_DIGEST_DELETE':
       case 'DB_DELETE_SELECTION':
-      case 'DB_CLEAR_HISTORY':
+      case 'DB_LIBRARY_MASK_SNAPSHOT':
+      case 'DB_MASK_LIBRARY':
       case 'DB_RESTORE_SELECTION':
       case 'DB_PURGE_SELECTION':
       case 'DB_TOOL_HISTORY_SEARCH':

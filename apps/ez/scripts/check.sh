@@ -22,11 +22,10 @@ case "$kind" in
         exec "$ez_bin_dir/EZServicesChecks" "$@"
         ;;
     ui)
-        ez_build_product EZChecks
-        ez_link_modules EZChecks SaulTestSupport
-        ez_compile_library Sources/EZ/AppStyle.swift Sources/EZ/DesignTokens.swift Sources/EZ/MultilineDraftReturn.swift \
-            Sources/EZ/LookupChoiceButton.swift Sources/EZ/SelectorPicker.swift \
-            Tests/EZUIChecks/*.swift "${ez_objects[@]}" -o "$ez_bin_dir/EZUIChecks"
+        ez_build_product EZStateChecks
+        ez_link_modules EZStateChecks EZApplication EZCore SaulCredentialClient SaulNativeValues SaulConnectionCoordination SaulTestSupport EZCheckSupport
+        ez_compile_library Tests/EZStateChecks/FixtureComposition.swift Tests/EZUIChecks/*.swift \
+            "${ez_objects[@]}" -o "$ez_bin_dir/EZUIChecks"
         exec "$ez_bin_dir/EZUIChecks" "$@"
         ;;
     scripts)

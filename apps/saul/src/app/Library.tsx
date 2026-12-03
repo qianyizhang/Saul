@@ -1,31 +1,63 @@
 import { HistoryEntry } from '../reading/ui/HistoryEntry';
 import { ActionLabel } from '../ui/ActionLabel';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bookmark, Download } from 'lucide-react';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { ControlIcon } from '../ui/ControlIcon';
+import { Notice } from '../ui/Notice';
+import { explainSelectionShortcuts } from '../platform/page-shortcuts';
 import { useRefreshOnFocus } from '../ui/useRefreshOnFocus';
 import {
   fetchHistory,
   deleteHistorySelection,
   restoreHistorySelection,
   purgeHistorySelection,
-  clearAllHistory,
+  fetchLibraryMaskSnapshot,
+  maskLibraryHistory,
+  LIBRARY_MASK_HELPER_UPDATE,
   exportKnowledgeMarkdown,
   setHistoryBookmark,
   sendDbMessage,
 } from '../storage/history-client';
 import { openHistorySource } from '../reading/client';
 import type { HistoryItem, RunResult } from '../../shared/protocol/history-types.ts';
-import { downloadMarkdown } from '../reading/ui/history-format';
+import { downloadMarkdown } from '../ui/format';
+
+type LibraryMove = { operationId: string; expectedSnapshot: string };
+type HistoryConfirmation =
+  | { kind: 'move'; move: LibraryMove }
+  | { kind: 'stop'; item: HistoryItem }
+  | { kind: 'purge'; item: HistoryItem };
+
+const moveHistoryLabel = 'Move all history to Recently deleted';
+const historyConfirmations = {
+  move: {
+    title: 'Move all history to Recently deleted?',
+    message:
+      'Move all visible Library records in Saul and EZ on this Mac. You can restore the moved records for 365 days.',
+    action: 'Move all history',
+  },
+  stop: {
+    title: 'Stop and delete this entry?',
+    message:
+      'Stop the active explanation and move this Library entry to Recently deleted in Saul and EZ.',
+    action: 'Stop and delete',
+  },
+  purge: {
+    title: 'Delete this entry permanently?',
+    message: 'Permanently delete this selected Library entry from Saul and EZ.',
+    action: 'Delete permanently',
+  },
+} as const;
+
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function Library({
   compact = false,
   refreshKey = 0,
-  minimum = true,
   deleted = false,
 }: {
   compact?: boolean;
   refreshKey?: number;
-  minimum?: boolean;
   deleted?: boolean;
 }) {
   const [items, setItems] = useState<HistoryItem[]>([]);
@@ -39,6 +71,11 @@ export function Library({
   const [runs, setRuns] = useState<RunResult[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [status, setStatus] = useState('');
+  const [confirmation, setConfirmation] = useState<HistoryConfirmation>();
+  const [retry, setRetry] = useState<LibraryMove>();
+  const actionInProgress = useRef(false);
   const [revision, refresh] = useState(0);
   const [actionBusy, setActionBusy] = useState(false);
   const request = useRef(0);
@@ -62,7 +99,7 @@ export function Library({
             setNextCursor(next);
           })
           .catch((err) => {
-            if (request.current === id) setError(err.message);
+            if (request.current === id) setError(errorMessage(err));
           })
           .finally(() => {
             if (request.current === id) setBusy(false);
@@ -104,19 +141,72 @@ export function Library({
         ),
       );
     } catch (e) {
-      if (revision === expandedRequest.current) setError((e as Error).message);
+      if (revision === expandedRequest.current) setError(errorMessage(e));
     }
   }
-  async function action(fn: () => Promise<unknown>) {
+  async function action(fn: () => Promise<unknown>, onFailure?: (message: string) => void) {
+    if (actionInProgress.current) return;
+    actionInProgress.current = true;
     setActionBusy(true);
-    setError('');
+    setStatus('');
+    setActionError('');
     try {
       await fn();
       refresh((n) => n + 1);
-    } catch (err) {
-      setError(String(err));
+    } catch (error) {
+      const message = errorMessage(error);
+      setActionError(message);
+      onFailure?.(message);
     } finally {
+      actionInProgress.current = false;
       setActionBusy(false);
+    }
+  }
+
+  async function prepareMove() {
+    await action(async () => {
+      const expectedSnapshot = await fetchLibraryMaskSnapshot();
+      setConfirmation({
+        kind: 'move',
+        move: { operationId: crypto.randomUUID(), expectedSnapshot },
+      });
+    });
+  }
+
+  function moveHistory(move: LibraryMove) {
+    void action(
+      async () => {
+        await maskLibraryHistory(move.operationId, move.expectedSnapshot);
+        setRetry(undefined);
+        setCursors([]);
+        setStatus('Library history moved to Recently deleted.');
+      },
+      (message) => {
+        const rejected =
+          message === LIBRARY_MASK_HELPER_UPDATE ||
+          message.startsWith('History changed.') ||
+          message.includes('Stop the running request in ') ||
+          /(?:unsupported|unknown|unrecognized).*(?:operation|command|request)/i.test(message);
+        setRetry(rejected ? undefined : move);
+        refresh((n) => n + 1);
+      },
+    );
+  }
+
+  function resolveConfirmation(confirmed: boolean) {
+    const intent = confirmation;
+    setConfirmation(undefined);
+    if (!confirmed || !intent) return;
+    switch (intent.kind) {
+      case 'move':
+        moveHistory(intent.move);
+        break;
+      case 'stop':
+        void action(() => deleteHistorySelection(intent.item, { stop: true }));
+        break;
+      case 'purge':
+        void action(() => purgeHistorySelection(intent.item));
+        break;
     }
   }
   return (
@@ -153,18 +243,24 @@ export function Library({
               setCursors([]);
             }}
           >
-            <Bookmark size={16} fill={bookmarks ? 'currentColor' : 'none'} />
+            <ControlIcon symbol="bookmark" />
           </button>
         )}
       </div>
-      {error && (
-        <div role="alert" className="notice error">
-          {error}{' '}
+      {(error || actionError) && (
+        <Notice tone="danger">
+          {actionError || error}{' '}
           <button className="btn" onClick={() => refresh((n) => n + 1)}>
             Refresh
           </button>
-        </div>
+          {retry && (
+            <button className="btn" disabled={actionBusy} onClick={() => moveHistory(retry)}>
+              Retry this move
+            </button>
+          )}
+        </Notice>
       )}
+      {status && <Notice>{status}</Notice>}
       {busy && !items.length ? (
         <p role="status" className="muted">
           Loading history…
@@ -177,10 +273,10 @@ export function Library({
                 ? 'No matching deleted records.'
                 : 'No recently deleted records.'
               : query
-                ? 'No matching highlights.'
+                ? 'No matching history.'
                 : bookmarks
                   ? 'No bookmarks yet.'
-                  : 'No highlights recorded yet.'}
+                  : 'No history yet.'}
           </p>
           {!deleted && (
             <p className="muted small standard-only">
@@ -188,7 +284,7 @@ export function Library({
                 ? 'Try another word, source title, or phrase.'
                 : bookmarks
                   ? 'Use the bookmark button on a saved explanation.'
-                  : 'Highlight text on a webpage and click Explain, or press Alt+Shift+E.'}
+                  : `Select text on a webpage and click Explain, or press ${explainSelectionShortcuts[1].label}.`}
             </p>
           )}
         </div>
@@ -216,14 +312,9 @@ export function Library({
                     <button
                       className="btn danger"
                       disabled={actionBusy || busy}
-                      onClick={() => {
-                        if (
-                          window.confirm('Permanently delete this saved record from Saul and EZ?')
-                        )
-                          void action(() => purgeHistorySelection(item));
-                      }}
+                      onClick={() => setConfirmation({ kind: 'purge', item })}
                     >
-                      Delete permanently
+                      Delete permanently…
                     </button>
                   </div>
                 </article>
@@ -232,12 +323,14 @@ export function Library({
                   key={item.selectionId}
                   item={item}
                   expanded={expanded === item.selectionId}
-                  minimum={minimum}
                   busy={actionBusy || busy}
                   runs={runs}
                   onExpand={() => void expand(item)}
                   onBookmark={() => void action(() => setHistoryBookmark(item))}
-                  onDelete={() => void action(() => deleteHistorySelection(item))}
+                  onDelete={(active) => {
+                    if (active) setConfirmation({ kind: 'stop', item });
+                    else void action(() => deleteHistorySelection(item));
+                  }}
                   onOpenSource={() => void action(() => openHistorySource(item.selectionId))}
                 />
               ),
@@ -264,44 +357,37 @@ export function Library({
           </button>
         </div>
       )}
-      {!deleted && (
-        <details className="library-tools">
-          <summary aria-label="Export and manage history" title="Export and manage history">
-            <ActionLabel short="Manage" full="Export and manage history" />
-          </summary>
-          <div className="row between">
-            <button
-              className="btn"
-              disabled={actionBusy}
-              aria-label="Export to Markdown"
-              title="Export to Markdown"
-              onClick={() => action(async () => downloadMarkdown(await exportKnowledgeMarkdown()))}
-            >
-              <Download size={16} />
-              <ActionLabel short="Export" full="Export to Markdown" />
-            </button>
-            <button
-              className="btn danger"
-              disabled={actionBusy}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    'Permanently clear saved and recently deleted Library records from Saul and EZ on this Mac? Active Saul reading attempts will stop.',
-                  )
-                )
-                  action(async () => {
-                    await clearAllHistory();
-                    setCursors([]);
-                  });
-              }}
-              aria-label="Clear History"
-              title="Clear History"
-            >
-              Clear History
-            </button>
-          </div>
+      {deleted ? (
+        <button
+          type="button"
+          className="btn danger"
+          aria-disabled={actionBusy || !!retry}
+          onClick={() => {
+            if (!retry) void prepareMove();
+          }}
+        >
+          {moveHistoryLabel}…
+        </button>
+      ) : (
+        <div className="row library-tools">
+          <button
+            className="btn"
+            disabled={actionBusy}
+            aria-label="Export to Markdown"
+            title="Export to Markdown"
+            onClick={() => action(async () => downloadMarkdown(await exportKnowledgeMarkdown()))}
+          >
+            <ControlIcon symbol="download" />
+            <ActionLabel short="Export" full="Export to Markdown" />
+          </button>
           <p className="small muted standard-only">Export includes all saved Library records.</p>
-        </details>
+        </div>
+      )}
+      {confirmation && (
+        <ConfirmDialog
+          {...historyConfirmations[confirmation.kind]}
+          onResolve={resolveConfirmation}
+        />
       )}
     </div>
   );

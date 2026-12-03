@@ -167,12 +167,13 @@ describe('History wire', () => {
   it('requires a valid revision receipt and never replays purge automatically', () => {
     const request = createHistoryRequest(owner, operationId, {
       type: 'DB_PURGE_SELECTION',
-      payload: { selectionId: 'saved' },
+      payload: { selectionId: 'saved', expectedRevision: 3 },
     });
     expect(() => validateHistoryRequest(request)).not.toThrow();
     expect(request.command).toEqual({
       kind: 'purge',
       target: { collection: 'library', id: 'saved' },
+      expectedRevision: 3,
     });
     expect(historyRequestPolicy(request)).toBe('explicit-write');
     expect(() => validateHistoryResult(request, { type: 'result', value: null })).toThrow(

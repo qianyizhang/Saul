@@ -24,7 +24,7 @@ and persistence; [design](design.md) owns presentation.
 - The main reader shows available Copy or Download, Reuse, Export and Delete in
   one row in both modes. Delete appears for history records at the far edge and
   confirms shared deletion. Answer contains the reading view and eligible follow-up.
-  Use the [shared History reader](../../../DESIGN.md#history-reader) tabs to inspect the selected attempt.
+  Use the [shared History reader](../../../contracts/presentation.md#history-reader) tabs to inspect the selected attempt.
   Quick Lookup hides inputs while reading in Min Mode and keeps its utilities
   menu and workspace handoff. New/Stop remain reachable.
 - Settings → Preferences and the panel menu change the same local
@@ -34,11 +34,13 @@ and persistence; [design](design.md) owns presentation.
   Run/Stop stay reachable. The composer shows the preset and requested speed.
   While reading in Min Mode, the saved action and preset are in Details.
 - Both surfaces offer follow-ups for saved completed native Write answers and
-  Previous answer navigation. Draw has no text follow-up. Follow-up context and
-  limits belong to [architecture](architecture.md#follow-ups).
+  Previous answer navigation. Previous answer opens the saved parent even when
+  the current History page or search omits it. If the parent is unavailable,
+  the current answer and drafts stay open. Draw has no text follow-up.
+  [Follow-up context and limits](architecture.md#follow-ups).
 - A failed request shows the error and Retry in the current result. Its History
   row drops out after cleanup. Stop is available while Retry loads the saved image.
-  A failed history write or cleanup shows Unsaved
+  A failed history write or cleanup shows **Not saved**
   and the storage error. Use Copy, Export or
   Download when output is available. A new Run makes a new request.
   See [persistence](architecture.md#persistence-contract).
@@ -59,7 +61,7 @@ request is being saved or generated. When the outcome is decided, both surfaces
 show Saving until history confirms it. Quit interrupts generation and gives the
 app a short time to finish writing history before exiting.
 
-The [Quick Lookup controller](../Sources/EZ/QuickLookupController.swift)
+The [Quick Lookup controller](../Sources/EZ/Lookup/QuickLookupController.swift)
 owns a nonactivating panel on the pointer's display, including full-screen Spaces
 and focus restoration. It registers the global shortcut without monitoring keys
 or requiring Accessibility for opening. [Selected text capture](../Sources/EZ/SelectedTextCapture.swift)
@@ -104,7 +106,7 @@ and [native configuration](architecture.md#unified-configuration).
 
 ## Reading and inspection
 
-The main window follows the [shared History reader](../../../DESIGN.md#history-reader).
+The main window follows the [shared History reader](../../../contracts/presentation.md#history-reader).
 Inspect shows the recorded instructions, assembled user or image prompt, and
 raw response once each. Long text has a bounded native Find view. Quick Lookup offers **Inspect** in
 its Details popover, alongside recorded choices and the separate Next lookup
@@ -117,8 +119,9 @@ Delete moves the record to **Recently deleted** in both apps for 365 days.
 **Stop and delete** settles an active EZ lookup first. EZ asks the user to stop
 active Saul work in Saul. Deletion preserves the current draft.
 **Recently deleted** offers **Restore** and **Delete permanently** for selected
-records. **Clear History** permanently removes visible and deleted records from
-the shared Library, including Saul passages and EZ lookups.
+records. **Move all history to Recently deleted…** confirms a reversible move
+of visible Saul passages and EZ lookups in the shared Library. See
+[shared deletion](../../../contracts/history.md#deletion-and-retention).
 [Persistence](architecture.md#persistence-contract) owns inference Retry, save failures
 and restart behavior.
 

@@ -1,7 +1,6 @@
 import { ControlIcon } from '../ui/ControlIcon';
 import { ActionLabel } from '../ui/ActionLabel';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MoreHorizontal } from 'lucide-react';
 import { ActiveSummary, openSummary } from '../calls/ui/Summaries';
 import { sendWorkspaceMessage } from '../native/workspace-client';
 import { tabLayoutRevision } from '../../shared/model/tab-layout.mts';
@@ -447,7 +446,7 @@ export function Tabs() {
                   </span>
                   <details className="group-actions">
                     <summary aria-label={'Actions for ' + (group.title || 'group')}>
-                      <MoreHorizontal size={16} />
+                      <ControlIcon symbol="more" />
                     </summary>
                     <select
                       aria-label={'Move group ' + group.title + ' to'}
@@ -502,9 +501,9 @@ export function Tabs() {
                   />
                   <button className="tab-copy" onClick={(e) => toggle(tab, e.shiftKey)}>
                     <span className="tab-title">{label}</span>
-                    <span className="small muted tab-domain">
-                      {tabSite(tab.url)}
-                      {tab.pinned ? ' · Pinned' : ''}
+                    <span className="row tab-meta">
+                      <span className="small muted tab-domain">{tabSite(tab.url)}</span>
+                      {tab.pinned && <span className="badge">Pinned</span>}
                     </span>
                   </button>
                 </div>

@@ -62,7 +62,7 @@ test('default PDF URL attachments never download bytes, do not claim text equali
       .toBe('complete');
     const downloads = fixtureServer.documentRequests.length;
     const reader = await openDigestReader(context, popup, worker, source.url());
-    await expect(reader.getByRole('status')).toHaveText('Summary ready');
+    await expect(reader.getByRole('status')).toHaveText('Saved');
     expect(fixtureServer.documentRequests).toHaveLength(downloads);
     const saved = (await inspect(reader)).saved!;
     expect(saved.kind).toBe('pdf-url');
@@ -75,15 +75,17 @@ test('default PDF URL attachments never download bytes, do not claim text equali
     await expect(
       reader.getByText('Original document contents are not stored', { exact: false }).first(),
     ).toBeVisible();
-    await reader.locator('.saul-inspector > summary').click();
+    await reader.getByRole('tab', { name: 'Inspect' }).click();
     await expect(
       reader.getByRole('region', { name: 'PDF URL attachment', exact: true }).locator('pre'),
     ).toContainText(url.href);
     await reader.getByRole('button', { name: 'Compare current page' }).click();
-    await expect(reader.locator('.saul-inspector')).toContainText(
+    await expect(reader.getByRole('tabpanel', { name: 'Inspect' })).toContainText(
       'matching URL does not prove unchanged contents',
     );
-    await expect(reader.locator('.saul-inspector')).not.toContainText('Text unchanged');
+    await expect(reader.getByRole('tabpanel', { name: 'Inspect' })).not.toContainText(
+      'Text unchanged',
+    );
     expect(fixtureServer.documentRequests).toHaveLength(downloads);
     const repeated = await openDigestReader(context, popup, worker, source.url());
     await expect(
@@ -117,7 +119,7 @@ test('PDF processing saves through Settings; changing it preserves old results a
   const source = await context.newPage();
   await source.goto(fixtureServer.origin + '/choice.pdf');
   const first = await openDigestReader(context, popup, worker, source.url());
-  await expect(first.getByRole('status')).toHaveText('Summary ready');
+  await expect(first.getByRole('status')).toHaveText('Saved');
   const originalId = id(first);
   await choosePdfProcessing(popup, 'local');
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -141,7 +143,7 @@ test('PDF processing saves through Settings; changing it preserves old results a
   await summaryMore(reused);
   await reused.getByRole('button', { name: 'Run again', exact: true }).click();
   await expect.poll(() => id(reused)).not.toBe(originalId);
-  await expect(reused.getByRole('status')).toHaveText('Summary ready');
+  await expect(reused.getByRole('status')).toHaveText('Saved');
   const local = (await inspect(reused)).saved!;
   if (local.kind === 'pdf-url') throw new Error('Expected local source');
   expect(local.text).toContain('incentives for innovation');
@@ -154,7 +156,7 @@ test('PDF processing saves through Settings; changing it preserves old results a
     await chrome.storage.local.set({ saul_user_settings: { summaryPdfProcessing: 'invalid' } });
   });
   const recovered = await openDigestReader(context, popup, worker, source.url());
-  await expect(recovered.getByRole('status')).toHaveText('Summary ready');
+  await expect(recovered.getByRole('status')).toHaveText('Saved');
   await expect(
     recovered.getByRole('complementary', { name: 'Saved summary reused' }),
   ).toBeVisible();
@@ -210,7 +212,7 @@ test('a saved API preset needs local PDF parsing and receives the extracted text
   await choosePdfProcessing(popup, 'local');
   await summaryMore(reader);
   await reader.getByRole('button', { name: 'Run again', exact: true }).click();
-  await expect(reader.getByRole('status')).toHaveText('Summary ready');
+  await expect(reader.getByRole('status')).toHaveText('Saved');
   expect(calls).toHaveLength(1);
   expect(JSON.parse(calls[0]!)).toMatchObject({ model: 'test-model' });
   expect(calls[0]).toContain('incentives for innovation');
@@ -226,7 +228,7 @@ test('server attachment failure remains explicit and never falls back to local d
   const source = await context.newPage();
   await source.goto(fixtureServer.origin + '/private.pdf');
   const reader = await openDigestReader(context, popup, worker, source.url());
-  await expect(reader.getByRole('status')).toHaveText('Could not summarize page');
+  await expect(reader.getByRole('status')).toHaveText('Incomplete');
   await expect(reader.getByText('No local fallback was used', { exact: false })).toBeVisible();
   const downloads = fixtureServer.documentRequests.length;
   const compared = await openDigestReader(context, popup, worker, source.url());
@@ -245,7 +247,7 @@ test('attachment Retry preserves the saved URL and method after restart, prefere
   const source = await context.newPage();
   await source.goto(fixtureServer.origin + '/retry-attachment.pdf');
   const reader = await openDigestReader(context, popup, worker, source.url());
-  await expect(reader.getByRole('status')).toHaveText('Generating summary…');
+  await expect(reader.getByRole('status')).toHaveText('Running…');
   await reader.getByRole('button', { name: 'Stop', exact: true }).click();
   const saved = (await inspect(reader)).saved;
   await choosePdfProcessing(popup, 'local');
@@ -258,7 +260,7 @@ test('attachment Retry preserves the saved URL and method after restart, prefere
   await restored.goto(route);
   expect((await inspect(restored)).saved).toEqual(saved);
   await restored.getByRole('button', { name: 'Retry unfinished' }).click();
-  await expect(restored.getByRole('status')).toHaveText('Summary ready');
+  await expect(restored.getByRole('status')).toHaveText('Saved');
   expect((await requests(reopened.worker)).at(-1)).toHaveProperty('attachments', [
     { type: 'pdf-url', url: fixtureServer.origin + '/retry-attachment.pdf' },
   ]);

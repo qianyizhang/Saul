@@ -5,8 +5,9 @@
 Little Clarity is quiet and reading-first. Saul and EZ share vocabulary, visual
 roles and interaction rules; keep native controls and the host's appearance.
 [Design tokens](design/tokens.md) own platform style values and the
-[symbol registry](design/symbols.json) owns shared control symbols. This guide
-owns visual and interaction rules. Use the [design workflow](design/SKILL.md)
+[symbol registry](design/symbols.json) owns shared control symbols. The
+[presentation contract](contracts/presentation.md) owns recorded facts, labels
+and recovery behavior. This guide owns visual and interaction principles. Use the [design workflow](design/SKILL.md)
 to change those inputs and verify the outputs.
 
 ## Colors and typography
@@ -81,87 +82,30 @@ Verify that a terminal save error is visible in Min Mode with the
 [automated Saul reading test](apps/saul/tests/e2e/reading.spec.ts) and the
 [manual EZ preview](apps/ez/docs/ui-qa.md#terminal-history-save-failure).
 
-## Language, actions and symbols
+## Controls
 
-Use sentence case and the names and action meanings in the [glossary](GLOSSARY.md).
-Show status only when observed. Keep dirty drafts behind an explicit confirmation
-when Reload would replace them.
-
-Use one clear word or familiar symbol. Copy, Send, Regenerate, Refresh and sidebar toggles
-use symbols in both modes with accessible names. Keep text when consequential
-actions need scope. Copy reports a failed clipboard write; show confirmation
-only after the clipboard accepts the write. Use native sidebar controls on macOS. See the
-[generated symbol sheet](design/symbols.html) and [owning registry](design/symbols.json).
+Use sentence case and familiar symbols with accessible names and tooltips.
+Keep text where a consequential choice needs scope. Details belongs beside
+the answer and outside More. Use native sidebar controls on macOS. The
+[generated symbol sheet](design/symbols.html) shows the available controls.
 
 ## Settings
 
-Show one focused editor at a time with a nearby selection. Preserve drafts
-across sections; guard item changes, closing and Reload. Put advanced options
-in named disclosures. The overview shows the loaded **Version · Build** in
-both modes, or **Unavailable** when identity is missing.
-
-Connections owns identity, endpoint and credentials; Presets owns the selected
-connection, capability, model and applicable options. Connection rows show
-name, capability chips, account or endpoint/key mask, then status and Check.
-Show preset counts alongside connection names in Standard view.
-Mask keys as `sk-***abcd`. Keep technical IDs and secret fields out of the
-summary. Check is not generation: distinguish auth, helper and catalog errors
-and offer repair. Put binding and migration under Preferences → Integrations.
-Missing saved models remain visible with Edit preset. Use
-[configuration](contracts/configuration.md) and [credentials](contracts/credentials.md)
-for binding, refresh and execution rules.
-
-Write shows supported effort and speed. Draw shows model and Image settings.
-Speak shows its saved model/voice, Generate/Stop, billing and AI-generated audio
-before deliberate playback. Actions show compatible overrides. Exact recorded
-choices belong in answer Details.
+Show one focused editor at a time with a nearby selection. Put advanced
+options in named disclosures. Keep the Version and Build visible when
+available. Connection rows show name, capability and account or endpoint,
+then status and Check. Keep masked credential summaries and billing effects
+in view where people make a connection or preset choice.
 
 ## Reading and inspection
 
-Keep **Details** outside More. It describes the displayed answer, with aligned
-labels, readable values and metrics grouped by unit. Wrap long values; show
-unknown values explicitly. Separate requested speed from actual tier. Current
-draft choices are shown while composing or behind **Next lookup**.
-
-Offer on-demand inspection for the selected attempt and earlier attempts in
-both modes. Use labelled selectable blocks for recorded instructions, the
-assembled prompt and literal response. Include separate context when it adds
-information. Preserve whitespace and markup; allow
-per-block Copy with error feedback. Show unavailable, partial and prepared data
-honestly. Saved inspection never fetches current input, reruns the model or
-reveals credentials, raw traffic or hidden reasoning. Large blocks use bounded
-searchable sections with full-text Copy.
-
-Put a labelled follow-up field below eligible answers; keep prior attempts
-reachable. In the compact in-page card, the empty field can use a placeholder
-with a persistent accessible name. Announce a successful save without a visible
-footer there. Keep active and failure status visible. Only explicit Send submits.
-A Draw result uses Download for original bytes, with exact saved format and
-billing route visible at the point of choice.
-A format override stays in the draft until Run. No launcher, Close, Reuse or
-preview is an implicit Draw send.
-
-### History reader
-
-Open a History selection or Saul's explanation card on **Answer**. Put **Answer**, **Details** and
-**Inspect** in that order above the content in both Min and Standard. Show one
-panel at a time and keep the selection and any draft through tab changes. A
-different selection opens on Answer. Tab changes send no provider request.
-
-| Tab     | Contents                                                                                                                              |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Answer  | Readable output or image, with eligible follow-up and answer actions.                                                                 |
-| Details | Recorded action, model and other run facts, with metrics grouped by unit where available. Identify missing values.                    |
-| Inspect | Literal instructions, assembled prompt, response, and any distinct context where recorded. Identify pending, unsaved or partial text. |
-
-Keep essential status and errors visible across tabs. EZ Quick Lookup uses a
-Details popover to keep inspection beside the current answer and composer.
-Use the same names for the same content. Platform-specific actions and recorded
-fields depend on the surface and attempt.
-
-Review this journey in both apps when changing the labels, tab order, content
-or selection behavior. Follow the [Saul browser check](apps/saul/tests/e2e/inspection.spec.ts)
-and [EZ preview journey](apps/ez/docs/ui-qa.md#fixed-journey).
+Put a labelled follow-up field below an eligible answer. A compact card may
+use a placeholder paired with a persistent accessible name. Keep prior
+attempts reachable. Set recorded choices in readable label/value columns and
+keep long values selectable and wrapped. Preserve whitespace in literal text
+and give long blocks a bounded reading area with Find and full-text Copy.
+Follow the [reader and recovery contract](contracts/presentation.md#history-reader)
+for the contents of each view and platform adaptations.
 
 ## Keyboard, motion and mobile direction
 

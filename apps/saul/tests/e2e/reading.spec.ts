@@ -209,7 +209,11 @@ test('queue limits, frozen configuration, repeated Explain, stop, and deletion d
     const row = popup.locator('.history-entry').filter({ hasText: 'Learning rate' });
     await row.locator('.history-title').click();
     await row.locator('.history-more > summary').click();
-    await row.getByRole('button', { name: 'Stop and delete', exact: true }).last().click();
+    await row.getByRole('button', { name: 'Stop and delete', exact: true }).click();
+    await popup
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Stop and delete', exact: true })
+      .click();
     await expect(row).toHaveCount(0);
     server.setGated(false);
     server.releaseAll();
@@ -363,7 +367,13 @@ test('content capabilities reject global history, direct runner access and anoth
       await message({
         target: 'saul-offscreen',
         operation: 'db',
-        message: { type: 'DB_CLEAR_HISTORY' },
+        message: {
+          type: 'DB_MASK_LIBRARY',
+          payload: {
+            operationId: '799c6695-f0ce-42b6-ae7b-14b78876342b',
+            expectedSnapshot: 'a'.repeat(64),
+          },
+        },
       })
     ).success,
   ).toBe(false);

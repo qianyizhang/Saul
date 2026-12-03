@@ -440,16 +440,19 @@ export class LibraryStore {
       instructions?: string;
       status: string;
       error?: string;
+      effort?: string;
+      requestedServiceTier?: string;
+      actualServiceTier?: string;
       durationSeconds?: number;
       followUpQuestion?: string;
-      recipeSnapshot?: { id: string; name: string };
+      recipeSnapshot?: { id: string; name: string; capability?: RunResult['capability'] };
       presetSnapshot?: {
         id: string;
         name: string;
         capability?: RunResult['capability'];
         imageOptions?: RunResult['imageOptions'];
       };
-      connectionSnapshot?: { kind: string };
+      connectionSnapshot?: { kind: string; name?: string };
       inputValues?: Record<string, string>;
       citations?: { url: string; title?: string }[];
     };
@@ -457,14 +460,23 @@ export class LibraryStore {
       id: 'ez:' + id,
       ...(row.entry_masked_at != null ? { maskedAt: Number(row.entry_masked_at) } : {}),
       hasImage: !!row.has_image,
-      capability: entry.presetSnapshot?.capability,
+      capability:
+        entry.recipeSnapshot?.capability ??
+        entry.presetSnapshot?.capability ??
+        (row.has_image ? 'draw' : 'write'),
       imageOptions: entry.presetSnapshot?.imageOptions,
-      status: entry.status === 'pending' ? 'interrupted' : (entry.status as RunResult['status']),
+      status: entry.status === 'pending' ? 'running' : (entry.status as RunResult['status']),
       responseRaw: entry.response,
       model: entry.model,
-      provider: entry.connectionSnapshot?.kind || 'chatgpt-plan',
+      provider: entry.connectionSnapshot?.kind ?? '',
       createdAt: Number(row.created_at),
       latencyMs: entry.durationSeconds === undefined ? undefined : entry.durationSeconds * 1000,
+      recordedOptions: {
+        connectionName: entry.connectionSnapshot?.name,
+        effort: entry.effort,
+        requestedServiceTier: entry.requestedServiceTier ?? undefined,
+        actualServiceTier: entry.actualServiceTier ?? undefined,
+      },
       error: entry.error,
       recipe: entry.recipeSnapshot,
       preset: entry.presetSnapshot,
@@ -472,7 +484,8 @@ export class LibraryStore {
         systemPrompt: entry.instructions || '',
         userPrompt: entry.query,
         followUpQuestion: entry.followUpQuestion,
-        context: { selection: entry.query, pageTitle: 'EZ', pageUrl: '' },
+        context: { selection: '', pageTitle: '', pageUrl: '' },
+        inputValues: entry.inputValues,
       },
     };
     return {

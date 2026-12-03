@@ -1,3 +1,7 @@
+import {
+  explainSelectionShortcuts,
+  togglePageExplanationsShortcut,
+} from '../../platform/page-shortcuts';
 import { useEffect, useState } from 'react';
 import { ActionLabel } from '../../ui/ActionLabel';
 import { SUMMARY_ACTION_ID, SUMMARY_CLOSE_ID } from '../../calls/summary-actions';
@@ -50,7 +54,7 @@ export function SettingsShortcuts({ visible }: { visible: boolean }) {
         </div>
         <div>
           <dt>Explain selection</dt>
-          <dd>⌘ / Ctrl + Enter</dd>
+          <dd>{explainSelectionShortcuts.map(({ label }) => label).join(' or ')}</dd>
         </div>
         <div>
           <dt>Stop active explanation</dt>
@@ -65,12 +69,8 @@ export function SettingsShortcuts({ visible }: { visible: boolean }) {
           <dd>⌘ / Ctrl + ,</dd>
         </div>
         <div>
-          <dt>Explain selection</dt>
-          <dd>Alt + Shift + E</dd>
-        </div>
-        <div>
           <dt>Page explanations</dt>
-          <dd>Alt + Shift + L</dd>
+          <dd>{togglePageExplanationsShortcut.label}</dd>
         </div>
       </dl>
       <button

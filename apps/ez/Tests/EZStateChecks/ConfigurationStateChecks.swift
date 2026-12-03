@@ -7,16 +7,18 @@ import SaulTestSupport
 
 @MainActor func configurationStateChecks() -> [CheckCase] {
     [
-        CheckCase("clipboard: the answer action reports a rejected write") { directory in
-            let model = fixtureModel(directory: directory)
-            defer { model.shutdown() }
+        CheckCase("clipboard: confirmation requires a successful write") { _ in
             var attempted: String?
-            model.copy("Fixture answer") { text in
+            let rejected = CopyFeedback.write("Fixture answer") { text in
                 attempted = text
                 return false
             }
             try expectEqual(attempted, "Fixture answer", "Wrong text reached the clipboard")
-            try expectEqual(model.error, TextClipboard.failure, "Rejected copy was presented as success")
+            try expectEqual(rejected, .failed, "Rejected copy was presented as success")
+            let accepted = CopyFeedback.write("Fixture answer") { $0 == "Fixture answer" }
+            guard case .copied = accepted else {
+                throw EZError("Accepted copy did not report confirmation.")
+            }
         },
         CheckCase("state: corrupt configuration blocks sending and preserves original bytes") { directory in
             let configURL = directory.appendingPathComponent("configuration.json")

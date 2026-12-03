@@ -1,51 +1,41 @@
 import { ActionLabel } from './ActionLabel';
+import { formatOption, formatProvider, formatSeconds, requestedSpeed, servedTier } from './format';
+import { MetadataList, type MetadataField } from './MetadataList';
 import type { RunResult } from '../../shared/protocol/history-types.ts';
 
-export function RunDetails({ run }: { run: RunResult }) {
-  return (
-    <details className="saul-run-details">
-      <summary>Details</summary>
-      <RunMetadata run={run} />
-    </details>
-  );
-}
-
-/** Recorded facts for the displayed attempt, never the current provider draft. */
+/** Recorded facts for this attempt. Older and cross-app rows can have fewer fields. */
 export function RunMetadata({ run }: { run: RunResult }) {
-  const provider =
-    {
-      'chatgpt-plan': 'ChatGPT plan',
-      'openai-compatible': 'OpenAI compatible',
-      'chrome-ai': 'Chrome on-device',
-    }[run.provider] || run.provider;
-  const rows = [
+  const fields: MetadataField[] = [];
+  if (run.recipe) fields.push(['Action', run.recipe.name]);
+  if (run.preset) fields.push(['Preset', run.preset.name]);
+  const recorded = run.recordedOptions;
+  if (recorded?.connectionName) fields.push(['Connection', recorded.connectionName]);
+  if (run.provider) fields.push(['Provider', formatProvider(run.provider)]);
+  if (run.capability) fields.push(['Capability', formatOption(run.capability, 'capability')]);
+  fields.push(['Model', run.model || '—']);
+  if (run.capability === 'draw' && run.imageOptions) {
+    const { outputFormat, size, quality } = run.imageOptions;
+    fields.push(
+      ['Output format', outputFormat ? formatOption(outputFormat, 'outputFormat') : '—'],
+      ['Size', size ? formatOption(size, 'imageSize') : '—'],
+      ['Quality', quality ? formatOption(quality, 'imageQuality') : '—'],
+    );
+  }
+  if (recorded && run.capability !== 'draw') {
+    if (recorded.effort !== undefined)
+      fields.push(['Effort', formatOption(recorded.effort, 'effort')]);
+    fields.push(
+      ['Requested speed', requestedSpeed(recorded.requestedServiceTier)],
+      ['Served tier', servedTier(recorded.actualServiceTier)],
+    );
+  }
+  fields.push(
+    ['Total time', formatSeconds(run.latencyMs === undefined ? undefined : run.latencyMs / 1000)],
     ['Created', new Date(run.createdAt).toLocaleString()],
-    ...(run.recipe ? [['Action', run.recipe.name]] : []),
-    ...(run.preset ? [['Preset', run.preset.name]] : []),
-    ['Provider', provider],
-    ['Model', run.model],
-    ...(run.capability === 'draw'
-      ? [
-          ['Output format', (run.imageOptions?.outputFormat ?? 'png').toUpperCase()],
-          ['Size', run.imageOptions?.size ?? '1024x1024'],
-          ['Quality', run.imageOptions?.quality ?? 'low'],
-        ]
-      : []),
-    [
-      'Total time',
-      run.latencyMs === undefined ? 'Not recorded' : `${(run.latencyMs / 1000).toFixed(1)} s`,
-    ],
-  ];
+  );
   return (
     <>
-      <dl className="saul-metadata">
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <MetadataList fields={fields} />
       {run.provider === 'chatgpt-plan' && (
         <a
           className="saul-usage-link"

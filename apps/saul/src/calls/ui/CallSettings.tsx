@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ModelPreset } from '../../../shared/model/presets.ts';
 import { CALL_FORM_LIMITS, type CallEditRequest, type CallEditorState } from '../contract';
 import { editCall } from '../client';
+import { CommandCopy } from '../../ui/CommandCopy';
 import { InspectionText } from '../../ui/InspectionText';
 import {
   createStatusObserver,
@@ -399,10 +400,10 @@ export function CallSettings({
               {state?.raw && (
                 <InspectionText label="Builder response · may be incomplete" text={state.raw} />
               )}
-              <p className="small muted standard-only">Optional helper setup:</p>
-              <InspectionText
-                label="Setup command"
-                text={`node scripts/setup.mts --components actions --extension-id ${chrome.runtime.id}`}
+              <p className="small muted">Optional helper setup</p>
+              <CommandCopy
+                label="Copy actions helper setup command"
+                command={`node scripts/setup.mts --components actions --extension-id ${chrome.runtime.id}`}
               />
             </div>
           </details>

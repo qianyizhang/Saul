@@ -1,3 +1,4 @@
+import { writeClipboard } from '../browser/clipboard';
 import type { CallToolResult } from '@modelcontextprotocol/client';
 import { createHostAdapter } from './host-adapter.ts';
 import { AppDiagnostics, plainMessageFlow } from './diagnostics.ts';
@@ -112,7 +113,7 @@ export function createBoardConnection(callbacks: Parameters<typeof createHostAda
         standalone ? 'clipboard/write' : 'ui/message',
         request,
         async () => {
-          await navigator.clipboard.writeText(text);
+          await writeClipboard(text);
           return { copied: true };
         },
       );

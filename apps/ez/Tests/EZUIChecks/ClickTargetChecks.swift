@@ -2,13 +2,18 @@ import AppKit
 import SaulTestSupport
 import SwiftUI
 
+@testable import EZApplication
+
 /// Real SwiftUI row buttons, window-local mouse events, and no global input or personal data.
 @main struct ClickTargetChecks {
     @MainActor static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         Task { @MainActor in
-            exit(await CheckRunner.run(cases() + DraftKeyboardChecks.cases() + LookupChoiceChecks.cases()))
+            exit(
+                await CheckRunner.run(
+                    cases() + DraftKeyboardChecks.cases() + LookupChoiceChecks.cases() + ReaderChecks.cases())
+            )
         }
         app.run()
     }

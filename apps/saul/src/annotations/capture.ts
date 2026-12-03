@@ -10,11 +10,12 @@ import type {
   AnnotationSummary,
 } from '../../shared/protocol/annotations.ts';
 import tokens from '../../assets/design-tokens.css?inline';
-import captureStyles from './capture.css?inline';
+import primitives from '../../assets/primitives.css?inline';
+import captureStyles from './annotations.css?inline';
 
 function attachOverlayStyles(root: ShadowRoot) {
   const style = document.createElement('style');
-  style.textContent = tokens + captureStyles;
+  style.textContent = tokens + primitives + captureStyles;
   root.append(style);
 }
 export const viewport = () => ({
@@ -168,7 +169,7 @@ function showNotice(text: string, id?: string) {
   if (id) {
     const open = document.createElement('button');
     open.type = 'button';
-    open.className = 'primary';
+    open.className = 'btn primary';
     open.textContent = 'Open annotation';
     open.onclick = () =>
       void annotationMessage({ action: 'open', id }).then(
@@ -179,7 +180,7 @@ function showNotice(text: string, id?: string) {
   }
   const close = document.createElement('button');
   close.type = 'button';
-  close.className = 'quiet';
+  close.className = 'btn quiet';
   close.textContent = 'Dismiss';
   close.onclick = () => host.remove();
   actions.append(close);

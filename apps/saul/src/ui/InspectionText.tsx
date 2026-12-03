@@ -1,4 +1,4 @@
-import { ControlIcon } from './ControlIcon';
+import { CopyButton } from './CopyButton';
 import { useMemo, useState } from 'react';
 
 // Keep only one bounded page of source text in the DOM, even for very large prompts.
@@ -18,7 +18,6 @@ export function textPages(text: string): string[] {
   return pages;
 }
 export function InspectionText({ label, text }: { label: string; text: string }) {
-  const [copied, setCopied] = useState<{ text: string; notice: string }>();
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const pages = useMemo(() => textPages(text), [text]);
@@ -62,24 +61,8 @@ export function InspectionText({ label, text }: { label: string; text: string })
     <section className="saul-inspection-block" aria-label={label}>
       <div className="saul-inspection-heading">
         <strong>{label}</strong>
-        <button
-          type="button"
-          disabled={!text}
-          aria-label={`Copy ${label}`}
-          title={`Copy ${label}`}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text);
-              setCopied({ text, notice: 'Copied' });
-            } catch {
-              setCopied({ text, notice: 'Could not copy. Select the text and copy it manually.' });
-            }
-          }}
-        >
-          <ControlIcon symbol="copy" />
-        </button>
+        <CopyButton text={text} label={`Copy ${label}`} />
       </div>
-      {copied?.text === text && <p role="status">{copied.notice}</p>}
       {pages.length > 1 && (
         <>
           <p className="saul-inspection-note">

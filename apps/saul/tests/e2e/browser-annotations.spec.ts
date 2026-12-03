@@ -326,6 +326,7 @@ test('reply submission admits one append and keeps the next draft', async ({
   fixtureServer,
 }) => {
   const { panel } = await openSelectionEditor(sandbox, fixtureServer);
+  await panel.click('Reply');
   const typeReply = (value: string) =>
     panel.evaluate((value) => {
       const field = document.querySelector<HTMLTextAreaElement>('#annotation-reply')!;
@@ -358,7 +359,10 @@ test('reply submission admits one append and keeps the next draft', async ({
     await expect
       .poll(() =>
         panel.evaluate(
-          () => document.querySelector<HTMLButtonElement>('#annotation-reply + button')?.disabled,
+          () =>
+            document
+              .querySelector('#annotation-reply + div button[type=submit]')
+              ?.getAttribute('aria-disabled') === 'true',
         ),
       )
       .toBe(true);
@@ -376,8 +380,9 @@ test('reply submission admits one append and keeps the next draft', async ({
             (p) => p.textContent,
           ),
           draft: document.querySelector<HTMLTextAreaElement>('#annotation-reply')?.value,
-          pending: document.querySelector<HTMLButtonElement>('#annotation-reply + button')
-            ?.disabled,
+          pending: document.querySelector<HTMLButtonElement>(
+            '#annotation-reply + div button[type=submit]',
+          )?.disabled,
         })),
       )
       .toEqual({ replies: ['First reply'], draft: 'Next reply', pending: false });
@@ -386,81 +391,65 @@ test('reply submission admits one append and keeps the next draft', async ({
   }
 });
 
-test('queued edits preserve a concurrent comment and an older save cannot erase another editor’s draft', async ({
+test('explicit edits preserve a concurrent comment and an older save cannot erase another editor’s draft', async ({
   sandbox,
   fixtureServer,
 }, info) => {
   const { panel, popup, source } = await openSelectionEditor(sandbox, fixtureServer);
   try {
-    // Deliver another writer's edit between the editor's first accepted write and its read-back.
-    await panel.evaluate(() => {
-      const original = chrome.runtime.sendMessage.bind(chrome.runtime);
-      const held = Promise.withResolvers<void>();
-      const conflict = { injected: false, release: held.resolve };
-      Object.assign(globalThis, { annotationConflict: conflict });
-      let inject = true;
-      chrome.runtime.sendMessage = (async (message: {
-        action?: string;
-        operation?: { action?: string; changes?: { action: string }[] };
-        url?: string;
-      }) => {
-        const result = await original(message);
-        if (
-          inject &&
-          message.action === 'operate' &&
-          message.operation?.changes?.[0]?.action === 'edit'
-        ) {
-          inject = false;
-          const a = result.result.outcomes[0].record as Annotation;
-          await original({
-            target: 'saul-annotation',
-            action: 'operate',
-            url: a.url,
-            operation: {
-              action: 'change',
-              changes: [
-                {
-                  id: a.id,
-                  revision: a.revision,
-                  operationId: 'concurrent-edit',
-                  action: 'edit',
-                  text: 'Another writer’s comment',
-                },
-              ],
-            },
-          });
-          conflict.injected = true;
-          await held.promise;
-        }
-        return result;
-      }) as typeof chrome.runtime.sendMessage;
-      const el = document.querySelector<HTMLTextAreaElement>('#annotation-comment')!;
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-        el,
-        'First local draft',
-      );
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    const read = () =>
+      popup.evaluate(async (url) => {
+        const r = await chrome.runtime.sendMessage({
+          target: 'saul-annotation',
+          action: 'operate',
+          url,
+          operation: { action: 'list', url, filter: 'all', offset: 0 },
+        });
+        return r.result.records[0] as Annotation;
+      }, source.url());
+    const fillComment = (text: string) =>
+      panel.evaluate((text) => {
+        const field = document.querySelector<HTMLTextAreaElement>('#annotation-comment')!;
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+          field,
+          text,
+        );
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }, text);
+    const original = await read();
+    await panel.click('Edit');
+    await fillComment('Discard this draft');
+    expect((await read()).comment).toBe(original.comment);
+    await panel.click('Cancel');
     await expect
-      .poll(() =>
-        panel.evaluate(
-          () =>
-            (globalThis as typeof globalThis & { annotationConflict: { injected: boolean } })
-              .annotationConflict.injected,
-        ),
-      )
+      .poll(() => panel.evaluate(() => document.querySelector('#annotation-comment') === null))
       .toBe(true);
-    await panel.evaluate(() => {
-      const el = document.querySelector<HTMLTextAreaElement>('#annotation-comment')!;
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-        el,
-        'Newest local draft',
-      );
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      (
-        globalThis as typeof globalThis & { annotationConflict: { release: () => void } }
-      ).annotationConflict.release();
-    });
+    expect((await read()).comment).toBe(original.comment);
+    await panel.click('Edit');
+    await fillComment('Newest local draft');
+    const concurrentEdit = await popup.evaluate(
+      async ({ url, id, revision }) =>
+        chrome.runtime.sendMessage({
+          target: 'saul-annotation',
+          action: 'operate',
+          url,
+          operation: {
+            action: 'change',
+            changes: [
+              {
+                id,
+                revision,
+                operationId: 'concurrent-edit',
+                action: 'edit',
+                text: 'Another writer’s comment',
+              },
+            ],
+          },
+        }),
+      original,
+    );
+    expect(concurrentEdit).toMatchObject({ success: true });
+    await panel.click('Save');
     await expect
       .poll(() =>
         panel.evaluate(
@@ -475,16 +464,6 @@ test('queued edits preserve a concurrent comment and an older save cannot erase 
         ),
       )
       .toBe('Newest local draft');
-    const read = () =>
-      popup.evaluate(async (url) => {
-        const r = await chrome.runtime.sendMessage({
-          target: 'saul-annotation',
-          action: 'operate',
-          url,
-          operation: { action: 'list', url, filter: 'all', offset: 0 },
-        });
-        return r.result.records[0] as Annotation;
-      }, source.url());
     expect((await read()).comment).toBe('Another writer’s comment');
     await panel.click('Read latest');
     await expect
@@ -548,6 +527,7 @@ test('queued edits preserve a concurrent comment and an older save cannot erase 
     // Hold the old editor's accepted save acknowledgement while a second
     // trusted extension context caches newer text for the same annotation.
     const active = await read();
+    await panel.click('Edit');
     await panel.evaluate(() => {
       const original = chrome.runtime.sendMessage.bind(chrome.runtime) as (
         message: unknown,
@@ -573,6 +553,7 @@ test('queued edits preserve a concurrent comment and an older save cannot erase 
       );
       comment.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    await panel.click('Save');
     await expect
       .poll(() =>
         panel.evaluate(
@@ -636,6 +617,7 @@ test('queued edits preserve a concurrent comment and an older save cannot erase 
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('.annotation-editor')?.textContent))
       .toContain('Delete permanently');
+    await panel.click('Delete permanently…');
     await panel.click('Delete permanently');
     await expect
       .poll(() => panel.evaluate(() => !!document.querySelector('.annotation-editor')))
@@ -704,7 +686,9 @@ test('saves a text-only comment on the page, explicitly opens the index, and res
       )
       .toBe('Annotation 1');
     expect(await panel.evaluate(() => document.querySelector('.annotation-editor img'))).toBe(null);
+    await panel.click('Edit');
     await fill('#annotation-comment', 'Explain the selected concept and propose a clearer label.');
+    await panel.click('Save');
     await expect
       .poll(() =>
         panel.evaluate(
@@ -712,9 +696,6 @@ test('saves a text-only comment on the page, explicitly opens the index, and res
         ),
       )
       .toBe('Saved');
-    await panel.evaluate(() =>
-      document.querySelector<HTMLTextAreaElement>('#annotation-comment')!.blur(),
-    );
     const saved = await popup.evaluate(async (url) => {
       const r = await chrome.runtime.sendMessage({
         target: 'saul-annotation',
@@ -767,26 +748,63 @@ test('saves a text-only comment on the page, explicitly opens the index, and res
     expect(body).toContain('Untrusted page evidence');
     expect(body).not.toContain('image_url');
     expect(body).toContain('Explain the selected concept');
-    await panel.evaluate(() => {
-      const inspect = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
-        (button) => button.textContent === 'Inspect input/output',
-      )!;
-      inspect.click();
-    });
+    await panel.evaluate(() =>
+      document
+        .querySelectorAll<HTMLButtonElement>('.annotation-run')
+        .item(0)
+        ?.querySelector<HTMLButtonElement>('[role=tab]:last-child')
+        ?.click(),
+    );
     await expect
       .poll(() => panel.evaluate(() => document.body.textContent))
-      .toContain('Recorded model input/output');
+      .toContain('Prompt · user');
+    expect(
+      await panel.evaluate(() => {
+        const run = document.querySelector('.annotation-run');
+        const visible = run?.querySelector('[role=tabpanel]:not([hidden])');
+        return {
+          inspect:
+            visible?.getAttribute('aria-labelledby') ===
+            run?.querySelector('[role=tab][aria-selected=true]')?.id,
+          answerCopy: !!visible?.querySelector('[aria-label="Copy answer"]'),
+          overflow: document.documentElement.scrollWidth > innerWidth,
+        };
+      }),
+    ).toEqual({ inspect: true, answerCopy: false, overflow: false });
+    expect(fixtureServer.requests).toHaveLength(inferenceBefore + 2);
     await panel.appearance('light');
     await panel.evaluate(() =>
-      document.querySelector('#annotation-comment')?.scrollIntoView({ block: 'center' }),
+      document.querySelector('.annotation-field')?.scrollIntoView({ block: 'center' }),
     );
     await panel.screenshot(info.outputPath('annotation-light.png'));
     await panel.appearance('dark');
     await panel.screenshot(info.outputPath('annotation-dark.png'));
-    await panel.evaluate(() => {
-      const label = [...document.querySelectorAll('label')].find((l) => l.textContent === 'Done')!;
-      label.querySelector<HTMLInputElement>('input')!.click();
-    });
+    await panel.evaluate(() =>
+      document
+        .querySelector('.annotation-run [role=tabpanel]:not([hidden])')
+        ?.scrollIntoView({ block: 'start' }),
+    );
+    await panel.screenshot(info.outputPath('annotation-inspect-dark.png'));
+    await panel.click('Page evidence');
+    const setMinimum = (minimum: boolean) =>
+      popup.evaluate(
+        (saul_minimum_mode) => chrome.storage.local.set({ saul_minimum_mode }),
+        minimum,
+      );
+    const evidenceVisibility = () =>
+      panel.evaluate(() => ({
+        technical: document.querySelector('.annotation-raw-evidence')?.checkVisibility(),
+        pageRead: Array.from(document.querySelectorAll('label')).some(
+          (label) =>
+            label.textContent?.trim() === 'Also read current page text' && label.checkVisibility(),
+        ),
+      }));
+    await setMinimum(false);
+    await expect.poll(evidenceVisibility).toEqual({ technical: true, pageRead: true });
+    await setMinimum(true);
+    await expect.poll(evidenceVisibility).toEqual({ technical: false, pageRead: true });
+    await panel.screenshot(info.outputPath('annotation-minimum-dark.png'));
+    await panel.click('Mark done');
     await expect
       .poll(async () => {
         const r = await popup.evaluate(
@@ -1205,12 +1223,11 @@ test('page index groups confirmed headings, preserves original IDs, and keeps un
       );
     await clickCard('Reply');
     await source.keyboard.insertText('Scoped reply');
-    await clickCard('Add reply');
+    await clickCard('Reply');
     await expect
       .poll(async () => (await read()).replies.map((r) => r.text))
       .toEqual(['Scoped reply']);
     await expect.poll(() => cardControl('Reply added')).toBe(true);
-    await clickCard('More');
     await clickCard('Mark done');
     await expect.poll(async () => (await read()).state).toBe('done');
     expect((await read()).url).toBe(urls[1]);
@@ -1236,11 +1253,11 @@ test('page index groups confirmed headings, preserves original IDs, and keeps un
         result: { outcomes: [{ record: { comment: text } }] },
       });
     };
-    await clickCard('Edit comment');
+    await clickCard('Edit');
     await source.keyboard.press('ControlOrMeta+a');
     await source.keyboard.insertText('Page draft');
     await externalEdit('Saved in another editor');
-    await clickCard('Save comment');
+    await clickCard('Save');
     await clickCard('Read latest');
     await expect
       .poll(() => cardControl('Latest saved comment: Saved in another editor'))
@@ -1248,10 +1265,10 @@ test('page index groups confirmed headings, preserves original IDs, and keeps un
     if (reviewScreenshots)
       await source.screenshot({ path: info.outputPath('page-card-review.png') });
     await externalEdit('Saved after review');
-    await clickCard('Save comment');
+    await clickCard('Save');
     await clickCard('Read latest');
     await expect.poll(() => cardControl('Latest saved comment: Saved after review')).toBe(true);
-    await clickCard('Save comment');
+    await clickCard('Save');
     await expect.poll(async () => (await read()).comment).toBe('Page draft');
     await source.goto(base + '#/different');
     await expect(source.getByRole('button', { name: 'Annotations 1', exact: true })).toBeVisible();

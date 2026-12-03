@@ -157,7 +157,7 @@ export async function runHistoryFixture(
     };
     repository.connection.exec({
       sql: 'INSERT INTO ez_entry(id,created_at,data) VALUES (?,?,?)',
-      bind: [id, Date.now(), JSON.stringify(entry)],
+      bind: [id, Date.parse(entry.createdAt), JSON.stringify(entry)],
     });
     return id;
   }

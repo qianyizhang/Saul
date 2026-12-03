@@ -510,9 +510,6 @@ enum SettingsSection: String, CaseIterable {
             historyCollection.ready ? historyURL : directory
         ])
     }
-    func copy(_ text: String, using write: @MainActor (String) -> Bool = { TextClipboard.write($0) }) {
-        if !write(text) { error = TextClipboard.failure }
-    }
     func export(_ entry: HistoryEntry) {
         if entry.capability == .draw {
             downloadImage(entry)

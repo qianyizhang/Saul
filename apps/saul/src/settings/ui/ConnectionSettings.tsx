@@ -1,3 +1,7 @@
+import { ConnectionForm } from './ConnectionForm';
+import { ControlIcon } from '../../ui/ControlIcon';
+import { OverflowMenu } from '../../ui/OverflowMenu';
+import { confirmAction } from '../../ui/confirm';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   connectionCapabilities,
@@ -134,62 +138,65 @@ function ConnectionRow({
           <strong>{connection.name}</strong>
           <span className="small muted standard-only">{presetCountLabel(presetCount)}</span>
         </div>
-        <details className="connection-more">
-          <summary aria-label={`More for ${connection.name}`}>···</summary>
-          <div className="stack">
+        <OverflowMenu label={`More for ${connection.name}`} compact className="connection-more">
+          <button
+            type="button"
+            className="btn"
+            disabled={locked || dirty}
+            onClick={() => manage('rename')}
+          >
+            Rename connection
+          </button>
+          {presetCount > 0 && (
             <button
               type="button"
               className="btn"
               disabled={locked || dirty}
-              onClick={() => manage('rename')}
+              onClick={() => manage('move')}
             >
-              Rename connection
+              Move presets
             </button>
-            {presetCount > 0 && (
-              <button
-                type="button"
-                className="btn"
-                disabled={locked || dirty}
-                onClick={() => manage('move')}
-              >
-                Move presets
-              </button>
-            )}
+          )}
+          <button
+            type="button"
+            className="btn"
+            disabled={!enabled || locked || dirty}
+            onClick={setup}
+          >
+            {connection.kind === 'chatgpt-plan' ? 'Sign in again' : 'Replace key'}
+          </button>
+          {connection.kind === 'chatgpt-plan' && (
             <button
               type="button"
               className="btn"
-              disabled={!enabled || locked || dirty}
-              onClick={setup}
+              onClick={() => void chrome.tabs.create({ url: 'https://chatgpt.com/settings/usage' })}
             >
-              {connection.kind === 'chatgpt-plan' ? 'Sign in again' : 'Replace key'}
+              Usage
             </button>
-            {connection.kind === 'chatgpt-plan' && (
-              <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
-                Usage
-              </a>
-            )}
-            <button
-              type="button"
-              className="btn danger"
-              disabled={!enabled || locked || dirty}
-              onClick={remove}
-            >
-              {connection.kind === 'chatgpt-plan' ? 'Sign out' : 'Remove key'}
-            </button>
-            <button
-              type="button"
-              className="btn danger"
-              disabled={locked || dirty}
-              onClick={() => manage('delete')}
-            >
-              Delete connection
-            </button>
-          </div>
-        </details>
+          )}
+          <button
+            type="button"
+            className="btn danger"
+            disabled={!enabled || locked || dirty}
+            onClick={remove}
+          >
+            {connection.kind === 'chatgpt-plan' ? 'Sign out' : 'Remove key'}
+          </button>
+          <button
+            type="button"
+            className="btn danger"
+            disabled={locked || dirty}
+            onClick={() => manage('delete')}
+          >
+            Delete connection
+          </button>
+        </OverflowMenu>
       </div>
       <p className="connection-capabilities">
         {connectionCapabilities(connection).map((capability) => (
-          <code key={capability}>{capability[0]!.toUpperCase() + capability.slice(1)}</code>
+          <span className="badge" key={capability}>
+            {capability[0]!.toUpperCase() + capability.slice(1)}
+          </span>
         ))}
       </p>
       {identity !== connection.name && <p className="connection-identity">{identity}</p>}
@@ -308,7 +315,7 @@ export function ConnectionSettings({
     const action =
       connection.kind === 'chatgpt-plan' ? 'Sign out of this account' : 'Remove this API key';
     if (
-      !window.confirm(
+      !confirmAction(
         `${action} in both Saul and EZ? Presets keep this connection and will show that setup is required.`,
       )
     )
@@ -327,7 +334,7 @@ export function ConnectionSettings({
             disabled={disabled || dirty || busy || !enabled || settings.connections.length >= 32}
             onClick={() => setup.open()}
           >
-            ＋ Add
+            <ControlIcon symbol="add" /> Add connection
           </button>
         )}
       </div>
@@ -354,7 +361,7 @@ export function ConnectionSettings({
                   disabled={busy || dirty || disabled}
                   onClick={() => {
                     if (
-                      window.confirm(
+                      confirmAction(
                         `Release the setup for ${name} from EZ? The credential may already have changed. Releasing keeps the current credential and saved connection.`,
                       )
                     )
@@ -513,8 +520,17 @@ export function ConnectionSettings({
                     className="btn primary"
                     onClick={() => void setup.copyAndSignIn()}
                   >
-                    Copy name and open ChatGPT
+                    <ControlIcon symbol="copy" /> Copy name and open ChatGPT
                   </button>
+                  {error.startsWith('Could not copy the app name.') && (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => void setup.copyAndSignIn(false)}
+                    >
+                      Open ChatGPT
+                    </button>
+                  )}
                   <button type="button" className="btn" onClick={setup.backFromRegistration}>
                     Back
                   </button>
@@ -560,15 +576,13 @@ export function ConnectionSettings({
                       </label>
                     )}
                     {!target && (
-                      <label className="field">
-                        Connection name
-                        <input
-                          maxLength={80}
-                          placeholder={defaultPlanName}
-                          value={editing.fields.name}
-                          onChange={(e) => setup.update({ name: e.target.value })}
-                        />
-                      </label>
+                      <ConnectionForm
+                        name={{
+                          value: editing.fields.name,
+                          placeholder: defaultPlanName,
+                          change: (name) => setup.update({ name }),
+                        }}
+                      />
                     )}
                   </>
                 )}
@@ -586,39 +600,30 @@ export function ConnectionSettings({
             )
           ) : (
             <>
-              {!target && (
-                <label className="field">
-                  Name
-                  <input
-                    maxLength={80}
-                    value={editing.fields.name}
-                    onChange={(e) => setup.update({ name: e.target.value })}
-                  />
-                </label>
-              )}
-              {editing.fields.kind === 'custom' && (
-                <label className="field">
-                  Endpoint
-                  <input
-                    value={editing.fields.endpoint}
-                    disabled={!!target?.baseUrl}
-                    onChange={(e) => setup.update({ endpoint: e.target.value })}
-                    placeholder="https://example.com/v1"
-                  />
-                </label>
-              )}
-              <label className="field">
-                API key
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={editing.fields.key}
-                  onChange={(e) => setup.update({ key: e.target.value })}
-                  placeholder={
-                    editing.fields.kind === 'custom' ? 'Optional for localhost' : 'API key'
-                  }
-                />
-              </label>
+              <ConnectionForm
+                name={
+                  !target
+                    ? { value: editing.fields.name, change: (name) => setup.update({ name }) }
+                    : undefined
+                }
+                endpoint={
+                  editing.fields.kind === 'custom'
+                    ? {
+                        value: editing.fields.endpoint,
+                        disabled: !!target?.baseUrl,
+                        placeholder: 'https://example.com/v1',
+                        change: (endpoint) => setup.update({ endpoint }),
+                      }
+                    : undefined
+                }
+                apiKey={{
+                  value: editing.fields.key,
+                  placeholder:
+                    editing.fields.kind === 'custom' ? 'Optional for localhost' : 'API key',
+                  change: (key) => setup.update({ key }),
+                }}
+                showKeyOption
+              />
               <p className="small">
                 {editing.fields.kind === 'api'
                   ? 'OpenAI API billing is separate from your ChatGPT plan.'
@@ -630,7 +635,7 @@ export function ConnectionSettings({
             <div className="row">
               {(editing.fields.kind !== 'plan' || (!boundPlan && planReady)) && (
                 <button type="button" className="btn primary" onClick={() => void setup.save()}>
-                  {editing.fields.kind === 'plan' ? 'Save connection' : 'Save'}
+                  Save connection
                 </button>
               )}
               <button type="button" className="btn" onClick={setup.close}>

@@ -1,12 +1,28 @@
+import { ControlIcon } from '../../ui/ControlIcon';
+import { AttemptReader } from '../../ui/AttemptReader';
+import { CopyButton } from '../../ui/CopyButton';
+import { Disclosure } from '../../ui/Disclosure';
+import { OverflowMenu } from '../../ui/OverflowMenu';
+import { Notice } from '../../ui/Notice';
+import { MetadataList } from '../../ui/MetadataList';
+import { confirmAction } from '../../ui/confirm';
+import { attemptStatus } from '../../ui/status';
+import { formatOption, formatProvider, requestedSpeed } from '../../ui/format';
 import { ActionLabel } from '../../ui/ActionLabel';
 import { useEffect, useState } from 'react';
 import type { SummaryProgress } from '../../../shared/protocol/protocol.mts';
 import { sendDigestMessage } from '../client';
 import { sendWorkspaceMessage } from '../../native/workspace-client';
-import { activeItem, summaryTitle, type DigestOverview } from '../../../shared/model/call-batch.ts';
-import { callResultLabel, digestHtml, sourceUrl } from './summary-html';
+import {
+  activeItem,
+  summaryTitle,
+  type DigestOverview,
+  type DigestBatch,
+  type DigestItem,
+} from '../../../shared/model/call-batch.ts';
+import { digestHtml, sourceUrl } from './summary-html';
 import { openSummaryPanel } from '../panel-route';
-import { ComparisonNote } from './SummaryInspection';
+import { ComparisonNote, SummaryInspection } from './SummaryInspection';
 import { CallResults } from './CallResults';
 import { createStatusObserver } from '../../observation/status-observer';
 import { useSummarySession } from '../summary-session';
@@ -202,18 +218,16 @@ export function SummaryReader({
     }
   };
   const statusLabel = singleItem
-    ? {
-        queued: custom ? 'Waiting to run…' : 'Waiting to summarize…',
-        capturing: 'Reading page…',
-        running: custom ? 'Running call…' : 'Generating summary…',
-        saving: custom ? 'Saving call result…' : 'Saving summary…',
-        completed: custom ? 'Call complete' : 'Summary ready',
-        cancelled: custom ? 'Call stopped' : 'Summary stopped',
-        interrupted: custom ? 'Call interrupted' : 'Summary interrupted',
-        failed: custom ? 'Call failed' : 'Could not summarize page',
-        skipped: 'Page unavailable',
-      }[singleItem.status]
+    ? singleItem.status === 'capturing'
+      ? 'Reading page…'
+      : singleItem.status === 'skipped'
+        ? 'Page unavailable'
+        : attemptStatus(singleItem.status).label
     : `${done} of ${batch?.items.length || 0} ${custom ? 'complete' : 'summarized'} · ${settled} processed${running ? ' · Working…' : ''}`;
+  const issue = [batch?.error, singleItem?.error].filter(
+    (message) =>
+      message && message.trim().replace(/[.!]$/, '').toLowerCase() !== statusLabel.toLowerCase(),
+  );
   return (
     <article className="summary-reader stack" aria-label="Summary reader">
       <div className="row between">
@@ -226,8 +240,13 @@ export function SummaryReader({
           <ActionLabel short="History" full="← Saved summaries" />
         </a>
         {onClose && (
-          <button className="btn quiet" onClick={onClose} aria-label="Close summary panel">
-            Close
+          <button
+            className="btn icon quiet"
+            onClick={onClose}
+            aria-label="Close summary panel"
+            title="Close summary panel"
+          >
+            <ControlIcon symbol="close" />
           </button>
         )}
       </div>
@@ -242,42 +261,6 @@ export function SummaryReader({
             <p className="small muted">{new Date(batch.createdAt).toLocaleString()}</p>
           ) : null}
         </div>
-        {batch && (
-          <button
-            className="btn standard-only"
-            onClick={download}
-            aria-label="Export HTML"
-            title="Export HTML"
-          >
-            <ActionLabel short="Export" full="Export HTML" />
-          </button>
-        )}
-        {batch && (
-          <details className="minimum-only summary-tools">
-            <summary>More</summary>
-            <div className="row">
-              <button
-                className="btn"
-                aria-label="Export HTML"
-                title="Export HTML"
-                onClick={download}
-              >
-                Export
-              </button>
-              {!running && (
-                <button
-                  className="btn"
-                  aria-label="Run again"
-                  title="Run again with current settings"
-                  disabled={busy || Boolean(setup)}
-                  onClick={() => void runAgain()}
-                >
-                  Run again
-                </button>
-              )}
-            </div>
-          </details>
-        )}
       </header>
       {error && (
         <p role="alert" className="notice error">
@@ -435,7 +418,7 @@ export function SummaryReader({
               )}
             </aside>
           )}
-          <div className="row between">
+          <div className="row between summary-state">
             <p role="status">{statusLabel}</p>
             {running && (
               <button className="btn" disabled={busy} onClick={() => void control('stop')}>
@@ -456,53 +439,137 @@ export function SummaryReader({
                   <ActionLabel short="Retry" full="Retry unfinished" />
                 </button>
               )}
-            {!running && (
-              <button
-                className="btn quiet standard-only"
-                disabled={busy || Boolean(setup)}
-                onClick={() => void runAgain()}
-              >
-                {busy ? 'Starting…' : 'Run again'}
-              </button>
-            )}
           </div>
           {running && (
             <progress aria-label="Summary progress" value={settled} max={batch.items.length} />
           )}
-          {batch.error && (
-            <p role="alert" className="notice error">
-              {batch.error}
-            </p>
-          )}
-          <details>
-            <summary>Details</summary>
-            <p className="small muted">
-              {batch.action
-                ? `${callResultLabel(batch)} · revision ${batch.action.revision.revision.slice(0, 10)}.`
-                : `English → 简体中文 · ${callResultLabel(batch)}.`}{' '}
-              <span className="standard-only">
-                Summaries and prepared input are saved locally. Closing this reader does not stop
-                work.
-              </span>
-            </p>
-            {!running && (
-              <button
-                className="btn danger"
-                disabled={busy}
-                onClick={() => {
-                  if (confirm('Delete this saved summary and captured source text?'))
-                    void control('delete');
-                }}
-                aria-label="Delete summary"
-                title="Delete summary"
-              >
-                <ActionLabel short="Delete" full="Delete summary" />
-              </button>
-            )}
-          </details>
-          <CallResults batch={batch} tabIds={tabIds} />
+          {[...new Set(issue)].map((message) => (
+            <Notice key={message} tone={singleItem?.status === 'skipped' ? 'warning' : 'danger'}>
+              {message}
+            </Notice>
+          ))}
+          <AttemptReader
+            key={batch.id}
+            details={<SummaryDetails batch={batch} />}
+            inspection={
+              singleItem ? (
+                <SummaryInspection
+                  batch={batch}
+                  item={singleItem}
+                  tabId={tabIds?.[0] ?? singleItem.tabId}
+                />
+              ) : (
+                <div className="stack">
+                  {batch.items.map((item) => (
+                    <SourceInspection
+                      key={item.index}
+                      batch={batch}
+                      item={item}
+                      tabId={tabIds?.[item.index] ?? item.tabId}
+                    />
+                  ))}
+                </div>
+              )
+            }
+            answerActions={
+              <div className="row">
+                {!!answerText(batch) && (
+                  <CopyButton label="Copy summary" text={answerText(batch)} />
+                )}
+                {!running && (
+                  <button
+                    className="btn quiet"
+                    disabled={busy || Boolean(setup)}
+                    onClick={() => void runAgain()}
+                  >
+                    {busy ? 'Starting…' : 'Run again'}
+                  </button>
+                )}
+                <OverflowMenu className="summary-tools">
+                  <button type="button" className="btn" onClick={download}>
+                    Export HTML
+                  </button>
+                  {!running && (
+                    <button
+                      type="button"
+                      className="btn danger"
+                      disabled={busy}
+                      onClick={() => {
+                        if (confirmAction('Delete this saved summary and captured source text?'))
+                          void control('delete');
+                      }}
+                    >
+                      Delete summary
+                    </button>
+                  )}
+                </OverflowMenu>
+              </div>
+            }
+          >
+            <CallResults batch={batch} />
+          </AttemptReader>
         </>
       )}
     </article>
   );
+}
+
+function SourceInspection({
+  batch,
+  item,
+  tabId,
+}: {
+  batch: DigestBatch;
+  item: DigestItem;
+  tabId?: number;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Disclosure label={item.title} defer={setOpen}>
+      {open && <SummaryInspection batch={batch} item={item} tabId={tabId} />}
+    </Disclosure>
+  );
+}
+
+function SummaryDetails({ batch }: { batch: DigestBatch }) {
+  const input = batch.action?.input ?? batch.summaryInput;
+  const plan = input?.provider === 'chatgpt-plan' ? input.plan : undefined;
+  const model =
+    input?.provider === 'openai-compatible' ? input.remote.model : (plan?.model ?? batch.model);
+  const provider = input?.provider ?? (batch.accountId ? 'chatgpt-plan' : undefined);
+  const effort = plan?.effort ?? batch.effort;
+  const rows: [string, string | undefined][] = [
+    ['Action', batch.action?.revision.name ?? 'Summarize'],
+    ['Preset', input?.preset?.name],
+    ['Provider', provider && formatProvider(provider)],
+    ['Capability', 'Write'],
+    ['Model', model],
+    ['Effort', effort && formatOption(effort, 'effort')],
+    ['Requested speed', plan && requestedSpeed(plan.fast ? 'fast' : 'standard')],
+    ['Created', new Date(batch.createdAt).toLocaleString()],
+  ];
+  return (
+    <>
+      <MetadataList fields={rows.filter((row): row is [string, string] => !!row[1])} />
+      <p className="small muted standard-only">
+        Summaries and prepared input are saved locally. Closing the reader leaves running work
+        active.
+      </p>
+    </>
+  );
+}
+
+function answerText(batch: DigestBatch): string {
+  return batch.items
+    .map((item) => {
+      if (item.status !== 'completed') return '';
+      if (item.finalText) return item.finalText;
+      if (!item.summary) return '';
+      const { lead, points, caution, flow, terms, question } = item.summary;
+      return [lead, ...points, caution, ...flow, ...terms, question]
+        .flatMap((pair) => (pair ? [pair.en, pair.zh] : []))
+        .join('\n\n');
+    })
+    .filter(Boolean)
+    .join('\n\n');
 }

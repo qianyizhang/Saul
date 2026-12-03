@@ -6,7 +6,7 @@ struct ContentView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var lookup: LookupSession
     @State private var lookupToDelete: HistoryRow?
-    @State private var page = NotebookPage.answer
+    @State private var page = AttemptReaderPage.answer
     @State private var showsRecentlyDeleted = false
 
     var body: some View {
@@ -27,25 +27,13 @@ struct ContentView: View {
                                 answer(entry)
                             }
                         } else if lookup.selection != nil {
-                            if model.historyDetailLoading {
-                                ProgressView("Loading saved lookup…")
-                            } else {
-                                Text(model.historyDetailError ?? "This saved lookup is unavailable.")
-                                    .foregroundStyle(.secondary)
-                                Button("Retry") { model.reloadHistorySelection() }
-                            }
+                            HistoryDetailNotice(model: model)
                         } else {
                             welcome
                             composer
                         }
                         if lookup.selectedEntry != nil {
-                            if let error = model.historyDetailError {
-                                Text("Could not refresh this saved lookup. \(error)")
-                                    .foregroundStyle(.secondary)
-                                Button("Retry") { model.reloadHistorySelection() }
-                            } else if model.historyDetailLoading {
-                                ProgressView("Refreshing saved lookup…")
-                            }
+                            HistoryDetailNotice(model: model)
                         }
                     }
                     .padding(30)
@@ -56,12 +44,12 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity)
                 }
                 if let warning = model.storageWarning {
-                    banner(warning, symbol: "externaldrive.badge.exclamationmark", color: .orange) {
-                        model.storageWarning = nil
-                    }
+                    AppNotice(message: warning, tone: .warning) { model.storageWarning = nil }
+                        .padding(.horizontal, 20)
                 }
-                if let error = model.error {
-                    banner(error, symbol: "exclamationmark.circle", color: .red) { model.error = nil }
+                if let error = model.error, error != lookup.selectedEntry?.error {
+                    AppNotice(message: error, tone: .danger) { model.error = nil }
+                        .padding(.horizontal, 20)
                 }
                 if lookup.selectedEntry != nil && lookup.showsMainComposer && !lookup.usesSketch {
                     Divider()
@@ -97,7 +85,7 @@ struct ContentView: View {
         .tint(AppStyle.accent)
         .disclosureGroupStyle(FullRowDisclosureStyle())
         .alert(
-            "Delete lookup?",
+            "Delete entry?",
             isPresented: Binding(
                 get: { lookupToDelete != nil },
                 set: { if !$0 { lookupToDelete = nil } }
@@ -127,20 +115,25 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("ez").font(.system(size: 22, weight: .bold))
+            Text("EZ").font(AppStyle.wordmark)
                 .padding(.top, 20).padding(.horizontal, 18).padding(.bottom, 8)
             VStack(alignment: .leading, spacing: 0) {
                 FullRowButton {
                     lookup.newQuery()
                 } label: {
-                    Label("New run", systemImage: "square.and.pencil").labelStyle(.titleAndIcon)
+                    Label {
+                        Text("New lookup")
+                    } icon: {
+                        NativeSymbol.newDraft.image
+                    }.labelStyle(.titleAndIcon)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .notebookRow(selected: lookup.selection == nil)
                 }
                 .accessibilityAddTraits(lookup.selection == nil ? .isSelected : [])
                 .disabled(lookup.busy || lookup.launcherPending)
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                    NativeSymbol.search.image.foregroundStyle(AppStyle.secondaryText).accessibilityHidden(
+                        true)
                     TextField("Search history", text: $model.search).textFieldStyle(.plain)
                         .accessibilityLabel("Search history")
                 }.padding(.horizontal, 8).frame(minHeight: AppStyle.rowHeight).foregroundStyle(.secondary)
@@ -149,27 +142,25 @@ struct ContentView: View {
                 Text("History").font(AppStyle.control)
                 Spacer()
                 if !model.minimumMode {
-                    Text("\(model.historyTotal)").font(.caption.monospacedDigit())
+                    Text("\(model.historyTotal)").font(AppStyle.caption.monospacedDigit())
                 }
             }.foregroundStyle(.secondary).padding(.horizontal, 18)
             List(selection: $lookup.selection) {
                 ForEach(model.filteredEntries) { entry in
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(entry.displayQuery).font(AppStyle.control).lineLimit(2)
+                        Text(entry.displayQuery).font(AppStyle.control).foregroundStyle(DesignTokens.ink)
+                            .lineLimit(2)
                         HStack(spacing: 4) {
                             if !model.minimumMode {
-                                Image(systemName: entry.actionSymbol)
+                                NativeSymbol.actionImage(named: entry.actionSymbol)
                                 Text(entry.actionName)
                             }
-                            if entry.status == "pending" {
-                                Text(model.minimumMode ? "In progress" : "· In progress")
-                            } else if entry.status != "completed" {
-                                Text(
-                                    model.minimumMode
-                                        ? entry.status.capitalized : "· \(entry.status.capitalized)")
+                            if entry.status != "completed", let status = Presentation.status(entry.status) {
+                                Text(status.label).foregroundStyle(status.tone.foreground)
                             }
                         }.font(AppStyle.caption).foregroundStyle(.secondary)
                     }.padding(.vertical, 5).tag(entry.id)
+                        .listRowBackground(lookup.selection == entry.id ? DesignTokens.subtle : nil)
                         .onAppear {
                             if entry.id == model.entries.last?.id { model.loadMoreHistory() }
                         }
@@ -187,7 +178,7 @@ struct ContentView: View {
                         ProgressView("Loading history…")
                     } else if model.filteredEntries.isEmpty {
                         VStack(spacing: 8) {
-                            Text(model.search.isEmpty ? "No runs yet" : "No matching runs")
+                            Text(model.search.isEmpty ? "No history yet" : "No matching entries")
                                 .font(AppStyle.caption).foregroundStyle(.secondary)
                             if !model.search.isEmpty {
                                 Button(model.minimumMode ? "Clear" : "Clear search") { model.search = "" }
@@ -201,7 +192,7 @@ struct ContentView: View {
                 FullRowButton {
                     showsRecentlyDeleted = true
                 } label: {
-                    Label("Recently deleted", systemImage: "trash")
+                    Label("Recently deleted", systemImage: ControlSymbol.trash.systemImage)
                         .labelStyle(.titleAndIcon)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .notebookRow(selected: false)
@@ -214,7 +205,6 @@ struct ContentView: View {
                 model.openSettings(lookup.connectionGuidance(for: lookup.currentPreset)?.section ?? .overview)
             } label: {
                 HStack {
-                    if !model.minimumMode { Image(systemName: "person.crop.circle").font(.title3) }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(
                             "Settings"
@@ -226,69 +216,24 @@ struct ContentView: View {
                         }
                     }
                     Spacer()
-                    if !model.minimumMode { Image(systemName: "gearshape").foregroundStyle(.secondary) }
+                    if !model.minimumMode { NativeSymbol.gear.image.foregroundStyle(.secondary) }
                 }.padding(6)
             }.padding([.horizontal, .bottom], 12)
         }
+        .foregroundStyle(DesignTokens.ink)
     }
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("New run").font(AppStyle.subject)
+            Text("New lookup").font(AppStyle.subject)
             if lookup.currentAction == nil && !model.minimumMode {
                 Text("Add an action to start your next run.").font(AppStyle.body).foregroundStyle(.secondary)
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private func answer(_ entry: HistoryEntry) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(entry.displayQuery).font(AppStyle.subject)
-                .lineLimit(2).textSelection(.enabled).help(entry.displayQuery)
-            HStack(spacing: 4) {
-                ForEach(NotebookPage.allCases, id: \.self) { item in
-                    FullRowButton {
-                        page = item
-                    } label: {
-                        Text(item.rawValue).notebookRow(selected: page == item)
-                    }
-                    .accessibilityAddTraits(page == item ? .isSelected : [])
-                }
-            }
-            Divider()
-            switch page {
-            case .answer:
-                LookupAnswerText(
-                    entry: entry, activity: lookup.selectedResponseActivity, showsShortSubject: false,
-                    imageData: model.imageData(for: entry), imageLoading: model.imageLoading)
-            case .details:
-                LookupDetails(entry: entry)
-            case .inspect:
-                InputOutputInspector(
-                    entry: entry,
-                    transientFailure: model.isTransientFailure(entry)
-                ).id(entry.id)
-            }
-            RetryAttemptNotice(lookup: lookup, entry: entry)
-            if let parentID = entry.parentID {
-                Button("Previous answer") { lookup.selection = parentID }.buttonStyle(.borderless)
-            }
-            if let source = entry.sourceURL, let url = URL(string: source),
-                ["http", "https"].contains(url.scheme?.lowercased() ?? "")
-            {
-                Link(entry.sourceTitle?.isEmpty == false ? entry.sourceTitle! : source, destination: url)
-                    .font(AppStyle.caption)
-            }
-            if entry.status != "pending" {
-                if entry.status != "completed" {
-                    Text(entry.status.capitalized).font(.caption).foregroundStyle(.orange)
-                }
-                if let error = entry.error {
-                    Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled)
-                }
-                answerActions(entry)
-            }
-            if page == .answer {
-                FollowUpComposer(lookup: lookup, entry: entry).id(entry.id)
-            }
+        AttemptReaderView(model: model, lookup: lookup, entry: entry, page: $page) {
+            if entry.status != "pending" { answerActions(entry) }
+            FollowUpComposer(lookup: lookup, entry: entry).id(entry.id)
         }
     }
 
@@ -303,11 +248,7 @@ struct ContentView: View {
                     Button("Download") { model.downloadImage(entry) }
                 }
                 if allowsCopy {
-                    Button {
-                        model.copy(entry.citedResponse)
-                    } label: {
-                        ControlLabel(symbol: .copy)
-                    }.help("Copy answer").accessibilityLabel("Copy answer")
+                    CopyButton(text: entry.citedResponse, title: "Copy answer")
                 }
                 if allowsReuse {
                     Button("Reuse") { lookup.reuse(entry) }
@@ -329,7 +270,7 @@ struct ContentView: View {
         Button(role: .destructive) {
             lookupToDelete = entry
         } label: {
-            Label(model.minimumMode ? "Delete" : "Delete lookup", systemImage: "trash")
+            ControlLabel(symbol: .trash, title: "Delete", iconOnly: false, showsIconWithTitle: true)
         }.disabled(!model.canDeleteLookup(entry.recordID) && !model.canStopAndDeleteLookup(entry.recordID))
     }
     private var composer: some View {
@@ -348,24 +289,10 @@ struct ContentView: View {
             Divider()
             ActionInputs(model: model, lookup: model.lookup)
             if lookup.currentAction != nil {
-                HStack(spacing: 8) {
-                    Spacer(minLength: 2)
-                    LookupBillingLabel(lookup: lookup)
-                    NextLookupDetailsButton(model: model, lookup: model.lookup)
-                    if lookup.busy {
-                        AttemptControls(model: model, lookup: model.lookup)
-                    } else {
-                        Button {
-                            lookup.send()
-                        } label: {
-                            ControlLabel(symbol: .send).frame(width: 18, height: 24)
-                        }
-                        .accessibilityLabel("Run action").buttonStyle(.borderedProminent).disabled(
-                            !lookup.canSend
-                        )
-                        .help("Run · \(model.shortcuts.binding(for: .send).display)")
-                    }
-                }.controlSize(.regular)
+                LookupComposerFooter(model: model, lookup: lookup) {
+                    NextLookupDetailsButton(model: model, lookup: lookup)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
                 if !composerHint.isEmpty {
                     Text(composerHint).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -391,25 +318,7 @@ struct ContentView: View {
         if let warning = lookup.currentConnectionWarning { return warning }
         return lookup.requestIssue
             ?? (model.minimumMode
-                ? "" : "\(model.shortcuts.binding(for: .send).display) to send · Each lookup starts fresh.")
+                ? "" : "\(model.shortcuts.binding(for: .send).display) to run")
     }
 
-    private func banner(
-        _ message: String, symbol: String, color: Color, dismiss: @escaping () -> Void
-    ) -> some View {
-        HStack(alignment: .top) {
-            Image(systemName: symbol).foregroundStyle(color)
-            Text(message).font(.caption).textSelection(.enabled)
-            Spacer()
-            Button(action: dismiss) {
-                Image(systemName: "xmark")
-            }.buttonStyle(.plain).accessibilityLabel("Dismiss message")
-        }.padding(12).background(color.opacity(0.07)).padding(.horizontal, 20)
-    }
-}
-
-private enum NotebookPage: String, CaseIterable {
-    case answer = "Answer"
-    case details = "Details"
-    case inspect = "Inspect"
 }

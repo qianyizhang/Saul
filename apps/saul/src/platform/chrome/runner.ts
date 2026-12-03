@@ -50,18 +50,14 @@ const runnerDbTypes = [
   'DB_IMAGE',
   'DB_UNREAD',
   'DB_EXPORT_MARKDOWN',
+  'DB_LIBRARY_MASK_SNAPSHOT',
+  'DB_MASK_LIBRARY',
 ] as const satisfies readonly (keyof DbOperations)[];
 export type RunnerDbType = (typeof runnerDbTypes)[number];
 const runnerDbRoutes = new Set<string>(runnerDbTypes);
 export type RunnerDbCall = DbCall<RunnerDbType>;
 
 type RecordDeletion = { operation: 'delete' } & DbRequest<'DB_DELETE_SELECTION'>['payload'];
-type ClearHistoryWire = {
-  operation: 'delete';
-  selectionId?: never;
-  expectedRevision?: never;
-  stopRunId?: never;
-};
 type RunnerOperation =
   | {
       operation: 'annotation';
@@ -85,8 +81,8 @@ type RunnerDbRequest<K extends RunnerDbType = RunnerDbType> = {
   operation: 'db';
   message: DbRequest<K>;
 };
-export type RunnerRequest = RunnerOperation | RunnerDbRequest | ClearHistoryWire;
-export type RunnerResult<T extends RunnerOperation | ClearHistoryWire> = T extends {
+export type RunnerRequest = RunnerOperation | RunnerDbRequest;
+export type RunnerResult<T extends RunnerOperation> = T extends {
   operation: 'annotation';
   message: infer M extends AnnotationRunRequest;
 }
@@ -103,17 +99,11 @@ export function runnerRequest<K extends RunnerDbType>(
   message: RunnerDbRequest<K>,
 ): Promise<DbOperations[K]['result']>;
 export function runnerRequest<T extends RunnerOperation>(message: T): Promise<RunnerResult<T>>;
-export function runnerRequest(message: { operation: 'clear-history' }): Promise<void>;
-export async function runnerRequest(
-  message: RunnerOperation | RunnerDbRequest | { operation: 'clear-history' },
-): Promise<unknown> {
+export async function runnerRequest(message: RunnerRequest): Promise<unknown> {
   if (message.operation === 'delete' && !isId(message.selectionId))
     throw new Error('A record ID is required for deletion.');
-  // Existing offscreen documents recognize an unqualified delete as Clear History.
-  const wire: RunnerRequest =
-    message.operation === 'clear-history' ? { operation: 'delete' } : message;
   await ensureOffscreenDocument();
-  return request({ target: RUNNER_TARGET, ...wire });
+  return request({ target: RUNNER_TARGET, ...message });
 }
 
 function isRunnerDbType(value: string): value is RunnerDbType {
@@ -125,6 +115,8 @@ function validateRunnerDbPayload(type: RunnerDbType, payload: unknown) {
     case 'DB_RESTORE_SELECTION':
     case 'DB_PURGE_SELECTION':
     case 'DB_SET_BOOKMARK':
+    case 'DB_LIBRARY_MASK_SNAPSHOT':
+    case 'DB_MASK_LIBRARY':
       validateWorkspace({ type, payload });
       return;
     case 'DB_HISTORY_PAGE':
@@ -172,7 +164,6 @@ export function validateRunnerRequest(value: unknown): asserts value is RunnerRe
         if (isId(value.selectionId)) return;
         break;
       case 'delete':
-        if (Object.keys(value).every((key) => key === 'target' || key === 'operation')) return;
         validateWorkspace({
           type: 'DB_DELETE_SELECTION',
           payload: {

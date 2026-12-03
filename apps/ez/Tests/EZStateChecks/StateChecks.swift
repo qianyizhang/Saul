@@ -8,6 +8,7 @@ import SaulTestSupport
         exit(
             await CheckRunner.run(
                 recipeStateChecks() + historyStateChecks() + historyPagingStateChecks()
+                    + presentationStateChecks()
                     + configurationStateChecks()
                     + shortcutStateChecks() + selectedTextChecks() + quickLookupStateChecks()
                     + connectionSetupStateChecks() + connectionEditorStateChecks()

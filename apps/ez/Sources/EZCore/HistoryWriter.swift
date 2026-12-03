@@ -35,8 +35,11 @@ public actor HistoryWriter {
     public func purge(_ target: HistoryTarget, write: HistoryWrite) throws -> HistoryAcknowledgement {
         try connection().purge(target, write: write)
     }
-    public func clear(_ scope: HistoryCollectionScope, write: HistoryWrite) throws -> HistoryAcknowledgement {
-        try connection().clear(scope, write: write)
+    public func libraryMaskSnapshot() throws -> String {
+        try connection().libraryMaskSnapshot()
+    }
+    public func maskLibrary(expectedSnapshot: String, write: HistoryWrite) throws -> HistoryAcknowledgement {
+        try connection().maskLibrary(expectedSnapshot: expectedSnapshot, write: write)
     }
     public func pruneExpired() throws { try connection().expireMasks() }
     public func receipt(_ operationID: String) throws -> HistoryAcknowledgement? {

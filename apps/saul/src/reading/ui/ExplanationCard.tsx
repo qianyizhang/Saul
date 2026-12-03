@@ -1,16 +1,14 @@
-import { runLabel } from './run-status';
-import { PastAttemptContent } from './PastAttemptContent';
-import { AttemptTabs } from './AttemptTabs';
+import { runLabel } from '../../ui/status';
+import { PastAttemptContent, PassageImage } from './PastAttemptContent';
+import { AttemptReader } from '../../ui/AttemptReader';
 import { ControlIcon } from '../../ui/ControlIcon';
-import { GeneratedImageView } from './GeneratedImageView';
+import { CopyButton } from '../../ui/CopyButton';
+import { Notice } from '../../ui/Notice';
 import { useRef, useState } from 'react';
-import { X, Pin, Bookmark, Square } from 'lucide-react';
 import type { Passage, RunResult } from '../../../shared/protocol/history-types.ts';
 import { TagStreamParser } from '../../../shared/model/tag-stream-parser.ts';
 import { AnnotatedTextView } from './AnnotatedTextView';
-import { useAnchoredPosition } from './useAnchoredPosition';
-import { InputOutputInspector } from '../../ui/InputOutputInspector';
-import { RunDetails } from '../../ui/RunDetails';
+import { useAnchoredPosition } from '../../ui/useAnchoredPosition';
 import type { InputComparison } from '../input-change';
 import { changeLabel } from '../../ui/text-change-label';
 interface Props {
@@ -53,8 +51,7 @@ export function ExplanationCard({
   const style = range
     ? anchored
     : { position: 'fixed' as const, right: 12, bottom: 76, zIndex: 2147483647 };
-  const [copied, setCopied] = useState(false),
-    [error, setError] = useState('');
+  const [error, setError] = useState('');
   const [more, setMore] = useState(false);
   const [runs, setRuns] = useState<RunResult[] | null>(null);
   const latest = passage.latest,
@@ -72,28 +69,12 @@ export function ExplanationCard({
   const statusLabel = latest.status === 'running' ? activityLabel : runLabel(latest.status);
   const regenerate = latest.status === 'completed';
   const retryLabel = regenerate ? 'Regenerate' : 'Retry explanation';
-  const iconClass =
-    'p-2 text-muted hover:bg-subtle rounded-control focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40';
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(
-        segments.map((s) => (s.type === 'text' ? s.text : s.term)).join(''),
-      );
-      setCopied(true);
-      setError('');
-    } catch {
-      setError('Could not copy. Select the explanation and copy it manually.');
-    }
-  }
-  const copyButton = segments.length > 0 && (
-    <button
-      className={`${iconClass} flex items-center gap-1 text-sm`}
-      aria-label="Copy explanation"
-      title={copied ? 'Copied explanation' : 'Copy explanation'}
-      onClick={copy}
-    >
-      <ControlIcon symbol={copied ? 'copied' : 'copy'} />
-    </button>
+  const iconClass = 'btn icon';
+  const copyButton = !active && !answer.hasImage && segments.length > 0 && (
+    <CopyButton
+      label="Copy explanation"
+      text={segments.map((part) => (part.type === 'text' ? part.text : part.term)).join('')}
+    />
   );
   return (
     <div
@@ -115,7 +96,9 @@ export function ExplanationCard({
         const openDetails = [
           ...(ref.current?.querySelectorAll<HTMLDetailsElement>('details[open]') || []),
         ];
-        const details = target?.closest<HTMLDetailsElement>('details[open]') || openDetails.at(-1);
+        const details =
+          target?.closest<HTMLDetailsElement>('details[open]') ||
+          openDetails.filter((item) => !item.closest('[hidden]')).at(-1);
         if (details) {
           event.preventDefault();
           event.stopPropagation();
@@ -128,23 +111,23 @@ export function ExplanationCard({
           moreButton.current?.focus();
         }
       }}
-      className="saul-card w-96 max-w-[calc(100vw-24px)] max-h-[calc(100vh-24px)] flex flex-col bg-surface rounded-panel border border-line saul-elevated text-ink font-sans"
+      className="saul-card saul-elevated"
     >
-      <header className="flex items-center justify-between gap-2 px-3 pt-2">
+      <header className="reading-card-header">
         <span className="saul-subject truncate" title={passage.snapshot.text}>
           {passage.snapshot.text}
         </span>
-        <div className="flex shrink-0">
+        <div className="reading-card-header-actions">
           <button
             className={iconClass}
             aria-label={pinned ? 'Unpin explanation' : 'Pin explanation'}
             aria-pressed={pinned}
             onClick={onPin}
           >
-            <Pin size={16} fill={pinned ? 'currentColor' : 'none'} />
+            <ControlIcon symbol="pin" />
           </button>
           <button className={iconClass} aria-label="Close explanation" onClick={onClose}>
-            <X size={16} />
+            <ControlIcon symbol="close" />
           </button>
         </div>
       </header>
@@ -153,10 +136,11 @@ export function ExplanationCard({
         data-activity={latest.status === 'running' ? activity : undefined}
         aria-hidden="true"
       />
-      <AttemptTabs
+      <AttemptReader
         key={answer.id}
         run={answer}
-        contentClassName="px-4 py-3 overflow-y-auto min-h-16"
+        contentClassName="reading-card-content"
+        onTabChange={() => setMore(false)}
         notices={
           <>
             {reuse && (
@@ -181,47 +165,78 @@ export function ExplanationCard({
                 )}
               </aside>
             )}
-            {!range && <p className="text-xs text-muted mb-3">Source location unavailable.</p>}
-            {latest.error && (
-              <p
-                role="alert"
-                className="text-sm text-danger bg-danger-wash p-3 rounded-control mb-3"
-              >
-                {latest.error}
-              </p>
-            )}
-            {answer.id !== latest.id && <p className="text-xs text-muted mb-2">Previous answer</p>}
+            {!range && <p className="reading-card-caption">Source location unavailable.</p>}
+            {latest.error && <Notice tone="danger">{latest.error}</Notice>}
+            {answer.id !== latest.id && <p className="reading-card-caption">Previous answer</p>}
           </>
         }
-        actions={
+        answerActions={
           <>
             {answer.id !== latest.id && (
-              <details className="text-sm mt-3">
+              <details className="disclosure reading-latest-attempt">
                 <summary>Latest attempt · {runLabel(latest.status)}</summary>
-                {latest.inspection?.followUpQuestion && (
-                  <p className="whitespace-pre-wrap">{latest.inspection.followUpQuestion}</p>
-                )}
-                {latest.hasImage ? (
-                  <GeneratedImageView selectionId={passage.snapshot.id} runId={latest.id} />
-                ) : (
-                  <AnnotatedTextView segments={new TagStreamParser().feed(latest.responseRaw)} />
-                )}
-                <RunDetails run={latest} />
-                <InputOutputInspector key={latest.id} run={latest} />
+                <PastAttemptContent
+                  run={latest}
+                  selectionId={passage.snapshot.id}
+                  showError={false}
+                />
               </details>
             )}
+            <div className="reading-card-actions">
+              {copyButton}
+              {!active && (!minimum || more || latest.status !== 'completed') && (
+                <button
+                  type="button"
+                  className="btn icon"
+                  aria-label={retryLabel}
+                  title={retryLabel}
+                  disabled={busy}
+                  onClick={() => {
+                    setRuns(null);
+                    void onRetry();
+                  }}
+                >
+                  <ControlIcon symbol={regenerate ? 'regenerate' : 'retry'} />
+                </button>
+              )}
+              {(!minimum || more) && (
+                <button
+                  type="button"
+                  className={iconClass}
+                  aria-label={passage.bookmarked ? 'Remove bookmark' : 'Bookmark'}
+                  aria-pressed={passage.bookmarked}
+                  disabled={busy}
+                  onClick={onBookmark}
+                >
+                  <ControlIcon symbol="bookmark" />
+                </button>
+              )}
+              {minimum && (
+                <button
+                  ref={moreButton}
+                  type="button"
+                  className="btn icon reading-more-trigger"
+                  aria-expanded={more}
+                  aria-label="More"
+                  title="More"
+                  onClick={() => setMore(!more)}
+                >
+                  <ControlIcon symbol="more" />
+                </button>
+              )}
+            </div>
             {error && (
-              <p role="alert" className="text-sm text-danger mt-2">
+              <p role="alert" className="reading-load-error">
                 {error}
               </p>
             )}
             {(!minimum || more) && (
-              <div className="mt-4 text-sm saul-more">
+              <div className="saul-more">
                 {!active && passage.completed && answer.capability !== 'draw' && (
-                  <div className="flex flex-wrap gap-2 mb-3" aria-label="Follow-up explanations">
+                  <div className="row reading-suggestions" aria-label="Follow-up explanations">
                     {['Simpler', 'Give an example', 'Go deeper'].map((label) => (
                       <button
-                        className="px-2 py-1.5 text-xs rounded-control border border-line hover:bg-wash focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
+                        className="btn"
                         key={label}
                         aria-label={label}
                         title={label}
@@ -244,7 +259,7 @@ export function ExplanationCard({
                   </div>
                 )}
                 <button
-                  className={`${iconClass} text-xs`}
+                  className="btn"
                   aria-label="Past attempts"
                   title="Past attempts"
                   aria-expanded={runs !== null}
@@ -259,10 +274,10 @@ export function ExplanationCard({
                   {minimum ? 'Attempts' : 'Past attempts'}
                 </button>
                 {earlierRuns?.length === 0 && (
-                  <p className="text-xs text-muted">No earlier attempts.</p>
+                  <p className="reading-card-caption">No earlier attempts.</p>
                 )}
                 {earlierRuns?.map((run) => (
-                  <details key={run.id} className="mt-2">
+                  <details key={run.id} className="disclosure reading-previous-attempt">
                     <summary>
                       {runLabel(run.status)} · {new Date(run.createdAt).toLocaleString()}
                     </summary>
@@ -277,7 +292,7 @@ export function ExplanationCard({
           passage.completed &&
           answer.capability !== 'draw' && (
             <form
-              className="px-4 pb-2 flex items-end gap-2"
+              className="reading-composer"
               aria-label="Ask a follow-up"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -291,7 +306,7 @@ export function ExplanationCard({
               }}
             >
               <textarea
-                className="saul-draft min-w-0 flex-1 resize-none text-ink"
+                className="saul-draft"
                 aria-label="Ask a follow-up"
                 placeholder="Follow up…"
                 rows={2}
@@ -327,74 +342,33 @@ export function ExplanationCard({
         }
       >
         {answer.inspection?.followUpQuestion && (
-          <p className="text-sm font-medium mb-3 whitespace-pre-wrap">
-            {answer.inspection.followUpQuestion}
-          </p>
+          <p className="attempt-question">{answer.inspection.followUpQuestion}</p>
         )}
         {answer.hasImage ? (
-          <GeneratedImageView selectionId={passage.snapshot.id} runId={answer.id} />
+          <PassageImage selectionId={passage.snapshot.id} runId={answer.id} />
         ) : segments.length ? (
           <AnnotatedTextView segments={segments} isStreaming={answer.status === 'running'} />
         ) : (
-          <p className="text-sm text-muted">
+          <p className="reading-card-caption">
             {active ? 'The response will appear here.' : 'No explanation text was returned.'}
           </p>
         )}
-      </AttemptTabs>
-      <div className="px-3 pb-1 flex flex-wrap items-center gap-1">
-        {!active && copyButton}
-        {active ? (
+      </AttemptReader>
+      <footer className={regenerate ? 'sr-only' : 'reading-card-footer'}>
+        <span role="status">{statusLabel}</span>
+        {active && latest.status !== 'saving' && (
           <button
-            className={`${iconClass} flex items-center gap-1 text-sm`}
-            disabled={busy || latest.status === 'saving'}
+            className="btn"
+            type="button"
+            aria-label="Stop"
+            title="Stop"
+            disabled={busy}
             onClick={onStop}
           >
-            {!minimum && <Square size={14} />}
-            {latest.status === 'saving' ? 'Saving…' : 'Stop'}
-          </button>
-        ) : (
-          (!minimum || more || latest.status !== 'completed') && (
-            <button
-              className={`${iconClass} flex items-center gap-1 text-sm`}
-              aria-label={retryLabel}
-              title={retryLabel}
-              disabled={busy}
-              onClick={() => {
-                setRuns(null);
-                void onRetry();
-              }}
-            >
-              {regenerate ? <ControlIcon symbol="regenerate" /> : 'Retry'}
-            </button>
-          )
-        )}
-        {active && copyButton}
-        {(!minimum || more) && (
-          <button
-            className={iconClass}
-            aria-label={passage.bookmarked ? 'Remove bookmark' : 'Bookmark'}
-            aria-pressed={passage.bookmarked}
-            disabled={busy}
-            onClick={onBookmark}
-          >
-            <Bookmark size={16} fill={passage.bookmarked ? 'currentColor' : 'none'} />
+            <ControlIcon symbol="stop" />
+            <span className="standard-only">Stop</span>
           </button>
         )}
-        {minimum && (
-          <button
-            ref={moreButton}
-            className={`${iconClass} ml-auto flex items-center gap-1 text-xs`}
-            aria-expanded={more}
-            aria-label="More"
-            title="More"
-            onClick={() => setMore(!more)}
-          >
-            <ControlIcon symbol="more" />
-          </button>
-        )}
-      </div>
-      <footer className={regenerate ? 'sr-only' : 'px-4 pb-3 text-xs text-muted'}>
-        <span role="status">{statusLabel}</span>
       </footer>
     </div>
   );

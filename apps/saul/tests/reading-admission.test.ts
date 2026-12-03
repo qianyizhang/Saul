@@ -121,12 +121,20 @@ it.each([
         id: seeded.passageId,
         ...(deletion === 'entry-mask' ? { entryId: runId } : {}),
       };
-      await peer.run({
+      const masked = await peer.run({
         operation: 'history',
         owner: peerOwner,
         operationId: randomUUID(),
-        command: { kind: deletion === 'entry-mask' ? 'mask' : 'purge', target },
+        command: { kind: 'mask', target, expectedRevision: passage!.revision },
       });
+      if (deletion !== 'entry-mask') {
+        await peer.run({
+          operation: 'history',
+          owner: peerOwner,
+          operationId: randomUUID(),
+          command: { kind: 'purge', target, expectedRevision: masked.revision },
+        });
+      }
       const runner = new ReadingRunner(db, vi.fn());
       await expect(runner.submit(derived.submission, derived.credential)).rejects.toThrow(
         /saved source changed or was deleted/,

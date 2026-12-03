@@ -175,17 +175,119 @@ private struct HistoryContract: Decodable {
             try expect(
                 try reopened.image(for: entry, visibility: .all) == nil, "Expired attachment still readable")
             try expectThrows(EZError.self) { try reopened.append(entry) }
-            _ = try reopened.clear(.libraryNative, write: HistoryWrite(expectedRevision: nil))
             try expect(
                 try reopened.get(.browser(selectionID: "shared-selection")) != nil,
-                "Native clear affected browser")
+                "Native expiry affected browser")
             _ = try historySQL(
                 url, "INSERT INTO digest_batch(id,created_at,data) VALUES ('independent',1,'{}')")
-            _ = try reopened.clear(.library, write: HistoryWrite(expectedRevision: nil))
+            _ = try reopened.maskLibrary(
+                expectedSnapshot: reopened.libraryMaskSnapshot(), write: HistoryWrite(expectedRevision: nil))
             try expectEqual(
-                try reopened.list(.library, visibility: .all).total, 0, "Shared clear left a Library row")
+                try reopened.list(.library).total, 0, "Library move left a visible row")
             try expectEqual(
-                try historySQL(url, "SELECT count(*) FROM digest_batch"), "1", "Library clear erased Calls")
+                try reopened.list(.library, visibility: .masked).total, 1,
+                "Library move discarded a saved row")
+            try expectEqual(
+                try historySQL(url, "SELECT count(*) FROM digest_batch"), "1", "Library move affected Calls")
+        },
+        CheckCase("history contract: bulk Library mask guards active work, exact retries and prior masks") {
+            directory in
+            let store = try HistoryStore(directory: directory)
+            let writer = HistoryWriter(directory: directory)
+            let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appendingPathComponent("../../../../contracts/fixtures/history-search.sql")
+                .standardizedFileURL
+            let fixture = try HistoryFixtureWriter(store.url, reservation: .immediate)
+            try fixture.run(String(contentsOf: source, encoding: .utf8))
+            try fixture.run("COMMIT")
+            let browser = HistoryStore.RecordID.browser(selectionID: "search-selection")
+            let child = HistoryTarget.entry(browser, .browser("search-old"))
+            try expectEqual(
+                try await writer.libraryMaskSnapshot(),
+                "ecc2f4f313d3c5bd62a72e56bb67f9af6fc0b81dd65cd1c4bf48d822776ee1d0",
+                "Snapshot differs from the Node adapter's shared fixture")
+            _ = try store.mask(child, write: HistoryWrite(expectedRevision: store.get(browser)?.revision))
+            func lookup(_ query: String, status: String = "completed") throws -> HistoryEntry {
+                var entry = HistoryEntry(
+                    mode: .ask, query: query, model: "fixture", effort: "", requestedServiceTier: nil)
+                entry.status = status
+                try store.append(entry)
+                return entry
+            }
+            let prior = try lookup("Already masked")
+            let visible = try lookup("Visible lookup")
+            let active = try lookup("Running lookup", status: "pending")
+            try store.delete(prior.recordID)
+            let oldest = HistoryVisibility.milliseconds(Date()) - 24 * 60 * 60 * 1000
+            _ = try historySQL(
+                store.url, "UPDATE history_record SET masked_at=\(oldest) WHERE masked_at IS NOT NULL")
+            _ = try historySQL(
+                store.url, "UPDATE history_entry SET masked_at=\(oldest) WHERE masked_at IS NOT NULL")
+            _ = try historySQL(
+                store.url, "INSERT INTO digest_batch(id,created_at,data) VALUES ('call',1,'{}')")
+            _ = try historySQL(
+                store.url,
+                "INSERT INTO browser_annotation(owner,id,url,body) VALUES ('scope','note','https://fixture.test/','{}')"
+            )
+            let pending = try await writer.libraryMaskSnapshot()
+            let failed = HistoryWrite(expectedRevision: nil)
+            try await expectAsyncThrows(EZError.self, matching: { $0.message.contains("request in EZ") }) {
+                _ = try await writer.maskLibrary(expectedSnapshot: pending, write: failed)
+            }
+            try expect(try store.get(browser) != nil, "Blocked bulk move masked a browser record")
+            try expect(try store.get(visible.recordID) != nil, "Blocked bulk move masked a native record")
+            try expectEqual(try await writer.receipt(failed.operationID), nil, "Blocked move wrote a receipt")
+            var settled = active
+            settled.status = "cancelled"
+            try store.append(settled)
+            try await expectAsyncThrows(LibraryMaskConflict.self) {
+                _ = try await writer.maskLibrary(expectedSnapshot: pending, write: failed)
+            }
+            try expect(try store.get(settled.recordID) != nil, "Stale retry masked newly settled work")
+
+            _ = try historySQL(store.url, "UPDATE llm_run SET status='running' WHERE id='search-new'")
+            let browserPending = try await writer.libraryMaskSnapshot()
+            try await expectAsyncThrows(EZError.self, matching: { $0.message.contains("request in Saul") }) {
+                _ = try await writer.maskLibrary(
+                    expectedSnapshot: browserPending, write: HistoryWrite(expectedRevision: nil))
+            }
+            try expect(try store.get(visible.recordID) != nil, "Foreign browser work hid a native lookup")
+            _ = try historySQL(store.url, "UPDATE llm_run SET status='completed' WHERE id='search-new'")
+            let confirmed = try await writer.libraryMaskSnapshot()
+            let operation = HistoryWrite(expectedRevision: nil)
+            let acknowledgement = try await writer.maskLibrary(expectedSnapshot: confirmed, write: operation)
+            try expectEqual(try await writer.receipt(operation.operationID), acknowledgement, "Receipt lost")
+            try expectEqual(try store.count(search: ""), 0, "Bulk move left visible history")
+            let selected = try store.get(browser, visibility: .masked)
+            let newlyMaskedAt = try store.get(visible.recordID, visibility: .masked)?.maskedAt
+            try expect(newlyMaskedAt != nil, "Bulk move discarded a saved lookup")
+            try expectEqual(
+                try store.get(prior.recordID, visibility: .masked)?.maskedAt, HistoryVisibility.date(oldest),
+                "Bulk move renewed a prior mask")
+            _ = try await writer.restore(
+                .record(browser), write: HistoryWrite(expectedRevision: selected?.revision))
+            let later = try lookup("New concurrent lookup")
+            try expectEqual(
+                try await writer.maskLibrary(expectedSnapshot: confirmed, write: operation), acknowledgement,
+                "Exact retry changed the acknowledgement")
+            try expect(try store.get(later.recordID) != nil, "Retry masked a new record")
+            try expect(try store.get(browser) != nil, "Retry re-masked a restored record")
+            try expectEqual(
+                try store.entries(browser, visibility: .masked).entries.first?.maskedAt,
+                HistoryVisibility.date(oldest), "Restoring parent renewed or removed its child mask")
+            try expectEqual(
+                try store.get(visible.recordID, visibility: .masked)?.maskedAt, newlyMaskedAt,
+                "Retry renewed bulk expiry")
+            try expectEqual(
+                try historySQL(
+                    store.url,
+                    "SELECT count(*) FROM history_record WHERE collection IN ('calls','annotations') AND masked_at IS NULL"
+                ),
+                "2", "Bulk move changed an independent scope")
+            try expectThrows(EZError.self, matching: { $0.message.contains("Recently deleted") }) {
+                _ = try store.purge(
+                    .record(browser), write: HistoryWrite(expectedRevision: store.get(browser)?.revision))
+            }
         },
         CheckCase("history contract: shared prompt search excludes masked attempts independently") {
             directory in
@@ -226,7 +328,8 @@ private struct HistoryContract: Decodable {
             try store.append(attempt)
             try expectThrows(EZError.self) { try store.delete(source.recordID) }
             try expectThrows(EZError.self) {
-                _ = try store.clear(.library, write: HistoryWrite(expectedRevision: nil))
+                _ = try store.maskLibrary(
+                    expectedSnapshot: store.libraryMaskSnapshot(), write: HistoryWrite(expectedRevision: nil))
             }
             attempt.status = "cancelled"
             try store.append(attempt)
@@ -282,7 +385,9 @@ private struct HistoryContract: Decodable {
                 try historySQL(store.url, "SELECT revision FROM history_record"),
                 String(purgedChild.revision), "Child purge lost parent revision")
             try expectThrows(EZError.self) { try store.append(saved) }
-            _ = try store.purge(record, write: HistoryWrite(expectedRevision: purgedChild.revision))
+            let maskedShell = try store.mask(
+                record, write: HistoryWrite(expectedRevision: purgedChild.revision))
+            _ = try store.purge(record, write: HistoryWrite(expectedRevision: maskedShell.revision))
             try expectEqual(
                 try historySQL(store.url, "SELECT count(*) FROM ez_entry"), "0", "Parent purge left a shell")
         },

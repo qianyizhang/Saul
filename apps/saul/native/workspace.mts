@@ -239,7 +239,9 @@ export function createWorkspace({
       /* Reader errors remain visible in Chrome. */
     }
     return withProposal({
-      sessions,
+      sessions: sessions.map((item) =>
+        item.session === session ? { ...item, tabCount: snapshot.tabs.length } : item,
+      ),
       session,
       snapshot,
       revision: revision(snapshot),
@@ -252,6 +254,7 @@ export function createWorkspace({
   async function observe(session?: string): Promise<WorkspaceState> {
     const { sessions } = await call('saul_sessions');
     if (!session && sessions.length === 1) session = sessions[0]!.session;
+    // Discover sessions from handshake metadata. Read tab data only for the selected session.
     if (!session) return { sessions, snapshot: null, proposal: null };
     if (sessions.some((item) => item.session === session)) return state(session, sessions);
     plans.delete(session);

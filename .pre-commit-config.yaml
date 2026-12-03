@@ -23,6 +23,18 @@ repos:
         args: [--markdown-linebreak-ext=md]
   - repo: local
     hooks:
+      - id: design-web
+        name: Browser design contract
+        entry: pnpm design:check:web
+        language: system
+        files: '^(apps/saul/|design/|contracts/presentation|package\.json$|pnpm-lock\.yaml$)'
+        pass_filenames: false
+      - id: design-native
+        name: Native generated design
+        entry: pnpm design:check
+        language: system
+        files: '^(apps/ez/Sources/EZ/DesignSystem/|design/|contracts/presentation)'
+        pass_filenames: false
       - id: format
         name: Web and shared formatting
         entry: pnpm format:check

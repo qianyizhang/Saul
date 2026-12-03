@@ -454,11 +454,13 @@ test('a credential acknowledgement can finish setup after its initiating Setting
   await observer.goto(popup.url());
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Connections');
-  await popup.getByRole('button', { name: '＋ Add', exact: true }).click();
+  await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   await popup.getByRole('combobox', { name: 'Type', exact: true }).selectOption('api');
-  await popup.getByRole('textbox', { name: 'Name', exact: true }).fill('Acknowledged while closed');
+  await popup
+    .getByRole('textbox', { name: 'Connection name', exact: true })
+    .fill('Acknowledged while closed');
   await popup.getByLabel('API key', { exact: true }).fill('fixture-close-key');
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
+  await popup.getByRole('button', { name: 'Save connection', exact: true }).click();
   await expect
     .poll(() =>
       worker.evaluate(() => (globalThis as FixtureGlobal).connectionFixture.heldKeyReplies.length),
@@ -500,7 +502,7 @@ test('managed connections preserve setup after failure and report removed models
   await settingsSection(popup, 'Connections');
   const plan = popup.getByRole('article', { name: 'ChatGPT plan', exact: true });
   await expect(plan.getByText('alex@example.com', { exact: true })).toBeVisible();
-  await expect(plan.locator('.connection-capabilities code')).toHaveText(['Write']);
+  await expect(plan.locator('.connection-capabilities .badge')).toHaveText(['Write']);
   await expect(
     popup.getByRole('article', { name: 'OpenAI API', exact: true }).getByText(/sk-\*\*\*7K2m/),
   ).toBeVisible();
@@ -520,7 +522,7 @@ test('managed connections preserve setup after failure and report removed models
     )
     .toEqual([{ action: 'login', accountId: 'fixture-account', consent: false }]);
   await expect(plan).toBeVisible();
-  await popup.getByRole('button', { name: '＋ Add', exact: true }).click();
+  await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   await expect(popup.getByRole('button', { name: 'Save connection', exact: true })).toHaveCount(0);
   await popup.getByRole('combobox', { name: 'Saved account' }).selectOption('fixture-spare');
   await popup.getByRole('button', { name: 'Enable plan use', exact: true }).click();
@@ -537,15 +539,17 @@ test('managed connections preserve setup after failure and report removed models
     .toEqual({ action: 'login', accountId: 'fixture-spare', consent: true });
   await popup.screenshot({ path: info.outputPath('reuse-account.png') });
   await popup.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await popup.getByRole('button', { name: '＋ Add', exact: true }).click();
+  await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   await popup.getByRole('combobox', { name: 'Type', exact: true }).selectOption('custom');
-  await popup.getByLabel('Name', { exact: true }).fill('Local development');
+  await popup.getByLabel('Connection name', { exact: true }).fill('Local development');
   await popup.getByLabel('Endpoint', { exact: true }).fill('http://localhost:11434/v1');
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
+  await popup.getByRole('button', { name: 'Save connection', exact: true }).click();
   await expect(
     popup.getByRole('alert').filter({ hasText: 'Synthetic key storage denied' }),
   ).toBeVisible();
-  await expect(popup.getByLabel('Name', { exact: true })).toHaveValue('Local development');
+  await expect(popup.getByLabel('Connection name', { exact: true })).toHaveValue(
+    'Local development',
+  );
   await worker.evaluate(() => {
     (globalThis as unknown as { connectionFixture: { denied: boolean } }).connectionFixture.denied =
       false;
@@ -553,7 +557,7 @@ test('managed connections preserve setup after failure and report removed models
   await worker.evaluate(() => {
     (globalThis as FixtureGlobal).connectionFixture.failSettingsAck = true;
   });
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
+  await popup.getByRole('button', { name: 'Save connection', exact: true }).click();
   await expect(
     popup.getByRole('alert').filter({ hasText: 'Synthetic failure after saving' }),
   ).toBeVisible();
@@ -561,7 +565,7 @@ test('managed connections preserve setup after failure and report removed models
   await expect(
     popup
       .getByRole('region', { name: 'Connections' })
-      .getByRole('button', { name: 'Save', exact: true }),
+      .getByRole('button', { name: 'Save connection', exact: true }),
   ).toHaveCount(0);
   await popup.screenshot({ path: info.outputPath('connection-recovery.png') });
   await popup.setViewportSize({ width: 390, height: 850 });
@@ -830,11 +834,11 @@ test('discarding a receipt in another window retires the submitted form when not
     }) as typeof chrome.runtime.sendMessage;
   });
 
-  await popup.getByRole('button', { name: '＋ Add', exact: true }).click();
+  await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   await popup.getByRole('combobox', { name: 'Type', exact: true }).selectOption('api');
-  await popup.getByRole('textbox', { name: 'Name', exact: true }).fill('Pending API');
+  await popup.getByRole('textbox', { name: 'Connection name', exact: true }).fill('Pending API');
   await popup.getByLabel('API key', { exact: true }).fill('synthetic-pending-key');
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
+  await popup.getByRole('button', { name: 'Save connection', exact: true }).click();
   const discard = other.getByRole('button', { name: 'Discard setup', exact: true });
   await expect(discard).toBeVisible();
   await discard.click();
@@ -842,10 +846,10 @@ test('discarding a receipt in another window retires the submitted form when not
   await popup.evaluate(() => {
     (globalThis as typeof globalThis & { releaseSetupReads: () => void }).releaseSetupReads();
   });
-  await expect(popup.getByRole('button', { name: '＋ Add', exact: true })).toBeEnabled();
+  await expect(popup.getByRole('button', { name: 'Add connection', exact: true })).toBeEnabled();
   await expect(popup.getByLabel('API key', { exact: true })).toHaveCount(0);
-  await expect(popup.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
-  await popup.getByRole('button', { name: '＋ Add', exact: true }).click();
+  await expect(popup.getByRole('button', { name: 'Save connection', exact: true })).toHaveCount(0);
+  await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   await popup.getByRole('combobox', { name: 'Type', exact: true }).selectOption('api');
   await expect(popup.getByLabel('API key', { exact: true })).toHaveValue('');
   const observed = await worker.evaluate(async () => ({
@@ -916,7 +920,7 @@ test('registering a new app copies the name and requires explicit confirmation t
   await popup.emulateMedia({ colorScheme: 'dark' });
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Connections');
-  await popup.getByRole('button', { name: '＋ Add', exact: true }).click();
+  await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   const register = popup.getByRole('button', { name: 'Register a new app', exact: true });
   await register.click();
   const name = popup.getByRole('textbox', { name: 'Name to paste in ChatGPT', exact: true });
@@ -965,7 +969,7 @@ test('registering a new app copies the name and requires explicit confirmation t
   await popup.emulateMedia({ colorScheme: 'light' });
   await popup.screenshot({ path: info.outputPath('saved-app-name-light.png'), fullPage: true });
 
-  await popup.getByRole('button', { name: '＋ Add', exact: true }).click();
+  await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   await register.click();
   const secondSuggestion = await name.inputValue();
   expect(secondSuggestion).not.toBe(suggestion);
@@ -1152,7 +1156,7 @@ test('a managed preset links to its connection, where Check replaces a passive r
     };
   });
   await preset.getByLabel('Model options and tests', { exact: true }).click();
-  await expect(preset.getByRole('button', { name: 'Test Connection', exact: true })).toHaveCount(0);
+  await expect(preset.getByRole('button', { name: 'Test connection', exact: true })).toHaveCount(0);
   await expect(preset.getByRole('button', { name: 'Test generation', exact: true })).toBeEnabled();
   const openConnections = preset.getByRole('button', { name: 'Connections', exact: true });
   await openConnections.scrollIntoViewIfNeeded();
@@ -1263,6 +1267,7 @@ test('signed-out status and the revocation warning survive the follow-up status 
     (globalThis as FixtureGlobal).connectionFixture.rejectLogout = false;
   });
   popup.once('dialog', (dialog) => dialog.accept());
+  await plan.getByLabel('More for ChatGPT plan').click();
   await signOut.click();
   await expect(signOutStatus).toBeVisible();
   await expect(revokeWarning).toBeVisible();
@@ -1292,7 +1297,7 @@ test('standalone endpoint Check stays separate from generation', async ({
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Presets');
   await popup.getByLabel('Model options and tests', { exact: true }).click();
-  await popup.getByRole('button', { name: 'Test Connection', exact: true }).click();
+  await popup.getByRole('button', { name: 'Test connection', exact: true }).click();
   await expect(popup.getByText(/Endpoint reachable/)).toBeVisible();
   expect(fixtureServer.requests).toHaveLength(requestsBeforeCheck);
 });

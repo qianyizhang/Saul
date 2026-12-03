@@ -1,3 +1,7 @@
+import {
+  explainSelectionShortcuts,
+  togglePageExplanationsShortcut,
+} from '../platform/page-shortcuts';
 import { isId, isRecord } from '../../shared/model/value.mts';
 import {
   READING_TARGET,
@@ -474,40 +478,36 @@ export function useReadingSession(isContextValid: () => boolean) {
         setPinned(false);
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !editing(e)) {
-        if (
-          e.key === '.' &&
-          current.current.some(
-            (passage) =>
-              passage.snapshot.id === activeRef.current &&
-              ['queued', 'running'].includes(passage.latest.status),
-          )
-        ) {
+      if (editing(e)) return;
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.key === '.' &&
+        current.current.some(
+          (passage) =>
+            passage.snapshot.id === activeRef.current &&
+            ['queued', 'running'].includes(passage.latest.status),
+        )
+      ) {
+        e.preventDefault();
+        stopRef.current();
+      }
+      if (
+        explainSelectionShortcuts.some(
+          (shortcut) => shortcut.matches(e) && (!shortcut.outsideSaul || !inside(e)),
+        )
+      ) {
+        const selection = captureSelection();
+        if (selection) {
           e.preventDefault();
-          stopRef.current();
-        }
-        if (e.key === 'Enter' && !inside(e)) {
-          const selection = captureSelection();
-          if (selection) {
-            e.preventDefault();
-            clearTimeout(timeout);
-            void explainRef.current(selection);
-          }
+          clearTimeout(timeout);
+          void explainRef.current(selection);
         }
       }
-      if (e.altKey && e.shiftKey && !editing(e)) {
-        if (e.code === 'KeyE') {
-          const selection = captureSelection();
-          if (selection) {
-            e.preventDefault();
-            clearTimeout(timeout);
-            void explainRef.current(selection);
-          }
-        }
-        if (e.code === 'KeyL') {
-          e.preventDefault();
-          setList((v) => !v);
-        }
+      if (togglePageExplanationsShortcut.matches(e)) {
+        e.preventDefault();
+        setList((value) => !value);
       }
     };
     const outside = (e: MouseEvent) => {

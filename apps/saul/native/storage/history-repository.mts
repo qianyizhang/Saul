@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DbRequest, HistoryItem } from '../../shared/protocol/history-types.ts';
 import {
+  LIBRARY_MASK_CONFLICT,
   decodeHistoryRequest,
   isHistoryToolRead,
   type HistoryTargetReference,
@@ -22,6 +23,12 @@ const tables = {
   calls: 'digest_batch',
   annotations: 'browser_annotation',
 } as const;
+const visibleLibraryRecords = `
+  collection IN ('library-browser','library-native') AND owner='' AND masked_at IS NULL
+  AND EXISTS (
+    SELECT 1 FROM history_entry e WHERE (e.collection,e.record_id,e.owner)=
+      (history_record.collection,history_record.id,history_record.owner) AND e.masked_at IS NULL
+  )`;
 
 function key(target: Target, owner: string): Key {
   if (target.collection === 'library') {
@@ -79,12 +86,19 @@ export class HistoryRepository {
     const { owner, operationId, command } = request;
     const reading = 'view' in command;
     const toolRead = isHistoryToolRead(request);
-    if (!toolRead) this.expire();
+    if (
+      !toolRead &&
+      command.kind !== 'mask-library' &&
+      feature?.message.type !== 'DB_LIBRARY_MASK_SNAPSHOT'
+    )
+      this.expire();
     return this.db.transaction(
       () => {
         if (reading) {
           if (!feature) throw new Error('Unknown History view.');
           const { message } = feature;
+          if (message.type === 'DB_LIBRARY_MASK_SNAPSHOT')
+            return this.reply(validateResult, this.libraryMaskSnapshot());
           const browser = new SaulDatabase(
             this.db,
             owner,
@@ -272,23 +286,30 @@ export class HistoryRepository {
     return typeof revision === 'number' ? revision : undefined;
   }
 
+  private libraryMaskSnapshot(): string {
+    const records = this.db.selectObjects(
+      `SELECT collection || ':' || hex(id) || ':' || revision AS identity
+       FROM history_record WHERE ${visibleLibraryRecords} ORDER BY collection,id`,
+    );
+    return createHash('sha256')
+      .update(records.map((row) => row.identity).join('\n'))
+      .digest('hex');
+  }
+
   private lifecycle(command: Command, owner: string): number {
+    if (command.kind === 'mask-library') {
+      if (this.libraryMaskSnapshot() !== command.expectedSnapshot)
+        throw new Error(LIBRARY_MASK_CONFLICT);
+      // Record mask triggers abort the entire write if either app still owns active work.
+      this.db.exec({
+        sql: `UPDATE history_record SET masked_at=?,revision=revision+1
+          WHERE ${visibleLibraryRecords}`,
+        bind: [Date.now()],
+      });
+      return 0;
+    }
     if (command.kind === 'clear') {
-      if (command.collection === 'library') {
-        if (
-          this.db.selectValue(
-            "SELECT 1 FROM ez_entry WHERE json_extract(data,'$.status')='pending' LIMIT 1",
-          )
-        )
-          throw new Error('Stop active work in EZ before clearing shared History.');
-        if (
-          this.db.selectValue(
-            "SELECT 1 FROM llm_run WHERE status IN ('queued','running','saving') LIMIT 1",
-          )
-        )
-          throw new Error('Stop active work in Saul before clearing shared History.');
-        this.db.exec('DELETE FROM page; DELETE FROM ez_entry;');
-      } else if (command.collection === 'calls') {
+      if (command.collection === 'calls') {
         this.db.exec('DELETE FROM digest_batch;');
       } else {
         this.db.exec({ sql: 'DELETE FROM browser_annotation WHERE owner=?', bind: [owner] });
@@ -307,6 +328,16 @@ export class HistoryRepository {
     const current = this.revision(target);
     if (current === undefined) throw new Error('Saved History record is unavailable.');
     if (command.kind === 'purge') {
+      if (
+        command.target.collection === 'library' &&
+        !target.entryId &&
+        (typeof command.expectedRevision !== 'number' ||
+          !this.db.selectValue(
+            'SELECT 1 FROM history_record WHERE collection=? AND id=? AND owner=? AND masked_at IS NOT NULL',
+            [target.collection, target.id, target.owner],
+          ))
+      )
+        throw new Error('Choose a current record in Recently deleted.');
       if (!this.purge(target)) throw new Error('Saved History entry is unavailable.');
       return target.entryId ? (this.revision(target) ?? current + 1) : current + 1;
     }

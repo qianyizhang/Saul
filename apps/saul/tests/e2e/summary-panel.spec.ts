@@ -48,7 +48,7 @@ test('summary side panel keeps the source active, survives tab switches and clos
       .toBe('Calculus reading fixture');
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('[role="status"]')?.textContent))
-      .toBe('Generating summary…');
+      .toBe('Running…');
     // Optional headed acceptance leaves time to inspect the real browser chrome.
     if (manual) await new Promise((resolve) => setTimeout(resolve, 8000));
     await panel.screenshot(info.outputPath('summary-side-panel-running.png'));
@@ -60,20 +60,20 @@ test('summary side panel keeps the source active, survives tab switches and clos
     await panel.click('Stop');
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('[role="status"]')?.textContent))
-      .toBe('Summary stopped');
+      .toBe('Stopped');
     await worker.evaluate(() => {
       (globalThis as unknown as { digestFixture: { hold: boolean } }).digestFixture.hold = false;
     });
     await panel.click('Retry unfinished');
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('[role="status"]')?.textContent))
-      .toBe('Summary ready');
+      .toBe('Saved');
     const readyRoute = await panel.evaluate(() => location.hash);
     await panel.appearance('light');
     await panel.screenshot(info.outputPath('summary-side-panel-ready.png'));
     await panel.appearance('dark');
     await panel.screenshot(info.outputPath('summary-side-panel-dark.png'));
-    await panel.click('Inspect input/output');
+    await panel.click('Inspect');
     await expect
       .poll(() =>
         panel.evaluate(
@@ -112,7 +112,7 @@ test('summary side panel keeps the source active, survives tab switches and clos
           .evaluate(() => document.querySelector('[role="status"]')?.textContent)
           .catch(() => undefined),
       )
-      .toBe('Summary ready');
+      .toBe('Saved');
     expect(await panel.evaluate(() => location.hash)).toBe(readyRoute);
     if (process.env.SAUL_SUMMARY_CLOSE_MANUAL) {
       test.setTimeout(180_000);
@@ -173,7 +173,7 @@ test('summary side panel keeps the source active, survives tab switches and clos
     panel = await summaryPanelDriver(context);
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('[role="status"]')?.textContent))
-      .toBe('Summary ready');
+      .toBe('Saved');
     expect(await panel.evaluate(() => location.hash)).toBe(readyRoute);
     expect(
       await worker.evaluate(
@@ -201,7 +201,7 @@ test('summary side panel keeps the source active, survives tab switches and clos
     );
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('[role="status"]')?.textContent))
-      .toBe('Summary ready');
+      .toBe('Saved');
   } finally {
     await panel.detach();
   }

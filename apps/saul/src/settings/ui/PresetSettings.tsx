@@ -1,3 +1,4 @@
+import { ControlIcon } from '../../ui/ControlIcon';
 import { connectionCapabilities } from '../../../shared/protocol/shared-presets-contract.mts';
 import { catalogIssue } from '../../../shared/protocol/connections-contract.mts';
 import type { ModelPreset } from '../../../shared/model/presets.ts';
@@ -136,7 +137,7 @@ export function PresetSettings({
               setPresetSearch('');
             }}
           >
-            +
+            <ControlIcon symbol="add" /> Add preset
           </button>
         </div>
         <div className="stack preset-editor">
@@ -165,7 +166,7 @@ export function PresetSettings({
               disabled={locked || presets.length >= 32}
               onClick={() => edit({ type: 'add-preset', id: crypto.randomUUID() })}
             >
-              +
+              <ControlIcon symbol="add" /> Add preset
             </button>
           </div>
           {selectedPreset && (
@@ -256,6 +257,10 @@ export function PresetSettings({
                     }
                   >
                     Draw
+                    {!currentConnection ||
+                    !connectionCapabilities(currentConnection).includes('draw')
+                      ? ' · requires an image-capable connection'
+                      : ''}
                   </option>
                   <option
                     value="speak"

@@ -31,6 +31,27 @@ const extensionImportPatterns = [
   '**/board/**',
 ];
 
+const generatedIcons = { name: 'lucide-react', message: 'Use a generated control symbol.' };
+const uiSyntax = [
+  {
+    selector:
+      'CallExpression[callee.object.name=/^(window|globalThis)$/][callee.property.name=/^(confirm|alert)$/]',
+    message: 'Use the shared confirmation controls or Notice.',
+  },
+  {
+    selector: 'CallExpression[callee.name=/^(confirm|alert)$/]',
+    message: 'Use the shared confirmation controls or Notice.',
+  },
+  {
+    selector: 'MemberExpression[object.property.name=clipboard][property.name=writeText]',
+    message: 'Use CopyButton or the common clipboard adapter.',
+  },
+  {
+    selector: 'ImportExpression[source.value="lucide-react"]',
+    message: 'Use a generated control symbol.',
+  },
+];
+
 function featureImports(files, blocked) {
   const feature = `(?:^|/)(?:${blocked.join('|')})(?:/|$)`;
   const message = 'Use a shared capability instead of importing this feature.';
@@ -39,10 +60,14 @@ function featureImports(files, blocked) {
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: extensionImportPatterns }, { regex: feature, message }] },
+        {
+          paths: [generatedIcons],
+          patterns: [{ group: extensionImportPatterns }, { regex: feature, message }],
+        },
       ],
       'no-restricted-syntax': [
         'error',
+        ...uiSyntax,
         { selector: `ImportExpression[source.value=/${feature.replaceAll('/', '\\/')}/]`, message },
       ],
     },
@@ -79,6 +104,11 @@ export default ts.config(
     },
   },
   {
+    files: ['src/**/*.{ts,tsx}', 'entrypoints/**/*.{ts,tsx}', 'board/**/*.ts', 'browser/**/*.ts'],
+    ignores: ['src/ui/confirm.ts', 'browser/clipboard.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...uiSyntax] },
+  },
+  {
     files: ['src/**/*.{ts,tsx}', 'entrypoints/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser, chrome: 'readonly' } },
     rules: {
@@ -92,12 +122,23 @@ export default ts.config(
         'module',
         'exports',
       ],
-      'no-restricted-imports': ['error', { patterns: extensionImportPatterns }],
+      'no-restricted-imports': [
+        'error',
+        { paths: [generatedIcons], patterns: extensionImportPatterns },
+      ],
     },
   },
   featureImports(['src/calls/**/*.{ts,tsx}'], ['annotations', 'reading']),
   featureImports(['src/annotations/**/*.{ts,tsx}', 'src/reading/**/*.{ts,tsx}'], ['calls']),
   featureImports(['src/custom-actions/**/*.{ts,tsx}'], ['calls', 'annotations', 'reading']),
+  featureImports(
+    ['src/ui/**/*.{tsx,ts}'],
+    ['calls', 'annotations', 'reading', 'settings', 'deep-dives'],
+  ),
+  {
+    files: ['src/ui/confirm.ts'],
+    rules: { 'no-restricted-syntax': 'off' },
+  },
   {
     files: [
       'src/settings/{draft,recovery}.ts',
@@ -119,6 +160,7 @@ export default ts.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: [generatedIcons],
           patterns: [
             'node:*',
             '**/native/**/*.mts',
@@ -158,7 +200,10 @@ export default ts.config(
       'no-restricted-globals': ['error', ...hostGlobals],
       'no-restricted-imports': [
         'error',
-        { patterns: ['node:*', '**/src/**', '**/entrypoints/**', '**/native/**'] },
+        {
+          paths: [generatedIcons],
+          patterns: ['node:*', '**/src/**', '**/entrypoints/**', '**/native/**'],
+        },
       ],
     },
   },

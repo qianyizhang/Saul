@@ -90,7 +90,7 @@ const outputs = [
     ? []
     : [
         [
-          '../apps/ez/Sources/EZ/ControlSymbol.swift',
+          '../apps/ez/Sources/EZ/DesignSystem/ControlSymbol.swift',
           execFileSync(
             'xcrun',
             [

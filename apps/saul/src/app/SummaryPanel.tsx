@@ -1,3 +1,4 @@
+import { ControlIcon } from '../ui/ControlIcon';
 import { AnnotationPanel } from '../annotations/AnnotationPanel';
 import { panelViewKey } from '../platform/chrome/panel-view';
 import { useCallback, useEffect, useState } from 'react';
@@ -164,8 +165,13 @@ export function SummaryPanel() {
           <section className="stack">
             <div className="row between">
               <h2>Saved summaries</h2>
-              <button className="btn quiet" onClick={close} aria-label="Close summary panel">
-                Close
+              <button
+                className="btn icon quiet"
+                onClick={close}
+                aria-label="Close summary panel"
+                title="Close summary panel"
+              >
+                <ControlIcon symbol="close" />
               </button>
             </div>
             <SummaryHistory

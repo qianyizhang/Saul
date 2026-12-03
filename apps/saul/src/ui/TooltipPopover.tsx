@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useAnchoredPosition } from '../reading/ui/useAnchoredPosition';
+import { useAnchoredPosition } from './useAnchoredPosition';
 export function TooltipPopover({
   anchorEl,
   term,
@@ -22,10 +22,10 @@ export function TooltipPopover({
       id={id}
       role="tooltip"
       style={style}
-      className="saul-tooltip max-w-xs rounded-control border border-line bg-surface p-3 saul-elevated text-ink text-sm leading-relaxed select-text"
+      className="saul-tooltip saul-elevated"
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <strong className="block text-accent mb-1">{term}</strong>
+      <strong>{term}</strong>
       <p>{note}</p>
     </div>,
     root instanceof ShadowRoot ? root : document.body,

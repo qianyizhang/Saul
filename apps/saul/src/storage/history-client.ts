@@ -35,20 +35,49 @@ export const restoreHistorySelection = ({ selectionId, revision }: HistoryItem) 
     type: 'DB_RESTORE_SELECTION',
     payload: { selectionId, expectedRevision: revision },
   });
-export const purgeHistorySelection = ({ selectionId, revision }: HistoryItem) =>
-  sendDbMessage({
+export const purgeHistorySelection = async ({ selectionId, revision }: HistoryItem) => {
+  if (revision === undefined)
+    throw new Error('Reload Recently deleted before deleting this entry.');
+  return sendDbMessage({
     type: 'DB_PURGE_SELECTION',
     payload: { selectionId, expectedRevision: revision },
   });
-export const deleteHistorySelection = ({ selectionId, revision, latest }: HistoryItem) => {
-  const stopRunId = ['queued', 'running', 'saving'].includes(latest.status) ? latest.id : undefined;
+};
+export const deleteHistorySelection = (
+  { selectionId, revision, latest }: HistoryItem,
+  { stop = false }: { stop?: boolean } = {},
+) => {
+  const stopRunId =
+    stop && ['queued', 'running', 'saving'].includes(latest.status) ? latest.id : undefined;
   return sendDbMessage({
     type: 'DB_DELETE_SELECTION',
     payload: { selectionId, expectedRevision: revision, stopRunId },
   });
 };
-export const clearAllHistory = () =>
-  sendDbMessage({ type: 'DB_CLEAR_HISTORY', payload: undefined });
+export const LIBRARY_MASK_HELPER_UPDATE =
+  'Update Saul and its local storage helper together, then reload Saul in Chrome.';
+
+async function libraryMaskRequest<K extends 'DB_LIBRARY_MASK_SNAPSHOT' | 'DB_MASK_LIBRARY'>(
+  message: DbRequest<K>,
+): Promise<HistoryWorkspaceReply<K>> {
+  try {
+    return await sendDbMessage(message);
+  } catch (cause) {
+    if (
+      cause instanceof Error &&
+      (cause.message === 'Unsupported History view or change.' ||
+        cause.message === 'Unknown workspace storage operation' ||
+        cause.message.startsWith('Invalid History request. command.kind:'))
+    )
+      throw new Error(LIBRARY_MASK_HELPER_UPDATE, { cause });
+    throw cause;
+  }
+}
+
+export const fetchLibraryMaskSnapshot = () =>
+  libraryMaskRequest({ type: 'DB_LIBRARY_MASK_SNAPSHOT', payload: undefined });
+export const maskLibraryHistory = (operationId: string, expectedSnapshot: string) =>
+  libraryMaskRequest({ type: 'DB_MASK_LIBRARY', payload: { operationId, expectedSnapshot } });
 export const exportKnowledgeMarkdown = () =>
   sendDbMessage({ type: 'DB_EXPORT_MARKDOWN', payload: undefined });
 export const setHistoryBookmark = ({ selectionId, revision, bookmarked }: HistoryItem) =>

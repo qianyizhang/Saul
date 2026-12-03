@@ -147,14 +147,14 @@ test('built-in summary reviews changed setup before starting and remembers its p
   expect(await generations(browser.worker)).toEqual([]);
   await expect(choice).toHaveValue(home.id);
   await start.click();
-  await expect(reader.getByRole('status')).toHaveText('Summary ready');
+  await expect(reader.getByRole('status')).toHaveText('Saved');
   expect(await generations(browser.worker)).toMatchObject([{ accountId: 'bound' }]);
   browser = await sandbox.launch();
   await installSharedSummary(browser.worker, connections, [home]);
   source = await browser.context.newPage();
   await source.goto(fixtureServer.origin + '/article#restart');
   reader = await openDigestReader(browser.context, browser.popup, browser.worker, source.url());
-  await expect(reader.getByRole('status')).toHaveText('Summary ready');
+  await expect(reader.getByRole('status')).toHaveText('Saved');
   expect(await generations(browser.worker)).toMatchObject([{ accountId: 'bound' }]);
   await expect(reader.getByRole('combobox', { name: 'Write preset' })).toHaveCount(0);
 });
@@ -234,7 +234,7 @@ test('Write setup retains the choice on save failure and opens the broken preset
   await reader.keyboard.press('Tab');
   await expect(reader.getByRole('button', { name: 'Save and start', exact: true })).toBeFocused();
   await reader.keyboard.press('Enter');
-  await expect(reader.getByRole('status')).toHaveText('Summary ready');
+  await expect(reader.getByRole('status')).toHaveText('Saved');
   expect(await generations(worker)).toMatchObject([{ accountId: 'spare' }]);
   await worker.evaluate(() => {
     (
@@ -340,7 +340,7 @@ test('reopening the same native panel restores pending setup after a preset beco
     await popup.getByRole('button', { name: 'Summarize', exact: true }).click();
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('[role="status"]')?.textContent))
-      .toBe('Summary ready');
+      .toBe('Saved');
     expect(await generations(worker)).toHaveLength(1);
   } finally {
     await panel.detach();
@@ -371,7 +371,7 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
       { accountId: 'bound', model: home.model, effort: home.effort, fast: home.fast },
     ]);
   await reader.getByRole('button', { name: 'Stop', exact: true }).click();
-  await expect(reader.getByRole('status')).toHaveText('Summary stopped');
+  await expect(reader.getByRole('status')).toHaveText('Stopped');
 
   const workspace = await context.newPage();
   await workspace.goto(new URL('/library.html#settings', popup.url()).href);
@@ -387,7 +387,7 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
     (globalThis as unknown as { digestFixture: { hold: boolean } }).digestFixture.hold = false;
   });
   await reader.getByRole('button', { name: 'Retry unfinished' }).click();
-  await expect(reader.getByRole('status')).toHaveText('Summary ready');
+  await expect(reader.getByRole('status')).toHaveText('Saved');
   await summaryMore(reader);
   await reader.getByRole('button', { name: 'Run again', exact: true }).click();
   await expect
@@ -397,10 +397,14 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
       { accountId: 'bound', model: home.model, effort: home.effort, fast: home.fast },
       { accountId: 'spare', model: work.model, effort: work.effort, fast: work.fast },
     ]);
-  await expect(reader.getByRole('status')).toHaveText('Summary ready');
-  await reader.getByText('Details', { exact: true }).click();
+  await expect(reader.getByRole('status')).toHaveText('Saved');
+  await reader.getByRole('tab', { name: 'Details' }).click();
   const modelLabel = `${work.name} · ${work.model} ${work.effort}`;
-  await expect(reader.getByText(modelLabel, { exact: false })).toBeVisible();
+  const details = reader.getByRole('tabpanel', { name: 'Details' });
+  await expect(details.getByText(work.name, { exact: true })).toBeVisible();
+  await expect(details.getByText(work.model, { exact: true })).toBeVisible();
+  await expect(details.getByText('High', { exact: true })).toBeVisible();
+  await reader.getByRole('tab', { name: 'Answer' }).click();
   const downloading = reader.waitForEvent('download');
   await summaryMore(reader);
   await reader.getByRole('button', { name: 'Export HTML' }).click();

@@ -12,7 +12,7 @@ test('compact workspace supports reading, tab controls and reachable settings', 
   await popup.emulateMedia({ colorScheme: 'light' });
   await popup.setViewportSize({ width: 440, height: 600 });
   await expect(popup.getByRole('button', { name: 'History', exact: true })).toBeVisible();
-  await expect(popup.getByText('No highlights recorded yet.')).toBeVisible();
+  await expect(popup.getByText('No history yet.')).toBeVisible();
   if (reviewScreenshots)
     await popup.screenshot({ path: info.outputPath('01-reading.png'), fullPage: true });
   await configureFixtureProvider(popup, fixtureServer.origin);
@@ -145,10 +145,10 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
     await article.locator('#concept').click({ clickCount: 3 });
     await article.getByRole('button', { name: 'Explain & open', exact: true }).click();
     await expect(article.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
-    await expect(article.locator('.animate-pulse').first()).toBeAttached();
+    await expect(article.locator('.reading-caret.pulse').first()).toBeAttached();
     expect(
       await article
-        .locator('.animate-pulse')
+        .locator('.reading-caret.pulse')
         .first()
         .evaluate((el) => getComputedStyle(el).animationName),
     ).toBe('none');
@@ -222,11 +222,11 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
     const repair = article.getByRole('button', { name: 'Open API profile', exact: true });
     const [settings] = await Promise.all([context.waitForEvent('page'), repair.press('Enter')]);
     await expect(settings.getByRole('region', { name: 'Connections', exact: true })).toBeVisible();
-    await expect(settings.getByLabel('Saved profile', { exact: true })).toHaveValue(
+    await expect(settings.getByLabel('Saved API connection', { exact: true })).toHaveValue(
       'reading-profile',
     );
     await expect(settings.getByLabel('API key', { exact: true })).toBeVisible();
-    const url = settings.getByLabel('Base URL', { exact: true });
+    const url = settings.getByLabel('Endpoint', { exact: true });
     await expect(url).toHaveValue('https://api.openai.com/v1');
     await url.fill(server.origin + '/v1');
     await settings.getByRole('button', { name: 'Save', exact: true }).click();
@@ -278,12 +278,12 @@ test('answer metadata stays aligned and readable in cards and history at compact
     await page.getByRole('tab', { name: 'Details' }).press('Enter');
     await expect(details).toBeVisible();
     await expect(details.locator('dt')).toHaveText([
-      'Created',
       'Action',
       'Preset',
       'Provider',
       'Model',
       'Total time',
+      'Created',
     ]);
     await expect(details.locator('dd').filter({ hasText: longModel })).toHaveCount(1);
     for (const width of [360, 440, 1000]) {

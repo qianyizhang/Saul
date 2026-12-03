@@ -249,7 +249,7 @@ test('two Settings surfaces retain a stale draft until deliberate reload', async
   );
   await expect(other.getByRole('alert')).toHaveCount(0);
   await expect(other.getByText('Unsaved changes', { exact: true })).toHaveCount(0);
-  await expect(other.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+  await expect(other.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 });
 
 test('an uncertain commit reply keeps the draft and never sends the commit again', async ({

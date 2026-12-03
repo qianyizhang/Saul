@@ -1,0 +1,79 @@
+import SwiftUI
+
+struct SettingsPageHeader<Trailing: View>: View {
+    let title: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack {
+            Text(title).font(AppStyle.heading).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            trailing()
+        }
+        .frame(minHeight: AppStyle.rowHeight)
+    }
+}
+
+extension SettingsPageHeader where Trailing == EmptyView {
+    init(_ title: String) { self.init(title: title) { EmptyView() } }
+}
+
+struct SettingsCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        GroupBox { content().padding(10) }
+    }
+}
+
+struct SettingsFieldRow<Field: View>: View {
+    let label: String
+    @ViewBuilder var field: () -> Field
+
+    init(_ label: String, @ViewBuilder field: @escaping () -> Field) {
+        self.label = label
+        self.field = field
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                .frame(width: 112, alignment: .leading).accessibilityHidden(true)
+            field()
+                .accessibilityLabel(label)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct SettingsTextEditor: View {
+    let label: String
+    @Binding var text: String
+    let height: CGFloat
+
+    var body: some View {
+        SettingsFieldRow(label) {
+            TextEditor(text: $text)
+                .font(AppStyle.body).frame(height: height)
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .background(DesignTokens.surface, in: .rect(cornerRadius: AppStyle.controlRadius))
+                .overlay {
+                    RoundedRectangle(cornerRadius: AppStyle.controlRadius).strokeBorder(DesignTokens.line)
+                        .allowsHitTesting(false)
+                }
+        }
+    }
+}
+
+struct SettingsReloadButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ControlLabel(symbol: .reload, title: "Reload saved settings")
+        }
+        .help("Reload saved settings")
+        .accessibilityLabel("Reload saved settings")
+    }
+}

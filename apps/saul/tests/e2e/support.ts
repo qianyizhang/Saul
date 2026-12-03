@@ -195,6 +195,8 @@ export async function createSandbox(options: SandboxOptions = {}) {
   const history = new SharedHistory(path.join(root, 'history'));
   const token = randomUUID();
   let rejectWrite: ((message: DbRequest) => boolean) | undefined;
+  let inspectHistoryRequest: ((request: unknown) => void) | undefined;
+  let rewriteHistoryReply: ((request: unknown, reply: unknown) => unknown) | undefined;
   const historyServer = createServer(async (request, response) => {
     response.setHeader('Access-Control-Allow-Origin', '*');
     try {
@@ -214,6 +216,7 @@ export async function createSandbox(options: SandboxOptions = {}) {
           await import('../history-fixtures.ts')
         ).runHistoryFixture(history, data as import('./database-harness').DatabaseFixtureRequest);
       else if (request.url === '/' + token) {
+        inspectHistoryRequest?.(data);
         if (rejectWrite) {
           const message = decodeHistoryRequest(data).feature?.message;
           if (message && rejectWrite(message)) {
@@ -222,6 +225,7 @@ export async function createSandbox(options: SandboxOptions = {}) {
           }
         }
         result = await history.run(data);
+        if (rewriteHistoryReply) result = rewriteHistoryReply(data, result);
       } else throw new Error('Unavailable fixture route');
       response.end(JSON.stringify({ success: true, result: result ?? null }));
     } catch (error) {
@@ -349,6 +353,12 @@ export async function createSandbox(options: SandboxOptions = {}) {
     },
     rejectHistoryWriteOnce(match: NonNullable<typeof rejectWrite>) {
       rejectWrite = match;
+    },
+    inspectHistoryRequests(inspect: NonNullable<typeof inspectHistoryRequest>) {
+      inspectHistoryRequest = inspect;
+    },
+    rewriteHistoryReplies(rewrite: NonNullable<typeof rewriteHistoryReply>) {
+      rewriteHistoryReply = rewrite;
     },
     diagnosticsRoot: path.join(root, 'diagnostics'),
     historyDirectory: path.join(root, 'history'),

@@ -1,3 +1,4 @@
+import { formatOption } from '../../ui/format';
 import { IMAGE_OPTIONS, SPEECH_VOICES } from '../../../shared/protocol/shared-presets-contract.mts';
 import type { ConnectionModel } from '../../../shared/protocol/connections-contract.mts';
 import type { ModelPreset } from '../../../shared/model/presets.ts';
@@ -44,42 +45,51 @@ export function DrawPresetFields({
       </label>
       <details>
         <summary>Image settings</summary>
-        {(['size', 'quality', 'outputFormat'] as const).map((key) => (
-          <label className="field" key={key}>
-            {{ size: 'Size', quality: 'Quality', outputFormat: 'Output format' }[key]}
-            <select
-              aria-label={
-                {
-                  size: 'Image size',
-                  quality: 'Image quality',
-                  outputFormat: 'Image output format',
-                }[key]
-              }
-              disabled={locked}
-              value={
-                selectedPreset.imageOptions?.[key] ??
-                { size: '1024x1024', quality: 'low', outputFormat: 'png' }[key]
-              }
-              onChange={(e) =>
-                editPreset({
-                  type: 'preset',
-                  patch: {
-                    imageOptions: {
-                      size: '1024x1024',
-                      quality: 'low',
-                      ...selectedPreset.imageOptions,
-                      [key]: e.target.value,
+        <div className="stack settings-disclosure">
+          {(['size', 'quality', 'outputFormat'] as const).map((key) => (
+            <label className="field" key={key}>
+              {{ size: 'Size', quality: 'Quality', outputFormat: 'Output format' }[key]}
+              <select
+                aria-label={
+                  {
+                    size: 'Image size',
+                    quality: 'Image quality',
+                    outputFormat: 'Image output format',
+                  }[key]
+                }
+                disabled={locked}
+                value={
+                  selectedPreset.imageOptions?.[key] ??
+                  { size: '1024x1024', quality: 'low', outputFormat: 'png' }[key]
+                }
+                onChange={(e) =>
+                  editPreset({
+                    type: 'preset',
+                    patch: {
+                      imageOptions: {
+                        size: '1024x1024',
+                        quality: 'low',
+                        ...selectedPreset.imageOptions,
+                        [key]: e.target.value,
+                      },
                     },
-                  },
-                })
-              }
-            >
-              {IMAGE_OPTIONS[key].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-        ))}
+                  })
+                }
+              >
+                {IMAGE_OPTIONS[key].map((v) => (
+                  <option key={v} value={v}>
+                    {formatOption(
+                      v,
+                      { size: 'imageSize', quality: 'imageQuality', outputFormat: 'outputFormat' }[
+                        key
+                      ] as 'imageSize' | 'imageQuality' | 'outputFormat',
+                    )}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
       </details>
     </div>
   );
@@ -138,7 +148,7 @@ export function SpeakPresetFields({
         >
           {SPEECH_VOICES.map((v) => (
             <option key={v} value={v}>
-              {v}
+              {formatOption(v, 'voice')}
             </option>
           ))}
         </select>
@@ -206,13 +216,15 @@ export function ManagedPlanPresetFields({ selectedPreset, modelOptions, editPres
                   .find((m) => m.id === selectedPreset.model)
                   ?.efforts.includes(selectedPreset.effort) && (
                   <option value={selectedPreset.effort}>
-                    {selectedPreset.effort} · unavailable
+                    {formatOption(selectedPreset.effort, 'effort')} · unavailable
                   </option>
                 )}
               {modelOptions
                 .find((m) => m.id === selectedPreset.model)
                 ?.efforts.map((e) => (
-                  <option key={e}>{e}</option>
+                  <option key={e} value={e}>
+                    {formatOption(e, 'effort')}
+                  </option>
                 ))}
             </select>
           </label>
@@ -326,9 +338,9 @@ export function ApiPresetFields({
                 className="btn"
                 disabled={testing}
                 onClick={checkEndpoint}
-                aria-label="Test Connection"
+                aria-label="Test connection"
               >
-                <ActionLabel short="Check" full="Test Connection" />
+                <ActionLabel short="Check" full="Test connection" />
               </button>
             )}
             <button

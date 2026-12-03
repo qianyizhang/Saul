@@ -2,6 +2,8 @@ import AppKit
 import SaulTestSupport
 import SwiftUI
 
+@testable import EZApplication
+
 @MainActor enum LookupChoiceChecks {
     static func cases() -> [CheckCase] {
         [false, true].map { panel in

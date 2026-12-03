@@ -1,0 +1,85 @@
+# Shared presentation
+
+Use the same words for a saved answer and its recorded facts in Saul and EZ.
+[History](history.md) owns retention and authorization. [Execution](actions-and-attempts.md#execution)
+owns which states can occur. The [design guide](../DESIGN.md) owns layout and
+visual treatment. [Glossary](../GLOSSARY.md) owns product vocabulary.
+
+## History reader
+
+History in both apps and the Saul explanation card open on **Answer**. Put
+**Answer**, **Details** and **Inspect** in that order. Keep the selected
+record, current draft and earlier attempts reachable through tab changes.
+Opening a different record selects Answer. Changing tabs or opening
+**Previous answer** reads saved state without sending a provider request.
+
+| View    | Content                                                                                                                                  |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Answer  | Readable text or the saved image. Copy or download, follow-up and other answer actions belong with the displayed answer.                 |
+| Details | Recorded choices and observed metrics for the displayed attempt. Draft choices belong with the composer.                                 |
+| Inspect | Literal recorded instructions, user prompt, response and context. Preserve whitespace. Identify what is pending, partial or unavailable. |
+
+Use one visible essential status or error across tabs. Quick Lookup keeps
+its native **Details** popover with an Inspect view beside the answer and
+composer. Main and Quick Lookup load a saved previous answer by identity.
+If that answer is unavailable, report it and keep the current draft.
+
+## Recorded details
+
+Show Action, Preset, Connection, Provider, Capability and Model when available.
+Keep option rows together, show **Requested speed** and **Served tier** as
+separate facts, group times and token counts by unit, and put **Created** after
+the run facts. Show the saved connection's display name when available. For
+unrecorded metrics display **—**. For an unreported served tier display
+**Not reported**. Omit sections outside the record's capability and schema.
+Older records and browser projections may expose fewer fields.
+
+Use one decimal followed by a space and **s** for seconds. Use sentence case
+for option names and uppercase output acronyms such as **PNG**. Write image
+dimensions as **1024 × 1024**. Display **Fast** for a priority request and
+preserve the reported tier as its own fact.
+
+Inspect uses **Instructions**, **Prompt · user** and **Response · raw text**
+for those recorded blocks. Add named context when it contributes information.
+Saul Calls retain recorded source coverage, PDF attachments and an explicit
+current-page comparison. Inspect opens the recorded material. Current-page
+comparison is a separate action.
+
+## Status and recovery
+
+The [presentation fixture](fixtures/presentation.json) defines equivalent
+status labels, tones and options. Each app exercises its own formatter in its
+[Saul check](../apps/saul/tests/presentation.test.ts) or
+[EZ check](../apps/ez/Tests/EZStateChecks/PresentationStateChecks.swift).
+Use **Saved** after persistence confirms the result. Present unsaved output
+with recovery, and distinguish waiting, running, saving, interrupted and
+stopped work. In the compact Saul card, a successful save can use an accessible
+announcement.
+
+**Copy** reports success after the clipboard accepts the write. The copied
+indicator expires and resets when its reader changes. A denied write shows a
+recoverable message and keeps the text selectable.
+
+**Save** acts on a dirty draft. **Reload** stays reachable and confirms before
+discarding dirty edits. Failed saves keep the draft. Overview shows loaded
+identity and points to editors. Actions owns Response language. Deep Dives
+has its own **Save instruction** in Saul Preferences.
+
+**Delete** moves an idle History entry to **Recently deleted**. A running
+attempt can offer **Stop and delete** where its owner can stop and settle it.
+Bulk move confirms the whole shared Library. **Delete permanently…** acts on
+one selected record in Recently deleted. Use the [History contract](history.md#deletion-and-retention)
+for snapshots, uncertain acknowledgements, active work and retention.
+
+## Native and browser adaptations
+
+Keep native controls, familiar shortcuts and the **Lookup** name on macOS.
+Browser-local and helper-managed Connections use the same labels where they
+collect the same fields. Their credential ownership and recovery operations
+remain visible where choices are made. Explain and the local shortcut
+bindings retain their separate contexts. Min Mode keeps billing, permissions,
+unavailable choices, unsaved work and errors visible.
+
+Exercise the integrated journey through the [browser reader](../apps/saul/tests/e2e/inspection.spec.ts),
+[browser History](../apps/saul/tests/e2e/history.spec.ts) and the
+[EZ preview](../apps/ez/docs/ui-qa.md#fixed-journey).

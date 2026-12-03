@@ -25,6 +25,13 @@ import { annotationStatusSchema } from './annotation-attempts.ts';
 import { callSchemas, callWriteSchemas, annotationSchemas } from './history-feature-schemas.mts';
 
 const id = z.string().min(1);
+const identity = z.uuid();
+const librarySnapshot = z.string().regex(/^[a-f0-9]{64}$/);
+export const libraryMaskPayload = z.strictObject({
+  operationId: identity,
+  expectedSnapshot: librarySnapshot,
+});
+export const LIBRARY_MASK_CONFLICT = 'History changed. Review the Library and confirm again.';
 const integer = z.number().int().nonnegative();
 const text = z.string();
 const empty = z.undefined();
@@ -55,6 +62,14 @@ const checkRun = z.object({
   createdAt: integer,
   maskedAt: integer.optional(),
   latencyMs: z.number().nonnegative().optional(),
+  recordedOptions: z
+    .object({
+      connectionName: text.optional(),
+      effort: text.optional(),
+      requestedServiceTier: text.optional(),
+      actualServiceTier: text.optional(),
+    })
+    .optional(),
   viewedAt: integer.optional(),
   error: text.optional(),
   reason: text.optional(),
@@ -64,6 +79,7 @@ const checkRun = z.object({
   preset: z.object({ id, name: text }).optional(),
   inspection: savedReadingInput
     .pick({ systemPrompt: true, userPrompt: true, context: true, followUpQuestion: true })
+    .extend({ inputValues: z.record(z.string(), text).optional() })
     .optional(),
 });
 const presentation = {
@@ -183,12 +199,13 @@ const LIFE = {
   DB_RESTORE_SELECTION: { kind: 'restore', collection: 'library' },
   DB_PURGE_SELECTION: { kind: 'purge', collection: 'library' },
   DB_DIGEST_DELETE: { kind: 'mask', collection: 'calls' },
-  DB_CLEAR_HISTORY: { kind: 'clear', collection: 'library' },
+  DB_MASK_LIBRARY: { kind: 'mask-library' },
 } as const;
 type LifecycleType = keyof typeof LIFE;
 
 // Feature-local names and shapes travel through the four read operations and one writer.
 const OPERATIONS = {
+  DB_LIBRARY_MASK_SNAPSHOT: read('get', 'library.mask-snapshot', empty, librarySnapshot, noTargets),
   DB_DIGEST_ITEMS_PAGE: read(
     'entries',
     'calls.items',
@@ -468,7 +485,6 @@ const byName = new Map<string, FeatureType>([
 const collection = z.enum(['library', 'calls', 'annotations']);
 const revision = integer.nullable().optional();
 const target = z.strictObject({ collection, id, entryId: id.optional() });
-const identity = z.uuid();
 const commandSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.enum(['list', 'get', 'entries', 'attachment']),
@@ -488,7 +504,8 @@ const commandSchema = z.discriminatedUnion('kind', [
     target,
     expectedRevision: revision,
   }),
-  z.strictObject({ kind: z.literal('clear'), collection }),
+  z.strictObject({ kind: z.literal('mask-library'), expectedSnapshot: librarySnapshot }),
+  z.strictObject({ kind: z.literal('clear'), collection: z.enum(['calls', 'annotations']) }),
 ]);
 const requestSchemaV1 = z.strictObject({
   operation: z.literal('history'),
@@ -578,8 +595,9 @@ export function createHistoryRequest(
 ): HistoryRequest {
   let command: HistoryRequest['command'];
   switch (dbMessage.type) {
-    case 'DB_CLEAR_HISTORY':
-      command = LIFE[dbMessage.type];
+    case 'DB_MASK_LIBRARY':
+      operationId = dbMessage.payload.operationId;
+      command = { ...LIFE[dbMessage.type], expectedSnapshot: dbMessage.payload.expectedSnapshot };
       break;
     case 'DB_DIGEST_DELETE':
       command = { kind: 'mask', target: { collection: 'calls', id: dbMessage.payload.id } };

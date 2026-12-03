@@ -17,7 +17,7 @@ public struct EZApp: App {
         .commands {
             LookupCommands(model: delegate.model, quickLookup: delegate.quickLookup)
         }
-        MenuBarExtra("EZ", systemImage: "text.book.closed") {
+        MenuBarExtra("EZ", systemImage: NativeSymbol.book.rawValue) {
             LookupMenu(quickLookup: delegate.quickLookup)
         }
     }
@@ -174,7 +174,7 @@ private struct LookupMenu: View {
     @ObservedObject var quickLookup: QuickLookupController
 
     var body: some View {
-        Button("Quick Lookup · ⌃⌥ Space") { quickLookup.showFreshLookup() }
+        Button("Quick Lookup · \(QuickLookupController.shortcutDisplay)") { quickLookup.showFreshLookup() }
         Button("Open EZ & history") { quickLookup.showMain() }
         Button("Connections & settings…") { quickLookup.showMain(settings: true, section: .connections) }
         if let error = quickLookup.shortcutError { Text(error) }

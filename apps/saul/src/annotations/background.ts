@@ -21,6 +21,7 @@ import { configurationFor } from '../configuration/definition';
 import type { ActionChoice } from '../../shared/model/custom-action.ts';
 import type { Configuration } from '../configuration/definition';
 import { z } from 'zod';
+import { designColors } from '../design/tokens';
 
 import { annotationVersionKey } from './routing';
 import { panelViewKey } from '../platform/chrome/panel-view';
@@ -77,14 +78,14 @@ async function markedImage(data: string, c: AnnotationCapture, number: number) {
     const sx = canvas.width / c.target.viewport.width,
       sy = canvas.height / c.target.viewport.height,
       r = c.target.rect;
-    ctx.strokeStyle = '#1967d2';
+    ctx.strokeStyle = designColors.primary;
     ctx.lineWidth = 3;
     ctx.strokeRect(r.x * sx, r.y * sy, r.width * sx, r.height * sy);
     const x = Math.max(2, Math.min(canvas.width - 36, r.x * sx)),
       y = Math.max(2, Math.min(canvas.height - 28, r.y * sy - 28));
-    ctx.fillStyle = '#1967d2';
+    ctx.fillStyle = designColors.primary;
     ctx.fillRect(x, y, 36, 28);
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = designColors['on-primary'];
     ctx.font = 'bold 18px sans-serif';
     ctx.fillText(String(number), x + 7, y + 20);
     for (const quality of [0.8, 0.6, 0.4]) {

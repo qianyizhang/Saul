@@ -18,6 +18,7 @@ export const helperComponents = {
       'ui/workspace.html': 'board/workspace.html',
       'ui/workspace.css': 'board/workspace.css',
       'ui/design-tokens.css': 'assets/design-tokens.css',
+      'ui/primitives.css': 'assets/primitives.css',
     },
     generated: ['window-names.jxa', 'ui/workspace.bundle.js'],
   },

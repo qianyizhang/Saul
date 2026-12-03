@@ -108,8 +108,8 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
   await page.getByLabel('Response language', { exact: true }).selectOption('Chinese');
   await settingsSection(page, 'Connections');
   await page.getByRole('button', { name: 'My API', exact: true }).click();
-  await expect(page.getByLabel('Connection name', { exact: true })).toHaveValue('My API');
-  await page.getByLabel('Connection name', { exact: true }).fill('Renamed in Saul');
+  await expect(page.getByLabel('Library connection name', { exact: true })).toHaveValue('My API');
+  await page.getByLabel('Library connection name', { exact: true }).fill('Renamed in Saul');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   const saved = await worker.evaluate(
@@ -156,5 +156,7 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
   await page.reload();
   await settingsSection(page, 'Connections');
   await page.getByRole('button', { name: 'Renamed in EZ', exact: true }).click();
-  await expect(page.getByLabel('Connection name', { exact: true })).toHaveValue('Renamed in EZ');
+  await expect(page.getByLabel('Library connection name', { exact: true })).toHaveValue(
+    'Renamed in EZ',
+  );
 });

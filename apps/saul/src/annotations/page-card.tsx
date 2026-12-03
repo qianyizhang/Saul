@@ -8,8 +8,12 @@ import type {
   AnnotationChange,
 } from '../../shared/protocol/annotations.ts';
 import tokens from '../../assets/design-tokens.css?inline';
-import styles from './page-card.css?inline';
+import primitives from '../../assets/primitives.css?inline';
+import styles from './annotations.css?inline';
 import { ControlIcon } from '../ui/ControlIcon';
+import { Disclosure } from '../ui/Disclosure';
+import { Notice } from '../ui/Notice';
+import { AnnotationActions, AnnotationCardBody, AnnotationTextForm } from './AnnotationCardBody';
 
 type Card = {
   capture: AnnotationCapture;
@@ -47,7 +51,7 @@ export function openAnnotationCard(card: Card) {
   const host = document.createElement('saul-annotation-card');
   const shadow = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
-  style.textContent = tokens + styles;
+  style.textContent = tokens + primitives + styles;
   const container = document.createElement('div');
   shadow.append(style, container);
   document.documentElement.append(host);
@@ -109,7 +113,7 @@ function CommentCard({
   const [mode, setMode] = useState<'read' | 'edit' | 'reply'>(
     restored?.mode ?? (card.existing && !card.editOnOpen ? 'read' : 'edit'),
   );
-  const [text, setText] = useState(restored?.text ?? '');
+  const [text, setText] = useState(restored?.text ?? (card.editOnOpen ? capture.comment : ''));
   const [reviewed, showReviewed] = useState<Annotation>();
   const [receipt, setReceipt] = useState('');
   const [error, setError] = useState(
@@ -121,7 +125,9 @@ function CommentCard({
   const frame = useRef<HTMLElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const locked = useRef(false);
-  const invalidDraft = !text.trim() || (card.existing && (!!error || !record));
+  const invalidDraft =
+    (mode === 'reply' || !card.existing ? !text.trim() : text === record?.comment && !reviewed) ||
+    (card.existing && (!!error || !record));
   const [session] = useState(() => {
     const session = annotationMutationSession<Annotation>({
       id: capture.id,
@@ -237,9 +243,6 @@ function CommentCard({
       setBusy(false);
     }
   }
-  function setErrorFromCause(cause: unknown) {
-    setError(String(cause));
-  }
   async function reviewLatest() {
     if (locked.current) return;
     locked.current = true;
@@ -271,8 +274,39 @@ function CommentCard({
       setBusy(false);
     }
   }
+  function changeText(value: string) {
+    if (mode === 'read') return;
+    setText(value);
+    if (session.base() === undefined) session.setBase(record?.revision);
+    drafts.set(key, { id: capture.id, text: value, mode, revision: session.base() });
+  }
+  function cancel() {
+    drafts.delete(key);
+    session.setBase(undefined);
+    showReviewed(undefined);
+    if (!pendingChanges.has(key)) setError('');
+    if (!record) close();
+    else {
+      setText('');
+      setMode('read');
+    }
+  }
+  const controls = {
+    text,
+    change: changeText,
+    submit: () => void submit(mode === 'reply' ? 'append' : 'edit'),
+    busy,
+    disabled: invalidDraft,
+    cancel,
+  };
   return (
-    <section role="dialog" aria-label="Annotation" ref={frame} tabIndex={-1}>
+    <section
+      className="annotation-page-card"
+      role="dialog"
+      aria-label="Annotation"
+      ref={frame}
+      tabIndex={-1}
+    >
       <header className="card-header">
         <div className="card-title">
           <strong>
@@ -286,7 +320,7 @@ function CommentCard({
         </div>
         <button
           type="button"
-          className="icon-btn"
+          className="btn icon quiet"
           disabled={busy}
           onClick={close}
           aria-label="Close annotation"
@@ -297,26 +331,36 @@ function CommentCard({
       </header>
       <div className="card-body">
         <blockquote>{capture.target.label}</blockquote>
-        {receipt && (
-          <small className="card-receipt" role="status">
-            {receipt}
-          </small>
-        )}
+        {receipt && <Notice>{receipt}</Notice>}
         {missing && <small className="card-note">Target unavailable on this page.</small>}
         {record?.imageError && <small className="card-note">{record.imageError}</small>}
         {mode !== 'read' && reviewed && (
-          <div className="card-conflict">
+          <Notice tone="warning">
             <p>Latest saved comment: {reviewed.comment}</p>
-          </div>
+          </Notice>
+        )}
+        {mode === 'edit' && (
+          <AnnotationCardBody
+            comment={record?.comment ?? ''}
+            draft={controls}
+            action={card.existing ? 'Save' : 'Save comment'}
+            fieldRef={field}
+          />
+        )}
+        {mode === 'reply' && (
+          <AnnotationTextForm
+            draft={controls}
+            label="Reply"
+            placeholder="Write a reply…"
+            action="Reply"
+            fieldRef={field}
+          />
         )}
         {mode === 'read' && record && (
           <>
-            <p className={record.comment ? 'card-comment' : 'card-comment muted'}>
-              {record.comment || 'Empty comment'}
-            </p>
+            <AnnotationCardBody comment={record.comment} />
             {!!record.replies.length && (
-              <details className="card-replies">
-                <summary>Replies · {record.replies.length}</summary>
+              <Disclosure label={`Replies · ${record.replies.length}`} className="card-replies">
                 <div className="card-reply-list">
                   {record.replies.map((r) => (
                     <div className="card-reply" key={r.id}>
@@ -328,152 +372,46 @@ function CommentCard({
                     </div>
                   ))}
                 </div>
-              </details>
+              </Disclosure>
             )}
           </>
         )}
-        {mode !== 'read' && (
-          <form
-            className="card-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!locked.current && !invalidDraft)
-                session.enqueue(
-                  () => submit(mode === 'reply' ? 'append' : 'edit'),
-                  setErrorFromCause,
-                );
-            }}
-          >
-            <label>
-              <span>{mode === 'reply' ? 'Reply' : 'Comment'}</span>
-              <textarea
-                ref={field}
-                rows={3}
-                value={text}
-                readOnly={busy}
-                maxLength={16000}
-                placeholder={mode === 'reply' ? 'Write a reply…' : 'Write a comment…'}
-                onKeyDown={(e) => {
-                  if (
-                    (e.metaKey || e.ctrlKey) &&
-                    e.key === 'Enter' &&
-                    !locked.current &&
-                    !invalidDraft
-                  ) {
-                    e.preventDefault();
-                    session.enqueue(
-                      () => submit(mode === 'reply' ? 'append' : 'edit'),
-                      setErrorFromCause,
-                    );
-                  }
-                }}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  if (session.base() === undefined) session.setBase(record?.revision);
-                  drafts.set(key, {
-                    id: capture.id,
-                    text: e.target.value,
-                    mode,
-                    revision: session.base(),
-                  });
-                }}
-              />
-            </label>
-            <footer className="card-footer">
+        {error && (
+          <Notice tone="danger" className="annotation-draft-error">
+            <p>{error}</p>
+            {card.existing && (
               <button
                 type="button"
-                className="quiet"
+                className="btn"
                 disabled={busy}
-                onClick={() => {
-                  drafts.delete(key);
-                  session.setBase(undefined);
-                  showReviewed(undefined);
-                  if (!pendingChanges.has(key)) setError('');
-                  if (!record) close();
-                  else {
-                    setText('');
-                    setMode('read');
-                  }
-                }}
+                onClick={() => void reviewLatest()}
               >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="primary"
-                disabled={invalidDraft}
-                aria-disabled={busy || undefined}
-              >
-                {busy ? 'Saving…' : mode === 'reply' ? 'Add reply' : 'Save comment'}
-              </button>
-            </footer>
-          </form>
-        )}
-        {error && (
-          <p className="card-error" role="alert">
-            <span>{error}</span>
-            {card.existing && (
-              <button type="button" disabled={busy} onClick={() => void reviewLatest()}>
                 Read latest
               </button>
             )}
-          </p>
+          </Notice>
         )}
       </div>
       {mode === 'read' && record && (
-        <footer className="card-footer card-read-footer">
-          <div className="card-footer-actions">
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={() => {
-                setReceipt('');
-                setText('');
-                session.setBase(record.revision);
-                setMode('reply');
-              }}
-            >
-              Reply
-            </button>
-            <button
-              type="button"
-              className="quiet"
-              disabled={missing || busy}
-              onClick={card.locate}
-            >
-              Locate
-            </button>
-          </div>
-          <details className="card-more">
-            <summary>More</summary>
-            <div className="card-more-menu">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setReceipt('');
-                  setText(record.comment);
-                  session.setBase(record.revision);
-                  setMode('edit');
-                }}
-              >
-                Edit comment
-              </button>
-              <button
-                type="button"
-                disabled={busy || !!error}
-                onClick={() =>
-                  session.enqueue(
-                    () => submit(record.state === 'open' ? 'complete' : 'reopen'),
-                    setErrorFromCause,
-                  )
-                }
-              >
-                {record.state === 'open' ? 'Mark done' : 'Reopen'}
-              </button>
-            </div>
-          </details>
+        <footer className="card-read-footer">
+          <AnnotationActions
+            done={record.state === 'done'}
+            busy={busy || !!error}
+            locate={missing ? undefined : card.locate}
+            edit={() => {
+              setReceipt('');
+              setText(record.comment);
+              session.setBase(record.revision);
+              setMode('edit');
+            }}
+            reply={() => {
+              setReceipt('');
+              setText('');
+              session.setBase(record.revision);
+              setMode('reply');
+            }}
+            toggleDone={() => void submit(record.state === 'open' ? 'complete' : 'reopen')}
+          />
         </footer>
       )}
     </section>

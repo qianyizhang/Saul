@@ -34,7 +34,7 @@ it('reconnects with the same operation identity and stops after three connection
 });
 it('never repeats uncertain destructive changes or an ordinary storage failure', async () => {
   for (const command of [
-    { kind: 'clear', collection: 'library' },
+    { kind: 'mask-library', expectedSnapshot: 'a'.repeat(64) },
     { kind: 'mask', target: { collection: 'library', id: 'saved' } },
     { kind: 'purge', target: { collection: 'calls', id: 'run' } },
     { kind: 'restore', target: { collection: 'annotations', id: 'note' } },

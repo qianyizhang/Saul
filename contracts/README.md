@@ -9,6 +9,7 @@
 | Saved connection bindings and model choices                 | [Connections and presets](configuration.md#connections-and-presets)                                                          |
 | Settings revisions, app scopes and upgrades                 | [Configuration scopes](configuration.md#unified-configuration-scopes), [upgrades](configuration.md#connection-data-upgrades) |
 | Consent, credentials and catalog refresh                    | [Credentials](credentials.md)                                                                                                |
+| Reader, recorded facts and recovery feedback                | [Presentation](presentation.md)                                                                                              |
 | Terms, visuals and controls                                 | [Glossary](../GLOSSARY.md), [design](../DESIGN.md), [keyboard](../design/keyboard.md), [symbols](../design/symbols.json)     |
 
 - Shared interfaces and fixtures. TypeScript and Swift implementations stay native to their runtimes.

@@ -48,7 +48,7 @@ test('mute from a toast applies across tabs and restart; Settings can unmute wit
   await expect(toggle).toBeChecked();
   await settingsSection(popup, 'Presets');
   await apiConnections(popup);
-  await popup.getByLabel('Base URL', { exact: true }).fill('invalid endpoint');
+  await popup.getByLabel('Endpoint', { exact: true }).fill('invalid endpoint');
   await settingsSection(popup, 'Preferences');
   await toggle.uncheck();
   await expect

@@ -393,7 +393,8 @@ it('protects saving Call items and scopes masks, reuse, receipts and permanent c
       bind: [id],
     });
     expect((await lookup()).value).toMatchObject({ id });
-    await send({ kind: 'clear', collection: 'library' });
+    const snapshot = await send({ kind: 'get', view: 'library.mask-snapshot' });
+    await send({ kind: 'mask-library', expectedSnapshot: String(snapshot.value) });
     expect((await lookup()).value).toMatchObject({ id });
     const entry = { ...target, entryId: '0' };
     await send({ kind: 'mask', target: entry });

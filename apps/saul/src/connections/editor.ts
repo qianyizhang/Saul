@@ -1,3 +1,4 @@
+import { writeClipboard } from '../../browser/clipboard';
 import {
   validConnectionEndpoint,
   type ConnectionDefinition,
@@ -413,16 +414,20 @@ export function createConnectionEditor(options: ConnectionEditorOptions) {
     });
   }
 
-  async function copyAndSignIn() {
+  async function copyAndSignIn(copyName = true) {
     const editing = draft;
     if (!editing) return;
     const name = editing.registration?.name;
     if (!name) return;
     await authorize(async (signal) => {
-      try {
-        await navigator.clipboard.writeText(name);
-      } catch {
-        throw new Error('Could not copy the app name. Try again.');
+      if (copyName) {
+        try {
+          await writeClipboard(name);
+        } catch {
+          throw new Error(
+            'Could not copy the app name. Select and copy it manually, then choose Open ChatGPT.',
+          );
+        }
       }
       try {
         await changeOutsideSetup(

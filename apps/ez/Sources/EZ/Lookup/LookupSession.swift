@@ -82,6 +82,7 @@ import SaulNativeValues
     func beginShutdown() {
         launcherWork?.cancel()
         launcherWork = nil
+        cancelPreviousAnswer()
         cancelRetryPreparation()
         cancelSavedImageRestore()
         attemptExecution?.beginShutdown()
@@ -135,6 +136,9 @@ import SaulNativeValues
     var replayEntry: HistoryEntry? { draft.reusedEntry }
     @Published var followUpDrafts: [UUID: String] = [:]
     @Published var followUpTargetID: UUID?
+    @Published private(set) var previousAnswerLoading = false
+    @Published private(set) var previousAnswerError: String?
+    private var previousAnswerRead: Task<Void, Never>?
     var runningAttempt: AttemptExecution.Progress? { attemptExecution?.progress }
     var busy: Bool { runningAttempt != nil }
     var canStop: Bool {
@@ -158,12 +162,57 @@ import SaulNativeValues
         get { historyCollection.selectedID }
         set {
             if newValue != selection {
-                showsMainComposer = false
-                cancelRetryPreparation()
-                cancelSavedImageRestore(needsRecovery: true)
+                prepareSelectionChange()
             }
             historyCollection.select(newValue)
         }
+    }
+
+    @discardableResult func openPreviousAnswer(for entry: HistoryEntry) -> Task<Void, Never>? {
+        guard !quitting, selection == entry.id, let parentID = entry.parentID,
+            parentID != entry.id, previousAnswerRead == nil
+        else { return nil }
+        previousAnswerLoading = true
+        previousAnswerError = nil
+        let task = Task {
+            defer {
+                if !Task.isCancelled {
+                    previousAnswerRead = nil
+                    previousAnswerLoading = false
+                }
+            }
+            do {
+                let parent = try await historyCollection.readPreviousAnswer(parentID)
+                try Task.checkCancellation()
+                guard let parent else {
+                    previousAnswerError = "The previous answer is unavailable. Check Recently deleted."
+                    return
+                }
+                previousAnswerRead = nil
+                prepareSelectionChange()
+                historyCollection.selectLoaded(parent)
+            } catch {
+                if !Task.isCancelled {
+                    previousAnswerError = "Could not open the previous answer. \(error.localizedDescription)"
+                }
+            }
+        }
+        previousAnswerRead = task
+        return task
+    }
+
+    private func prepareSelectionChange() {
+        showsMainComposer = false
+        cancelRetryPreparation()
+        cancelSavedImageRestore(needsRecovery: true)
+        cancelPreviousAnswer()
+    }
+
+    private func cancelPreviousAnswer() {
+        previousAnswerRead?.cancel()
+        previousAnswerRead = nil
+        previousAnswerLoading = false
+        previousAnswerError = nil
     }
     func commandEnabled(_ command: LookupCommand) -> Bool {
         switch command {

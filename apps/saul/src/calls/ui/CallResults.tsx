@@ -2,7 +2,8 @@ import { ActionLabel } from '../../ui/ActionLabel';
 import { activeItem, type DigestBatch, type Pair } from '../../../shared/model/call-batch.ts';
 import { sourceUrl } from './summary-html';
 import { ActionText } from './ActionText';
-import { SummaryInspection } from './SummaryInspection';
+import { attemptStatus } from '../../ui/status';
+import { Notice } from '../../ui/Notice';
 
 function Bilingual({ pair }: { pair: Pair }) {
   return (
@@ -15,27 +16,23 @@ function Bilingual({ pair }: { pair: Pair }) {
   );
 }
 /** Renders built-in Summarize and custom Call results; the reader owns execution. */
-export function CallResults({ batch, tabIds }: { batch: DigestBatch; tabIds?: number[] }) {
+export function CallResults({ batch }: { batch: DigestBatch }) {
   const singleItem = batch.items.length === 1 ? batch.items[0] : undefined;
   const single = Boolean(singleItem);
   const multipleWindows = new Set(batch.items.map((item) => item.windowId)).size > 1;
   return (
     <>
-      {singleItem && (
-        <SummaryInspection
-          key={batch.id}
-          batch={batch}
-          item={singleItem}
-          tabId={tabIds?.[0] ?? singleItem.tabId}
-        />
-      )}
       <ol className="summary-items">
         {batch.items.map((item) => (
           <li key={item.index}>
             {!single && (
               <div className="small muted">
                 {multipleWindows ? (item.windowTitle || batch.windowTitle) + ' · ' : ''}
-                {item.status === 'completed' ? '' : item.status}
+                {item.status === 'capturing'
+                  ? 'Reading page…'
+                  : item.status === 'skipped'
+                    ? 'Page unavailable'
+                    : attemptStatus(item.status).label}
               </div>
             )}
             {!single && (
@@ -49,10 +46,8 @@ export function CallResults({ batch, tabIds }: { batch: DigestBatch; tabIds?: nu
                 )}
               </h3>
             )}
-            {item.error && (
-              <p className={item.status === 'skipped' ? 'small muted' : 'notice error'}>
-                {item.error}
-              </p>
+            {!single && item.error && (
+              <Notice tone={item.status === 'skipped' ? 'info' : 'danger'}>{item.error}</Notice>
             )}
             {item.progress && activeItem(item) && (
               <p role="status" className="small muted">
@@ -65,14 +60,6 @@ export function CallResults({ batch, tabIds }: { batch: DigestBatch; tabIds?: nu
                 PDF URL attachment. Original document contents are not stored; Retry asks OpenAI to
                 read the URL again and may use a newer version.
               </p>
-            )}
-            {!single && (
-              <SummaryInspection
-                key={batch.id + ':' + item.index}
-                batch={batch}
-                item={item}
-                tabId={tabIds?.[item.index] ?? item.tabId}
-              />
             )}
             {item.summary && (
               <>

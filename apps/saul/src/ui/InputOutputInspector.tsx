@@ -1,37 +1,20 @@
-import { useState } from 'react';
 import { InspectionText as TextBlock } from './InspectionText';
 import type { RunResult } from '../../shared/protocol/history-types.ts';
 
-export function InputOutputInspector({ run }: { run: RunResult }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <details className="saul-inspector" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary aria-label="Inspect input/output" title="Inspect input/output">
-        Inspect
-      </summary>
-      {open && <AttemptInspection run={run} showStatus />}
-    </details>
-  );
-}
-
-export function AttemptInspection({
-  run,
-  showStatus = false,
-}: {
-  run: RunResult;
-  showStatus?: boolean;
-}) {
+export function AttemptInspection({ run }: { run: RunResult }) {
   const input = run.inspection;
   return (
     <div className="saul-inspection-content">
-      {showStatus && <p className="saul-inspection-note">{run.status}</p>}
       {run.status === 'queued' && (
         <p className="saul-inspection-note">Prepared input · waiting to send.</p>
       )}
-      {showStatus && run.error && <p className="saul-inspection-note">{run.error}</p>}
       {input ? (
         <>
           <TextBlock label="Instructions" text={input.systemPrompt} />
+          {Object.entries(input.inputValues ?? {}).map(([name, value]) => (
+            <TextBlock key={name} label={`Input · ${name}`} text={value} />
+          ))}
+          <TextBlock label="Prompt · user" text={input.userPrompt} />
           {(
             [
               ['Selected text', input.context.selection],
@@ -46,7 +29,6 @@ export function AttemptInspection({
             .map(([label, value]) => (
               <TextBlock key={label} label={label} text={value!} />
             ))}
-          <TextBlock label="Prompt · user" text={input.userPrompt} />
         </>
       ) : (
         <p className="saul-inspection-note">

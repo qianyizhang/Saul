@@ -9,9 +9,9 @@ catalog and provider operations, follow the
 [credential contract](../../contracts/credentials.md).
 Keep the installed EZ runtime native.
 
-For feature UI, forms, metadata, actions, or disclosure changes, read `docs/design.md`
-and follow its feature UI review before implementation and completion. Keep native semantic controls and backgrounds,
-and use `AppStyle` roles from the [shared tokens](../../design/tokens.md).
+For feature UI, follow the [shared design review](../../design/SKILL.md#feature-ui-review)
+and read [native adaptations](docs/design.md). Use native controls and
+`AppStyle` roles from the [shared tokens](../../design/tokens.md).
 
 ## Working rules
 

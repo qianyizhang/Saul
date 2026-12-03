@@ -1,7 +1,9 @@
 import { installAnnotationCapture } from '../src/annotations/capture';
 import { createRoot, type Root } from 'react-dom/client';
 import { SaulRoot } from '../src/reading/ui/SaulRoot';
-import '../assets/tailwind.css';
+import '../assets/design-tokens.css';
+import '../assets/primitives.css';
+import '../src/reading/ui/reading-overlay.css';
 
 export default defineContentScript({
   matches: ['<all_urls>'],

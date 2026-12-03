@@ -94,7 +94,7 @@ test('inspection matches the submitted request, retains literal output, and surv
     }),
   );
   await historyInspector.getByRole('button', { name: 'Copy Prompt · user', exact: true }).click();
-  await expect(historyInspector.getByRole('status')).toHaveText(
+  await expect(historyInspector.getByRole('alert')).toHaveText(
     'Could not copy. Select the text and copy it manually.',
   );
   await inspectTab.press('Home');
@@ -102,7 +102,20 @@ test('inspection matches the submitted request, retains literal output, and surv
   await answerTab.press('Enter');
   await expect(popup.getByRole('tabpanel', { name: 'Answer' })).toBeVisible();
   await inspectTab.click();
-  await expect(historyInspector.getByRole('status')).toContainText('Could not copy.');
+  await expect(historyInspector.getByRole('alert')).toHaveCount(0);
+  await popup.evaluate(() =>
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async () => {},
+    }),
+  );
+  const prompt = historyInspector.getByRole('region', { name: 'Prompt · user', exact: true });
+  const copy = prompt.getByRole('button', { name: 'Copy Prompt · user', exact: true });
+  await copy.click();
+  await expect(copy).toHaveAttribute('title', 'Copied');
+  await expect(prompt.getByRole('status')).toHaveText('Copied');
+  await expect(copy).toHaveAttribute('title', 'Copy Prompt · user');
+  await expect(prompt.getByRole('status')).toHaveCount(0);
   for (const width of [360, 900]) {
     for (const colorScheme of ['light', 'dark'] as const) {
       await popup.setViewportSize({ width, height: 850 });

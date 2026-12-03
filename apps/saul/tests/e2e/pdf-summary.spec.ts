@@ -86,7 +86,7 @@ test('PDF viewer capture supports query strings and extensionless documents, wit
     const source = await context.newPage();
     await source.goto(fixtureServer.origin + path);
     const reader = await openReader(context, popup, worker, source.url());
-    await expect(reader.getByRole('status')).toHaveText('Summary ready');
+    await expect(reader.getByRole('status')).toHaveText('Saved');
     const saved = (await inspect(reader)).saved!;
     if (saved.kind === 'pdf-url') throw new Error('Expected captured local text');
     expect(saved.text).toContain('[Page 1]');
@@ -94,7 +94,7 @@ test('PDF viewer capture supports query strings and extensionless documents, wit
     expect(saved.text).toContain('health care innovation');
     expect(saved.coverage).toContain('pages 1–2 of 2');
     expect(saved.truncated).toBe(false);
-    await reader.locator('.saul-inspector > summary').click();
+    await reader.getByRole('tab', { name: 'Inspect' }).click();
     await expect(
       reader.getByRole('region', { name: 'Captured page text', exact: true }).locator('pre'),
     ).toContainText('[Page 2]');
@@ -131,7 +131,7 @@ test('PDF source persists across restart; retry uses frozen text after its tab c
   const source = await context.newPage();
   await source.goto(fixtureServer.origin + '/retry.pdf');
   const reader = await openReader(context, popup, worker, source.url());
-  await expect(reader.getByRole('status')).toHaveText('Generating summary…');
+  await expect(reader.getByRole('status')).toHaveText('Running…');
   const frozen = (await inspect(reader)).saved!;
   if (frozen.kind === 'pdf-url') throw new Error('Expected captured local text');
   await reader.getByRole('button', { name: 'Stop', exact: true }).click();
@@ -144,7 +144,7 @@ test('PDF source persists across restart; retry uses frozen text after its tab c
   await restored.goto(route);
   expect((await inspect(restored)).saved).toEqual(frozen);
   await restored.getByRole('button', { name: 'Retry unfinished' }).click();
-  await expect(restored.getByRole('status')).toHaveText('Summary ready');
+  await expect(restored.getByRole('status')).toHaveText('Saved');
   expect(fixtureServer.documentRequests).toHaveLength(downloads);
   const request = (await generations(relaunched.worker))[0]!;
   expect(request.action === 'generate' && JSON.parse(request.userPrompt).text).toBe(frozen.text);
@@ -181,7 +181,7 @@ test('PDF coverage discloses mixed image-only pages, the character cap and the p
     const source = await context.newPage();
     await source.goto(fixtureServer.origin + value.path);
     const reader = await openReader(context, popup, worker, source.url());
-    await expect(reader.getByRole('status')).toHaveText('Summary ready');
+    await expect(reader.getByRole('status')).toHaveText('Saved');
     const saved = (await inspect(reader)).saved!;
     if (saved.kind === 'pdf-url') throw new Error('Expected captured local text');
     expect(saved.coverage).toContain(value.coverage);
@@ -235,7 +235,7 @@ test('PDF failures stay visible and never reach generation', async ({ sandbox, f
     await source.goto(fixtureServer.origin + value.path);
     fixtureServer.setDocument(value.path, value.document);
     const reader = await openReader(context, popup, worker, source.url());
-    await expect(reader.getByRole('status')).toHaveText('Could not summarize page');
+    await expect(reader.getByRole('status')).toHaveText('Incomplete');
     await expect(reader.getByText(value.error, { exact: false })).toBeVisible();
     expect((await inspect(reader)).saved).toBeUndefined();
     // Prove failure cleanup before closing tabs can cancel any remaining work.
@@ -267,13 +267,13 @@ test('Stop aborts a PDF download; navigation or source closure rejects a late ca
     await expect.poll(() => fixtureServer.pendingDocumentsCount()).toBe(1);
     if (action === 'stop') {
       await reader.getByRole('button', { name: 'Stop', exact: true }).click();
-      await expect(reader.getByRole('status')).toHaveText('Summary stopped');
+      await expect(reader.getByRole('status')).toHaveText('Stopped');
       await expect.poll(() => fixtureServer.pendingDocumentsCount()).toBe(0);
     } else {
       if (action === 'navigate') await source.goto(fixtureServer.origin + '/article');
       else await source.close();
       fixtureServer.releaseDocuments();
-      await expect(reader.getByRole('status')).toHaveText('Could not summarize page');
+      await expect(reader.getByRole('status')).toHaveText('Incomplete');
     }
     expect((await inspect(reader)).saved).toBeUndefined();
     await reader.close();
@@ -318,7 +318,7 @@ test('Stop terminates the PDF parser worker without waiting for its reply', asyn
     await expect.poll(() => sessions.size).toBe(1);
     await expect(reader.getByRole('status')).toHaveText('Reading page…');
     await reader.getByRole('button', { name: 'Stop', exact: true }).click();
-    await expect(reader.getByRole('status')).toHaveText('Summary stopped');
+    await expect(reader.getByRole('status')).toHaveText('Stopped');
     await expect.poll(() => [...sessions].every((session) => detached.has(session))).toBe(true);
     expect((await inspect(reader)).saved).toBeUndefined();
     expect(await generations(worker)).toHaveLength(0);
@@ -342,7 +342,7 @@ test('the capture deadline aborts a stalled PDF response without generation', as
   fixtureServer.setDocument('/timeout.pdf', { body: pdfFixture([evidence]), gated: true });
   const reader = await openReader(context, popup, worker, source.url());
   await expect.poll(() => fixtureServer.pendingDocumentsCount()).toBe(1);
-  await expect(reader.getByRole('status')).toHaveText('Could not summarize page', {
+  await expect(reader.getByRole('status')).toHaveText('Incomplete', {
     timeout: 35_000,
   });
   await expect(
@@ -371,7 +371,7 @@ test('the Herzlinger example yields real PDF text and honest coverage', async ({
   const source = await context.newPage();
   await source.goto(liveUrl || fixtureServer.origin + '/herzlinger.pdf?utm_source=chatgpt.com');
   const reader = await openReader(context, popup, worker, source.url());
-  await expect(reader.getByRole('status')).toHaveText('Summary ready', { timeout: 35_000 });
+  await expect(reader.getByRole('status')).toHaveText('Saved', { timeout: 35_000 });
   const saved = (await inspect(reader)).saved!;
   if (saved.kind === 'pdf-url') throw new Error('Expected captured local text');
   expect(saved.text).toContain('Innovating in Health Care');
@@ -382,7 +382,7 @@ test('the Herzlinger example yields real PDF text and honest coverage', async ({
   expect(request.action === 'generate' && JSON.parse(request.userPrompt).text).toBe(saved.text);
   await reader.screenshot({ path: info.outputPath('herzlinger-summary.png'), fullPage: true });
   await reader.locator('details > summary').filter({ hasText: 'Source coverage' }).click();
-  await reader.locator('.saul-inspector > summary').click();
+  await reader.getByRole('tab', { name: 'Inspect' }).click();
   await expect(
     reader.getByRole('region', { name: 'Captured page text', exact: true }).locator('pre'),
   ).toContainText('Innovating in Health Care');

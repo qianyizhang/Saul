@@ -64,7 +64,7 @@ repeated issues once and link their affected frames.
 
 | Reference                                                                                                                                                   | Evidence                                                                                                                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Behavior Atlas](../design/behavior-atlas/README.md)                                                                                                        | Point-in-time maps and accepted comparisons                                                                                                  |
+| [Behavior Atlas](https://github.com/qianyizhang/Saul/blob/bc6e18e964e68d752ea4ebb6d4dcbdded08e1431/design/behavior-atlas/README.md)                         | Point-in-time maps and accepted comparisons                                                                                                  |
 | [Architecture consolidation](architecture-consolidation.md)                                                                                                 | Ownership decisions, import measurements and delivery checks from `e741632` through `4cf42ec`                                                |
 | [Archived runtime explainer](https://github.com/qianyizhang/Saul/blob/57a4558bd1d0427754ca0b93fef054561f5a8e05/docs/explainers/runtime-lifecycle/README.md) | Provenance and checks at `57a4558bd1d0427754ca0b93fef054561f5a8e05`. Open `docs/explainers/runtime-lifecycle/index.html` from that revision. |
 
@@ -86,3 +86,10 @@ repeated issues once and link their affected frames.
 
 - **Toolchain outputs** — Leave `apps/saul/.output`, `apps/saul/.wxt`, `apps/saul/.build/native`, `apps/ez/.build`, `apps/ez/dist`, `node_modules` and `.cache` to their build workflows. Installed apps may depend on a built path. [Helper delivery](architecture.md#typescript-maintenance)
 - **Installed and recovery state** — Keep the loaded root `.output/chrome-mv3`, signing pin, Keychain, installed helper directories and original EZ checkout outside cleanup. [Installation and migration](migration.md#installed-identities-and-artifacts)
+
+Restore the historical Behavior Atlas under a scratch directory from the pinned
+revision if you need its source or linked fixtures:
+
+```sh
+git archive bc6e18e964e68d752ea4ebb6d4dcbdded08e1431 design/behavior-atlas   | tar -x -C /path/to/existing/scratch
+```

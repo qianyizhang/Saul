@@ -24,10 +24,18 @@ export interface RunResult {
   provider: string;
   createdAt: number;
   latencyMs?: number;
+  recordedOptions?: {
+    connectionName?: string;
+    effort?: string;
+    requestedServiceTier?: string;
+    actualServiceTier?: string;
+  };
   viewedAt?: number;
   recipe?: Pick<Recipe, 'id' | 'name'>;
   preset?: Pick<ModelPreset, 'id' | 'name'>;
-  inspection?: Pick<RunInput, 'systemPrompt' | 'userPrompt' | 'context' | 'followUpQuestion'>;
+  inspection?: Pick<RunInput, 'systemPrompt' | 'userPrompt' | 'context' | 'followUpQuestion'> & {
+    inputValues?: Record<string, string>;
+  };
 }
 export interface Passage {
   revision?: number;
@@ -114,7 +122,7 @@ export interface DbOperations
     payload: { selectionId: string; expectedRevision?: number };
     result: void;
   };
-  DB_PURGE_SELECTION: { payload: { selectionId: string; expectedRevision?: number }; result: void };
+  DB_PURGE_SELECTION: { payload: { selectionId: string; expectedRevision: number }; result: void };
   DB_DELETE_SELECTION: {
     payload: { selectionId: string; expectedRevision?: number; stopRunId?: string };
     result: void;
@@ -123,7 +131,8 @@ export interface DbOperations
     payload: { selectionId: string; bookmarked: boolean; expectedRevision?: number };
     result: void;
   };
-  DB_CLEAR_HISTORY: { payload: undefined; result: void };
+  DB_LIBRARY_MASK_SNAPSHOT: { payload: undefined; result: string };
+  DB_MASK_LIBRARY: { payload: { operationId: string; expectedSnapshot: string }; result: void };
   DB_EXPORT_MARKDOWN: { payload: undefined; result: string };
 }
 export type DbType = keyof DbOperations;

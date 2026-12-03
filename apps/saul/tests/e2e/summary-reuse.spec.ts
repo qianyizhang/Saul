@@ -40,7 +40,7 @@ test('summary reuse compares input without inference; inspection searches large 
       tabId,
     );
     const reader = await opened;
-    await expect(reader.getByRole('status')).toHaveText('Summary ready');
+    await expect(reader.getByRole('status')).toHaveText('Saved');
     return reader;
   }
   const first = await openReader();
@@ -69,8 +69,8 @@ test('summary reuse compares input without inference; inspection searches large 
   await expect(notice).toContainText('Text changed');
   await expect(notice).toContainText('Page title');
   expect(await requests()).toBe(initial);
-  const inspector = changed.locator('.saul-inspector');
-  await inspector.locator(':scope > summary').click();
+  const inspector = changed.getByRole('tabpanel', { name: 'Inspect' });
+  await changed.getByRole('tab', { name: 'Inspect' }).click();
   const saved = inspector.getByRole('region', { name: 'Captured page text', exact: true });
   await expect(saved.locator('pre')).toBeVisible();
   expect((await saved.locator('pre').textContent())!.length).toBeLessThanOrEqual(6000);
@@ -106,11 +106,11 @@ test('summary reuse compares input without inference; inspection searches large 
   await expect(rerun.getByRole('complementary', { name: 'Saved summary reused' })).toBeVisible();
   await expect(rerun).toHaveURL(new RegExp(savedRoute + '$'));
   await rerun.reload();
-  await expect(rerun.getByRole('status')).toHaveText('Summary ready');
+  await expect(rerun.getByRole('status')).toHaveText('Saved');
   await summaryMore(rerun);
   await rerun.getByRole('button', { name: 'Run again', exact: true }).click();
   await expect.poll(() => new URL(rerun.url()).hash).not.toBe(savedRoute);
-  await expect(rerun.getByRole('status')).toHaveText('Summary ready');
+  await expect(rerun.getByRole('status')).toHaveText('Saved');
   const generations = await worker.evaluate(() =>
     (
       globalThis as unknown as {
@@ -122,13 +122,15 @@ test('summary reuse compares input without inference; inspection searches large 
   expect(generations[1]!.userPrompt).toContain('Evidence available only in the replacement tab.');
   await first.reload();
   await expect(first.getByRole('heading', { level: 2 })).toHaveText('Calculus reading fixture');
-  await expect(first.getByRole('status')).toHaveText('Summary ready');
-  await rerun.locator('.saul-inspector > summary').click();
+  await expect(first.getByRole('status')).toHaveText('Saved');
+  await rerun.getByRole('tab', { name: 'Inspect' }).click();
   await rerun.getByRole('button', { name: 'Compare current page' }).click();
   await rerun.getByLabel('Current input', { exact: true }).click();
   await replacement.close();
   await rerun.getByRole('button', { name: 'Compare current page' }).click();
-  await expect(rerun.locator('.saul-inspector')).toContainText('Current input not verified');
+  await expect(rerun.getByRole('tabpanel', { name: 'Inspect' })).toContainText(
+    'Current input not verified',
+  );
   await expect(
     rerun.getByRole('region', { name: 'Captured page text', exact: true }).locator('pre'),
   ).toBeVisible();
@@ -187,12 +189,12 @@ test('different pages summarize together while repeated actions reopen the match
   );
   const openReader = () => openDigestReader(context, popup, worker, source.url());
   const first = await openReader();
-  await expect(first.getByRole('status')).toHaveText('Generating summary…');
+  await expect(first.getByRole('status')).toHaveText('Running…');
   const id = new URL(first.url()).hash;
   const otherSource = await context.newPage();
   await otherSource.goto(fixtureServer.origin + '/anchors');
   const other = await openDigestReader(context, popup, worker, otherSource.url());
-  await expect(other.getByRole('status')).toHaveText('Generating summary…');
+  await expect(other.getByRole('status')).toHaveText('Running…');
   expect(new URL(other.url()).hash).not.toBe(id);
   const activeStreams = () =>
     worker.evaluate(
@@ -207,7 +209,7 @@ test('different pages summarize together while repeated actions reopen the match
     );
   const beforeReuse = await planRequests();
   const active = await openReader();
-  await expect(active.getByRole('status')).toHaveText('Generating summary…');
+  await expect(active.getByRole('status')).toHaveText('Running…');
   await expect(active.getByRole('complementary', { name: 'Saved summary reused' })).toContainText(
     'Existing summary reopened',
   );
@@ -228,12 +230,12 @@ test('different pages summarize together while repeated actions reopen the match
   const afterConflict = await planRequests();
   expect(afterConflict.filter((action) => action === 'generate')).toEqual(['generate', 'generate']);
   await active.getByRole('button', { name: 'Stop', exact: true }).click();
-  await expect(active.getByRole('status')).toHaveText('Summary stopped');
-  await expect(first.getByRole('status')).toHaveText('Summary stopped');
+  await expect(active.getByRole('status')).toHaveText('Stopped');
+  await expect(first.getByRole('status')).toHaveText('Stopped');
   await expect.poll(activeStreams).toBe(1);
-  await expect(other.getByRole('status')).toHaveText('Generating summary…');
+  await expect(other.getByRole('status')).toHaveText('Running…');
   const stopped = await openReader();
-  await expect(stopped.getByRole('status')).toHaveText('Summary stopped');
+  await expect(stopped.getByRole('status')).toHaveText('Stopped');
   await expect(stopped.getByRole('complementary', { name: 'Saved summary reused' })).toContainText(
     'Saved attempt reopened',
   );
@@ -249,7 +251,7 @@ test('different pages summarize together while repeated actions reopen the match
     ).digestFixture;
     for (const finish of finishes.values()) finish();
   });
-  await expect(stopped.getByRole('status')).toHaveText('Summary ready');
-  await expect(other.getByRole('status')).toHaveText('Summary ready');
+  await expect(stopped.getByRole('status')).toHaveText('Saved');
+  await expect(other.getByRole('status')).toHaveText('Saved');
   expect((await planRequests()).filter((action) => action === 'generate')).toHaveLength(3);
 });

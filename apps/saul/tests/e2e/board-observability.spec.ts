@@ -91,6 +91,14 @@ test('standalone board edits real fixture tabs, copies a draft and inspects HTTP
     await page.locator('#request').fill('hi standalone');
     await page.getByRole('button', { name: 'Copy message', exact: true }).click();
     await expect(page.locator('#send-status')).toContainText('Copied message');
+    await expect(page.getByRole('button', { name: 'Copy message' })).toHaveAttribute(
+      'title',
+      'Copied',
+    );
+    await expect(page.getByRole('button', { name: 'Copy message' })).toHaveAttribute(
+      'title',
+      'Copy message',
+    );
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('hi standalone');
     await expect(page.locator('#request')).toHaveValue('hi standalone');
     await page.getByRole('button', { name: 'App info', exact: true }).click();

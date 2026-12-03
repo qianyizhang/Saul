@@ -1,5 +1,6 @@
+import { confirmAction } from '../ui/confirm';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ControlIcon } from '../ui/ControlIcon';
 import { Library } from './Library';
 import { Settings } from '../settings/ui/Settings';
 import { Tabs } from './Tabs';
@@ -70,7 +71,7 @@ export function Workspace({ popup = false }: { popup?: boolean }) {
       if (next === view) return;
       if (
         (settingsDirty.current || deepDiveSettingsDirty.current) &&
-        !window.confirm('Discard unsaved settings?')
+        !confirmAction('Discard unsaved settings?')
       ) {
         history.replaceState(null, '', `#${view}`);
         return;
@@ -126,7 +127,7 @@ export function Workspace({ popup = false }: { popup?: boolean }) {
             href={chrome.runtime.getURL(`/library.html#${view}`)}
             target="_blank"
           >
-            <ExternalLink size={16} />
+            <ControlIcon symbol="openWorkspace" />
           </a>
         )}
       </header>
@@ -173,7 +174,6 @@ export function Workspace({ popup = false }: { popup?: boolean }) {
           key={view}
           compact={popup}
           refreshKey={readingRevision}
-          minimum={presentation.minimum}
           deleted={view === 'recently-deleted'}
         />
       )}
@@ -198,8 +198,10 @@ export function Workspace({ popup = false }: { popup?: boolean }) {
               className="panel settings-section"
               aria-label="Preferences"
             >
-              <h3 className="view-title">Preferences</h3>
-              <p className="small muted standard-only">Saves immediately.</p>
+              <h2 className="view-title">Preferences</h2>
+              <p className="small muted standard-only">
+                Appearance and notifications save immediately.
+              </p>
               <PresentationSettings preference={presentation} />
               <NotificationSettings />
             </section>

@@ -12,7 +12,7 @@ const browserSurfaces = [
     id: 'popup',
     title: 'Toolbar popup',
     specs: ['ui-layout', 'deep-dives', 'digest', 'history'],
-    images: /^(01-|03-|04-|05-|popup-summaries|deep-dives-|recently-deleted)/,
+    images: /^(01-|03-|04-|05-|popup-summaries|deep-dives-|recently-deleted|cross-app-reader)/,
   },
   {
     id: 'workspace',

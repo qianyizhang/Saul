@@ -1,5 +1,4 @@
 import { defineConfig } from 'wxt';
-import tailwindcss from '@tailwindcss/vite';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +48,6 @@ export default defineConfig({
     },
   },
   vite: () => ({
-    plugins: [tailwindcss()],
     server: {
       headers: {
         'Cross-Origin-Opener-Policy': 'same-origin',

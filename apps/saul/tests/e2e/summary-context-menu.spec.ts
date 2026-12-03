@@ -35,7 +35,7 @@ test('full reader links remain compatible and keep single-page reading clear', a
   await expect(
     reader.getByRole('heading', { name: 'How gradient descent finds a minimum' }),
   ).toBeVisible();
-  await expect(reader.getByRole('status')).toHaveText('Generating summary…');
+  await expect(reader.getByRole('status')).toHaveText('Running…');
   await expect(reader.getByRole('link', { name: 'Open source · 127.0.0.1' })).toHaveAttribute(
     'href',
     source.url(),
@@ -53,13 +53,13 @@ test('full reader links remain compatible and keep single-page reading clear', a
       fullPage: true,
     });
   await reader.getByRole('button', { name: 'Stop', exact: true }).click();
-  await expect(reader.getByRole('status')).toHaveText('Summary stopped');
+  await expect(reader.getByRole('status')).toHaveText('Stopped');
   await worker.evaluate(() => {
     const state = (globalThis as unknown as { digestFixture: { hold: boolean } }).digestFixture;
     state.hold = false;
   });
   await reader.getByRole('button', { name: 'Retry unfinished' }).click();
-  await expect(reader.getByRole('status')).toHaveText('Summary ready');
+  await expect(reader.getByRole('status')).toHaveText('Saved');
   await expect(reader.getByRole('heading', { level: 3 })).toHaveCount(0);
   await expect(reader.getByText('A concise source-backed finding.', { exact: true })).toHaveCount(
     3,
@@ -69,7 +69,7 @@ test('full reader links remain compatible and keep single-page reading clear', a
   const savedUrl = reader.url();
   await source.close();
   await reader.reload();
-  await expect(reader.getByRole('status')).toHaveText('Summary ready');
+  await expect(reader.getByRole('status')).toHaveText('Saved');
   await reader.setViewportSize({ width: 360, height: 760 });
   await reader.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   if (reviewScreenshots)
@@ -85,7 +85,7 @@ test('full reader links remain compatible and keep single-page reading clear', a
     reader.getByRole('region', { name: 'Saved summaries' }).getByRole('button'),
   ).toHaveCount(1);
   await reader.goto(savedUrl);
-  await expect(reader.getByRole('status')).toHaveText('Summary ready');
+  await expect(reader.getByRole('status')).toHaveText('Saved');
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Preferences');
   const shortcuts = popup.locator('details.shortcuts');

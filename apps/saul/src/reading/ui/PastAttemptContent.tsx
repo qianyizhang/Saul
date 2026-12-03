@@ -1,51 +1,68 @@
+import { useCallback } from 'react';
 import type { RunResult } from '../../../shared/protocol/history-types.ts';
 import { TagStreamParser } from '../../../shared/model/tag-stream-parser.ts';
 import { AnnotatedTextView } from './AnnotatedTextView';
-import { GeneratedImageView } from './GeneratedImageView';
-import { RunDetails } from '../../ui/RunDetails';
-import { InputOutputInspector } from '../../ui/InputOutputInspector';
-import { AttemptTabs } from './AttemptTabs';
+import { GeneratedImageView } from '../../ui/GeneratedImageView';
+import { AttemptReader } from '../../ui/AttemptReader';
+import { CopyButton } from '../../ui/CopyButton';
+import { Notice } from '../../ui/Notice';
+import { sendReadingMessage } from '../client';
+import { sendDbMessage } from '../../storage/history-client';
 
-/** Callers own attempt selection and disclosure; this content never starts an attempt. */
+export function PassageImage({
+  selectionId,
+  runId,
+  workspace = false,
+}: {
+  selectionId: string;
+  runId: string;
+  workspace?: boolean;
+}) {
+  const load = useCallback(
+    () =>
+      workspace
+        ? sendDbMessage({ type: 'DB_IMAGE', payload: { selectionId, runId } })
+        : sendReadingMessage({ action: 'image', selectionId, runId }),
+    [selectionId, runId, workspace],
+  );
+  return <GeneratedImageView runId={runId} load={load} />;
+}
+
+/** Renders recorded output without dispatching any model request. */
 export function PastAttemptContent({
   run,
   selectionId,
   workspace = false,
+  showError = true,
 }: {
   run: RunResult;
   selectionId: string;
   workspace?: boolean;
+  showError?: boolean;
 }) {
-  const answer = (
-    <>
+  const segments = new TagStreamParser().feed(run.responseRaw);
+  return (
+    <AttemptReader
+      run={run}
+      notices={showError && run.error && <Notice tone="danger">{run.error}</Notice>}
+      answerActions={
+        !run.hasImage &&
+        segments.length > 0 && (
+          <CopyButton
+            label="Copy explanation"
+            text={segments.map((part) => (part.type === 'text' ? part.text : part.term)).join('')}
+          />
+        )
+      }
+    >
       {run.inspection?.followUpQuestion && (
-        <p
-          {...(workspace
-            ? { style: { whiteSpace: 'pre-wrap', fontWeight: 600 } }
-            : { className: 'whitespace-pre-wrap' })}
-        >
-          {run.inspection.followUpQuestion}
-        </p>
+        <p className="attempt-question">{run.inspection.followUpQuestion}</p>
       )}
       {run.hasImage ? (
-        <GeneratedImageView selectionId={selectionId} runId={run.id} workspace={workspace} />
+        <PassageImage selectionId={selectionId} runId={run.id} workspace={workspace} />
       ) : (
-        <AnnotatedTextView segments={new TagStreamParser().feed(run.responseRaw)} />
+        <AnnotatedTextView segments={segments} />
       )}
-    </>
-  );
-  return (
-    <>
-      {run.error && <p>{run.error}</p>}
-      {workspace ? (
-        <AttemptTabs run={run}>{answer}</AttemptTabs>
-      ) : (
-        <>
-          {answer}
-          <RunDetails run={run} />
-          <InputOutputInspector run={run} />
-        </>
-      )}
-    </>
+    </AttemptReader>
   );
 }

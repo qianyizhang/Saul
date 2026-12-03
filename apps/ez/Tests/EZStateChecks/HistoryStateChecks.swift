@@ -80,6 +80,76 @@ import SaulTestSupport
             try expectEqual(
                 try historySQL(url, "SELECT count(*) FROM llm_run"), "0", "Permanent delete retained runs")
         },
+        CheckCase(
+            "state: Recently deleted bulk move preserves prior masks and retries the confirmed snapshot"
+        ) {
+            directory in
+            let folder = directory.appendingPathComponent("shared")
+            let url = try historyVersionFourFixture(folder, seed: true)
+            let model = fixtureModel(directory: directory, historyDirectory: folder, includesLibrary: true)
+            defer { model.shutdown() }
+            guard let library = model.library else { throw CheckFailure("Missing Library maintenance") }
+            let storage = try HistoryStore(directory: folder)
+            func save(_ query: String) throws -> HistoryEntry {
+                var entry = HistoryEntry(
+                    mode: .ask, query: query, model: "fixture", effort: "", requestedServiceTier: nil)
+                entry.status = "completed"
+                entry.response = "Synthetic answer"
+                try storage.append(entry)
+                return entry
+            }
+            let previous = try save("Already deleted")
+            try storage.delete(previous.recordID)
+            let previousMask = try await library.list(after: nil).rows.first?.maskedAt
+            try expect(previousMask != nil, "The first delete did not create a mask")
+            let moved = try save("Move this native record")
+            _ = try historySQL(
+                url, "INSERT INTO digest_batch(id,created_at,data) VALUES('scoped-call',1,'{}')")
+
+            let stale = try await library.prepareMove()
+            _ = try historySQL(
+                url,
+                """
+                INSERT INTO llm_run(id,selection_id,widget_id,provider,model,prompt_version,prompt_raw,context_json,response_raw,status,created_at)
+                VALUES ('active-run','shared-selection','explain','openai-compatible','fixture','1','','{}','','running',8)
+                """)
+            do {
+                try await library.move(stale)
+                throw CheckFailure("A concurrent Library write did not invalidate confirmation")
+            } catch is LibraryMaskConflict {}
+            let blocked = try await library.prepareMove()
+            do {
+                try await library.move(blocked)
+                throw CheckFailure("An active browser request did not block the bulk move")
+            } catch let error as EZError {
+                try expect(
+                    error.localizedDescription.contains("Stop the running request in Saul"),
+                    "Wrong active-work failure")
+            }
+            try expectEqual(try await library.list(after: nil).total, 1, "A blocked move masked another row")
+
+            _ = try historySQL(url, "UPDATE llm_run SET status='cancelled' WHERE id='active-run'")
+            let confirmed = try await library.prepareMove()
+            try await library.move(confirmed)
+            let rows = try await library.list(after: nil).rows
+            try expectEqual(rows.count, 3, "The move did not mask the shared Library")
+            try expectEqual(
+                rows.first { $0.recordID == previous.recordID }?.maskedAt, previousMask,
+                "The move changed the existing retention start")
+            let later = try save("Arrived after the first move")
+            try await library.move(confirmed)
+            try expectEqual(try await library.list(after: nil).rows, rows, "Retry changed the original masks")
+            try expectEqual(
+                try storage.load().map(\.id), [later.id], "Retry masked a newly written native row")
+            try expectEqual(
+                try historySQL(url, "SELECT count(*) FROM digest_batch WHERE id='scoped-call'"), "1",
+                "The move removed Call history")
+            guard let restored = rows.first(where: { $0.recordID == moved.recordID }) else {
+                throw CheckFailure("No moved native record to restore")
+            }
+            try await library.restore(restored)
+            try expect(try storage.load().contains { $0.id == moved.id }, "Moved content was not recoverable")
+        },
         CheckCase("state: preparing history gates Run and refresh, then recovers pending rows") { directory in
             let original = HistoryEntry(
                 mode: .ask, query: "Before quit", model: "m", effort: "", requestedServiceTier: nil)

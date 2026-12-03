@@ -22,9 +22,12 @@ test('saved on-device selection shows a recovery choice without silently switchi
   await expect(
     popup.getByRole('button', { name: 'Prepare on-device model', exact: true }),
   ).toHaveCount(0);
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
-  await expect(popup.getByLabel('Connection', { exact: true })).toHaveValue('chrome-ai');
+  await expect(popup.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  const original = await popup.evaluate(
+    async () =>
+      (await chrome.storage.local.get('saul_user_settings')).saul_user_settings as Configuration,
+  );
+  expect(original.configuration?.presets[0]?.provider).toBe('chrome-ai');
   await settingsSection(popup, 'Presets');
   await popup.getByLabel('Connection', { exact: true }).selectOption('openai-compatible');
   await popup.getByLabel('Model name', { exact: true }).fill('fixture-model');

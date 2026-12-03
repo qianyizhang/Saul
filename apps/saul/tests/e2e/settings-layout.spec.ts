@@ -17,9 +17,10 @@ test('Min Mode replaces permission paragraphs with compact access summaries', as
   const integrations = popup.locator('summary').filter({ hasText: /^Integrations$/ });
   await integrations.focus();
   await integrations.press('Enter');
-  const sharedCredentialDescription = popup.getByText('The signed Saul helper keeps credentials');
+  const sharedCredentialDescription = popup.getByText(
+    /leaves the shared credentials available to EZ/,
+  );
   const standardCopy = [
-    sharedCredentialDescription,
     popup.getByText('Incognito tabs are excluded'),
     popup.getByText('send page content to your provider'),
     popup.getByText('Write also allows adding, editing and removing saved notes.'),
@@ -48,6 +49,7 @@ test('Min Mode replaces permission paragraphs with compact access summaries', as
   await expect(annotations).toHaveValue('write');
   for (const minimum of [true, false, true]) {
     await toggle.setChecked(minimum);
+    await expect(sharedCredentialDescription).toBeVisible();
     for (const copy of standardCopy) await expect(copy).toBeVisible({ visible: !minimum });
     for (const copy of compactCopy) await expect(copy).toBeVisible({ visible: minimum });
     await expect(annotations).toHaveAccessibleDescription(/screenshots/);
@@ -88,7 +90,11 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
       .getByRole('region', { name: 'Overview' })
       .getByRole('button', { name: /^Actions Explain/ }),
   ).toBeVisible();
-  await expect(popup.getByLabel('Response language', { exact: true })).toBeVisible();
+  await expect(popup.getByLabel('Response language', { exact: true })).toBeHidden();
+  await expect(popup.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(
+    popup.getByRole('button', { name: 'Reload saved settings', exact: true }),
+  ).toBeVisible();
   const identity = await popup.evaluate(async () => {
     const response = await fetch(chrome.runtime.getURL('/build-info.json'));
     const info = (await response.json()) as { build: string };
@@ -105,8 +111,14 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await popup.getByLabel('Model name', { exact: true }).fill('');
   await popup.getByLabel('Model name', { exact: true }).pressSequentially('draft-model');
   await expect(popup.getByLabel('Model name', { exact: true })).toBeFocused();
-  await expect(popup.getByRole('button', { name: 'Add preset', exact: true })).toHaveText('+');
+  popup.once('dialog', (dialog) => dialog.dismiss());
+  await popup.getByRole('button', { name: 'Reload saved settings', exact: true }).click();
+  await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('draft-model');
+  await expect(popup.getByRole('button', { name: 'Add preset', exact: true })).toHaveText(
+    'Add preset',
+  );
   await settingsSection(popup, 'Actions');
+  await expect(popup.getByLabel('Response language', { exact: true })).toBeVisible();
   const edit = popup.getByText('Edit action', { exact: true });
   expect(await edit.innerText()).toBe('Edit action');
   await edit.focus();

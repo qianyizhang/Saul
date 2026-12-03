@@ -32,28 +32,28 @@ test('Min Mode defaults on, updates open surfaces, and persists independently of
   const details = card.getByRole('tab', { name: 'Details' });
   await details.click();
   await expect(details).toHaveAttribute('aria-selected', 'true');
-  await expect(card.getByRole('button', { name: 'More', exact: true })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
-  await details.press('Escape');
+  await expect(card.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Copy explanation', exact: true })).toHaveCount(0);
+  await expect(details).toBeFocused();
+  await card.getByRole('tab', { name: 'Answer' }).click();
   await expect(card.getByRole('button', { name: 'More', exact: true })).toHaveAttribute(
     'aria-expanded',
     'false',
   );
+  await card.getByRole('button', { name: 'More', exact: true }).click();
+  await card.getByRole('button', { name: 'Simpler', exact: true }).press('Escape');
   await expect(card.getByRole('button', { name: 'More', exact: true })).toBeFocused();
-  await expect(details).toHaveAttribute('aria-selected', 'true');
   await expect(card).toBeVisible();
 
   const library = await context.newPage();
   await library.goto(popup.url().replace('popup.html', 'library.html') + '#history');
   await expect(library.locator('.history-entry')).toHaveCount(1);
   await expect(library.locator('.source-link')).toBeVisible();
-  await expect(library.getByRole('button', { name: 'Delete highlight' })).toHaveCount(0);
+  await expect(library.getByRole('button', { name: 'Delete entry' })).toHaveCount(0);
   await library.locator('.history-title').click();
-  await expect(library.getByRole('button', { name: 'Delete highlight' })).toBeHidden();
+  await expect(library.getByRole('button', { name: 'Delete entry' })).toBeHidden();
   await library.locator('.history-more > summary').click();
-  await expect(library.getByRole('button', { name: 'Delete highlight' })).toBeVisible();
+  await expect(library.getByRole('button', { name: 'Delete entry' })).toBeVisible();
 
   await popup.keyboard.press('ControlOrMeta+,');
   await settingsSection(popup, 'Preferences');
@@ -61,7 +61,7 @@ test('Min Mode defaults on, updates open surfaces, and persists independently of
   await expect(toggle).toBeChecked();
   await settingsSection(popup, 'Presets');
   await apiConnections(popup);
-  await popup.getByLabel('Base URL', { exact: true }).fill('invalid endpoint');
+  await popup.getByLabel('Endpoint', { exact: true }).fill('invalid endpoint');
   await settingsSection(popup, 'Preferences');
   await toggle.uncheck();
   await expect(popup.locator('main')).toHaveAttribute('data-minimum', 'false');
@@ -289,6 +289,10 @@ test('Min Mode stays usable at narrow touch widths with visible errors and essen
     await explainSelection(article);
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('interrupted');
     await openFirstPageExplanation(article);
+    await expect(article.locator('.reading-card-content')).toHaveCSS(
+      'padding-inline-start',
+      '16px',
+    );
     const card = article.getByRole('region', { name: 'Saul explanation' });
     await expect(card.getByRole('alert')).toBeVisible();
     await expect(card.getByRole('status')).toHaveText('Interrupted');

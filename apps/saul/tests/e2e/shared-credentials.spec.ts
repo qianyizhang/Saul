@@ -67,12 +67,18 @@ test('credential disconnects show recovery and disclose Chrome’s error', async
     await settingsSection(popup, 'Preferences');
     const connect = popup.getByRole('button', { name: 'Connect to Saul', exact: true });
     const shown = popup.getByRole('button', {
-      name: enabled ? 'Disconnect app' : 'Connect to Saul',
+      name: enabled ? 'Disconnect helper' : 'Connect to Saul',
       exact: true,
     });
     if (!(await shown.isVisible())) await popup.getByText('Integrations', { exact: true }).click();
-    if (!enabled) await connect.click();
-    const alert = popup.getByRole('alert').filter({ hasText: recovery });
+    if (enabled) {
+      await settingsSection(popup, 'Connections');
+      await popup.getByText('Shared OpenAI API key', { exact: true }).click();
+    } else await connect.click();
+    const scope = enabled
+      ? popup.getByText('Shared OpenAI API key', { exact: true }).locator('..')
+      : popup;
+    const alert = scope.getByRole('alert').filter({ hasText: recovery });
     await expect(alert).toBeVisible();
     const details = alert.locator('..').locator('details');
     await expect(details.getByText(failure, { exact: true })).toBeHidden();
@@ -254,6 +260,8 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   if (!(await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).isVisible()))
     await popup.getByText('Integrations', { exact: true }).click();
   await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).click();
+  await settingsSection(popup, 'Connections');
+  await popup.getByText('Shared OpenAI API key', { exact: true }).click();
   await expect(popup.getByText('OpenAI API key required', { exact: true })).toBeVisible();
   const adopted = await state();
   await expect(popup.getByRole('alert').filter({ hasText: 'helper disconnected' })).toHaveCount(0);
@@ -272,14 +280,18 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   await popup.setViewportSize({ width: 640, height: 720 });
   await settingsSection(popup, 'Connections');
   const api = popup.getByRole('article', { name: 'OpenAI API', exact: true });
-  await expect(api.locator('.connection-capabilities code')).toHaveText(['Write', 'Draw', 'Speak']);
+  await expect(api.locator('.connection-capabilities .badge')).toHaveText([
+    'Write',
+    'Draw',
+    'Speak',
+  ]);
   await expect(api.getByText(/sk-\*\*\*/)).toHaveCount(0);
   await expect(popup.getByLabel('Connection name')).toHaveCount(0);
   await expect(api.getByRole('button', { name: 'Set up', exact: true })).toBeVisible();
   await expect(api.getByRole('status')).toHaveText('Not set up');
   await popup.screenshot({ path: info.outputPath('shared-credentials.png') });
   await settingsSection(popup, 'Preferences');
-  await popup.getByRole('button', { name: 'Disconnect app', exact: true }).click();
+  await popup.getByRole('button', { name: 'Disconnect helper', exact: true }).click();
   await expect(popup.getByRole('button', { name: 'Connect to Saul', exact: true })).toBeVisible();
   expect((await state()).saul_user_settings.sharedCredentials).toBe('disconnected');
   const requests = await worker.evaluate(

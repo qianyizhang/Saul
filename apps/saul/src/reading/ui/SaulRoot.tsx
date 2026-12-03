@@ -8,7 +8,9 @@ import {
 import { useReadingSession } from '../content-session';
 import { FloatingTrigger } from './FloatingTrigger';
 import { ExplanationCard } from './ExplanationCard';
-import { runLabel } from './run-status';
+import { runLabel } from '../../ui/status';
+import { Notice } from '../../ui/Notice';
+import { ControlIcon } from '../../ui/ControlIcon';
 
 export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) {
   const {
@@ -119,24 +121,18 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
         />
       )}
       {(hasExplanations || hasAnnotations) && (
-        <div
-          className="fixed bottom-3 right-3 flex flex-col items-end gap-2 font-sans text-xs text-muted"
-          style={{ zIndex: 2147483646 }}
-        >
+        <div className="reading-dock" style={{ zIndex: 2147483646 }}>
           {list && (
-            <section
-              aria-label="Page explanations"
-              className="w-72 max-h-80 overflow-auto bg-surface border border-line rounded-panel saul-elevated p-3"
-            >
-              <h2 className="font-semibold mb-2">On this page</h2>
+            <section aria-label="Page explanations" className="reading-dock-list saul-elevated">
+              <h2 className="reading-dock-title">On this page</h2>
               {!passages.length && <p>No explanations yet.</p>}
               {passages.map((p) => (
                 <button
-                  className="block text-left w-full p-2 rounded hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+                  className="reading-dock-entry"
                   key={p.snapshot.id}
                   onClick={() => open(p.snapshot.id, true)}
                 >
-                  <span className="block truncate font-medium">{p.snapshot.text}</span>
+                  <span className="reading-dock-subject truncate">{p.snapshot.text}</span>
                   <span>
                     {p.unread ? 'New · ' : ''}
                     {runLabel(p.latest.status)}
@@ -146,15 +142,11 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
               ))}
             </section>
           )}
-          <div
-            role="group"
-            aria-label="Corner dock"
-            className="inline-flex items-center bg-surface border border-line rounded-full saul-elevated"
-          >
+          <div role="group" aria-label="Corner dock" className="reading-dock-group saul-elevated">
             {hasExplanations && (
               <button
                 type="button"
-                className="min-h-8 px-3 py-1.5 font-medium tabular-nums text-ink hover:bg-subtle first:rounded-l-full last:rounded-r-full"
+                className="reading-dock-action"
                 aria-label="Page explanations"
                 aria-expanded={list}
                 onClick={toggleList}
@@ -164,17 +156,17 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
               </button>
             )}
             {hasExplanations && hasAnnotations && (
-              <span className="h-4 w-px bg-line shrink-0" aria-hidden="true" />
+              <span className="reading-dock-divider" aria-hidden="true" />
             )}
             {hasAnnotations && (
               <button
                 type="button"
-                className="inline-flex items-center gap-1.5 min-h-8 px-3 py-1.5 font-medium tabular-nums text-ink hover:bg-subtle first:rounded-l-full last:rounded-r-full"
+                className="reading-dock-action"
                 onClick={(event) => {
                   if (event.isTrusted) openAnnotationIndex();
                 }}
               >
-                <span className="w-2 h-2 rounded-full bg-accent shrink-0" aria-hidden="true" />
+                <span className="reading-dock-dot" aria-hidden="true" />
                 <span>Annotations {annotationCount}</span>
               </button>
             )}
@@ -182,18 +174,12 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
         </div>
       )}
       {toast && !list && (!toast.error || errorsMuted === false) && (
-        <div
-          role={toast.error ? 'alert' : 'status'}
-          className="fixed bottom-14 right-3 max-w-xs bg-surface text-ink font-sans text-sm border border-line rounded-control saul-elevated px-3 py-2"
-          style={{ zIndex: 2147483647 }}
-        >
-          <span className={repairProfileId ? 'block pr-6' : undefined}>
-            {repairProfileId ? 'API key is missing.' : toast.text}
-          </span>
+        <Notice tone={toast.error ? 'danger' : 'info'} className="reading-toast saul-elevated">
+          <span>{repairProfileId ? 'API key is missing.' : toast.text}</span>
           {repairProfileId && (
             <button
               type="button"
-              className="mt-1 min-h-6 text-accent underline"
+              className="reading-toast-action"
               onClick={(event) => {
                 if (event.isTrusted) void openApiProfile(repairProfileId);
               }}
@@ -203,7 +189,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
           )}
           {toast.error && (
             <button
-              className="ml-3 text-accent underline"
+              className="reading-toast-action"
               aria-label="Mute error notifications"
               title="Mute error toasts on all pages. Turn them back on in Saul Settings."
               disabled={muting}
@@ -213,22 +199,18 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
             </button>
           )}
           {toast.id && (
-            <button className="ml-3 text-accent underline" onClick={() => open(toast.id!, true)}>
+            <button className="reading-toast-action" onClick={() => open(toast.id!, true)}>
               View
             </button>
           )}
           <button
-            className={
-              repairProfileId
-                ? 'absolute right-1 top-1 min-h-6 min-w-6 text-muted'
-                : 'ml-3 text-muted'
-            }
+            className="btn icon reading-toast-close"
             aria-label="Dismiss notification"
             onClick={dismissToast}
           >
-            ×
+            <ControlIcon symbol="close" />
           </button>
-        </div>
+        </Notice>
       )}
     </>
   );

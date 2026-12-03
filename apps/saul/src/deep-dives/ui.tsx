@@ -1,5 +1,9 @@
+import { confirmAction } from '../ui/confirm';
 import { useCallback, useEffect, useState } from 'react';
 import { request } from '../platform/chrome/messages';
+import { Disclosure } from '../ui/Disclosure';
+import { CopyButton } from '../ui/CopyButton';
+import { OverflowMenu } from '../ui/OverflowMenu';
 import { useRefreshOnFocus } from '../ui/useRefreshOnFocus';
 import {
   DEEP_DIVE_LABEL,
@@ -26,7 +30,6 @@ export function DeepDiveHistory() {
   const [items, setItems] = useState<DeepDive[] | null>(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [copied, setCopied] = useState<string>();
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   useRefreshOnFocus(refresh);
   useEffect(() => {
@@ -65,6 +68,7 @@ export function DeepDiveHistory() {
 
   return (
     <section className="stack" aria-label="Saved deep dives">
+      <h2 className="sr-only">Saved deep dives</h2>
       {error && (
         <p className="notice error" role="alert">
           {error}
@@ -78,7 +82,9 @@ export function DeepDiveHistory() {
       {items?.length === 0 && (
         <div className="empty">
           <p>No deep dives yet.</p>
-          <p className="small muted">Right-click an article and choose {DEEP_DIVE_LABEL}.</p>
+          <p className="small muted standard-only">
+            Right-click an article and choose {DEEP_DIVE_LABEL}.
+          </p>
         </div>
       )}
       {!!items?.length && (
@@ -112,33 +118,33 @@ export function DeepDiveHistory() {
                       {handoff.phase === 'uncertain' ? 'Check ChatGPT' : 'Open ChatGPT'}
                     </button>
                     {handoff.phase === 'draft' && (
-                      <button
-                        className="btn"
-                        onClick={() =>
-                          void handle(async () => {
-                            await navigator.clipboard.writeText(prompt);
-                            setCopied(id);
-                          })
-                        }
-                      >
-                        {copied === id ? 'Copied' : 'Copy prompt'}
-                      </button>
+                      <CopyButton text={prompt} label="Copy prompt" iconOnly={false} />
                     )}
                   </div>
                 )}
+                {handoff.phase === 'draft' && (
+                  <Disclosure label="Prompt">
+                    <textarea
+                      className="deep-dive-prompt"
+                      readOnly
+                      aria-label="Deep dive prompt"
+                      rows={4}
+                      value={prompt}
+                    />
+                  </Disclosure>
+                )}
                 {!waiting && (
-                  <details className="small">
-                    <summary>Manage</summary>
+                  <OverflowMenu>
                     <button
                       className="btn danger"
                       onClick={() => {
-                        if (window.confirm('Remove this saved deep dive from Saul?'))
+                        if (confirmAction('Remove this saved deep dive from Saul?'))
                           void handle(() => send({ action: 'remove', id }));
                       }}
                     >
                       Remove saved deep dive
                     </button>
-                  </details>
+                  </OverflowMenu>
                 )}
               </li>
             );
@@ -200,7 +206,7 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
   }
 
   async function reload() {
-    if (changed && !window.confirm('Replace this draft with the saved instruction?')) return;
+    if (changed && !confirmAction('Replace this draft with the saved instruction?')) return;
     setSaving(true);
     try {
       const result = await send({ action: 'instruction' });
@@ -242,8 +248,12 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
           />
         </label>
         <p id="deep-dive-instruction-help" className="small muted">
-          {DEEP_DIVE_LABEL} sends this instruction and the article URL to ChatGPT in this Chrome
-          profile.
+          Choose Save instruction to apply changes.
+          <span className="standard-only">
+            {' '}
+            {DEEP_DIVE_LABEL} sends this instruction and the article URL to ChatGPT in this Chrome
+            profile.
+          </span>
         </p>
         {error && (
           <p className="notice error" role="alert">

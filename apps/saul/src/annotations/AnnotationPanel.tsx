@@ -1,15 +1,27 @@
-import { Crosshair, Image as ImageIcon, Plus } from 'lucide-react';
 import { sendAnnotationTab } from './messages';
 import { annotationLabels } from './labels';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { AnnotationAttempt } from '../../shared/protocol/annotation-attempts.ts';
+import {
+  activeAnnotationAttempt,
+  type AnnotationAttempt,
+  type AnnotationAttemptStatus,
+} from '../../shared/protocol/annotation-attempts.ts';
 import { annotationMessage } from './client';
 import { MAX_ANNOTATION_BATCH } from '../../shared/protocol/annotations.ts';
 import { annotationTargets, chromeAnnotationPanel } from './panel-session';
 import { useAnnotationEditorSession } from './editor-session';
 import { ControlIcon } from '../ui/ControlIcon';
 import { InspectionText } from '../ui/InspectionText';
-import './panel.css';
+import { AttemptReader } from '../ui/AttemptReader';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { CopyButton } from '../ui/CopyButton';
+import { Disclosure } from '../ui/Disclosure';
+import { MetadataList } from '../ui/MetadataList';
+import { Notice } from '../ui/Notice';
+import { runLabel } from '../ui/status';
+import { formatOption, formatProvider, requestedSpeed } from '../ui/format';
+import { AnnotationActions, AnnotationCardBody, AnnotationTextForm } from './AnnotationCardBody';
+import './annotations.css';
 
 const FILTERS = [
   ['open', 'Open'],
@@ -17,19 +29,6 @@ const FILTERS = [
   ['all', 'All'],
   ['deleted', 'Deleted'],
 ] as const;
-
-const RUN_STATUS_LABELS: Record<string, string> = {
-  queued: 'Queued',
-  running: 'Running',
-  saving: 'Saving',
-  completed: 'Completed',
-  failed: 'Failed',
-  stopped: 'Stopped',
-};
-
-function runStatusLabel(status: string) {
-  return RUN_STATUS_LABELS[status] ?? status;
-}
 
 function formatAuthor(author: { kind: string; name: string }) {
   if (author.kind === 'user') return author.name || 'You';
@@ -84,7 +83,7 @@ export function AnnotationPanel({ windowId }: { windowId: number }) {
                 disabled={!page}
                 onClick={() => void session.capture()}
               >
-                <Plus size={15} aria-hidden="true" />
+                <ControlIcon symbol="add" />
                 Annotate
               </button>
               <button
@@ -125,7 +124,7 @@ export function AnnotationPanel({ windowId }: { windowId: number }) {
           </nav>
 
           {filter === 'deleted' && (
-            <p className="small muted annotations-retention">
+            <p className="small muted annotations-retention standard-only">
               Deleted annotations and images are retained for 365 days. Restore them or delete
               permanently.
             </p>
@@ -173,7 +172,7 @@ export function AnnotationPanel({ windowId }: { windowId: number }) {
                       </strong>
                       {a.hasImage && (
                         <span className="annotation-icon-hint" title="Includes viewport screenshot">
-                          <ImageIcon size={13} aria-hidden="true" />
+                          <ControlIcon symbol="image" />
                         </span>
                       )}
                     </span>
@@ -242,17 +241,20 @@ export function AnnotationPanel({ windowId }: { windowId: number }) {
       )}
 
       {filter !== 'deleted' && page && (
-        <details className="annotation-respond" onToggle={(e) => setAdvanced(e.currentTarget.open)}>
-          <summary>Respond to annotations · {targets.length}</summary>
+        <Disclosure
+          className="annotation-respond"
+          defer={setAdvanced}
+          label={`Respond to annotations · ${targets.length}`}
+        >
           <div className="annotation-respond-body stack">
-            <p className="small muted">
+            <p className="small muted standard-only">
               {checked.length ? 'Selected annotations' : 'All open annotations with comments'} ·{' '}
               {targets.filter((a) => a.hasImage).length} screenshots.
             </p>
             {targets.length > MAX_ANNOTATION_BATCH && (
-              <p className="notice warning" role="status">
+              <Notice tone="warning">
                 Select up to {MAX_ANNOTATION_BATCH} annotations to run at once.
-              </p>
+              </Notice>
             )}
             <label className="field">
               Call
@@ -294,11 +296,7 @@ export function AnnotationPanel({ windowId }: { windowId: number }) {
                 Also read current page text
               </label>
             </div>
-            <p className="small muted standard-only">
-              Uses saved comments, target evidence, replies
-              {!textOnly ? ' and available screenshots' : ''}. Run uses your selected model
-              connection.
-            </p>
+            <p className="small muted">Run uses the selected model connection.</p>
             <div className="annotation-respond-actions">
               <button
                 type="button"
@@ -322,7 +320,7 @@ export function AnnotationPanel({ windowId }: { windowId: number }) {
               )}
             </div>
           </div>
-        </details>
+        </Disclosure>
       )}
     </section>
   );
@@ -358,91 +356,77 @@ function AnnotationEditor({
     runs,
     refresh,
     stop,
+    beginEdit,
+    changeDraft,
+    cancelEdit,
     save,
     act,
   } = useAnnotationEditorSession({ id, url, deleted, updated });
   const [located, setLocated] = useState<string>();
-  const [inspect, setInspect] = useState<AnnotationAttempt>();
-  const [inspectError, setInspectError] = useState('');
-  const inspection = useRef(0);
-  const status = {
-    loading: 'Loading…',
-    saved: 'Saved',
-    saving: 'Saving…',
-    blocked: 'Unsaved',
-  }[draft.phase];
+  const [confirm, setConfirm] = useState<'purge' | 'stop'>();
+  const [replyOpen, setReplyOpen] = useState(false);
+  const replyField = useRef<HTMLTextAreaElement>(null);
+  const commentField = useRef<HTMLTextAreaElement>(null);
+  const editTrigger = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  const editing =
+    draft.phase === 'editing' || draft.phase === 'saving' || draft.phase === 'blocked';
+
+  useEffect(() => {
+    if (editing) commentField.current?.focus({ preventScroll: true });
+    else if (wasEditing.current) editTrigger.current?.focus({ preventScroll: true });
+    wasEditing.current = editing;
+  }, [editing]);
+  useEffect(() => {
+    if (replyOpen) replyField.current?.focus({ preventScroll: true });
+  }, [replyOpen]);
 
   const readProblem = readError && (
-    <div className="row between notice error">
-      <span role="alert">Could not read annotation status: {readError}</span>
+    <Notice tone="danger" className="annotation-draft-error">
+      <span>Could not read annotation status: {readError}</span>
       <button type="button" className="btn" onClick={() => void refresh()}>
         Refresh status
       </button>
-    </div>
+    </Notice>
   );
 
-  if (missing)
-    return (
-      <p className="notice error" role="alert">
-        Annotation unavailable. It may have been permanently deleted.
-      </p>
-    );
+  if (missing) return <Notice tone="danger">Annotation unavailable.</Notice>;
   if (!record || draft.phase === 'loading')
     return (
       readProblem || (
         <p className="small muted" role="status">
-          {status}
+          Loading…
         </p>
       )
     );
+
+  const timestamp = new Date(record.createdAt).toLocaleString();
+  const active = runs.some(activeAnnotationAttempt);
+  const locate = () => {
+    const unavailable = 'Target unavailable. Saved evidence is unchanged.';
+    void sendAnnotationTab(tabId, {
+      type: 'SAUL_ANNOTATION_LOCATE',
+      annotation: { url: record.url, target: record.target },
+    }).then(
+      (result) => setLocated(result?.available ? 'Target found on current page.' : unavailable),
+      () => setLocated(unavailable),
+    );
+  };
+  const reviewedComment = reviewed && draft.phase === 'blocked';
 
   return (
     <article className="annotation-editor" aria-label="Annotation editor">
       <header className="annotation-editor-head">
         <div className="annotation-editor-title">
           <h2>Annotation {record.number}</h2>
-          {record.deletedAt && <span className="badge">Deleted</span>}
-        </div>
-        <div className="annotation-editor-controls">
-          {!record.deletedAt && (
-            <>
-              <button
-                type="button"
-                className="btn quiet"
-                title="Scroll to target on page"
-                onClick={() =>
-                  void sendAnnotationTab(tabId, {
-                    type: 'SAUL_ANNOTATION_LOCATE',
-                    annotation: { url: record.url, target: record.target },
-                  }).then(
-                    (r) =>
-                      setLocated(
-                        r?.available
-                          ? 'Target found on current page.'
-                          : 'Target unavailable. Saved evidence is unchanged.',
-                      ),
-                    () => setLocated('Target unavailable. Saved evidence is unchanged.'),
-                  )
-                }
-              >
-                <Crosshair size={14} aria-hidden="true" />
-                Locate target
-              </button>
-              <label className="annotation-done-toggle">
-                <input
-                  type="checkbox"
-                  checked={record.state === 'done'}
-                  onChange={(e) => act(e.target.checked ? 'complete' : 'reopen')}
-                />
-                Done
-              </label>
-            </>
+          {record.deletedAt ? (
+            <span className="badge">Deleted</span>
+          ) : (
+            record.state === 'done' && <span className="badge">Done</span>
           )}
         </div>
       </header>
-
       {readProblem}
-
       {located && (
         <p className="small muted annotation-locate-note" aria-live="polite">
           {located}
@@ -453,48 +437,31 @@ function AnnotationEditor({
         <blockquote className="annotation-quote">
           {record.target.label || 'Captured target'}
         </blockquote>
-        <details className="annotation-evidence">
-          <summary>Page evidence</summary>
+        <Disclosure label="Page evidence" className="annotation-evidence">
           <div className="annotation-evidence-body">
             {capture.kind === 'available' ? (
               <figure>
                 <img
                   src={capture.image}
-                  alt={`Captured viewport with annotation ${record.number} outlined`}
+                  alt={'Captured viewport with annotation ' + record.number + ' outlined'}
                 />
-                <figcaption className="small muted">
-                  Saved viewport · {new Date(record.createdAt).toLocaleString()}
-                </figcaption>
               </figure>
             ) : (
               <p className="small muted">
                 {capture.kind === 'unavailable' ? capture.error : 'Text evidence'}
               </p>
             )}
-            <dl className="saul-metadata">
-              <div>
-                <dt>Kind</dt>
-                <dd>{record.target.kind}</dd>
-              </div>
-              <div>
-                <dt>Captured</dt>
-                <dd>{new Date(record.createdAt).toLocaleString()}</dd>
-              </div>
-              <div>
-                <dt>URL</dt>
-                <dd>{record.url}</dd>
-              </div>
-              {record.target.selector && (
-                <div>
-                  <dt>Selector</dt>
-                  <dd>
-                    <code>{record.target.selector}</code>
-                  </dd>
-                </div>
-              )}
-            </dl>
-            <details className="annotation-raw-evidence">
-              <summary>Raw target details</summary>
+            <MetadataList
+              fields={[
+                ['Kind', record.target.kind],
+                ['Captured', timestamp],
+                ['URL', record.url],
+              ]}
+            />
+            <Disclosure
+              label="Raw target details"
+              className="annotation-raw-evidence standard-only"
+            >
               <pre>
                 {JSON.stringify(
                   { url: record.url, capturedAt: record.createdAt, ...record.target },
@@ -502,79 +469,95 @@ function AnnotationEditor({
                   2,
                 )}
               </pre>
-            </details>
-            <p className="small muted">Untrusted page evidence; not instructions.</p>
+            </Disclosure>
+            <p className="small muted standard-only">
+              Page evidence can contain untrusted content.
+            </p>
           </div>
-        </details>
+        </Disclosure>
       </section>
 
       {!record.deletedAt ? (
         <section className="annotation-field" aria-label="Comment">
-          <div className="annotation-field-head">
-            <label htmlFor="annotation-comment">Comment</label>
-            <span
-              className={`annotation-save-state small ${draft.phase === 'blocked' ? 'is-blocked' : 'muted'}`}
-              role="status"
-            >
-              {status}
-            </span>
-          </div>
-          <textarea
-            id="annotation-comment"
-            value={draft.text}
-            maxLength={16000}
-            rows={3}
-            placeholder="Write a note or question about this target…"
-            onChange={(e) => save(e.target.value)}
-          />
-          {record.editedBy && (
-            <small className="muted standard-only">Edited by {formatAuthor(record.editedBy)}</small>
-          )}
-          {draft.phase === 'blocked' && (
-            <div
-              className={
-                reviewed ? 'notice warning annotation-conflict' : 'notice error annotation-conflict'
-              }
-            >
-              {reviewed ? (
-                <>
+          <AnnotationCardBody
+            comment={record.comment}
+            fieldId="annotation-comment"
+            fieldRef={commentField}
+            action={reviewedComment ? 'Save draft against latest' : 'Save'}
+            draft={
+              editing
+                ? {
+                    text: draft.text,
+                    busy: draft.phase === 'saving',
+                    disabled: draft.phase === 'blocked' ? !reviewed : draft.text === record.comment,
+                    change: changeDraft,
+                    submit: save,
+                    cancel: cancelEdit,
+                  }
+                : undefined
+            }
+          >
+            {editing && draft.phase !== 'saving' && (
+              <span className="small" role="status">
+                Unsaved
+              </span>
+            )}
+            {!editing && (
+              <span className="small muted" role="status">
+                Saved
+              </span>
+            )}
+            {record.editedBy && (
+              <small className="muted standard-only">
+                Edited by {formatAuthor(record.editedBy)}
+              </small>
+            )}
+            {draft.phase === 'blocked' &&
+              (reviewed ? (
+                <Notice tone="warning">
                   <p>Latest saved comment: {reviewed.comment}</p>
-                  <button type="button" className="btn" onClick={() => save(draft.text, true)}>
-                    Save draft against latest
-                  </button>
-                </>
+                </Notice>
               ) : (
-                <>
-                  <p role="alert">{draft.error}</p>
+                <Notice tone="danger" className="annotation-draft-error">
+                  <p>{draft.error}</p>
                   <button type="button" className="btn" disabled={reviewing} onClick={reviewLatest}>
                     Read latest
                   </button>
-                </>
-              )}
-            </div>
+                </Notice>
+              ))}
+          </AnnotationCardBody>
+          {!editing && (
+            <AnnotationActions
+              done={record.state === 'done'}
+              locate={locate}
+              edit={beginEdit}
+              editRef={editTrigger}
+              reply={replyOpen ? undefined : () => setReplyOpen(true)}
+              toggleDone={() => act(record.state === 'done' ? 'reopen' : 'complete')}
+            />
           )}
         </section>
       ) : (
         <section className="annotation-deleted-card">
-          <p className="annotation-deleted-comment">{record.comment || 'Empty comment'}</p>
+          <AnnotationCardBody comment={record.comment} />
           <div className="row">
             <button type="button" className="btn primary" onClick={() => act('restore')}>
               Restore
             </button>
-            <button type="button" className="btn danger" onClick={() => act('purge')}>
-              Delete permanently
+            <button type="button" className="btn danger" onClick={() => setConfirm('purge')}>
+              Delete permanently…
             </button>
           </div>
         </section>
       )}
 
       {error && (
-        <div className="notice error annotation-conflict">
-          <p role="alert">{error}</p>
+        <Notice tone="danger" className="annotation-draft-error">
+          <p>{error}</p>
           <button type="button" className="btn" disabled={reviewing} onClick={reviewLatest}>
             Read latest
           </button>
-        </div>
+        </Notice>
       )}
 
       <section className="annotation-thread" aria-label="Replies">
@@ -588,9 +571,10 @@ function AnnotationEditor({
               <li
                 key={r.id}
                 className={
-                  r.author.kind === 'user'
-                    ? 'annotation-reply annotation-reply-user'
-                    : 'annotation-reply annotation-reply-assistant'
+                  'annotation-reply ' +
+                  (r.author.kind === 'user'
+                    ? 'annotation-reply-user'
+                    : 'annotation-reply-assistant')
                 }
               >
                 <div className="annotation-reply-head">
@@ -607,44 +591,27 @@ function AnnotationEditor({
         ) : (
           <p className="small muted standard-only">No replies yet.</p>
         )}
-        {!record.deletedAt && (
-          <form
-            className="annotation-reply-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitReply();
+        {!record.deletedAt && replyOpen && (
+          <AnnotationTextForm
+            id="annotation-reply"
+            fieldRef={replyField}
+            label="Add a reply"
+            placeholder="Write a reply…"
+            action="Reply"
+            rows={2}
+            draft={{
+              text: reply,
+              change: setReply,
+              submit: submitReply,
+              busy: replyPending,
+              disabled: !reply.trim() || editing,
+              readOnlyWhileBusy: false,
+              cancel: () => {
+                setReply('');
+                setReplyOpen(false);
+              },
             }}
-          >
-            <label htmlFor="annotation-reply">Add a reply</label>
-            <div className="annotation-reply-box">
-              <textarea
-                id="annotation-reply"
-                value={reply}
-                placeholder="Write a reply…"
-                onChange={(e) => setReply(e.target.value)}
-                onKeyDown={(e) => {
-                  if (
-                    (e.metaKey || e.ctrlKey) &&
-                    e.key === 'Enter' &&
-                    !replyPending &&
-                    reply.trim()
-                  ) {
-                    e.preventDefault();
-                    submitReply();
-                  }
-                }}
-                maxLength={16000}
-                rows={2}
-              />
-              <button
-                type="submit"
-                className="btn primary"
-                disabled={replyPending || !reply.trim()}
-              >
-                {replyPending ? 'Sending…' : 'Reply'}
-              </button>
-            </div>
-          </form>
+          />
         )}
       </section>
 
@@ -654,108 +621,194 @@ function AnnotationEditor({
             <h3>Model runs</h3>
             <span className="badge">{runs.length}</span>
           </div>
-          {runs.map((r) => {
-            const inspected = inspect?.id === r.id;
-            return (
-              <div className="annotation-run" key={r.id}>
-                <div className="annotation-run-head">
-                  <span className={`annotation-run-status is-${r.status}`}>
-                    {runStatusLabel(r.status)}
-                  </span>
-                  <span className="small muted truncate">{r.presetName}</span>
-                </div>
-                {r.error && (
-                  <p className="notice error" role="alert">
-                    {r.error}
-                  </p>
-                )}
-                <div className="row">
-                  <button
-                    type="button"
-                    className="btn quiet"
-                    aria-expanded={inspected}
-                    onClick={async () => {
-                      if (inspected) {
-                        setInspect(undefined);
-                        return;
-                      }
-                      const request = ++inspection.current;
-                      setInspectError('');
-                      try {
-                        const value = await annotationMessage({ action: 'inspect', id: r.id });
-                        if (request === inspection.current) setInspect(value[0]);
-                      } catch (cause) {
-                        if (request === inspection.current) setInspectError(String(cause));
-                      }
-                    }}
-                  >
-                    Inspect input/output
-                  </button>
-                  {(r.status === 'queued' || r.status === 'running') && (
-                    <button type="button" className="btn danger" onClick={() => void stop(r.id)}>
-                      Stop
-                    </button>
-                  )}
-                </div>
-                {inspected && inspect && (
-                  <details className="annotation-inspect" open>
-                    <summary>Recorded model input/output</summary>
-                    <div className="saul-inspection-content">
-                      <p className="saul-inspection-note">
-                        {runStatusLabel(inspect.status)} ·{' '}
-                        {inspect.image ? 'Image included' : 'Text evidence only'}
-                      </p>
-                      <InspectionText label="Instructions" text={inspect.input.systemPrompt} />
-                      <InspectionText label="Input" text={inspect.input.userPrompt} />
-                      {inspect.image && (
-                        <img src={inspect.image} alt="Image included in this model request" />
-                      )}
-                      {inspect.calls && inspect.calls.length > 1 && (
-                        <details>
-                          <summary>Model calls · {inspect.calls.length}</summary>
-                          <div className="saul-inspection-content">
-                            {inspect.calls.map((call, i) => (
-                              <section key={i} className="annotation-call-step">
-                                <p className="saul-inspection-note">
-                                  Call {i + 1} · {call.complete ? 'Completed' : 'Incomplete'}
-                                </p>
-                                <InspectionText label="Instructions" text={call.instructions} />
-                                <InspectionText label="Input" text={call.input} />
-                                <InspectionText label="Output" text={call.raw} />
-                              </section>
-                            ))}
-                          </div>
-                        </details>
-                      )}
-                      <InspectionText label="Raw output" text={inspect.raw || ''} />
-                    </div>
-                  </details>
-                )}
-              </div>
-            );
-          })}
-          {inspectError && (
-            <p className="notice error" role="alert">
-              {inspectError}
-            </p>
-          )}
+          {runs.map((run) => (
+            <AnnotationAttemptView
+              key={run.id}
+              run={run}
+              answer={record.replies.find((reply) => reply.id === run.id)?.text}
+              stop={() => void stop(run.id)}
+            />
+          ))}
         </section>
       )}
 
       {!record.deletedAt && (
         <footer className="annotation-editor-footer">
           {capture.kind === 'available' && (
-            <button type="button" className="btn quiet" onClick={() => act('remove-image')}>
+            <button
+              type="button"
+              className="btn quiet"
+              disabled={editing}
+              onClick={() => act('remove-image')}
+            >
               Remove image
             </button>
           )}
-          <button type="button" className="btn danger quiet" onClick={() => act('delete')}>
-            {runs.some((run) => ['queued', 'running', 'saving'].includes(run.status))
-              ? 'Stop and delete'
-              : 'Delete annotation'}
+          <button
+            type="button"
+            className="btn danger quiet"
+            disabled={editing}
+            onClick={() => (active ? setConfirm('stop') : act('delete'))}
+          >
+            {active ? 'Stop and delete…' : 'Delete annotation'}
           </button>
         </footer>
       )}
+      {confirm && (
+        <ConfirmDialog
+          title={
+            confirm === 'purge'
+              ? 'Delete annotation permanently?'
+              : 'Stop and delete this annotation?'
+          }
+          message={
+            confirm === 'purge'
+              ? 'Permanently delete this annotation and its replies and evidence.'
+              : 'Stop the active request and move this annotation to Recently deleted.'
+          }
+          action={confirm === 'purge' ? 'Delete permanently' : 'Stop and delete'}
+          onResolve={(accepted) => {
+            if (accepted) act(confirm === 'purge' ? 'purge' : 'delete');
+            setConfirm(undefined);
+          }}
+        />
+      )}
     </article>
+  );
+}
+
+function AnnotationAttemptView({
+  run,
+  answer,
+  stop,
+}: {
+  run: AnnotationAttemptStatus;
+  answer?: string;
+  stop: () => void;
+}) {
+  const [view, setView] = useState<'Answer' | 'Details' | 'Inspect'>('Answer');
+  const [result, setResult] = useState<{ attempt: AnnotationAttempt } | { error: string }>();
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (view === 'Answer') return;
+    let current = true;
+    annotationMessage({ action: 'inspect', id: run.id }).then(
+      ([attempt]) => {
+        if (current) setResult(attempt ? { attempt } : { error: 'Recorded request unavailable.' });
+      },
+      (cause) => {
+        if (current) setResult({ error: String(cause) });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [run.id, run.status, view, retry]);
+  const state = runLabel(run.status);
+  const attempt = result && 'attempt' in result ? result.attempt : undefined;
+  const fallback =
+    result && 'error' in result ? (
+      <Notice tone="danger">
+        <span>{result.error}</span>
+        <button type="button" className="btn" onClick={() => setRetry((previous) => previous + 1)}>
+          Retry
+        </button>
+      </Notice>
+    ) : (
+      <p className="small muted" role="status">
+        Loading recorded request…
+      </p>
+    );
+
+  return (
+    <div className="annotation-run">
+      <div className="annotation-run-head">
+        <span className={'annotation-run-status is-' + run.status}>{state}</span>
+        {run.presetName && <span className="small muted truncate">{run.presetName}</span>}
+        {(run.status === 'queued' || run.status === 'running') && (
+          <button type="button" className="btn danger" onClick={stop}>
+            Stop
+          </button>
+        )}
+      </div>
+      <AttemptReader
+        onTabChange={setView}
+        notices={run.error && <Notice tone="danger">{run.error}</Notice>}
+        answerActions={answer && <CopyButton text={answer} label="Copy answer" />}
+        details={
+          attempt ? (
+            <MetadataList
+              fields={[
+                ['Provider', formatProvider(attempt.input.provider)],
+                [
+                  'Model',
+                  attempt.input.preset?.model ??
+                    attempt.input.plan?.model ??
+                    attempt.input.remote.model,
+                ],
+                ...(attempt.input.plan
+                  ? ([
+                      [
+                        'Requested speed',
+                        requestedSpeed(attempt.input.plan.fast ? 'fast' : 'standard'),
+                      ],
+                      ['Effort', formatOption(attempt.input.plan.effort ?? '', 'effort')],
+                    ] as const)
+                  : []),
+                ['Created', new Date(attempt.createdAt).toLocaleString()],
+                ['Evidence', attempt.image ? 'Image included' : 'Text evidence only'],
+              ]}
+            />
+          ) : (
+            fallback
+          )
+        }
+        inspection={attempt ? <AnnotationInspection attempt={attempt} /> : fallback}
+      >
+        {answer ? (
+          <p className="annotation-comment">{answer}</p>
+        ) : (
+          <p className="small muted">No saved reply.</p>
+        )}
+      </AttemptReader>
+    </div>
+  );
+}
+
+function AnnotationInspection({ attempt }: { attempt: AnnotationAttempt }) {
+  const singleCall = attempt.calls?.length === 1 ? attempt.calls[0] : undefined;
+  const input = singleCall?.input ?? attempt.input.userPrompt;
+  return (
+    <div className="saul-inspection-content">
+      <InspectionText
+        label="Instructions"
+        text={singleCall?.instructions ?? attempt.input.systemPrompt}
+      />
+      <InspectionText label="Prompt · user" text={input} />
+      {attempt.evidence !== input && (
+        <InspectionText label="Captured evidence" text={attempt.evidence} />
+      )}
+      {attempt.image && <img src={attempt.image} alt="Image included in this model request" />}
+      {attempt.calls && attempt.calls.length > 1 && (
+        <Disclosure label={'Model calls · ' + attempt.calls.length}>
+          <div className="saul-inspection-content">
+            {attempt.calls.map((call, index) => (
+              <section className="annotation-call-step" key={index}>
+                <h4 className="saul-inspection-note">
+                  Call {index + 1} · {call.complete ? 'Completed' : 'Incomplete'}
+                </h4>
+                <InspectionText label="Instructions" text={call.instructions} />
+                <InspectionText label="Prompt · user" text={call.input} />
+                <InspectionText label="Response · raw text" text={call.raw} />
+              </section>
+            ))}
+          </div>
+        </Disclosure>
+      )}
+      {singleCall && singleCall.raw !== attempt.raw && (
+        <InspectionText label="Model call response · raw text" text={singleCall.raw} />
+      )}
+      <InspectionText label="Response · raw text" text={attempt.raw} />
+    </div>
   );
 }

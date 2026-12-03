@@ -1,3 +1,4 @@
+import { confirmAction } from '../../ui/confirm';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createSettingsEditor } from '../editor';
 import { requestSettings } from '../../configuration/client';
@@ -46,7 +47,7 @@ export function useSettingsEditor(onDirty?: (dirty: boolean) => void) {
     reload: async () => {
       if (
         editor.getSnapshot().dirty &&
-        !window.confirm('Discard your draft and reload the latest saved settings?')
+        !confirmAction('Discard your draft and reload the latest saved settings?')
       )
         return;
       await editor.reload();

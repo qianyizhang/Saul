@@ -1,3 +1,4 @@
+import { clipboardFeedbackMs } from '../browser/clipboard.ts';
 import { organizePermission, summaryPermission } from '../shared/protocol/local-access.mts';
 import { controlSymbols } from '../browser/control-symbols.ts';
 import { createBoardDrag } from './board-drag.ts';
@@ -408,7 +409,7 @@ function renderMoveControls(
   const permissions = data?.snapshot?.localAccess;
   const summaryBlocked = permissions !== undefined && permissions.pages !== 'write';
   $('summarize').disabled = busy || !ready || summaryBlocked;
-  $('summarize').title = summaryBlocked ? summaryPermission : 'Summarize selected tabs';
+  $('summarize').title = summaryBlocked ? summaryPermission : 'Run the selected Call on these tabs';
   $('pin-reason').hidden = !pins;
   const sourceWindows = new Set(
     source?.tabs.filter((t) => selection.has(t.id)).map((t) => t.windowId),
@@ -644,17 +645,24 @@ function render() {
   $('refresh').disabled = !board.idle();
   $('ask').disabled =
     busy || staging || refreshing || (standalone ? false : !ready || !capabilities.message);
-  const messageLabel = standalone ? 'Copy message' : 'Send';
-  $('ask').innerHTML = controlSymbols[standalone ? 'copy' : 'send'].svg;
-  $('ask').setAttribute('aria-label', messageLabel);
-  $('ask').title = messageLabel;
+  renderSendControl();
   $('session').disabled = !ready || busy || staging || !data?.sessions?.length;
   $('session').replaceChildren(
-    ...(data?.sessions ?? []).map((s) => {
+    ...(data?.sessions ?? []).map((s, index) => {
       const option = element(
         'option',
         '',
-        `${s.session.slice(0, 8)} · ${s.extensionId.slice(0, 8)}`,
+        [
+          `Browser session ${index + 1}`,
+          s.connectedAt && Number.isFinite(Date.parse(s.connectedAt))
+            ? new Date(s.connectedAt).toLocaleString()
+            : undefined,
+          s.tabCount === undefined
+            ? undefined
+            : `${s.tabCount} ${s.tabCount === 1 ? 'tab' : 'tabs'}`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
       );
       option.value = s.session;
       option.selected = s.session === data?.session;
@@ -786,7 +794,7 @@ function render() {
           ),
         );
         const detail = text.querySelector('.tab-detail');
-        if (tab.pinned) detail?.append(element('span', 'tag', 'Pinned'));
+        if (tab.pinned) detail?.append(element('span', 'badge', 'Pinned'));
 
         bindActions(item, () => tabActions(tab, w));
         const check = element('input');
@@ -982,6 +990,23 @@ window.addEventListener('keydown', (event) => {
     status('Drag cancelled.');
   } else if (event.key === 'Escape' && selectedTab !== undefined) cancelMove();
 });
+const messageLabel = standalone ? 'Copy message' : 'Send';
+let copyFeedback: ReturnType<typeof setTimeout> | undefined;
+function renderSendControl() {
+  $('ask').innerHTML = controlSymbols[standalone ? (copyFeedback ? 'copied' : 'copy') : 'send'].svg;
+  $('ask').setAttribute('aria-label', messageLabel);
+  $('ask').title = copyFeedback ? 'Copied' : messageLabel;
+}
+function clearCopyFeedback() {
+  if (copyFeedback === undefined) return;
+  clearTimeout(copyFeedback);
+  copyFeedback = undefined;
+  $('send-status').hidden = true;
+  renderSendControl();
+}
+$('request').addEventListener('input', clearCopyFeedback);
+$('attach-context').addEventListener('change', clearCopyFeedback);
+
 function sendStatus(message: string, error = false) {
   $('send-status').hidden = false;
   $('send-status').textContent = message;
@@ -1007,6 +1032,7 @@ $('ask').onclick = async () => {
     sendStatus('Select a connected browser session before attaching context.', true);
     return;
   }
+  clearCopyFeedback();
   board.setSending(true);
   try {
     const ids = selectedIds();
@@ -1033,13 +1059,17 @@ $('ask').onclick = async () => {
       $('composer').open = false;
       $('composer').querySelector('summary')?.focus();
     }
+    if (standalone) copyFeedback = setTimeout(clearCopyFeedback, clipboardFeedbackMs);
     sendStatus(
       standalone
         ? 'Copied message. Paste it into your chosen conversation.'
         : 'Accepted by host. Check this chat for arrival and a response.',
     );
   } catch (error) {
-    sendStatus(errorMessage(error), true);
+    sendStatus(
+      standalone ? 'Could not copy. Select the message and copy it manually.' : errorMessage(error),
+      true,
+    );
   } finally {
     board.setSending(false);
   }

@@ -21,6 +21,7 @@ export function SettingsFeedback({
   error,
   chromeError,
   speechBusy,
+  showSave,
   actionBuilding,
   section,
   onSectionChange,
@@ -32,6 +33,7 @@ export function SettingsFeedback({
   error: string;
   chromeError?: string;
   speechBusy: boolean;
+  showSave: boolean;
   actionBuilding: boolean;
   section: SettingsSection;
   onSectionChange: (section: SettingsSection) => void;
@@ -41,21 +43,7 @@ export function SettingsFeedback({
   const { dirty, saved, saving, save } = draft;
   const { testing, notice } = providerTest;
   return (
-    <div
-      className="settings-save"
-      hidden={
-        !dirty &&
-        !saved &&
-        !draft.blocked &&
-        !error &&
-        !notice &&
-        !draft.recoveryNotice &&
-        !testing &&
-        !speechBusy &&
-        !actionBuilding &&
-        (section === 'preferences' || section === 'connections')
-      }
-    >
+    <div className="settings-save">
       {testing && (
         <div className="row">
           <span role="status" className="small muted">
@@ -108,28 +96,28 @@ export function SettingsFeedback({
               Review latest
             </button>
           )}
-          {draft.blocked && (
+          <button
+            className="btn"
+            disabled={testing || saving || speechBusy}
+            onClick={() => {
+              providerTest.clear();
+              void draft.reload();
+            }}
+            aria-label="Reload saved settings"
+            title="Reload saved settings"
+          >
+            <ActionLabel short="Reload" full="Reload saved settings" symbol="reload" />
+          </button>
+          {showSave && (
             <button
-              className="btn"
-              disabled={testing || saving || speechBusy}
-              onClick={() => {
-                providerTest.clear();
-                void draft.reload();
-              }}
-              aria-label="Reload saved settings"
-              title="Reload saved settings"
+              ref={saveButton}
+              className="btn primary"
+              disabled={!dirty || testing || saving || speechBusy || draft.blocked}
+              onClick={save}
             >
-              <ActionLabel short="Reload" full="Reload saved settings" symbol="reload" />
+              {saving ? 'Saving…' : 'Save'}
             </button>
           )}
-          <button
-            ref={saveButton}
-            className="btn primary"
-            disabled={testing || saving || speechBusy || draft.blocked}
-            onClick={save}
-          >
-            {saving ? 'Saving…' : 'Save'}
-          </button>
         </div>
       </div>
     </div>

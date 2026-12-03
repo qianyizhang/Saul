@@ -1,4 +1,5 @@
 import type { DbOperations, DbRequest } from '../../shared/protocol/history-types.ts';
+import { libraryMaskPayload } from '../../shared/protocol/history-protocol.mts';
 import { isId, isBoundedText, isRecord } from '../../shared/model/value.mts';
 const revision = (v: unknown) => v === undefined || (Number.isSafeInteger(v) && Number(v) >= 0);
 export const HISTORY_WORKSPACE_TARGET = 'saul-workspace';
@@ -18,7 +19,8 @@ export type WorkspaceDbType =
   | 'DB_PASSAGE'
   | 'DB_SET_BOOKMARK'
   | 'DB_VIEW'
-  | 'DB_CLEAR_HISTORY'
+  | 'DB_LIBRARY_MASK_SNAPSHOT'
+  | 'DB_MASK_LIBRARY'
   | 'DB_EXPORT_MARKDOWN'
   | 'DB_UNREAD';
 export function validateWorkspace(v: unknown): asserts v is DbRequest<WorkspaceDbType> {
@@ -52,8 +54,14 @@ export function validateWorkspace(v: unknown): asserts v is DbRequest<WorkspaceD
         (p.stopRunId === undefined || isId(p.stopRunId));
       break;
     case 'DB_RESTORE_SELECTION':
-    case 'DB_PURGE_SELECTION':
       valid = isRecord(p) && isId(p.selectionId) && revision(p.expectedRevision);
+      break;
+    case 'DB_PURGE_SELECTION':
+      valid =
+        isRecord(p) &&
+        isId(p.selectionId) &&
+        p.expectedRevision !== undefined &&
+        revision(p.expectedRevision);
       break;
     case 'DB_IMAGE':
       valid = isRecord(p) && isId(p.selectionId) && (p.runId === undefined || isId(p.runId));
@@ -72,7 +80,10 @@ export function validateWorkspace(v: unknown): asserts v is DbRequest<WorkspaceD
     case 'DB_VIEW':
       valid = isRecord(p) && isId(p.selectionId) && isId(p.runId);
       break;
-    case 'DB_CLEAR_HISTORY':
+    case 'DB_MASK_LIBRARY':
+      valid = libraryMaskPayload.safeParse(p).success;
+      break;
+    case 'DB_LIBRARY_MASK_SNAPSHOT':
     case 'DB_EXPORT_MARKDOWN':
     case 'DB_UNREAD':
       valid = p === undefined;

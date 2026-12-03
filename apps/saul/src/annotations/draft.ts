@@ -12,7 +12,9 @@ const mutationSchema = z.discriminatedUnion('action', [
       revision: z.number().int().positive().optional(),
     })
     .strict(),
-  z.object({ action: z.literal('clear'), id: annotationIdSchema, token: z.uuid() }).strict(),
+  z
+    .object({ action: z.literal('clear'), id: annotationIdSchema, token: z.uuid().optional() })
+    .strict(),
   z.object({ action: z.literal('purge'), id: annotationIdSchema }).strict(),
 ]);
 export type AnnotationDraftMutation = z.infer<typeof mutationSchema>;
@@ -35,8 +37,7 @@ export async function mutateAnnotationDraft(message: unknown): Promise<void> {
         if (
           current &&
           typeof current === 'object' &&
-          'token' in current &&
-          current.token === mutation.token
+          ('token' in current ? current.token : undefined) === mutation.token
         )
           await chrome.storage.local.remove(key);
       }

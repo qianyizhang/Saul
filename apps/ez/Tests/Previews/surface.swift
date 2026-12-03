@@ -283,23 +283,61 @@ private struct SurfacePreviewControls: View {
                     }
                     let name = fixture.lowercased().replacingOccurrences(of: " ", with: "-")
                     if surface == "all" || surface == "notebook" {
-                        try capture(
+                        try await capture(
                             ContentView(model: model, lookup: model.lookup), surface: "notebook", name: name,
                             size: NSSize(width: 960, height: 700), root: root)
                     }
                     if surface == "all" || surface == "quick-lookup" {
-                        try capture(
+                        try await capture(
                             QuickLookupView(model: model, lookup: model.lookup, controller: controller),
                             surface: "quick-lookup", name: name, size: NSSize(width: 440, height: 600),
                             root: root)
                     }
                 }
             }
+            if surface == "all" || surface == "quick-lookup" {
+                model.minimumMode = false
+                await loadFixture("Retained draft")
+                try await capture(
+                    QuickLookupView(model: model, lookup: model.lookup, controller: controller),
+                    surface: "quick-lookup", name: "retained-draft-standard-narrow",
+                    size: NSSize(width: 420, height: 650), root: root)
+                model.minimumMode = true
+                await loadFixture("Retained draft")
+                try await capture(
+                    QuickLookupView(model: model, lookup: model.lookup, controller: controller),
+                    surface: "quick-lookup", name: "retained-draft-minimum-narrow",
+                    size: NSSize(width: 420, height: 500), root: root)
+            }
+            if surface == "all" || surface == "notebook" {
+                await loadFixture("Long metadata")
+                if let entry = model.lookup.selectedEntry {
+                    for page in [AttemptReaderPage.details, .inspect] {
+                        try await capture(
+                            ScrollView {
+                                AttemptReaderView(
+                                    model: model, lookup: model.lookup, entry: entry,
+                                    page: .constant(page)
+                                ) {}
+                                .padding(24)
+                            },
+                            surface: "notebook", name: "reader-\(page.rawValue.lowercased())",
+                            size: NSSize(width: 540, height: 650), root: root)
+                    }
+                }
+                try await captureSharedNativeHistory(root: root)
+                if let library = model.library {
+                    try await capture(
+                        RecentlyDeletedView(model: model, library: library), surface: "notebook",
+                        name: "recently-deleted", size: NSSize(width: 650, height: 530), root: root,
+                        settles: true)
+                }
+            }
             if surface == "all" || surface == "settings" {
                 await loadFixture("Empty")
                 for section in SettingsSection.allCases {
                     model.settingsSection = section
-                    try capture(
+                    try await capture(
                         SettingsView(model: model), surface: "settings", name: section.title.lowercased(),
                         size: NSSize(width: 900, height: 750), root: root)
                 }
@@ -315,13 +353,48 @@ private struct SurfacePreviewControls: View {
         exit(status)
     }
 
+    /// The same recorded facts as Saul's native Library row fixture.
+    private func captureSharedNativeHistory(root: URL) async throws {
+        var entry = HistoryEntry(
+            mode: .ask, query: "Frozen native prompt", model: "native-model",
+            effort: "low", requestedServiceTier: nil)
+        entry.id = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+        entry.createdAt = Date(timeIntervalSince1970: 1_793_750_400)
+        entry.instructions = "Frozen native instructions"
+        entry.response = "Shared native answer 你好"
+        entry.status = "completed"
+        entry.inputValues = ["text": "Shared native input"]
+        if let preset = model.lookup.currentPreset {
+            entry.actionSnapshot = Action(
+                id: UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")!,
+                name: "Native action", presetID: preset.id, template: "{{text}}")
+        }
+        model.showHistory([entry])
+        model.lookup.selection = entry.id
+        for page in AttemptReaderPage.allCases {
+            try await capture(
+                ScrollView {
+                    AttemptReaderView(
+                        model: model, lookup: model.lookup, entry: entry, page: .constant(page)
+                    ) {
+                        CopyButton(text: entry.citedResponse, title: "Copy answer")
+                    }.padding(24)
+                },
+                surface: "notebook", name: "shared-native-\(page.rawValue.lowercased())",
+                size: NSSize(width: 540, height: 520), root: root)
+        }
+    }
+
     private func capture(
-        _ view: some View, surface: String, name: String, size: NSSize, root: URL
-    ) throws {
+        _ view: some View, surface: String, name: String, size: NSSize, root: URL, settles: Bool = false
+    ) async throws {
         let directory = root.appendingPathComponent(surface, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let bounds = NSRect(origin: .zero, size: size)
+        let previousAppearance = NSApp.appearance
+        defer { NSApp.appearance = previousAppearance }
         for (theme, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+            NSApp.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
             let host = NSHostingView(
                 rootView:
                     view
@@ -330,8 +403,15 @@ private struct SurfacePreviewControls: View {
                     .environment(\.colorScheme, scheme))
             let window = NSWindow(
                 contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
-            window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            window.appearance = NSApp.appearance
+            host.appearance = window.appearance
             window.contentView = host
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            if settles {
+                window.orderBack(nil)
+                try await Task.sleep(for: .milliseconds(180))
+            }
             host.layoutSubtreeIfNeeded()
             guard let bitmap = host.bitmapImageRepForCachingDisplay(in: bounds) else {
                 throw EZError("Cannot allocate a bitmap for \(surface) / \(name).")

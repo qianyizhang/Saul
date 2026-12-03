@@ -15,7 +15,19 @@ public struct HistoryAcknowledgement: Equatable, Sendable {
     public let revision: Int64
 }
 
+public struct LibraryMaskConflict: LocalizedError {
+    public var errorDescription: String? { "History changed. Review the Library and confirm again." }
+}
+
 extension HistoryStore {
+    private static let visibleLibraryRecords = """
+        collection IN ('library-browser','library-native') AND owner='' AND masked_at IS NULL
+        AND EXISTS (
+          SELECT 1 FROM history_entry e WHERE (e.collection,e.record_id,e.owner)=
+            (history_record.collection,history_record.id,history_record.owner) AND e.masked_at IS NULL
+        )
+        """
+
     public func commit(_ record: RecordID, snapshot: HistoryEntry, write: HistoryWrite) throws
         -> HistoryAcknowledgement
     {
@@ -97,22 +109,35 @@ extension HistoryStore {
         try changeVisibility(target, action: "purge", write: write)
     }
 
-    public func clear(_ scope: HistoryCollectionScope, write: HistoryWrite) throws -> HistoryAcknowledgement {
-        guard write.expectedRevision == nil else { throw EZError("Invalid revision for Library clear.") }
-        return try mutation("clear", fields: [scope.rawValue], write: write) {
-            for collection in scope.physicalCollections {
-                if collection == HistoryCollectionScope.libraryBrowser.rawValue {
-                    try requireSettled(.libraryBrowser)
-                    try execute(
-                        "DELETE FROM selection; DELETE FROM page WHERE NOT EXISTS(SELECT 1 FROM selection WHERE page_id=page.id);"
-                    )
-                } else {
-                    try requireSettled(.libraryNative)
-                    try execute("DELETE FROM ez_entry")
-                }
-            }
+    public func libraryMaskSnapshot() throws -> String {
+        try transaction(.deferred) {
+            try requireCurrentSchema()
+            return try observedLibraryMaskSnapshot()
+        }
+    }
+
+    public func maskLibrary(expectedSnapshot: String, write: HistoryWrite) throws -> HistoryAcknowledgement {
+        guard write.expectedRevision == nil else { throw EZError("Invalid revision for moving the Library.") }
+        return try mutation("mask-library", fields: [expectedSnapshot], write: write) {
+            guard try observedLibraryMaskSnapshot() == expectedSnapshot else { throw LibraryMaskConflict() }
+            // Record mask triggers abort the entire write if either app still owns active work.
+            try execute(
+                """
+                UPDATE history_record SET masked_at=?,revision=revision+1 WHERE \(Self.visibleLibraryRecords)
+                """, [HistoryVisibility.milliseconds(Date())])
             return 0
         }
+    }
+
+    private func observedLibraryMaskSnapshot() throws -> String {
+        let records = try rows(
+            """
+            SELECT collection || ':' || hex(id) || ':' || revision AS identity
+            FROM history_record WHERE \(Self.visibleLibraryRecords) ORDER BY collection,id
+            """)
+        let identities = records.compactMap { $0["identity"] as? String }
+        guard records.count == identities.count else { throw EZError("Invalid Library record identity.") }
+        return digest(Data(identities.joined(separator: "\n").utf8))
     }
 
     public func receipt(_ operationID: String) throws -> HistoryAcknowledgement? {
@@ -182,9 +207,10 @@ extension HistoryStore {
             fields: [record.collection.rawValue, record.key, member as Any? ?? NSNull(), releaseSettled],
             write: write
         ) {
-            guard var revision = try recordMetadata(record)?.revision else {
+            guard let current = try recordMetadata(record) else {
                 throw EZError("This saved history is unavailable.")
             }
+            var revision = current.revision
             try validateRevision(revision, write)
             let filter: [Any?] = [record.collection.rawValue, record.key]
             let now = HistoryVisibility.milliseconds(Date())
@@ -227,12 +253,15 @@ extension HistoryStore {
                     target, kind: action == "mask" ? "masked" : action == "restore" ? "restored" : "purged",
                     revision: revision + 1)
             } else if action == "purge" {
+                guard current.maskedAt != nil else {
+                    throw EZError("Choose a current record in Recently deleted.")
+                }
                 try requireSettled(record.collection, record: record.key)
                 let table = record.collection == .libraryBrowser ? "selection" : "ez_entry"
                 try execute("DELETE FROM \(table) WHERE id=?", [record.key])
                 if record.collection == .libraryBrowser { try removeOrphanPages() }
             } else {
-                let masked = try recordMetadata(record)?.maskedAt != nil
+                let masked = current.maskedAt != nil
                 if action == "mask" ? masked : !masked { return revision }
                 if releaseSettled {
                     try execute(
@@ -248,7 +277,7 @@ extension HistoryStore {
         }
     }
 
-    private func requireSettled(_ scope: HistoryCollectionScope, record: String? = nil, entry: String? = nil)
+    private func requireSettled(_ scope: HistoryCollectionScope, record: String, entry: String? = nil)
         throws
     {
         let browser = scope == .libraryBrowser
@@ -256,14 +285,12 @@ extension HistoryStore {
             browser ? "status IN ('queued','running','saving')" : "json_extract(data,'$.status')='pending'"
         let table = browser ? "llm_run" : "ez_entry"
         var values: [Any?] = []
-        if let record {
-            if browser {
-                predicate += " AND selection_id=?"
-                values.append(record)
-            } else {
-                predicate += " AND (id=? OR json_extract(data,'$.admissionSourceID')=?)"
-                values += [record, record]
-            }
+        if browser {
+            predicate += " AND selection_id=?"
+            values.append(record)
+        } else {
+            predicate += " AND (id=? OR json_extract(data,'$.admissionSourceID')=?)"
+            values += [record, record]
         }
         if let entry {
             predicate += " AND id=?"

@@ -12,11 +12,13 @@ These meanings apply across applications; surface-specific names live in the
 | Connection              | A saved account or endpoint instance of a provider, with a stable identity. A preset selects one connection; adding another account or endpoint creates another connection.                           |
 | Attempt / run           | One explicit execution with frozen inputs, preset, provider, status and available output. Local types may retain established names.                                                                   |
 | Source context          | Captured text and optional provenance supplied by the surface.                                                                                                                                        |
+| Library                 | Shared collection of saved browser passages and EZ lookups on this Mac.                                                                                                                               |
+| Entry                   | One saved item shown in History.                                                                                                                                                                      |
+| Recently deleted        | Restorable Library entries and their deletion dates.                                                                                                                                                  |
 | Surface                 | A presentation and input mechanism, such as a browser card or native panel.                                                                                                                           |
 | Input/output inspection | Read-only view of a run's saved instructions, inputs, prompt and literal response.                                                                                                                    |
 
-**Recipe** is a legacy storage/code name for Action, not a separate product concept.
-Existing JSON keys such as `recipes` and `recipeSnapshot` remain migration contracts.
+**Action** is the user-facing name for an operation with instructions and a preset.
 Saul distinguishes local-context Actions from page-level **Calls**; its
 [glossary](apps/saul/GLOSSARY.md) owns Call Saul, Call and Call preset. This does not
 restrict EZ's Action inputs or change the shared Action model.

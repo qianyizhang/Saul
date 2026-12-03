@@ -64,6 +64,14 @@ import SaulNativeValues
 
     var isOpen: Bool { draft != nil }
     var isSigningIn: Bool { signIn != nil }
+    var hasUnsavedChanges: Bool {
+        if isSigningIn || !key.isEmpty || !recoveryKey.isEmpty { return true }
+        guard let draft else { return false }
+        return draft.name != (draft.target?.name ?? "")
+            || draft.endpoint != (draft.target?.endpoint ?? "https://api.openai.com/v1")
+            || draft.accountID != (draft.target?.accountId ?? "")
+            || draft.registration != nil
+    }
     var name: String {
         get { draft?.name ?? "" }
         set { draft?.name = newValue }

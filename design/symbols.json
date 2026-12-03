@@ -110,5 +110,61 @@
     "meaning": "Save the generated image in its original format.",
     "web": "Download",
     "native": "arrow.down.to.line"
+  },
+  {
+    "id": "retry",
+    "label": "Retry",
+    "meaning": "Try the saved request again after an incomplete result.",
+    "web": "RotateCcw",
+    "native": "arrow.counterclockwise"
+  },
+  {
+    "id": "add",
+    "label": "Add",
+    "meaning": "Create a new item in the current editor.",
+    "web": "Plus",
+    "native": "plus"
+  },
+  {
+    "id": "bookmark",
+    "label": "Bookmark",
+    "meaning": "Mark a saved Library record for quick access.",
+    "web": "Bookmark",
+    "native": "bookmark"
+  },
+  {
+    "id": "trash",
+    "label": "Delete",
+    "meaning": "Move the selected record to Recently deleted.",
+    "web": "Trash",
+    "native": "trash"
+  },
+  {
+    "id": "externalLink",
+    "label": "Open source",
+    "meaning": "Open the identified source or destination.",
+    "web": "ExternalLink",
+    "native": "arrow.up.right.square"
+  },
+  {
+    "id": "chevronDown",
+    "label": "Expand",
+    "meaning": "Reveal content below the current heading.",
+    "web": "ChevronDown",
+    "native": "chevron.down"
+  },
+  {
+    "id": "pin",
+    "label": "Pinned",
+    "meaning": "Keep the identified browser tab pinned.",
+    "web": "Pin",
+    "native": "pin"
+  },
+  {
+    "id": "image",
+    "label": "Image",
+    "meaning": "View or work with an image.",
+    "web": "Image",
+    "native": "photo"
   }
 ]

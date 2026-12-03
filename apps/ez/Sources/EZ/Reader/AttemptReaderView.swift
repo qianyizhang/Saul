@@ -1,0 +1,93 @@
+import EZCore
+import SwiftUI
+
+enum AttemptReaderPage: String, CaseIterable {
+    case answer = "Answer"
+    case details = "Details"
+    case inspect = "Inspect"
+}
+
+/// History uses tabs. Quick Lookup shares the answer and puts details in its popover.
+struct AttemptReaderView<Actions: View>: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var lookup: LookupSession
+    let entry: HistoryEntry
+    var compact = false
+    var page: Binding<AttemptReaderPage>?
+    var onReview: () -> Void = {}
+    @ViewBuilder var actions: () -> Actions
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 10 : 20) {
+            if let page {
+                Text(entry.displayQuery).font(AppStyle.subject)
+                    .lineLimit(2).textSelection(.enabled).help(entry.displayQuery)
+                HStack(spacing: 4) {
+                    ForEach(AttemptReaderPage.allCases, id: \.self) { item in
+                        FullRowButton {
+                            page.wrappedValue = item
+                        } label: {
+                            Text(item.rawValue).notebookRow(selected: page.wrappedValue == item)
+                        }
+                        .accessibilityAddTraits(page.wrappedValue == item ? .isSelected : [])
+                    }
+                }
+                Divider()
+            }
+            switch page?.wrappedValue ?? .answer {
+            case .answer:
+                LookupAnswerText(
+                    entry: entry, activity: lookup.selectedResponseActivity, compact: compact,
+                    showsShortSubject: compact, imageData: model.imageData(for: entry),
+                    imageLoading: model.imageLoading)
+            case .details:
+                LookupDetails(entry: entry)
+            case .inspect:
+                InputOutputInspector(entry: entry).id(entry.id)
+            }
+            if let status = Presentation.status(entry.status), entry.status != "pending",
+                entry.status != "completed"
+            {
+                Text(status.label).font(AppStyle.caption).foregroundStyle(status.tone.foreground)
+            }
+            if let error = entry.error {
+                AppNotice(message: error, tone: .danger)
+            }
+            if page?.wrappedValue != .details && page?.wrappedValue != .inspect {
+                RetryAttemptNotice(lookup: lookup, entry: entry, onReview: onReview)
+                if entry.parentID != nil {
+                    Button {
+                        lookup.openPreviousAnswer(for: entry)
+                    } label: {
+                        Text(lookup.previousAnswerLoading ? "Opening previous answer…" : "Previous answer")
+                    }
+                    .buttonStyle(.borderless).disabled(lookup.previousAnswerLoading)
+                    if let error = lookup.previousAnswerError {
+                        AppNotice(message: error, tone: .warning)
+                    }
+                }
+                if let source = entry.sourceURL, let url = URL(string: source),
+                    ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+                {
+                    Link(entry.sourceTitle?.isEmpty == false ? entry.sourceTitle! : source, destination: url)
+                        .font(AppStyle.caption)
+                }
+                actions()
+            }
+        }
+    }
+}
+
+struct HistoryDetailNotice: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        if model.historyDetailLoading {
+            ProgressView(
+                model.lookup.selectedEntry == nil ? "Loading saved lookup…" : "Refreshing saved lookup…")
+        } else if let error = model.historyDetailError {
+            AppNotice(message: error, tone: .danger)
+            Button("Retry") { model.reloadHistorySelection() }
+        }
+    }
+}

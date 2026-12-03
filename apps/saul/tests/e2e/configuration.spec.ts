@@ -265,8 +265,10 @@ test('failed different-recipe attempts keep shown-answer metadata; Retry and fol
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('interrupted');
     await openFirstPageExplanation(article);
     const card = article.getByRole('region', { name: 'Saul explanation' });
-    await card.getByRole('button', { name: 'More', exact: true }).click();
     await card.getByRole('tab', { name: 'Details' }).click();
+    await expect(card.getByRole('button', { name: 'Retry explanation', exact: true })).toHaveCount(
+      0,
+    );
     const details = card.getByRole('tabpanel', { name: 'Details' });
     await expect(details).toContainText('Explain');
     await expect(details).toContainText('test-model');
@@ -284,11 +286,13 @@ test('failed different-recipe attempts keep shown-answer metadata; Retry and fol
     await popup.getByLabel('Model name', { exact: true }).fill('model-c');
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
+    await card.getByRole('tab', { name: 'Answer' }).click();
     await card.getByRole('button', { name: 'Retry explanation', exact: true }).click();
     await expect.poll(() => server.requests.length).toBe(3);
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('interrupted');
     expect(sentRequest(server, 2)).toEqual(sentRequest(server, 1));
     server.setEnding('done');
+    await card.getByRole('button', { name: 'More', exact: true }).click();
     await card.getByRole('button', { name: 'Simpler', exact: true }).click();
     await expect.poll(() => server.requests.length).toBe(4);
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('completed');

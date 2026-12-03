@@ -8,7 +8,8 @@ description: Extract, refine, or apply a portable DESIGN.md visual identity to a
 Read the target views, styles and current design guidance. Little Clarity's
 [design guide](../DESIGN.md) owns presentation rules; [tokens.md](tokens.md)
 owns platform style values and [symbols.json](symbols.json) owns shared control
-symbols. Review rendered screens before changing visual behavior.
+symbols. [Presentation](../contracts/presentation.md) owns cross-app labels
+and recovery. Review rendered screens before changing visual behavior.
 
 A portable design can also carry its tokens as YAML frontmatter or fenced
 YAML in a Google Labs DESIGN.md document. Use that document's guidance to
@@ -27,8 +28,10 @@ a separate design document is needed only for a new reusable decision.
    app docs. Use the same synthetic input, state and failure trigger in both apps
    when comparing a shared rule. Link the automated check or manual preview journey
    from the rule. Review names, defaults and actions in both implementations in the
-   same change, and record any platform adaptation and its reason in the shared owner.
-   Done when the default view and primary action are unambiguous.
+   same change. Identify which Saul `src/ui` or EZ `DesignSystem` primitives
+   own common controls before creating a new one. Record any lasting divergence
+   and its purpose in the presentation contract. Done when the default view,
+   primary action and shared primitives are clear.
 2. **Budget the information.** Assign each fact or control to the default view,
    a named disclosure, or Settings. Remove duplicates; label values and units;
    keep editable fields identifiable after filling. Use an existing shared pattern
@@ -42,9 +45,10 @@ a separate design document is needed only for a new reusable decision.
    the changed component. Done when every affected state has evidence or a named limit.
 4. **Close the findings.** Fix observed confusion, crowding, repeated facts and lost
    context, then recheck the affected state. Keep source, fixtures, documentation and
-   generated design receipts consistent. Deliver a current screenshot and distinguish
-   source/build, installed UI and live-service verification. Report blocked checks
-   explicitly; code review and passing tests do not replace rendered acceptance.
+   generated design receipts consistent. Run `pnpm design:check`, `pnpm check`
+   and `make ss APP=… SURFACE=…` for affected gallery surfaces. Deliver current
+   evidence with build, fixture and appearance. Record blocks separately from
+   rendered and installed verification.
 
 ## Generate
 

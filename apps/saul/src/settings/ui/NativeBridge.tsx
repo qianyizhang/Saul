@@ -1,6 +1,6 @@
 import { reconnectNative } from '../../native/control-messages';
 import { useEffect, useState } from 'react';
-import { ControlIcon } from '../../ui/ControlIcon';
+import { CommandCopy } from '../../ui/CommandCopy';
 import { ActionLabel } from '../../ui/ActionLabel';
 import { accessLevel } from '../../../shared/protocol/local-access.mts';
 import { STATUS_KEY, isNativeBridgeStatus, type NativeBridgeStatus } from '../../native/bridge';
@@ -31,7 +31,6 @@ const permissions = [
 export function NativeBridge() {
   const [access, setAccess] = useState<LocalAccessPreferences>();
   const [status, setStatus] = useState<NativeBridgeStatus>({ state: 'disabled' });
-  const [copied, setCopied] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -92,16 +91,6 @@ export function NativeBridge() {
       setError(String(cause));
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function copy(label: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(label);
-      setError('');
-    } catch {
-      setError('Could not copy. Select the command and copy it manually.');
     }
   }
 
@@ -216,15 +205,7 @@ export function NativeBridge() {
             --codex only for a new Codex registration. For an existing helper, follow docs/setup.md
             before upgrading:
           </p>
-          <code className="code">{install}</code>
-          <button
-            className="btn"
-            onClick={() => copy('install', install)}
-            aria-label={copied === 'install' ? 'Copied setup command' : 'Copy setup command'}
-            title="Copy setup command"
-          >
-            <ControlIcon symbol={copied === 'install' ? 'copied' : 'copy'} />
-          </button>
+          <CommandCopy command={install} label="Copy setup command" />
           <p className="small muted standard-only">
             2. Enable Local tool access above. Use Reconnect if the helper was just installed and
             access was already on. From the monorepo root, run pnpm --dir apps/saul

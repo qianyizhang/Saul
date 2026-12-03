@@ -23,6 +23,7 @@ lint-swift:
 	xcrun swift-format lint --strict --recursive Sources Tests scripts Package.swift
 	@test -x .build/tools/swiftlint || { echo 'Run make tools first.' >&2; exit 1; }
 	.build/tools/swiftlint lint --strict --quiet --no-cache --disable-sourcekit
+	xcrun swift -module-cache-path .build/module-cache scripts/check-ui-style.swift
 lint-shell:
 	@test -x .build/tools/shellcheck || { echo 'Run make tools first.' >&2; exit 1; }
 	@for script in scripts/*.sh scripts/lib/*.sh Tests/Tooling/*.sh integrations/raycast/*.sh ../../scripts/*.sh; do bash -n "$$script" || exit; done

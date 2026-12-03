@@ -1,12 +1,14 @@
 import { PresetSettings } from './PresetSettings';
 import { SettingsShortcuts } from './SettingsShortcuts';
-import { ReadingSettings } from './ReadingSettings';
+import { ActionsSection } from './ActionsSection';
+import { OverviewSettings } from './OverviewSettings';
+import { CommandCopy } from '../../ui/CommandCopy';
 import { SettingsFeedback } from './SettingsFeedback';
 import { SettingsError } from './SettingsError';
 import { ConnectionSettings, ConnectionPresetWarnings } from './ConnectionSettings';
 import { NativeBridge } from './NativeBridge';
-import { StandaloneConnectionSettings } from './StandaloneConnectionSettings';
-import { SharedCredentialSettings } from './SharedCredentialSettings';
+import { BrowserLocalConnections } from './BrowserLocalConnections';
+import { SharedCredentialSettings, SharedAPIKeyStatus } from './SharedCredentialSettings';
 import { ActionLabel } from '../../ui/ActionLabel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSettingsEditor } from './useSettingsEditor';
@@ -149,7 +151,7 @@ export function Settings({
             />
           ))}
         {settings.sharedCredentials !== 'saul' || linkedProfile ? (
-          <StandaloneConnectionSettings
+          <BrowserLocalConnections
             settings={settings}
             initialProfileId={linkedProfile?.id}
             allConnections={
@@ -178,6 +180,9 @@ export function Settings({
             onDirty={connectionEdited}
             integrations={() => onSectionChange('preferences')}
           />
+        )}
+        {settings.sharedCredentials === 'saul' && section === 'connections' && (
+          <SharedAPIKeyStatus disabled={locked || dirty} />
         )}
         <PresetSettings
           presets={configuration.presets}
@@ -234,8 +239,22 @@ export function Settings({
             </details>
           </CallSettings>
         </section>
-        <ReadingSettings
-          section={section}
+        <OverviewSettings
+          visible={section === 'overview'}
+          action={
+            configuration.recipes.find((action) => action.id === configuration.selectedRecipeId)
+              ?.name
+          }
+          preset={selectedPreset?.name}
+          connection={
+            settings.connections.find(
+              (connection) => connection.key === selectedPreset?.connectionKey,
+            )?.name
+          }
+          onSectionChange={onSectionChange}
+        />
+        <ActionsSection
+          visible={section === 'reading'}
           configuration={configuration}
           recipeId={draft.selectedRecipeId}
           initialActionId={initialActionId}
@@ -243,7 +262,6 @@ export function Settings({
           contextPolicy={settings.contextPolicy}
           onEdit={draft.edit}
           update={update}
-          onSectionChange={onSectionChange}
         />
         <details hidden={section !== 'preferences'} className="panel">
           <summary>Integrations</summary>
@@ -252,16 +270,16 @@ export function Settings({
             <SharedCredentialSettings
               owner={settings.sharedCredentials}
               disabled={locked || dirty}
-              visible={section === 'preferences'}
               change={draft.setCredentialOwner}
             />
           </section>
           <NativeBridge />
           <details>
             <summary>History and configuration helper setup</summary>
-            <code className="code">
-              pnpm native:install --chatgpt --extension-id {chrome.runtime.id}
-            </code>
+            <CommandCopy
+              command={`pnpm native:install --chatgpt --extension-id ${chrome.runtime.id}`}
+              label="Copy history and configuration helper setup command"
+            />
           </details>
         </details>
         <SettingsShortcuts visible={section === 'preferences'} />
@@ -280,6 +298,12 @@ export function Settings({
           error={error}
           chromeError={draft.chromeError}
           speechBusy={speechBusy}
+          showSave={
+            dirty ||
+            section !== 'connections' ||
+            settings.sharedCredentials !== 'saul' ||
+            !!linkedProfile
+          }
           actionBuilding={actionBuilding}
           section={section}
           onSectionChange={onSectionChange}
