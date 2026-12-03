@@ -9,11 +9,15 @@ struct QuickLookupView: View {
     @State private var showDetails = false
     @State private var showsComposer = false
     private var showsInputs: Bool { !model.minimumMode || lookup.selectedEntry == nil || showsComposer }
+    private var showsSeparateDraft: Bool {
+        showsInputs && (lookup.selectedEntry.map { lookup.hasSeparateDraft(for: $0) } ?? false)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             if showsInputs {
+                if showsSeparateDraft { sectionHeading("New lookup draft") }
                 LookupChoices(model: model, lookup: model.lookup)
                 ActionInputs(
                     model: model, lookup: model.lookup, compact: true, presentation: controller.presentation,
@@ -36,28 +40,12 @@ struct QuickLookupView: View {
                 .frame(maxHeight: 136)
             }
             if let entry = lookup.selectedEntry {
-                ThinkingDivider(activity: controller.isVisible ? lookup.selectedResponseActivity : nil)
-                ScrollView {
-                    AttemptReaderView(
-                        model: model, lookup: lookup, entry: entry, compact: true,
-                        onReview: { controller.showMain() }
-                    ) {
-                        if entry.capability == .draw, model.imageData(for: entry) != nil {
-                            Button("Download") { model.downloadImage(entry) }.buttonStyle(.borderless)
-                        } else if entry.capability == .write, !entry.response.isEmpty {
-                            CopyButton(text: entry.citedResponse, title: "Copy answer")
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    HistoryDetailNotice(model: model)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                FollowUpComposer(lookup: lookup, entry: entry).id(entry.id)
+                answerSection(entry)
             } else {
                 HistoryDetailNotice(model: model)
                 Spacer(minLength: 0)
             }
             if !model.minimumMode, let entry = lookup.selectedEntry {
-                Divider()
                 LookupStatusLine(entry: entry)
             }
         }
@@ -75,6 +63,34 @@ struct QuickLookupView: View {
         }
         .onChange(of: layout) { _, layout in controller.resizeContent(layout) }
         .onChange(of: lookup.selection) { _, _ in showsComposer = false }
+    }
+
+    private func sectionHeading(_ title: String) -> some View {
+        Text(title).font(AppStyle.heading).accessibilityAddTraits(.isHeader)
+    }
+
+    private func answerSection(_ entry: HistoryEntry) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ThinkingDivider(activity: controller.isVisible ? lookup.selectedResponseActivity : nil)
+            if showsSeparateDraft {
+                sectionHeading("Earlier answer")
+            }
+            ScrollView {
+                AttemptReaderView(
+                    model: model, lookup: lookup, entry: entry, compact: true,
+                    onReview: { controller.showMain() }
+                ) {
+                    if entry.capability == .draw, model.imageData(for: entry) != nil {
+                        Button("Download") { model.downloadImage(entry) }.buttonStyle(.borderless)
+                    } else if entry.capability == .write, !entry.response.isEmpty {
+                        CopyButton(text: entry.citedResponse, title: "Copy answer")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HistoryDetailNotice(model: model)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            FollowUpComposer(lookup: lookup, entry: entry).id(entry.id)
+        }
     }
 
     private var header: some View {

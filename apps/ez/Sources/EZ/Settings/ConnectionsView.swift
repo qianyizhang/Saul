@@ -78,6 +78,12 @@ struct ConnectionsView: View {
                                 || model.configuration.connections.count >= 32)
                     }
                 }
+                if !model.allowsExternalServices {
+                    AppNotice(
+                        message:
+                            "Offline preview. Connection status is simulated. Live checks and sign-in are unavailable.",
+                        tone: .info)
+                }
                 if let error = editor.error { AppNotice(message: error, tone: .danger) }
                 if editor.isSigningIn {
                     Button("Cancel sign-in") { editor.cancelSignIn() }
@@ -234,6 +240,7 @@ struct ConnectionsView: View {
         let problem = model.connectionError(connection.key)
         let warning = model.connectionChecks.logoutWarning(for: connection)
         let connected = status?.connected == true
+        let canManageCredential = connection.kind != .chatGPTPlan || model.allowsExternalServices
         let canCheck =
             model.allowsExternalServices
             && (connected
@@ -253,14 +260,20 @@ struct ConnectionsView: View {
                         Button("Move presets") { openManagement(.move, for: connection) }
                             .disabled(managementDisabled)
                     }
-                    Button(connection.kind == .chatGPTPlan ? "Sign in again" : "Replace key") {
-                        editor.open(connection, using: model)
+                    if canManageCredential {
+                        Button(connection.kind == .chatGPTPlan ? "Sign in again" : "Replace key") {
+                            editor.open(connection, using: model)
+                        }
                     }
-                    if connection.kind == .chatGPTPlan {
+                    if connection.kind == .chatGPTPlan && model.allowsExternalServices {
                         Link("Usage", destination: URL(string: "https://chatgpt.com/settings/usage")!)
                     }
-                    Button(connection.kind == .chatGPTPlan ? "Sign out" : "Remove key", role: .destructive) {
-                        confirmation = .disconnect(connection)
+                    if canManageCredential {
+                        Button(
+                            connection.kind == .chatGPTPlan ? "Sign out" : "Remove key", role: .destructive
+                        ) {
+                            confirmation = .disconnect(connection)
+                        }
                     }
                     Button("Delete connection", role: .destructive) {
                         openManagement(.delete, for: connection)
@@ -275,7 +288,7 @@ struct ConnectionsView: View {
             HStack(spacing: 8) {
                 ForEach(connection.capabilities, id: \.self) { capability in
                     Text(capability.name)
-                        .font(AppStyle.caption.monospaced())
+                        .font(AppStyle.caption)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 5).padding(.vertical, 2)
                         .background(DesignTokens.subtle, in: RoundedRectangle(cornerRadius: 4))
@@ -304,7 +317,7 @@ struct ConnectionsView: View {
                 } else if canCheck {
                     Button("Check") { Task { await model.refreshConnection(connection, intent: .check) } }
                         .disabled(checkingExplicitly || busy)
-                } else {
+                } else if !connected && canManageCredential {
                     Button(
                         connection.kind == .chatGPTPlan && connection.accountId != nil
                             ? "Sign in again" : "Set up"

@@ -505,10 +505,17 @@ enum SettingsSection: String, CaseIterable {
 
     func waitForHistory() async { await historyCollection.waitForPreparation() }
 
-    func revealHistory() {
-        NSWorkspace.shared.activateFileViewerSelecting([
-            historyCollection.ready ? historyURL : directory
-        ])
+    var historyFileForFinder: URL? {
+        guard historyCollection.ready else { return nil }
+        var isDirectory = ObjCBool(false)
+        return FileManager.default.fileExists(atPath: historyURL.path, isDirectory: &isDirectory)
+            && !isDirectory.boolValue ? historyURL : nil
+    }
+
+    func showHistoryFileInFinder(
+        using reveal: @MainActor (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
+    ) {
+        if let url = historyFileForFinder { reveal(url) }
     }
     func export(_ entry: HistoryEntry) {
         if entry.capability == .draw {

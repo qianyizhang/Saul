@@ -13,8 +13,8 @@ import { ActionLabel } from '../../ui/ActionLabel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSettingsEditor } from './useSettingsEditor';
 import { useProviderTest } from './useProviderTest';
-import { configurationFor } from '../../configuration/definition';
-import { localProfile } from '../../configuration/connections';
+import { configurationFor, recipePreset } from '../../configuration/definition';
+import { activePresetBinding, localProfile } from '../../configuration/connections';
 import { CallSettings } from '../../calls/ui/CallSettings';
 import type { SettingsSection } from './settings-sections';
 import { SettingsRecovery } from './SettingsRecovery';
@@ -40,6 +40,11 @@ export function Settings({
   const [returnError, setReturnError] = useState('');
   const draft = useSettingsEditor((value) => onDirty?.(value || connectionDirty));
   const { configuration: settings, inspection, loaded, dirty, saved, saving, save } = draft;
+  const integrations = useRef<HTMLDetailsElement>(null);
+  function openIntegrations() {
+    if (integrations.current) integrations.current.open = true;
+    onSectionChange('preferences');
+  }
   const reviewButton = useRef<HTMLButtonElement>(null),
     saveButton = useRef<HTMLButtonElement>(null);
   const wasReviewing = useRef(false);
@@ -51,11 +56,58 @@ export function Settings({
   const providerTest = useProviderTest();
   const { testing, notice } = providerTest;
   const [presetSearch, setPresetSearch] = useState('');
-  const [focusConnection, setFocusConnection] = useState<string>();
-  const connectionFocused = useCallback(() => setFocusConnection(undefined), []);
+  const [connectionTarget, setConnectionTarget] = useState<{ key?: string; profileId?: string }>();
+  const connectionFocused = useCallback(() => setConnectionTarget(undefined), []);
   const [speechBusy, setSpeechBusy] = useState(false);
   const [actionBuilding, setActionBuilding] = useState(false);
   const configuration = configurationFor(settings);
+  const defaultAction = configuration.recipes.find(
+    (action) => action.id === configuration.selectedRecipeId,
+  );
+  const defaultPreset = defaultAction && recipePreset(configuration, defaultAction);
+  const defaultBinding = defaultPreset && activePresetBinding(settings, defaultPreset);
+  const defaultConnection = defaultBinding?.connection;
+  const defaultProfile = defaultBinding?.localProfile;
+  const connectionName = defaultConnection
+    ? defaultConnection.kind === 'openai-api' &&
+      settings.sharedCredentials !== 'saul' &&
+      !defaultProfile
+      ? `${defaultConnection.name} · needs an endpoint profile`
+      : defaultConnection.name
+    : defaultPreset?.connectionKey
+      ? 'Saved connection unavailable'
+      : defaultPreset?.provider === 'openai-compatible'
+        ? (defaultProfile?.name ?? 'Choose an endpoint profile')
+        : defaultPreset?.provider === 'chatgpt-plan'
+          ? 'ChatGPT plan'
+          : defaultPreset?.provider === 'chrome-ai'
+            ? 'Chrome on-device AI (retired)'
+            : undefined;
+  function openDefaultAction() {
+    if (defaultAction) draft.edit({ type: 'select-recipe', id: defaultAction.id });
+    onSectionChange('reading');
+  }
+  function openDefaultPreset() {
+    if (defaultPreset) {
+      draft.edit({ type: 'select-preset', id: defaultPreset.id });
+      onSectionChange('models');
+    } else {
+      openDefaultAction();
+    }
+  }
+  function openDefaultConnection() {
+    if (
+      !defaultPreset ||
+      (defaultPreset.connectionKey && !defaultConnection) ||
+      defaultPreset.provider === 'chrome-ai'
+    ) {
+      openDefaultPreset();
+      return;
+    }
+    setRepairProfile(defaultConnection ? undefined : defaultProfile?.id);
+    setConnectionTarget({ key: defaultConnection?.key, profileId: defaultProfile?.id });
+    onSectionChange('connections');
+  }
   const selectedPreset = draft.selectedPreset;
   const linkedProfile = localProfile(settings, repairProfile);
   const appliedPresetLink = useRef(false);
@@ -154,6 +206,8 @@ export function Settings({
           <BrowserLocalConnections
             settings={settings}
             initialProfileId={linkedProfile?.id}
+            target={connectionTarget}
+            onTargetReached={connectionFocused}
             allConnections={
               settings.sharedCredentials === 'saul' && linkedProfile
                 ? () => setRepairProfile(undefined)
@@ -165,7 +219,7 @@ export function Settings({
             manageConnection={draft.manageConnection}
             onDirty={connectionEdited}
             visible={section === 'connections'}
-            integrations={() => onSectionChange('preferences')}
+            integrations={openIntegrations}
           />
         ) : (
           <ConnectionSettings
@@ -175,10 +229,10 @@ export function Settings({
             dirty={dirty}
             commit={draft.finishConnection}
             manageConnection={draft.manageConnection}
-            focusConnection={focusConnection}
+            focusConnection={connectionTarget?.key}
             onConnectionFocused={connectionFocused}
             onDirty={connectionEdited}
-            integrations={() => onSectionChange('preferences')}
+            integrations={openIntegrations}
           />
         )}
         {settings.sharedCredentials === 'saul' && section === 'connections' && (
@@ -204,7 +258,7 @@ export function Settings({
           test={test}
           onSpeechBusy={setSpeechBusy}
           openConnections={(connectionKey) => {
-            setFocusConnection(settings.sharedCredentials === 'saul' ? connectionKey : undefined);
+            if (connectionKey) setConnectionTarget({ key: connectionKey });
             onSectionChange('connections');
           }}
         />
@@ -241,16 +295,17 @@ export function Settings({
         </section>
         <OverviewSettings
           visible={section === 'overview'}
-          action={
-            configuration.recipes.find((action) => action.id === configuration.selectedRecipeId)
-              ?.name
+          action={defaultAction?.name}
+          preset={
+            defaultPreset &&
+            (defaultPreset.model.trim()
+              ? defaultPreset.name
+              : `${defaultPreset.name} · needs a model`)
           }
-          preset={selectedPreset?.name}
-          connection={
-            settings.connections.find(
-              (connection) => connection.key === selectedPreset?.connectionKey,
-            )?.name
-          }
+          connection={connectionName}
+          openAction={openDefaultAction}
+          openPreset={openDefaultPreset}
+          openConnection={openDefaultConnection}
           onSectionChange={onSectionChange}
         />
         <ActionsSection
@@ -263,7 +318,7 @@ export function Settings({
           onEdit={draft.edit}
           update={update}
         />
-        <details hidden={section !== 'preferences'} className="panel">
+        <details ref={integrations} hidden={section !== 'preferences'} className="panel">
           <summary>Integrations</summary>
           <section className="panel stack" aria-labelledby="provider-credentials">
             <strong id="provider-credentials">Provider credentials</strong>

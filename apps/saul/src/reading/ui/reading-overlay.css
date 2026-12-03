@@ -199,6 +199,7 @@
   min-height: var(--design-space-control-row);
   border: 0;
   background: transparent;
+  color: var(--ink);
   border-radius: var(--design-radius-control);
   padding: 8px;
   text-align: start;
@@ -206,6 +207,9 @@
 .reading-dock-subject {
   display: block;
   font-weight: var(--design-weight-control);
+}
+.reading-dock-status {
+  color: var(--muted);
 }
 .reading-dock-group {
   display: inline-flex;
@@ -266,6 +270,7 @@
   border: 0;
   padding: 4px;
   background: transparent;
+  color: inherit;
   text-decoration: underline;
 }
 .reading-toast-close {

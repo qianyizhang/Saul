@@ -103,15 +103,17 @@ changed request fields and unavailable input. A lexical estimate says nothing
 about meaning or content outside the capture. Attachment URLs compare metadata
 only; no “Text unchanged” verdict. Comparing or reopening does not call a model.
 
-**Compare current page** may download a local PDF; temporary current captures
-are discarded. Inspection shows saved source, coverage, prepared instructions,
-the exact assembled prompt and raw output. Large blocks are displayed in bounded
+**Compare with current page** reads the source on demand and may download a
+local PDF. Temporary current captures are discarded. Inspection shows coverage,
+prepared instructions, the exact assembled prompt and raw output. Open
+**Captured source** for stored fields and page text or the PDF attachment. Large blocks are displayed in bounded
 sections with search and full-text Copy. **Run again** creates a fresh capture
 and saved identity using the current choices. **Retry unfinished** keeps
 completed results and uses frozen choices and captured input. If the saved route
 is unavailable, Retry reports that failure. When launch settings, the chosen
-route, or any source tab changes after inspection, the reader asks for a fresh
-review before generation. No age or change threshold starts generation.
+route, or any source tab changes after inspection, the reader shows the new
+route and ordered sources. The final button names the operation and the number
+of pages it will run on. No age or change threshold starts generation.
 
 ## Runtime owners
 

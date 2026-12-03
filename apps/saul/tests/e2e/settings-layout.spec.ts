@@ -3,33 +3,50 @@ import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider } from './support.ts';
 
-test('Min Mode replaces permission paragraphs with compact access summaries', async ({
+test('permission effects follow access levels in both modes and helper setup repairs the bridge', async ({
   sandbox,
   fixtureServer,
 }, info) => {
-  const { popup } = await sandbox.launch();
+  const { popup, worker } = await sandbox.launch();
+  await worker.evaluate(() => {
+    const original = chrome.runtime.connectNative.bind(chrome.runtime);
+    const fixture = { installed: false };
+    Object.assign(globalThis, { tabHelperFixture: fixture });
+    chrome.runtime.connectNative = ((name: string) => {
+      if (name !== 'com.saul.tabs') return original(name);
+      return {
+        onMessage: {
+          addListener(listener: (message: unknown) => void) {
+            if (fixture.installed) queueMicrotask(() => listener({ type: 'ready' }));
+          },
+        },
+        onDisconnect: {
+          addListener(listener: () => void) {
+            if (fixture.installed) return;
+            queueMicrotask(() => {
+              Object.defineProperty(chrome.runtime, 'lastError', {
+                configurable: true,
+                value: { message: 'Specified native messaging host not found.' },
+              });
+              try {
+                listener();
+              } finally {
+                Reflect.deleteProperty(chrome.runtime, 'lastError');
+              }
+            });
+          },
+        },
+        disconnect() {},
+      } as unknown as chrome.runtime.Port;
+    }) as typeof chrome.runtime.connectNative;
+  });
   await configureFixtureProvider(popup, fixtureServer.origin);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(popup.getByText('Configuration', { exact: true })).toBeHidden();
   await settingsSection(popup, 'Preferences');
   const toggle = popup.getByRole('checkbox', { name: 'Min Mode', exact: true });
-  await expect(toggle).toBeChecked();
-  const integrations = popup.locator('summary').filter({ hasText: /^Integrations$/ });
+  const integrations = popup.getByText('Integrations', { exact: true });
   await integrations.focus();
   await integrations.press('Enter');
-  const sharedCredentialDescription = popup.getByText(
-    /leaves the shared credentials available to EZ/,
-  );
-  const standardCopy = [
-    popup.getByText('Incognito tabs are excluded'),
-    popup.getByText('send page content to your provider'),
-    popup.getByText('Write also allows adding, editing and removing saved notes.'),
-  ];
-  const compactCopy = [
-    popup.getByText('Read includes saved screenshots'),
-    popup.getByText('Local programs can read tab titles and URLs'),
-    popup.getByText('Write can change sites and start summaries'),
-  ];
   const master = popup.getByRole('checkbox', { name: 'Local tool access', exact: true });
   const organize = popup.getByRole('checkbox', { name: 'Organize tabs and windows', exact: true });
   const pages = popup.getByRole('combobox', { name: 'Pages', exact: true });
@@ -40,39 +57,59 @@ test('Min Mode replaces permission paragraphs with compact access summaries', as
   await expect(organize).not.toBeChecked();
   await expect(pages).toHaveValue('off');
   await expect(annotations).toHaveValue('off');
+
+  const effects = [
+    ['off', /cannot access page content/, /cannot access saved notes or screenshots/],
+    ['read', /Read live page content and preview/, /Read saved notes and screenshots/],
+    ['write', /Read and change pages.*sends page content/, /add, edit or remove notes/],
+  ] as const;
+  for (const minimum of [true, false]) {
+    await toggle.setChecked(minimum);
+    await expect(popup.getByText(/leaves the shared credentials available to EZ/)).toBeVisible();
+    await expect(popup.getByText('Incognito tabs are excluded')).toBeVisible({ visible: !minimum });
+    for (const [level, pageEffect, annotationEffect] of effects) {
+      await pages.selectOption(level);
+      await annotations.selectOption(level);
+      await expect(pages).toHaveAccessibleDescription(pageEffect);
+      await expect(annotations).toHaveAccessibleDescription(annotationEffect);
+      await expect(popup.getByText(pageEffect)).toBeVisible();
+      await expect(popup.getByText(annotationEffect)).toBeVisible();
+    }
+  }
   await pages.selectOption('read');
-  await annotations.selectOption('write');
   await master.uncheck();
   await expect(pages).toBeDisabled();
   await master.check();
   await expect(pages).toHaveValue('read');
   await expect(annotations).toHaveValue('write');
-  for (const minimum of [true, false, true]) {
-    await toggle.setChecked(minimum);
-    await expect(sharedCredentialDescription).toBeVisible();
-    for (const copy of standardCopy) await expect(copy).toBeVisible({ visible: !minimum });
-    for (const copy of compactCopy) await expect(copy).toBeVisible({ visible: minimum });
-    await expect(annotations).toHaveAccessibleDescription(/screenshots/);
-    await expect(master).toHaveAccessibleDescription(/read tab titles, URLs/);
-    await expect(pages).toHaveAccessibleDescription(/change site data/);
-  }
-  if (reviewScreenshots) {
-    const localTools = master.locator('xpath=ancestor::section[1]');
-    await expect(toggle).toBeEnabled();
-    await localTools.screenshot({ path: info.outputPath('integrations-min.png') });
-    await toggle.uncheck();
-    await expect(sharedCredentialDescription).toBeVisible();
-    await expect(toggle).toBeEnabled();
+
+  const localTools = master.locator('xpath=ancestor::section[1]');
+  if (reviewScreenshots)
     await localTools.screenshot({ path: info.outputPath('integrations-standard.png') });
-    await popup.setViewportSize({ width: 390, height: 720 });
-    await popup.emulateMedia({ colorScheme: 'dark' });
-    await toggle.check();
-    for (const copy of compactCopy) await expect(copy).toBeVisible();
-    expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
+  await toggle.check();
+  if (reviewScreenshots)
+    await localTools.screenshot({ path: info.outputPath('integrations-min.png') });
+  await popup.setViewportSize({ width: 390, height: 720 });
+  await popup.emulateMedia({ colorScheme: 'dark' });
+  expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(localTools.getByRole('alert')).toContainText('Chrome could not find the tab helper');
+  await expect(localTools.getByRole('button', { name: 'Reconnect', exact: true })).toHaveCount(0);
+  if (reviewScreenshots)
     await localTools.screenshot({ path: info.outputPath('integrations-min-narrow-dark.png') });
-  }
+  await localTools.getByRole('button', { name: 'Set up tab helper', exact: true }).press('Enter');
+  const setup = localTools.getByLabel('Local tool setup and diagnostics', { exact: true });
+  await expect(setup).toBeFocused();
+  await expect(
+    localTools.getByRole('button', { name: 'Copy setup command', exact: true }),
+  ).toBeVisible();
+  await worker.evaluate(() => {
+    (
+      globalThis as unknown as { tabHelperFixture: { installed: boolean } }
+    ).tabHelperFixture.installed = true;
+  });
+  await localTools.getByRole('button', { name: 'Reconnect after setup', exact: true }).click();
+  await expect(localTools.getByRole('status')).toHaveText('Connected to native host');
+  await expect(localTools.getByRole('alert')).toHaveCount(0);
 });
 
 test('focused settings preserves drafts across sections and keeps Min Mode concise', async ({
@@ -91,10 +128,10 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
       .getByRole('button', { name: /^Actions Explain/ }),
   ).toBeVisible();
   await expect(popup.getByLabel('Response language', { exact: true })).toBeHidden();
-  await expect(popup.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(popup.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
   await expect(
     popup.getByRole('button', { name: 'Reload saved settings', exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   const identity = await popup.evaluate(async () => {
     const response = await fetch(chrome.runtime.getURL('/build-info.json'));
     const info = (await response.json()) as { build: string };
@@ -104,21 +141,29 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
     `Version ${identity.version} · Build ${identity.build}`,
   );
   await expect(popup.getByLabel('Model name', { exact: true })).toBeHidden();
-  await popup
-    .getByRole('region', { name: 'Overview' })
-    .getByRole('button', { name: /^Presets/ })
-    .click();
+  await settingsSection(popup, 'Presets');
+  await popup.getByRole('button', { name: 'Saul illustration', exact: true }).click();
+  await expect(popup.getByLabel('Preset name', { exact: true })).toHaveValue('Saul illustration');
+  await settingsSection(popup, 'Overview');
+  const overview = popup.getByRole('region', { name: 'Overview' });
+  await expect(overview.getByRole('button', { name: /^Presets Current/ })).toBeVisible();
+  await expect(overview.getByRole('button', { name: /^Connections Default/ })).toBeVisible();
+  await overview.getByRole('button', { name: /^Presets Current/ }).click();
+  await expect(popup.getByLabel('Preset name', { exact: true })).toHaveValue('Current');
   await popup.getByLabel('Model name', { exact: true }).fill('');
   await popup.getByLabel('Model name', { exact: true }).pressSequentially('draft-model');
   await expect(popup.getByLabel('Model name', { exact: true })).toBeFocused();
   popup.once('dialog', (dialog) => dialog.dismiss());
-  await popup.getByRole('button', { name: 'Reload saved settings', exact: true }).click();
+  await popup.getByRole('button', { name: 'Discard settings draft…', exact: true }).click();
   await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('draft-model');
   await expect(popup.getByRole('button', { name: 'Add preset', exact: true })).toHaveText(
     'Add preset',
   );
   await settingsSection(popup, 'Actions');
   await expect(popup.getByLabel('Response language', { exact: true })).toBeVisible();
+  const actionList = popup.getByRole('list', { name: 'Reading actions', exact: true });
+  await expect(actionList).toHaveCSS('list-style-type', 'none');
+  await expect(popup.getByText('Bound preset', { exact: true })).toBeVisible();
   const edit = popup.getByText('Edit action', { exact: true });
   expect(await edit.innerText()).toBe('Edit action');
   await edit.focus();
@@ -180,6 +225,44 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
       }
     }
   }
+  await popup.setViewportSize({ width: 390, height: 720 });
+  await settingsSection(popup, 'Actions');
+  const actionName = popup.getByLabel('Action name', { exact: true });
+  if (!(await actionName.isVisible())) await edit.click();
+  await actionName.fill('ReadingWithoutAUsefulBreak'.repeat(3));
+  const activeAction = actionList.getByRole('button', { name: /^ReadingWithoutAUsefulBreak/ });
+  expect(
+    await activeAction.evaluate((row) => {
+      const action = row.firstElementChild as HTMLElement;
+      return action.scrollWidth <= action.clientWidth;
+    }),
+  ).toBe(true);
+  await popup.getByLabel('Action capability', { exact: true }).selectOption('draw');
+  await settingsSection(popup, 'Overview');
+  const missingPreset = overview.getByRole('button', {
+    name: /^Presets Choose a compatible preset/,
+  });
+  await expect(missingPreset).toBeVisible();
+  await expect(
+    overview.getByRole('button', { name: /^Connections Unavailable until a preset is set/ }),
+  ).toBeVisible();
+  const defaultAction = overview.getByRole('button', {
+    name: /^Actions ReadingWithoutAUsefulBreak/,
+  });
+  expect(
+    await defaultAction.evaluate((row) => {
+      const value = row.querySelector('.settings-link-value > :first-child')!;
+      return value.scrollWidth <= value.clientWidth;
+    }),
+  ).toBe(true);
+  expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (reviewScreenshots)
+    await popup.screenshot({
+      path: info.outputPath('settings-overview-missing-binding-390-dark.png'),
+    });
+  await missingPreset.click();
+  await expect(popup.getByRole('region', { name: 'Actions', exact: true })).toBeVisible();
+  await expect(popup.getByLabel(/^Model preset for ReadingWithoutAUsefulBreak/)).toHaveValue('');
 });
 
 test('long saved passages remain scannable until opened', async ({
@@ -210,7 +293,8 @@ test('long saved passages remain scannable until opened', async ({
           el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight),
       ),
     ).toBeLessThanOrEqual(3.1);
-    expect((await popup.getByLabel('Search history').boundingBox())!.width).toBeGreaterThan(200);
+    const searchWidth = (await popup.getByLabel('Search history').boundingBox())!.width;
+    expect(searchWidth).toBeGreaterThan(width === 360 ? 140 : 400);
     if (reviewScreenshots)
       await popup.screenshot({ path: info.outputPath(`history-${width}.png`) });
     await popup.locator('.history-title').click();

@@ -95,6 +95,7 @@ test('PDF viewer capture supports query strings and extensionless documents, wit
     expect(saved.coverage).toContain('pages 1–2 of 2');
     expect(saved.truncated).toBe(false);
     await reader.getByRole('tab', { name: 'Inspect' }).click();
+    await reader.getByText('Captured source', { exact: true }).click();
     await expect(
       reader.getByRole('region', { name: 'Captured page text', exact: true }).locator('pre'),
     ).toContainText('[Page 2]');
@@ -383,6 +384,7 @@ test('the Herzlinger example yields real PDF text and honest coverage', async ({
   await reader.screenshot({ path: info.outputPath('herzlinger-summary.png'), fullPage: true });
   await reader.locator('details > summary').filter({ hasText: 'Source coverage' }).click();
   await reader.getByRole('tab', { name: 'Inspect' }).click();
+  await reader.getByText('Captured source', { exact: true }).click();
   await expect(
     reader.getByRole('region', { name: 'Captured page text', exact: true }).locator('pre'),
   ).toContainText('Innovating in Health Care');

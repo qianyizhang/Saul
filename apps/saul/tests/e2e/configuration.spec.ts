@@ -117,10 +117,11 @@ test('a missing default preset is repairable from the selected text and does not
   await article.getByRole('button', { name: 'Choose preset', exact: true }).click();
   const settings = await opened;
   await expect(settings.getByRole('region', { name: 'Edit Lookup', exact: true })).toBeVisible();
-  await expect(
-    settings.getByRole('button', { name: /^Lookup Choose preset.*Default/ }),
-  ).toBeVisible();
-  await expect(settings.getByRole('button', { name: /^Nudge Choose preset/ })).toBeVisible();
+  const actions = settings.getByRole('list', { name: 'Reading actions' });
+  const lookup = actions.getByRole('button', { name: /^Lookup/ });
+  await expect(lookup).toContainText('Default');
+  await expect(lookup).toContainText('Choose preset');
+  await expect(actions.getByRole('button', { name: /^Nudge/ })).toContainText('Choose preset');
   const preset = settings.getByRole('combobox', { name: 'Model preset for Lookup', exact: true });
   await expect(preset).toBeFocused();
   await expect(preset).toHaveValue('');

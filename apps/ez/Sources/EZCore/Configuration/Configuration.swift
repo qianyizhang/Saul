@@ -46,6 +46,11 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
 
     public var symbol: String { Self.symbol(capability: capability, legacyMode: legacyMode) }
 
+    public func inputLabel(_ field: String) -> String {
+        guard field == "text", legacyMode == .dictionary, template == "{{text}}" else { return field }
+        return "Word or phrase"
+    }
+
     static func symbol(capability: ActionCapability, legacyMode: QueryMode?) -> String {
         capability == .draw ? "photo" : legacyMode?.symbol ?? "text.badge.plus"
     }
@@ -110,7 +115,7 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
             throw EZError("Choose a \(capability.name) preset for this action.")
         }
         if let message = preset.availabilityError(in: models, provider: provider) { throw EZError(message) }
-        let prompt = try PromptTemplate(template).render(values)
+        let prompt = try PromptTemplate(template).render(values, fieldLabel: inputLabel(_:))
         if capability == .draw {
             let options = preset.imageOptions ?? ImageOptions()
             if options.outputFormat == "gif" && imageInput != nil {
@@ -173,11 +178,11 @@ public struct PromptTemplate {
         guard fields.count <= 16 else { throw EZError("Use at most 16 input fields in an action.") }
     }
 
-    public func render(_ values: [String: String]) throws -> String {
+    public func render(_ values: [String: String], fieldLabel: (String) -> String = { $0 }) throws -> String {
         for field in fields {
             guard let value = values[field], !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else {
-                throw EZError("Fill in ‘\(field)’ before sending.")
+                throw EZError("Enter a value for ‘\(fieldLabel(field))’ before running.")
             }
         }
         return parts.map { part in

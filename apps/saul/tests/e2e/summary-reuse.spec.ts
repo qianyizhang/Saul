@@ -69,19 +69,65 @@ test('summary reuse compares input without inference; inspection searches large 
   await expect(notice).toContainText('Text changed');
   await expect(notice).toContainText('Page title');
   expect(await requests()).toBe(initial);
+  await worker.evaluate(() => {
+    const captureProbe = { count: 0 };
+    Object.assign(globalThis, { captureProbe });
+    chrome.runtime.onMessage.addListener((message) => {
+      if (message?.target === 'saul-digest-capture') captureProbe.count++;
+    });
+  });
+  const captures = () =>
+    worker.evaluate(
+      () => (globalThis as unknown as { captureProbe: { count: number } }).captureProbe.count,
+    );
   const inspector = changed.getByRole('tabpanel', { name: 'Inspect' });
   await changed.getByRole('tab', { name: 'Inspect' }).click();
   const saved = inspector.getByRole('region', { name: 'Captured page text', exact: true });
+  const compare = inspector.getByRole('button', { name: 'Compare with current page', exact: true });
+  for (const minimum of [true, false]) {
+    await popup.evaluate(
+      (saul_minimum_mode) => chrome.storage.local.set({ saul_minimum_mode }),
+      minimum,
+    );
+    await expect(changed.locator(`[data-minimum="${minimum}"]`)).toBeVisible();
+    await expect(compare).toHaveText('Compare with current page');
+  }
+  await expect(inspector.getByRole('region', { name: 'Prompt · user', exact: true })).toBeVisible();
+  await expect(saved).toBeHidden();
+  await inspector.getByText('Captured source', { exact: true }).press('Enter');
   await expect(saved.locator('pre')).toBeVisible();
+  await changed.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async (clipboardFixture: string) => {
+        Object.assign(globalThis, { clipboardFixture });
+      },
+    });
+  });
+  const capturedFields = inspector.getByRole('button', {
+    name: 'Copy captured fields',
+    exact: true,
+  });
+  await capturedFields.click();
+  const clipboard = () =>
+    changed.evaluate(
+      () => (globalThis as unknown as { clipboardFixture: string }).clipboardFixture,
+    );
+  await expect.poll(clipboard).toContain('Page URL\t' + source.url());
+  const prompt = inspector.getByRole('region', { name: 'Prompt · user', exact: true });
+  await prompt.getByRole('button', { name: 'Copy Prompt · user', exact: true }).click();
+  await expect.poll(clipboard).toContain('END-OF-CAPTURE');
   expect((await saved.locator('pre').textContent())!.length).toBeLessThanOrEqual(6000);
   await saved.getByLabel('Search Captured page text').fill('END-OF-CAPTURE');
   await expect(saved.locator('mark')).toHaveText('END-OF-CAPTURE');
-  await inspector.getByRole('button', { name: 'Compare current page' }).click();
+  expect(await captures()).toBe(0);
+  await compare.click();
   await expect(inspector.getByLabel('Current input', { exact: true })).toBeVisible();
   await inspector.getByLabel('Current input', { exact: true }).click();
   await expect(
     inspector.getByRole('region', { name: 'Current page text', exact: true }).locator('pre'),
   ).toContainText('newly verified finding');
+  expect(await captures()).toBe(1);
   for (const colorScheme of ['light', 'dark'] as const) {
     await changed.setViewportSize({ width: 360, height: 860 });
     await changed.emulateMedia({ colorScheme });
@@ -124,13 +170,14 @@ test('summary reuse compares input without inference; inspection searches large 
   await expect(first.getByRole('heading', { level: 2 })).toHaveText('Calculus reading fixture');
   await expect(first.getByRole('status')).toHaveText('Saved');
   await rerun.getByRole('tab', { name: 'Inspect' }).click();
-  await rerun.getByRole('button', { name: 'Compare current page' }).click();
+  await rerun.getByRole('button', { name: 'Compare with current page' }).click();
   await rerun.getByLabel('Current input', { exact: true }).click();
   await replacement.close();
-  await rerun.getByRole('button', { name: 'Compare current page' }).click();
+  await rerun.getByRole('button', { name: 'Compare with current page' }).click();
   await expect(rerun.getByRole('tabpanel', { name: 'Inspect' })).toContainText(
     'Current input not verified',
   );
+  await rerun.getByText('Captured source', { exact: true }).click();
   await expect(
     rerun.getByRole('region', { name: 'Captured page text', exact: true }).locator('pre'),
   ).toBeVisible();

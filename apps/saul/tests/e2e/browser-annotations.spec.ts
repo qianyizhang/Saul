@@ -467,8 +467,12 @@ test('explicit edits preserve a concurrent comment and an older save cannot eras
     expect((await read()).comment).toBe('Another writer’s comment');
     await panel.click('Read latest');
     await expect
-      .poll(() => panel.evaluate(() => document.querySelector('.annotation-editor')?.textContent))
-      .toContain('Latest saved comment: Another writer’s comment');
+      .poll(() =>
+        panel.evaluate(
+          () => document.querySelector('.annotation-comment-body .notice.warning p')?.textContent,
+        ),
+      )
+      .toBe('Another writer’s comment');
     const reviewed = await read();
     const concurrent = await popup.evaluate(
       async ({ url, id, revision }) =>
@@ -495,7 +499,7 @@ test('explicit edits preserve a concurrent comment and an older save cannot eras
       success: true,
       result: { outcomes: [{ record: { comment: 'Changed after review' } }] },
     });
-    await panel.click('Save draft against latest');
+    await panel.click('Replace saved comment');
     await expect
       .poll(() =>
         panel.evaluate(
@@ -506,15 +510,42 @@ test('explicit edits preserve a concurrent comment and an older save cannot eras
     expect((await read()).comment).toBe('Changed after review');
     await panel.click('Read latest');
     await expect
-      .poll(() => panel.evaluate(() => document.querySelector('.annotation-editor')?.textContent))
-      .toContain('Latest saved comment: Changed after review');
+      .poll(() =>
+        panel.evaluate(() => {
+          const review = document.querySelector('.annotation-comment-body');
+          const saved = review?.querySelector('.notice.warning');
+          const form = review?.querySelector('form');
+          const choice = form?.querySelector('button[type=submit]');
+          return {
+            saved: saved?.querySelector('p')?.textContent,
+            savedFirst: Boolean(
+              saved &&
+              form &&
+              saved.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING,
+            ),
+            draftLabel: form?.querySelector('label')?.textContent,
+            draft: form?.querySelector('textarea')?.value,
+            choice: choice?.textContent?.trim(),
+            consequence: document.getElementById(choice?.getAttribute('aria-describedby') ?? '')
+              ?.textContent,
+          };
+        }),
+      )
+      .toEqual({
+        saved: 'Changed after review',
+        savedFirst: true,
+        draftLabel: 'Your draft',
+        draft: 'Newest local draft',
+        choice: 'Replace saved comment',
+        consequence: 'This replaces the latest saved comment with your draft.',
+      });
     if (reviewScreenshots) {
       await panel.evaluate(() =>
-        document.querySelector('#annotation-comment')?.scrollIntoView({ block: 'start' }),
+        document.querySelector('.annotation-comment-body')?.scrollIntoView({ block: 'nearest' }),
       );
       await panel.screenshot(info.outputPath('sidebar-review.png'));
     }
-    await panel.click('Save draft against latest');
+    await panel.click('Replace saved comment');
     await expect.poll(async () => (await read()).comment).toBe('Newest local draft');
     await expect
       .poll(() =>
@@ -1193,8 +1224,12 @@ test('page index groups confirmed headings, preserves original IDs, and keeps un
               const host = document.querySelector<HTMLElement>('saul-annotation-card');
               const root = host && chrome.dom.openOrClosedShadowRoot(host);
               const control = Array.from(
-                root?.querySelectorAll<HTMLElement>('button,summary,[role="status"],p') ?? [],
-              ).find((e) => e.textContent?.trim() === label);
+                root?.querySelectorAll<HTMLElement>(
+                  'button,summary,[role="status"],p,label,strong',
+                ) ?? [],
+              ).find(
+                (e) => e.textContent?.trim() === label && (!click || e.matches('button,summary')),
+              );
               if (!control?.checkVisibility() || control.matches(':disabled')) return false;
               if (click) control.click();
               return true;
@@ -1259,16 +1294,19 @@ test('page index groups confirmed headings, preserves original IDs, and keeps un
     await externalEdit('Saved in another editor');
     await clickCard('Save');
     await clickCard('Read latest');
+    await expect.poll(() => cardControl('Saved in another editor')).toBe(true);
+    await expect.poll(() => cardControl('Your draft')).toBe(true);
     await expect
-      .poll(() => cardControl('Latest saved comment: Saved in another editor'))
+      .poll(() => cardControl('This replaces the latest saved comment with your draft.'))
       .toBe(true);
     if (reviewScreenshots)
       await source.screenshot({ path: info.outputPath('page-card-review.png') });
     await externalEdit('Saved after review');
-    await clickCard('Save');
+    await clickCard('Replace saved comment');
+    expect((await read()).comment).toBe('Saved after review');
     await clickCard('Read latest');
-    await expect.poll(() => cardControl('Latest saved comment: Saved after review')).toBe(true);
-    await clickCard('Save');
+    await expect.poll(() => cardControl('Saved after review')).toBe(true);
+    await clickCard('Replace saved comment');
     await expect.poll(async () => (await read()).comment).toBe('Page draft');
     await source.goto(base + '#/different');
     await expect(source.getByRole('button', { name: 'Annotations 1', exact: true })).toBeVisible();

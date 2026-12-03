@@ -56,27 +56,33 @@ struct ShortcutSettingsView: View {
                     )
                     .font(AppStyle.caption).foregroundStyle(.secondary)
                 }
-                ForEach(LookupCommand.allCases, id: \.rawValue) { command in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(command.title)
-                            if !model.minimumMode, let name = actionName(command) {
-                                Text(name).font(AppStyle.caption).foregroundStyle(.secondary)
+                Text("Switching actions clears the draft and restores the new action’s default preset.")
+                    .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                VStack(spacing: 0) {
+                    ForEach(LookupCommand.allCases, id: \.rawValue) { command in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(command.title)
+                                if let name = actionName(command) {
+                                    Text(name).font(AppStyle.caption).foregroundStyle(.secondary)
+                                }
                             }
+                            Spacer()
+                            Button(model.shortcuts.binding(for: command).display) {
+                                recordingError = nil
+                                recording = command
+                            }
+                            .font(.system(.body, design: .monospaced)).frame(width: 140)
+                            .accessibilityLabel("Change \(command.title) shortcut")
+                            .accessibilityValue(model.shortcuts.binding(for: command).display)
                         }
-                        Spacer()
-                        Button(model.shortcuts.binding(for: command).display) {
-                            recordingError = nil
-                            recording = command
-                        }
-                        .font(.system(.body, design: .monospaced)).frame(width: 140)
-                        .accessibilityLabel("Change \(command.title) shortcut")
+                        .padding(.vertical, 8)
+                        Divider()
                     }
-                    Divider()
                 }
                 if !model.minimumMode {
                     Text(
-                        "Action numbers follow Actions order; Last action selects the final item. Next/Previous wraps. Switching actions clears the draft and restores its default preset. Action changes and New are unavailable during generation."
+                        "Action numbers follow Settings → Actions. Next and Previous wrap. Action changes and New lookup are unavailable during generation."
                     )
                     .font(AppStyle.caption).foregroundStyle(.secondary)
                 }

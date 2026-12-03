@@ -219,7 +219,7 @@ test('two Settings surfaces retain a stale draft until deliberate reload', async
       for (const colorScheme of ['light', 'dark'] as const) {
         await other.emulateMedia({ colorScheme });
         await other
-          .getByRole('button', { name: 'Reload saved settings', exact: true })
+          .getByRole('button', { name: 'Discard settings draft…', exact: true })
           .scrollIntoViewIfNeeded();
         expect(await other.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
@@ -235,14 +235,14 @@ test('two Settings surfaces retain a stale draft until deliberate reload', async
   }
   await settingsSection(other, 'Actions');
   other.once('dialog', (dialog) => dialog.dismiss());
-  const reload = other.getByRole('button', { name: 'Reload saved settings', exact: true });
+  const reload = other.getByRole('button', { name: 'Discard settings draft…', exact: true });
   await reload.focus();
   await other.keyboard.press('Enter');
   await expect(other.getByLabel('Prompt template', { exact: true })).toHaveValue(
     'Keep this draft: {{text}}',
   );
   other.once('dialog', (dialog) => dialog.accept());
-  await other.getByRole('button', { name: 'Reload saved settings', exact: true }).click();
+  await other.getByRole('button', { name: 'Discard settings draft…', exact: true }).click();
   await other.getByText('Edit action', { exact: true }).click();
   await expect(other.getByLabel('Action name', { exact: true })).toHaveValue(
     'Saved in first surface',

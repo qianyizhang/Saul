@@ -1,5 +1,5 @@
 import { reconnectNative } from '../../native/control-messages';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CommandCopy } from '../../ui/CommandCopy';
 import { ActionLabel } from '../../ui/ActionLabel';
 import { accessLevel } from '../../../shared/protocol/local-access.mts';
@@ -15,16 +15,20 @@ const permissions = [
   {
     key: 'pages',
     name: 'Pages',
-    cue: 'Write can change sites and start summaries',
-    description:
-      'Read shows live page content and allows previews. Write also allows clicks, fills, navigation and new Tab board summaries. Clicks can change site data and summaries can send page content to your provider.',
+    effects: {
+      off: 'Local tools cannot access page content.',
+      read: 'Read live page content and preview changes.',
+      write: 'Read and change pages. Starting a summary sends page content to its provider.',
+    },
   },
   {
     key: 'annotations',
     name: 'Annotations',
-    cue: 'Read includes saved screenshots',
-    description:
-      'Read shows saved notes and screenshots within the requested scope. Write also allows adding, editing and removing saved notes.',
+    effects: {
+      off: 'Local tools cannot access saved notes or screenshots.',
+      read: 'Read saved notes and screenshots in the requested scope.',
+      write: 'Read notes and screenshots, and add, edit or remove notes in the requested scope.',
+    },
   },
 ] as const;
 
@@ -33,6 +37,7 @@ export function NativeBridge() {
   const [status, setStatus] = useState<NativeBridgeStatus>({ state: 'disabled' });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const setup = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -94,6 +99,16 @@ export function NativeBridge() {
     }
   }
 
+  async function reconnect() {
+    try {
+      await reconnectNative();
+      setError('');
+    } catch (cause) {
+      setError(String(cause));
+    }
+  }
+
+  const missingHelper = status.error?.includes('Specified native messaging host not found');
   const install = `node scripts/setup.mts --components tabs --extension-id ${chrome.runtime.id}`;
   return (
     <section className="panel stack">
@@ -139,28 +154,28 @@ export function NativeBridge() {
             onChange={(event) => void save('history', event.target.checked)}
           />
         </label>
-        {permissions.map(({ key, name, cue, description }) => (
-          <div key={key} className="stack">
-            <label className="toggle">
-              <span>
+        {permissions.map(({ key, name, effects }) => {
+          const selectedLevel = access?.[key] ?? 'off';
+          return (
+            <div key={key} className="permission-setting">
+              <label className="toggle">
                 <strong>{name}</strong>
-                <span className="small muted minimum-only" aria-hidden="true">{` · ${cue}`}</span>
-              </span>
-              <select
-                value={access?.[key] ?? 'off'}
-                aria-describedby={`local-tools-${key}`}
-                onChange={(event) => void save(key, accessLevel.parse(event.target.value))}
-              >
-                <option value="off">Off</option>
-                <option value="read">Read</option>
-                <option value="write">Write</option>
-              </select>
-            </label>
-            <p id={`local-tools-${key}`} className="small standard-only">
-              {description}
-            </p>
-          </div>
-        ))}
+                <select
+                  value={selectedLevel}
+                  aria-describedby={`local-tools-${key}`}
+                  onChange={(event) => void save(key, accessLevel.parse(event.target.value))}
+                >
+                  <option value="off">Off</option>
+                  <option value="read">Read</option>
+                  <option value="write">Write</option>
+                </select>
+              </label>
+              <p id={`local-tools-${key}`} className="small muted">
+                {effects[selectedLevel]}
+              </p>
+            </div>
+          );
+        })}
       </fieldset>
       <div className="row between">
         <span className="badge" role="status">
@@ -172,27 +187,34 @@ export function NativeBridge() {
                 ? 'Connecting…'
                 : 'Disconnected'}
         </span>
-        {access?.enabled && (
-          <button
-            className="btn"
-            onClick={async () => {
-              try {
-                await reconnectNative();
-              } catch (err) {
-                setError(String(err));
-              }
-            }}
-          >
+        {access?.enabled && !missingHelper && status.state !== 'connecting' && (
+          <button type="button" className="btn" onClick={() => void reconnect()}>
             Reconnect
           </button>
         )}
       </div>
-      {(error || status.error) && (
+      {missingHelper && (
+        <div className="notice error row between">
+          <span role="alert">Chrome could not find the tab helper for this profile.</span>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (!setup.current) return;
+              setup.current.open = true;
+              setup.current.querySelector('summary')?.focus();
+            }}
+          >
+            Set up tab helper
+          </button>
+        </div>
+      )}
+      {(error || (status.error && !missingHelper)) && (
         <p className="notice error" role="alert">
           {error || status.error}
         </p>
       )}
-      <details>
+      <details ref={setup}>
         <summary
           aria-label="Local tool setup and diagnostics"
           title="Local tool setup and diagnostics"
@@ -205,7 +227,19 @@ export function NativeBridge() {
             --codex only for a new Codex registration. For an existing helper, follow docs/setup.md
             before upgrading:
           </p>
+          {missingHelper && (
+            <p className="small">
+              Run this setup command from the Saul repository, then reconnect.
+            </p>
+          )}
           <CommandCopy command={install} label="Copy setup command" />
+          {missingHelper && access?.enabled && (
+            <div className="row">
+              <button type="button" className="btn" onClick={() => void reconnect()}>
+                Reconnect after setup
+              </button>
+            </div>
+          )}
           <p className="small muted standard-only">
             2. Enable Local tool access above. Use Reconnect if the helper was just installed and
             access was already on. From the monorepo root, run pnpm --dir apps/saul

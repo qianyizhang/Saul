@@ -1,4 +1,5 @@
 import { useId, type ReactNode, type Ref } from 'react';
+import { Notice } from '../ui/Notice';
 
 type DraftControls = {
   text: string;
@@ -17,6 +18,7 @@ export function AnnotationTextForm({
   placeholder,
   action,
   busyAction = 'Saving…',
+  submitNote,
   fieldRef,
   rows = 3,
 }: {
@@ -26,11 +28,13 @@ export function AnnotationTextForm({
   placeholder: string;
   action: string;
   busyAction?: string;
+  submitNote?: string;
   fieldRef?: Ref<HTMLTextAreaElement>;
   rows?: number;
 }) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
+  const decisionId = generatedId + '-decision';
   const canSubmit = !draft.disabled && !draft.busy;
   return (
     <form
@@ -57,6 +61,11 @@ export function AnnotationTextForm({
           }
         }}
       />
+      {submitNote && (
+        <p id={decisionId} className="small">
+          {submitNote}
+        </p>
+      )}
       <div className="annotation-text-actions">
         {draft.cancel && (
           <button type="button" className="btn quiet" disabled={draft.busy} onClick={draft.cancel}>
@@ -68,6 +77,7 @@ export function AnnotationTextForm({
           className="btn primary"
           disabled={!draft.busy && draft.disabled}
           aria-disabled={draft.busy || undefined}
+          aria-describedby={submitNote ? decisionId : undefined}
         >
           {draft.busy ? busyAction : action}
         </button>
@@ -80,6 +90,7 @@ export function AnnotationCardBody({
   comment,
   draft,
   action = 'Save',
+  latestSavedComment,
   fieldId,
   fieldRef,
   children,
@@ -87,19 +98,32 @@ export function AnnotationCardBody({
   comment: string;
   draft?: DraftControls;
   action?: string;
+  latestSavedComment?: string;
   fieldId?: string;
   fieldRef?: Ref<HTMLTextAreaElement>;
   children?: ReactNode;
 }) {
+  const reviewingConflict = latestSavedComment !== undefined;
   return (
     <div className="annotation-comment-body">
+      {reviewingConflict && (
+        <Notice tone="warning">
+          <strong>Latest saved comment</strong>
+          <p className="annotation-comment">{latestSavedComment || 'Empty comment'}</p>
+        </Notice>
+      )}
       {draft ? (
         <AnnotationTextForm
           draft={draft}
           id={fieldId}
-          label="Comment"
+          label={reviewingConflict ? 'Your draft' : 'Comment'}
           placeholder="Write a comment…"
-          action={action}
+          action={reviewingConflict ? 'Replace saved comment' : action}
+          submitNote={
+            reviewingConflict
+              ? 'This replaces the latest saved comment with your draft.'
+              : undefined
+          }
           fieldRef={fieldRef}
         />
       ) : (

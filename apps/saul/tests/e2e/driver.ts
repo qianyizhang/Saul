@@ -99,6 +99,11 @@ export async function settingsSection(
   page: Page,
   section: 'Overview' | 'Presets' | 'Actions' | 'Calls' | 'Preferences' | 'Connections',
 ): Promise<void> {
+  const picker = page.getByRole('combobox', { name: 'Settings section', exact: true });
+  if (await picker.isVisible()) {
+    await picker.selectOption({ label: section });
+    return;
+  }
   await page
     .getByRole('navigation', { name: 'Settings sections' })
     .getByRole('button', { name: section, exact: true })
@@ -122,8 +127,10 @@ export async function summaryMore(page: Page): Promise<void> {
 /** Open the connection editor through visible navigation at either width. */
 export async function apiConnections(page: Page): Promise<void> {
   await settingsSection(page, 'Connections');
-  const item = page.getByRole('button', { name: 'API connections', exact: true });
+  const item = page.getByRole('button', { name: 'Browser API profiles', exact: true });
   if (await item.isVisible()) await item.click();
   else
-    await page.getByLabel('Edit connection', { exact: true }).selectOption('local-api-connections');
+    await page
+      .getByRole('combobox', { name: 'Library connection', exact: true })
+      .selectOption('local-api-connections');
 }

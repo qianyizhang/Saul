@@ -82,7 +82,7 @@ export function createConfigurationStore(
         return {
           state: 'conflict',
           error:
-            'Settings changed in another surface. Your draft is still here. Review latest settings to keep your edits, or reload to discard them.',
+            'Settings changed in another surface. Your draft is still here. Review latest settings to keep your edits, or discard your settings draft.',
         };
 
       if (request.action === 'commit') {

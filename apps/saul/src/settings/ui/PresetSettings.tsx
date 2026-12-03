@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { connectionCapabilities } from '../../../shared/protocol/shared-presets-contract.mts';
 import { catalogIssue } from '../../../shared/protocol/connections-contract.mts';
@@ -63,6 +64,10 @@ export function PresetSettings({
   openConnections: (connectionKey?: string) => void;
 }) {
   const { value: presetSearch, change: setPresetSearch } = search;
+  const modelField = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
+  const attachModelField = (node: HTMLInputElement | HTMLSelectElement | null) => {
+    modelField.current = node;
+  };
   const { connection: selectedConnection, remote, issue } = inspection;
   const managedCheck =
     remote.credentialOwner === 'saul' ||
@@ -81,12 +86,18 @@ export function PresetSettings({
       (m) =>
         !m.capabilities.length || m.capabilities.includes(selectedPreset?.capability ?? 'write'),
     ) ?? [];
-  const selectedModelIssue =
-    selectedPreset && selectedPreset.provider !== 'chatgpt-plan' && !selectedPreset.model.trim()
-      ? 'Choose a model in Presets.'
-      : settings.sharedCredentials === 'saul'
-        ? catalogIssue(connectionCatalog.catalog, selectedPreset?.model ?? '')
-        : undefined;
+  const hasModelPicker = Boolean(selectedPreset && selectedPreset.provider !== 'chrome-ai');
+  const blankModel = hasModelPicker && !selectedPreset?.model.trim();
+  const removedModel = Boolean(
+    selectedPreset?.model &&
+    connectionCatalog.catalog?.fetchedAt &&
+    !connectionCatalog.catalog.models.some((model) => model.id === selectedPreset.model),
+  );
+  const selectedModelIssue = blankModel
+    ? 'This preset needs a model.'
+    : settings.sharedCredentials === 'saul'
+      ? catalogIssue(connectionCatalog.catalog, selectedPreset?.model ?? '')
+      : undefined;
   const presetConnections = settings.connections;
   const currentConnection = selectedConnection;
   const editPreset = (change: Extract<SettingsEdit, { type: 'preset' }>) => {
@@ -220,9 +231,19 @@ export function PresetSettings({
                 </select>
               </label>
               {selectedModelIssue && (
-                <p className="notice error" role="alert">
-                  {selectedModelIssue}
-                </p>
+                <div className="notice error row between">
+                  <span role="alert">{selectedModelIssue}</span>
+                  {(blankModel || removedModel) && hasModelPicker && (
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={locked}
+                      onClick={() => modelField.current?.focus()}
+                    >
+                      Choose model
+                    </button>
+                  )}
+                </div>
               )}
               {connectionCatalog.catalog?.error && connectionCatalog.catalog.fetchedAt > 0 && (
                 <p className="notice" role="status">
@@ -282,6 +303,7 @@ export function PresetSettings({
                   selectedPreset={selectedPreset}
                   modelOptions={modelOptions}
                   editPreset={editPreset}
+                  modelField={attachModelField}
                   locked={locked}
                   loading={connectionCatalog.loading}
                 />
@@ -290,6 +312,7 @@ export function PresetSettings({
                   selectedPreset={selectedPreset}
                   modelOptions={modelOptions}
                   editPreset={editPreset}
+                  modelField={attachModelField}
                   locked={locked}
                   visible={visible}
                   saved={saved}
@@ -302,6 +325,7 @@ export function PresetSettings({
                   selectedPreset={selectedPreset}
                   modelOptions={modelOptions}
                   editPreset={editPreset}
+                  modelField={attachModelField}
                 />
               ) : selectedPreset.provider === 'chatgpt-plan' ? (
                 <p className="notice">
@@ -314,6 +338,7 @@ export function PresetSettings({
                   selectedPreset={selectedPreset}
                   modelOptions={modelOptions}
                   editPreset={editPreset}
+                  modelField={attachModelField}
                   profiles={settings.profiles}
                   selectProfile={(id) => edit({ type: 'preset-profile', id })}
                   fallbackTemperature={remote.temperature}

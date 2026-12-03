@@ -26,7 +26,9 @@ test('live board exposes exact send, catalog, metadata health and a scoped captu
   await expect(send).toHaveText('');
   await expect(send).toHaveAttribute('title', 'Send');
   await send.click();
-  await expect(ui.locator('#send-status')).toContainText('Accepted by host');
+  await expect(ui.locator('#send-status')).toHaveText(
+    'Delivery to this chat is awaiting confirmation.',
+  );
   expect(messages).toEqual([
     { role: 'user', content: [{ type: 'text', text: 'hi — scoped Saul diagnostic fixture' }] },
   ]);
@@ -35,7 +37,9 @@ test('live board exposes exact send, catalog, metadata health and a scoped captu
   await expect(refresh).toHaveText('');
   await expect(refresh).toHaveAttribute('title', 'Refresh tabs');
   await refresh.click();
-  await expect(ui.locator('#send-status')).toContainText('Accepted by host');
+  await expect(ui.locator('#send-status')).toHaveText(
+    'Delivery to this chat is awaiting confirmation.',
+  );
   await ui.locator('#composer > summary').click();
   await ui.getByRole('button', { name: 'Inspect send', exact: true }).click();
   await dialog.getByRole('button', { name: /ui\/message · request/ }).click();

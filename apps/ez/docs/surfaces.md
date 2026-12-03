@@ -88,6 +88,7 @@ Run and preset guidance use the connection saved on that preset. Check forces
 discovery for its connection; a successful plan Check clears only that
 account's pause and leaves Retry to the user. A sign-out warning about remote
 revocation stays beside the locally signed-out account.
+Preferences offers **Show history file in Finder**. Open **History** to read saved answers.
 Helper and app-binding controls live in Preferences → Integrations. See the
 [shared contract](../../../contracts/configuration.md#connections-and-presets) for identity,
 catalog and preset guarantees.
@@ -163,7 +164,7 @@ Draw actions. See [input limits and persistence](architecture.md#web-search-and-
 
 ## Quick Lookup access
 
-While EZ runs, press **⌃⌥ Space** or use the menu-bar **Quick Lookup** command.
+While EZ runs, press **⌃⌥Space** or use the menu-bar **Quick Lookup** command.
 Use the panel's history button to open the main window and its actions menu for
 Settings. Enable optional selected-text capture through **Settings → Shortcuts →
 Accessibility settings**; unsupported apps leave the input empty. The invocation

@@ -47,6 +47,19 @@ with a parent outside the first page and active search. The saved parent opens
 without sending a request. When that record is masked, the follow-up answer
 and its drafts stay open and Recently deleted is named as the recovery route.
 
+Run `make test-ui` in the original suite order for the Action chooser. The
+suite opens, searches, dismisses and reopens the chooser in production Notebook
+and Quick Lookup windows. Focus returns to the control after Escape.
+
+In Quick Lookup, compare **Retained draft**, **Streaming** and **Unsaved**.
+Check the distinct Run and follow-up fields on the retained draft. Streaming
+and unsaved results keep their own state. The synthetic capture command covers
+these cases at the narrow viewport.
+
+```sh
+bash scripts/preview.sh surface --capture ../../.artifacts/ez/lookup-capture all --unsaved-attempt
+```
+
 ## Bound connection status
 
 Use isolated account and endpoint fixtures when checking authenticated states.

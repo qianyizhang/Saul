@@ -1,6 +1,7 @@
 import { ConnectionForm } from './ConnectionForm';
 import { ControlIcon } from '../../ui/ControlIcon';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { OverflowMenu } from '../../ui/OverflowMenu';
 import { connectionCapabilities } from '../../../shared/protocol/shared-presets-contract.mts';
 import type { Configuration } from '../../configuration/definition';
 import { localProfile, selectLocalProfile } from '../../configuration/connections';
@@ -18,6 +19,8 @@ export function BrowserLocalConnections({
   settings,
   initialProfileId,
   allConnections,
+  target,
+  onTargetReached,
   edit,
   disabled,
   managementDisabled,
@@ -29,6 +32,8 @@ export function BrowserLocalConnections({
   settings: DraftInspectionSettings;
   initialProfileId?: string;
   allConnections?: () => void;
+  target?: { key?: string; profileId?: string };
+  onTargetReached: () => void;
   edit: (edit: SettingsEdit) => void;
   disabled: boolean;
   managementDisabled: boolean;
@@ -41,6 +46,12 @@ export function BrowserLocalConnections({
   const [key, setKey] = useState(initialProfileId ? 'local-api-connections' : 'gpt-plan'),
     [profileId, setProfileId] = useState(initialProfileId || '');
   const [management, setManagement] = useState<ConnectionManagementAction>();
+  useEffect(() => {
+    if (!visible || !target) return;
+    setKey(target.key ?? 'local-api-connections');
+    if (target.profileId) setProfileId(target.profileId);
+    onTargetReached();
+  }, [visible, target, onTargetReached]);
   const connection = connections.find((p) => p.key === key);
   const selectedId =
     connection?.kind === 'openai-api'
@@ -60,9 +71,11 @@ export function BrowserLocalConnections({
       name: p.name,
       presetCount: presetsUsingConnection(settings, p.key).length,
     })),
-    { key: 'local-api-connections', name: 'API connections' },
+    { key: 'local-api-connections', name: 'Browser API profiles' },
   ];
   const selectedPresetCount = options.find((option) => option.key === key)?.presetCount ?? 0;
+  const officialEndpoint = profile ? officialOpenAI(profile.config.baseUrl) : false;
+  const sharedKeyUnavailable = settings.sharedCredentials === 'disconnected' && officialEndpoint;
   if (management && connection)
     return (
       <section hidden={!visible} className="settings-section" aria-label="Connections">
@@ -100,7 +113,7 @@ export function BrowserLocalConnections({
       )}
       <div className="settings-models">
         <div className="preset-browser">
-          <div className="preset-list" aria-label="Connections">
+          <div className="preset-list" aria-label="Library connections and browser profiles">
             {options.map((p) => (
               <button
                 type="button"
@@ -122,13 +135,8 @@ export function BrowserLocalConnections({
         </div>
         <div className="stack preset-editor">
           <label className="field compact-preset">
-            Connection
-            <select
-              aria-label="Edit connection"
-              disabled={disabled}
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-            >
+            Library connection
+            <select disabled={disabled} value={key} onChange={(e) => setKey(e.target.value)}>
               {options.map((p) => (
                 <option key={p.key} value={p.key}>
                   {p.name}
@@ -149,32 +157,6 @@ export function BrowserLocalConnections({
                   onChange={(e) => edit({ type: 'connection-name', key, name: e.target.value })}
                 />
               </label>
-              <div className="row">
-                {selectedPresetCount > 0 && (
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={managementDisabled}
-                    onClick={() => {
-                      setManagement('move');
-                      onDirty(true);
-                    }}
-                  >
-                    Move presets
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn danger"
-                  disabled={managementDisabled}
-                  onClick={() => {
-                    setManagement('delete');
-                    onDirty(true);
-                  }}
-                >
-                  Delete connection
-                </button>
-              </div>
               <dl className="saul-metadata">
                 <dt>Capabilities</dt>
                 <dd>
@@ -196,15 +178,11 @@ export function BrowserLocalConnections({
             <fieldset className="stack settings-fields" disabled={disabled}>
               <div className="row">
                 <label className="field grow">
-                  Connection
-                  <select
-                    aria-label="Saved API connection"
-                    value={selectedId || ''}
-                    onChange={(e) => selectProfile(e.target.value)}
-                  >
-                    <option value="">Choose a connection</option>
+                  Endpoint profile
+                  <select value={selectedId || ''} onChange={(e) => selectProfile(e.target.value)}>
+                    <option value="">Choose an endpoint profile</option>
                     {selectedId && !profile && (
-                      <option value={selectedId}>Unavailable API connection</option>
+                      <option value={selectedId}>Unavailable endpoint profile</option>
                     )}
                     {settings.profiles?.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -215,20 +193,21 @@ export function BrowserLocalConnections({
                 </label>
                 <button
                   className="btn"
-                  aria-label="Add API connection"
+                  aria-label="Add endpoint profile"
                   onClick={() => {
                     const id = crypto.randomUUID();
                     edit({ type: 'add-connection', id });
                     selectProfile(id);
                   }}
                 >
-                  <ControlIcon symbol="add" /> Add API connection
+                  <ControlIcon symbol="add" /> Add endpoint profile
                 </button>
               </div>
               {profile ? (
                 <>
                   <ConnectionForm
                     key={`${visible}:${key}:${profile.id}`}
+                    nameLabel="Endpoint profile name"
                     name={{
                       value: profile.name,
                       change: (name) =>
@@ -240,8 +219,7 @@ export function BrowserLocalConnections({
                       change: (baseUrl) => editProfile({ baseUrl }),
                     }}
                     apiKey={
-                      settings.sharedCredentials === 'disconnected' &&
-                      officialOpenAI(profile.config.baseUrl)
+                      sharedKeyUnavailable
                         ? undefined
                         : {
                             value: profile.config.apiKey,
@@ -254,25 +232,29 @@ export function BrowserLocalConnections({
                     }
                     showKeyOption
                   />
-                  {settings.sharedCredentials === 'disconnected' &&
-                    officialOpenAI(profile.config.baseUrl) && (
-                      <p className="notice">
-                        Connect this app to Saul to manage the shared API key.
+                  {sharedKeyUnavailable ? (
+                    <div className="row">
+                      <p className="small">
+                        This connection uses the shared API key. Connect the Saul helper to manage
+                        it.
                       </p>
-                    )}
-                  {connection?.kind === 'openai-api' ? (
-                    <p className="small">
-                      Separate API billing
-                      {profile.config.baseUrl.replace(/\/+$/, '') === 'https://api.openai.com/v1'
-                        ? ''
-                        : ' · Speak requires the official OpenAI endpoint'}
-                    </p>
+                      <button type="button" className="btn" onClick={integrations}>
+                        Open Integrations
+                      </button>
+                    </div>
                   ) : (
                     <p className="small">
-                      This connection uses the endpoint’s billing. Its API key belongs to this
-                      Chrome profile unless you choose the Saul helper.
+                      {profile.config.credentialOwner === 'saul'
+                        ? 'The Saul helper stores this API key in the Keychain for Saul and EZ.'
+                        : 'This API key is stored in this Chrome profile.'}
                     </p>
                   )}
+                  <p className="small">
+                    Requests use this endpoint’s billing, separate from a ChatGPT plan.
+                    {connection?.kind === 'openai-api' &&
+                      !officialEndpoint &&
+                      ' Speak requires the official OpenAI endpoint.'}
+                  </p>
                   <details>
                     <summary>Endpoint templates</summary>
                     <div className="row settings-disclosure">
@@ -294,9 +276,37 @@ export function BrowserLocalConnections({
                   </p>
                 </>
               ) : (
-                <p className="notice">Choose or add an API connection.</p>
+                <p className="notice">Choose or add an endpoint profile.</p>
               )}
             </fieldset>
+          )}
+          {connection && (
+            <OverflowMenu label="Manage library connection">
+              {selectedPresetCount > 0 && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={managementDisabled}
+                  onClick={() => {
+                    setManagement('move');
+                    onDirty(true);
+                  }}
+                >
+                  Move presets
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn danger"
+                disabled={managementDisabled}
+                onClick={() => {
+                  setManagement('delete');
+                  onDirty(true);
+                }}
+              >
+                Delete connection
+              </button>
+            </OverflowMenu>
           )}
         </div>
       </div>

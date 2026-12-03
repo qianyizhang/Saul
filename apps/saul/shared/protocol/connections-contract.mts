@@ -88,5 +88,5 @@ export function catalogIssue(
   if (!model) return 'Choose a model in Presets.';
   if (!catalog?.fetchedAt) return catalog?.error || 'Loading the connection’s models…';
   if (!catalog.models.some((m) => m.id === model))
-    return `Model “${model}” is no longer available. Update this preset in Settings.`;
+    return `Model “${model}” is no longer available.`;
 }

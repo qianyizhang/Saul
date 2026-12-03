@@ -35,9 +35,17 @@ test('History moves shared records recoverably and preserves previous masks thro
   const requestsAfterSave = fixtureServer.requests.length;
 
   await popup.getByRole('button', { name: 'History', exact: true }).click();
+  const searchHistory = popup.getByRole('textbox', { name: 'Search history' });
+  await searchHistory.fill('Gradient descent');
+  const exportLibrary = popup.getByRole('button', { name: 'Export Library to Markdown' });
+  await expect(exportLibrary).toBeEnabled();
   await popup.locator('.history-title').click();
   await popup.locator('.history-more > summary').click();
   await popup.getByRole('button', { name: 'Delete entry' }).click();
+  await expect(popup.getByText(visibleHistory)).toBeVisible();
+  await expect(popup.getByText(/Select text on a webpage and click Explain/)).toBeVisible();
+  await expect(exportLibrary).toHaveCount(0);
+  await searchHistory.clear();
   await expect(popup.getByText(visibleHistory)).toBeVisible();
   await expect(article.getByRole('region', { name: 'Saul explanation' })).toHaveCount(0);
 
@@ -45,6 +53,10 @@ test('History moves shared records recoverably and preserves previous masks thro
   const deleted = popup.locator('.history-entry');
   await expect(deleted).toHaveCount(1);
   await expect(deleted.getByRole('button', { name: 'Restore', exact: true })).toBeVisible();
+  await expect(deleted.getByRole('button', { name: 'Restore', exact: true })).toHaveClass(
+    /\bprimary\b/,
+  );
+  await expect(popup.getByRole('button', { name: move })).toHaveClass(/\bquiet\b/);
   await popup.screenshot({ path: info.outputPath('recently-deleted.png') });
   await popup.setViewportSize({ width: 360, height: 650 });
   await popup.emulateMedia({ colorScheme: 'dark' });

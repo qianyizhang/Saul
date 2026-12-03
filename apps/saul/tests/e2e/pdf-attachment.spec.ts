@@ -76,10 +76,11 @@ test('default PDF URL attachments never download bytes, do not claim text equali
       reader.getByText('Original document contents are not stored', { exact: false }).first(),
     ).toBeVisible();
     await reader.getByRole('tab', { name: 'Inspect' }).click();
+    await reader.getByText('Captured source', { exact: true }).click();
     await expect(
       reader.getByRole('region', { name: 'PDF URL attachment', exact: true }).locator('pre'),
     ).toContainText(url.href);
-    await reader.getByRole('button', { name: 'Compare current page' }).click();
+    await reader.getByRole('button', { name: 'Compare with current page' }).click();
     await expect(reader.getByRole('tabpanel', { name: 'Inspect' })).toContainText(
       'matching URL does not prove unchanged contents',
     );

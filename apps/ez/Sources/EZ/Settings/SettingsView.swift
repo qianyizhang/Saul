@@ -180,7 +180,12 @@ struct SettingsView: View {
     private var preferencesBody: some View {
         VStack(alignment: .leading, spacing: 18) {
             SettingsPageHeader("Preferences")
-            Button("Reveal history") { model.revealHistory() }
+            Button("Show history file in Finder") { model.showHistoryFileInFinder() }
+                .disabled(model.historyFileForFinder == nil)
+            if model.historyFileForFinder == nil {
+                Text("History file unavailable").font(AppStyle.caption).foregroundStyle(
+                    AppStyle.secondaryText)
+            }
             Toggle("Min Mode", isOn: $model.minimumMode).toggleStyle(.switch)
             if !model.minimumMode {
                 Text(

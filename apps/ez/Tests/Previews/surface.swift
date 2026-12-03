@@ -308,6 +308,7 @@ private struct SurfacePreviewControls: View {
                     QuickLookupView(model: model, lookup: model.lookup, controller: controller),
                     surface: "quick-lookup", name: "retained-draft-minimum-narrow",
                     size: NSSize(width: 420, height: 500), root: root)
+                if syntheticAttempt { try await captureCurrentResults(root: root) }
             }
             if surface == "all" || surface == "notebook" {
                 await loadFixture("Long metadata")
@@ -341,6 +342,12 @@ private struct SurfacePreviewControls: View {
                         SettingsView(model: model), surface: "settings", name: section.title.lowercased(),
                         size: NSSize(width: 900, height: 750), root: root)
                 }
+                model.settingsSection = .shortcuts
+                model.minimumMode = false
+                try model.saveShortcut(.init(key: "1", modifiers: 5), for: .recipe1)
+                try await capture(
+                    SettingsView(model: model), surface: "settings", name: "shortcuts-standard-overridden",
+                    size: NSSize(width: 900, height: 750), root: root)
             }
             status = 0
         } catch {
@@ -351,6 +358,37 @@ private struct SurfacePreviewControls: View {
         model.shutdown()
         try? FileManager.default.removeItem(at: model.directory)
         exit(status)
+    }
+
+    private func captureCurrentResults(root: URL) async throws {
+        model.minimumMode = false
+        for scenario in ["Unsaved", "Streaming"] {
+            await loadFixture(scenario)
+            let expected = scenario == "Unsaved" ? "unsaved" : "pending"
+            let clock = ContinuousClock()
+            let deadline = clock.now + .seconds(3)
+            while (model.lookup.selectedEntry?.status != expected
+                || model.lookup.selectedEntry?.response.isEmpty != false) && clock.now < deadline
+            {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            guard let entry = model.lookup.selectedEntry, entry.status == expected, !entry.response.isEmpty
+            else {
+                throw EZError("The \(scenario.lowercased()) preview did not reach its expected result.")
+            }
+            guard !model.lookup.hasSeparateDraft(for: entry) else {
+                throw EZError("The \(scenario.lowercased()) preview was labeled as an earlier answer.")
+            }
+            try await capture(
+                QuickLookupView(model: model, lookup: model.lookup, controller: controller),
+                surface: "quick-lookup", name: "current-\(scenario.lowercased())-standard-narrow",
+                size: NSSize(width: 420, height: 650), root: root)
+            if model.lookup.busy {
+                model.lookup.stop()
+                await model.lookup.waitForPersistence()
+            }
+        }
+        model.minimumMode = true
     }
 
     /// The same recorded facts as Saul's native Library row fixture.

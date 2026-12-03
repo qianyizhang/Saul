@@ -165,10 +165,11 @@ export type CallLaunchResult =
       reason: 'choose' | 'repair' | 'changed';
       stamp: string;
       message: string;
-      presets: { id: string; name: string }[];
+      presets: { id: string; name: string; routeLabel?: string }[];
       presetId?: string;
       presetName?: string;
-      reviewSources?: { title: string; url: string }[];
+      reviewSources?: { title: string; url: string; error?: string }[];
+      operationName?: string;
       routeLabel?: string;
       source: { title: string; url: string };
     };

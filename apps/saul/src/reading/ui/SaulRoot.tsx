@@ -133,7 +133,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
                   onClick={() => open(p.snapshot.id, true)}
                 >
                   <span className="reading-dock-subject truncate">{p.snapshot.text}</span>
-                  <span>
+                  <span className="reading-dock-status">
                     {p.unread ? 'New · ' : ''}
                     {runLabel(p.latest.status)}
                     {attachmentState(p.snapshot.id) !== 'attached' ? ' · location unavailable' : ''}

@@ -19,7 +19,7 @@ to the browser. Keep inline shortcut hints out of Min Mode.
 | ------------------------------------ | ----------- | --------------- |
 | Run action or send focused follow-up | ⌘Return     | Configurable    |
 | Stop generating                      | ⌘.          | Configurable    |
-| New run (when idle)                  | ⌘N          | Configurable    |
+| New lookup (when idle)               | ⌘N          | Configurable    |
 | Previous / next action (wraps)       | ⌘⇧[ / ⌘⇧]   | Configurable    |
 | Action 1–8 / Last action             | ⌘1–8 / ⌘9   | Configurable    |
 | Toggle Quick Lookup                  | ⌃⌥Space     | Fixed, global   |

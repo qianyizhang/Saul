@@ -12,11 +12,13 @@ interface ModelFields {
   selectedPreset: ModelPreset;
   modelOptions: ConnectionModel[];
   editPreset: PresetEdit;
+  modelField?: (field: HTMLInputElement | HTMLSelectElement | null) => void;
 }
 export function DrawPresetFields({
   selectedPreset,
   modelOptions,
   editPreset,
+  modelField,
   locked,
   loading,
 }: ModelFields & { locked: boolean; loading: boolean }) {
@@ -25,6 +27,7 @@ export function DrawPresetFields({
       <label className="field">
         Image model
         <select
+          ref={modelField}
           aria-label="Image model"
           value={selectedPreset.model}
           disabled={locked}
@@ -98,6 +101,7 @@ export function SpeakPresetFields({
   selectedPreset,
   modelOptions,
   editPreset,
+  modelField,
   locked,
   visible,
   saved,
@@ -115,6 +119,7 @@ export function SpeakPresetFields({
       <label className="field">
         Model
         <select
+          ref={modelField}
           aria-label="Speech model"
           disabled={locked}
           value={selectedPreset.model}
@@ -165,12 +170,18 @@ export function SpeakPresetFields({
     </>
   );
 }
-export function ManagedPlanPresetFields({ selectedPreset, modelOptions, editPreset }: ModelFields) {
+export function ManagedPlanPresetFields({
+  selectedPreset,
+  modelOptions,
+  editPreset,
+  modelField,
+}: ModelFields) {
   return (
     <div className="stack">
       <label className="field">
         Model
         <select
+          ref={modelField}
           aria-label="ChatGPT model"
           value={selectedPreset.model}
           onChange={(event) => {
@@ -257,6 +268,7 @@ export function ApiPresetFields({
   selectedPreset,
   modelOptions,
   editPreset,
+  modelField,
   profiles,
   selectProfile,
   fallbackTemperature,
@@ -297,6 +309,7 @@ export function ApiPresetFields({
       <label className="field">
         Model
         <input
+          ref={modelField}
           aria-label="Model name"
           list="connection-model-options"
           value={selectedPreset.model}

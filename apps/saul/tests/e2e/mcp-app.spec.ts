@@ -35,13 +35,16 @@ test('the board composer retains a newer draft while chat delivery is pending', 
   await ui.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => messages.length).toBe(1);
   await expect(ui.locator('#ask')).toBeDisabled();
+  await expect(ui.locator('#send-status')).toHaveText('Sending request to this chat…');
   await draft.fill('Next message, written while the first one is being delivered');
   await attach.check();
+  await expect(ui.locator('#send-status')).toHaveText('Sending the previous request to this chat…');
   await captureWorkspace(host, ui, info.outputPath('composer-pending.png'));
   await host.evaluate(() => document.dispatchEvent(new Event('release-message')));
   await expect(ui.locator('#send-status')).toHaveText(
-    'Accepted by host. Check this chat for arrival and a response.',
+    'The previous request is awaiting delivery confirmation in this chat.',
   );
+  await captureWorkspace(host, ui, info.outputPath('composer-previous-request.png'));
   await expect(draft).toHaveValue('Next message, written while the first one is being delivered');
   await expect(draft).toBeVisible();
   await expect(attach).toBeChecked();
@@ -78,7 +81,7 @@ test('the board composer retains the draft and attachment after rejected chat de
   await captureWorkspace(host, ui, info.outputPath('composer-error-narrow-dark.png'));
   await ui.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(ui.locator('#send-status')).toHaveText(
-    'Accepted by host. Check this chat for arrival and a response.',
+    'Delivery to this chat is awaiting confirmation.',
   );
   await expect(ui.locator('#request')).toHaveValue('');
   await expect(attach).not.toBeChecked();
@@ -150,12 +153,12 @@ test('macOS native Chrome names import initially and apply through the reviewed 
   const input = ui.getByRole('textbox', { name: 'Window label', exact: true });
   await input.fill('Native verified "研究"');
   await input.press('Enter');
-  await expect(ui.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
+  await expect(ui.getByRole('button', { name: 'Apply proposal', exact: true })).toBeEnabled();
   expect((await names!.read(before)).status).toBe('available');
   expect(((await names!.read(before)) as { windows: { title: string }[] }).windows[0]!.title).toBe(
     'Native imported reading',
   );
-  await ui.getByRole('button', { name: 'Apply', exact: true }).click();
+  await ui.getByRole('button', { name: 'Apply proposal', exact: true }).click();
   await expect(ui.locator('.proposal-summary')).toContainText('Applied');
   const after = (await call('saul_tabs_list')) as TabSnapshot;
   expect(after.windows[0]!.title).toBe('Native verified "研究"');
@@ -264,6 +267,12 @@ test('MCP App renders real tabs, sends a Codex request and applies only after it
   });
   await host.evaluate((result) => window.fixtureHost.result({ ...result }), plan);
   await expect(ui.locator('#apply')).toBeEnabled();
+  await expect(ui.getByRole('heading', { name: 'Proposed changes', exact: true })).toBeVisible();
+  await expect(ui.locator('#send-status')).toBeHidden();
+  await expect(ui.getByRole('region', { name: 'Selected tabs' })).toContainText('selected tab');
+  await expect(
+    ui.getByRole('region', { name: 'Selected tabs' }).getByRole('button', { name: 'Summarize' }),
+  ).not.toHaveClass(/\bprimary\b/);
   await expect(ui.getByRole('heading', { name: 'Research & reading' })).toBeVisible();
   await ui.getByRole('button', { name: 'Rename window: Research & reading', exact: true }).click();
   await ui.getByRole('textbox', { name: 'Window label', exact: true }).fill('Reading library');
@@ -271,12 +280,12 @@ test('MCP App renders real tabs, sends a Codex request and applies only after it
   await expect(ui.getByRole('heading', { name: 'Reading library', exact: true })).toBeVisible();
   expect(revision((await call('saul_tabs_list')) as TabSnapshot)).toBe(revision(before));
   await captureWorkspace(host, ui, info.outputPath('workspace-preview.png'));
-  await ui.getByRole('button', { name: 'Apply', exact: true }).click();
+  await ui.getByRole('button', { name: 'Apply proposal', exact: true }).click();
   await expect(ui.locator('.proposal-summary')).toContainText('Applied');
   await expect(ui.getByRole('heading', { name: 'Reading library', exact: true })).toBeVisible();
   await ui.getByRole('button', { name: 'Refresh tabs', exact: true }).click();
   await expect(ui.getByRole('heading', { name: 'Reading library', exact: true })).toBeVisible();
-  await expect(ui.getByRole('button', { name: 'Apply', exact: true })).toHaveCount(0);
+  await expect(ui.getByRole('button', { name: 'Apply proposal', exact: true })).toHaveCount(0);
   await captureWorkspace(host, ui, info.outputPath('workspace-applied.png'));
   const after = (await call('saul_tabs_list')) as TabSnapshot;
   expect(after.tabs.map((t) => t.id).sort()).toEqual(before.tabs.map((t) => t.id).sort());
@@ -335,14 +344,17 @@ test('shared window labels load initially and duplicate removals stay editable u
   await expect(ui.locator('#proposal')).toContainText('1 duplicate will close');
   expect(((await call('saul_tabs_list')) as TabSnapshot).tabs).toHaveLength(before.tabs.length);
   await ui.locator('#proposal > details > summary').click();
+  const duplicateDetails = ui.locator('#proposal > details');
+  await expect(duplicateDetails).toContainText(/Keep “.+” \(tab \d+ in Existing reading\)/);
+  await expect(duplicateDetails).not.toContainText(`(tab ${copies[0]!})`);
   const deduplicate = ui.getByRole('checkbox', { name: 'Remove duplicate tabs' });
   await deduplicate.uncheck();
-  await expect(ui.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
+  await expect(ui.getByRole('button', { name: 'Apply proposal', exact: true })).toBeEnabled();
   await expect(ui.locator('#proposal')).not.toContainText('will close');
   await expect(ui.locator('#board .tab')).toHaveCount(before.tabs.length);
   await expect(ui.getByRole('heading', { name: 'Duplicate copy', exact: true })).toBeVisible();
   await deduplicate.check();
-  await expect(ui.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
+  await expect(ui.getByRole('button', { name: 'Apply proposal', exact: true })).toBeEnabled();
   await expect(ui.locator('#proposal')).toContainText('1 duplicate will close');
   await expect(ui.getByRole('heading', { name: 'Duplicate copy', exact: true })).toHaveCount(0);
   // Renaming a deduplicated preview must retain hidden duplicate inputs.
@@ -351,12 +363,18 @@ test('shared window labels load initially and duplicate removals stay editable u
     .click();
   await ui.getByRole('textbox', { name: 'Window label', exact: true }).fill('HN reading');
   await ui.getByRole('textbox', { name: 'Window label', exact: true }).press('Enter');
-  await expect(ui.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
+  await expect(ui.getByRole('button', { name: 'Apply proposal', exact: true })).toBeEnabled();
   await expect(ui.locator('#proposal')).toContainText('1 duplicate will close');
   expect(revision((await call('saul_tabs_list')) as TabSnapshot)).toBe(revision(before));
   await captureWorkspace(host, ui, info.outputPath('duplicate-review.png'));
   await host.setViewportSize({ width: 390, height: 850 });
   expect(await ui.locator('body').evaluate((body) => body.scrollWidth <= innerWidth)).toBe(true);
+  const infoButton = (await ui.locator('#app-info button').boundingBox())!;
+  const refreshButton = (await ui.getByRole('button', { name: 'Refresh tabs' }).boundingBox())!;
+  expect(infoButton.x + infoButton.width).toBeLessThanOrEqual(refreshButton.x);
+  expect(
+    Math.abs(infoButton.y + infoButton.height / 2 - (refreshButton.y + refreshButton.height / 2)),
+  ).toBeLessThan(2);
   await captureWorkspace(host, ui, info.outputPath('duplicate-mobile.png'));
   await host.setViewportSize({ width: 1100, height: 900 });
   // Real pointer input must not depend on capture-only viewport side effects.
@@ -365,7 +383,7 @@ test('shared window labels load initially and duplicate removals stay editable u
   await captureWorkspace(host, ui, info.outputPath('duplicate-dark.png'));
   const inputEvents = await observeWorkspaceInput(ui);
   const applyCalls = workspaceCalls.filter((name) => name === 'saul_workspace_apply').length;
-  await ui.getByRole('button', { name: 'Apply', exact: true }).click();
+  await ui.getByRole('button', { name: 'Apply proposal', exact: true }).click();
   try {
     await expect
       .poll(() => workspaceCalls.filter((name) => name === 'saul_workspace_apply').length)
@@ -450,7 +468,7 @@ test('drag feedback follows the pointer, scrolls while held and commits manual m
   await row(articleId).dragTo(targetCard.locator('.window-end'));
   // A direct gesture commits exactly its move, without a proposal.
   await expect(targetCard.locator(`[data-tab-id="${articleId}"]`)).toBeVisible();
-  await expect(ui.getByRole('button', { name: 'Apply', exact: true })).toHaveCount(0);
+  await expect(ui.getByRole('button', { name: 'Apply proposal', exact: true })).toHaveCount(0);
   const targetRow = row(articleId);
   const end = (await targetRow.boundingBox())!;
   await row(readerId).dragTo(targetRow, { targetPosition: { x: 60, y: end.height - 5 } });
@@ -623,7 +641,7 @@ test('window cards fold, reorder locally and accept direct drops while folded', 
         ((await call('saul_tabs_list')) as TabSnapshot).tabs.find((t) => t.id === tab.id)!.windowId,
     )
     .toBe(destinationId);
-  await expect(ui.getByRole('button', { name: 'Apply', exact: true })).toHaveCount(0);
+  await expect(ui.getByRole('button', { name: 'Apply proposal', exact: true })).toHaveCount(0);
   await target.getByRole('button', { name: 'Expand window: Window 2', exact: true }).click();
   await expect(row).toBeVisible();
   await target.locator('.window-head').focus();

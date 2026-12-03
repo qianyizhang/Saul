@@ -3,6 +3,8 @@ import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer, taggedAnswer } from './support.ts';
 import type { Configuration } from '../../src/configuration/definition';
+import type { Locator } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test('compact workspace supports reading, tab controls and reachable settings', async ({
   sandbox,
@@ -13,6 +15,9 @@ test('compact workspace supports reading, tab controls and reachable settings', 
   await popup.setViewportSize({ width: 440, height: 600 });
   await expect(popup.getByRole('button', { name: 'History', exact: true })).toBeVisible();
   await expect(popup.getByText('No history yet.')).toBeVisible();
+  await expect(popup.getByText(/Select text on a webpage and click Explain/)).toBeVisible();
+  const exportLibrary = popup.getByRole('button', { name: 'Export Library to Markdown' });
+  await expect(exportLibrary).toHaveCount(0);
   if (reviewScreenshots)
     await popup.screenshot({ path: info.outputPath('01-reading.png'), fullPage: true });
   await configureFixtureProvider(popup, fixtureServer.origin);
@@ -29,8 +34,38 @@ test('compact workspace supports reading, tab controls and reachable settings', 
   await popup.getByRole('button', { name: 'History', exact: true }).click();
   await expect(popup.locator('.history-title')).toHaveCount(1);
   await popup.locator('.history-title').click();
+  await expect(exportLibrary).toHaveText('Export Library');
+  expect((await exportLibrary.boundingBox())!.y).toBeLessThan(
+    (await popup.locator('.history-title').boundingBox())!.y,
+  );
   if (reviewScreenshots)
     await popup.screenshot({ path: info.outputPath('03-history.png'), fullPage: true });
+  const search = popup.getByRole('textbox', { name: 'Search history' });
+  await search.fill('no matching records');
+  await expect(popup.getByText('No matching history.')).toBeVisible();
+  const [download] = await Promise.all([popup.waitForEvent('download'), exportLibrary.click()]);
+  expect(await readFile((await download.path())!, 'utf8')).toContain('Gradient descent');
+  await search.clear();
+  await popup.setViewportSize({ width: 358, height: 600 });
+  const historyNavigation = popup.getByRole('navigation', { name: 'History type' });
+  const destinations = await historyNavigation.getByRole('button').all();
+  const positions = await Promise.all(destinations.map((button) => button.boundingBox()));
+  expect(new Set(positions.map((box) => box?.y)).size).toBe(1);
+  const summaries = historyNavigation.getByRole('button', { name: 'Summaries', exact: true });
+  expect(
+    await summaries.evaluate((button) => {
+      const label = document.createRange();
+      label.selectNodeContents(button);
+      return label.getClientRects().length;
+    }),
+  ).toBe(1);
+  const deleted = historyNavigation.getByRole('button', { name: 'Recently deleted' });
+  await deleted.press('Enter');
+  await expect(deleted).toBeFocused();
+  await expect(deleted).toHaveAttribute('aria-pressed', 'true');
+  await expect(popup.getByText('No recently deleted records.')).toBeVisible();
+  await historyNavigation.getByRole('button', { name: 'Passages', exact: true }).press('Enter');
+  await popup.setViewportSize({ width: 440, height: 600 });
   await popup.getByRole('button', { name: 'Window', exact: true }).click();
   await expect(popup.locator('.tab-row').first()).toBeVisible();
   await expect(popup.getByLabel('Local tool access')).toBeHidden();
@@ -43,11 +78,11 @@ test('compact workspace supports reading, tab controls and reachable settings', 
   await expect(popup.getByRole('button', { name: 'Group', exact: true })).toBeEnabled();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Presets');
-  const connection = popup
-    .getByRole('navigation', { name: 'Settings sections' })
-    .getByRole('button', { name: 'Preferences', exact: true });
-  await connection.focus();
-  await popup.keyboard.press('Enter');
+  const picker = popup.getByRole('combobox', { name: 'Settings section', exact: true });
+  await picker.focus();
+  await expect(picker).toBeFocused();
+  await picker.selectOption('preferences');
+  await expect(picker).toHaveValue('preferences');
   await popup.getByText('Integrations', { exact: true }).click();
   await expect(popup.getByLabel('Local tool access')).toBeVisible();
   await popup.getByLabel('Local tool setup and diagnostics', { exact: true }).click();
@@ -132,12 +167,45 @@ test('compact workspace supports reading, tab controls and reachable settings', 
   }
 });
 
+function textContrast(target: Locator) {
+  return target.evaluate((element) => {
+    const context = Object.assign(document.createElement('canvas'), {
+      width: 1,
+      height: 1,
+    }).getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('No canvas context for reading rendered colors');
+    const layers: string[] = [];
+    for (let node: Element | null = element; node; node = node.parentElement)
+      layers.unshift(getComputedStyle(node).backgroundColor);
+    const paint = (color: string) => {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+    };
+    const luminance = () => {
+      const values = Array.from(context.getImageData(0, 0, 1, 1).data)
+        .slice(0, 3)
+        .map((v) => {
+          const srgb = v / 255;
+          return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+        });
+      return 0.2126 * values[0]! + 0.7152 * values[1]! + 0.0722 * values[2]!;
+    };
+    paint('white');
+    layers.forEach(paint);
+    const background = luminance();
+    paint(getComputedStyle(element).color);
+    const foreground = luminance();
+    return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+  });
+}
+
 test('shared appearance supports concept notes, page lists, errors and reduced-motion streaming', async ({
   sandbox,
 }, info) => {
   const server = await createFixtureServer(taggedAnswer, { gated: true });
   try {
     const { popup, context } = await sandbox.launch();
+    const measured: Record<string, number> = {};
     await configureFixtureProvider(popup, server.origin);
     const article = await context.newPage();
     await article.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -181,9 +249,17 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
     await expect(article.getByRole('tooltip')).toHaveCount(0);
     await article.getByRole('button', { name: 'Close explanation' }).click();
     await article.getByRole('button', { name: 'Page explanations', exact: true }).click();
-    await expect(article.getByRole('region', { name: 'Page explanations' })).toBeVisible();
-    if (reviewScreenshots)
-      await article.screenshot({ path: info.outputPath('11-page-list-dark.png') });
+    const dock = article.getByRole('region', { name: 'Page explanations' });
+    await expect(dock).toBeVisible();
+    for (const scheme of ['light', 'dark'] as const) {
+      await article.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      measured[`Dock subject, ${scheme}`] = await textContrast(dock.getByText('Gradient descent'));
+      measured[`Dock status, ${scheme}`] = await textContrast(
+        dock.getByText('Saved', { exact: true }),
+      );
+      if (reviewScreenshots)
+        await article.screenshot({ path: info.outputPath(`11-page-list-${scheme}.png`) });
+    }
     await article.getByRole('button', { name: 'Page explanations', exact: true }).click();
     server.setEnding('eof');
     await article.locator('#second').click({ clickCount: 3 });
@@ -217,14 +293,26 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
     await article.locator('#third').click({ clickCount: 3 });
     await article.getByRole('button', { name: 'Explain & open', exact: true }).click();
     await expect(article.getByRole('alert')).toContainText('API key is missing');
-    if (reviewScreenshots)
-      await article.screenshot({ path: info.outputPath('12-error-notification-dark.png') });
     const repair = article.getByRole('button', { name: 'Open API profile', exact: true });
+    const mute = article.getByRole('button', { name: 'Mute error notifications' });
+    for (const scheme of ['light', 'dark'] as const) {
+      await article.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      measured[`Missing-key repair, ${scheme}`] = await textContrast(repair);
+      measured[`Mute, ${scheme}`] = await textContrast(mute);
+      if (reviewScreenshots)
+        await article.screenshot({ path: info.outputPath(`12-error-notification-${scheme}.png`) });
+    }
+    await info.attach('overlay-text-contrast.json', {
+      body: JSON.stringify(measured, null, 2),
+      contentType: 'application/json',
+    });
+    for (const [control, ratio] of Object.entries(measured))
+      expect(ratio, control).toBeGreaterThanOrEqual(4.5);
     const [settings] = await Promise.all([context.waitForEvent('page'), repair.press('Enter')]);
     await expect(settings.getByRole('region', { name: 'Connections', exact: true })).toBeVisible();
-    await expect(settings.getByLabel('Saved API connection', { exact: true })).toHaveValue(
-      'reading-profile',
-    );
+    await expect(
+      settings.getByRole('combobox', { name: 'Endpoint profile', exact: true }),
+    ).toHaveValue('reading-profile');
     await expect(settings.getByLabel('API key', { exact: true })).toBeVisible();
     const url = settings.getByLabel('Endpoint', { exact: true });
     await expect(url).toHaveValue('https://api.openai.com/v1');

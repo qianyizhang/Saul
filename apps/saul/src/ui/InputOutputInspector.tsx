@@ -1,8 +1,20 @@
 import { InspectionText as TextBlock } from './InspectionText';
+import { Disclosure } from './Disclosure';
 import type { RunResult } from '../../shared/protocol/history-types.ts';
 
 export function AttemptInspection({ run }: { run: RunResult }) {
   const input = run.inspection;
+  const context = input?.context;
+  const captured = context
+    ? [
+        ['Selected text', context.selection],
+        ['Page title', context.pageTitle],
+        ['Page URL', context.pageUrl],
+        ['Heading', context.heading],
+        ['Paragraph', context.paragraph],
+        ['Surrounding text', context.surroundingText],
+      ].filter((field): field is [string, string] => Boolean(field[1]))
+    : [];
   return (
     <div className="saul-inspection-content">
       {run.status === 'queued' && (
@@ -15,20 +27,6 @@ export function AttemptInspection({ run }: { run: RunResult }) {
             <TextBlock key={name} label={`Input · ${name}`} text={value} />
           ))}
           <TextBlock label="Prompt · user" text={input.userPrompt} />
-          {(
-            [
-              ['Selected text', input.context.selection],
-              ['Page title', input.context.pageTitle],
-              ['Page URL', input.context.pageUrl],
-              ['Heading', input.context.heading],
-              ['Paragraph', input.context.paragraph],
-              ['Surrounding text', input.context.surroundingText],
-            ] as const
-          )
-            .filter(([, value]) => value !== undefined && value !== '')
-            .map(([label, value]) => (
-              <TextBlock key={label} label={label} text={value!} />
-            ))}
         </>
       ) : (
         <p className="saul-inspection-note">
@@ -43,6 +41,13 @@ export function AttemptInspection({ run }: { run: RunResult }) {
         </p>
       ) : (
         <TextBlock label="Response · raw text" text={run.responseRaw} />
+      )}
+      {captured.length > 0 && (
+        <Disclosure label="Captured context">
+          {captured.map(([label, value]) => (
+            <TextBlock key={label} label={label} text={value} />
+          ))}
+        </Disclosure>
       )}
     </div>
   );

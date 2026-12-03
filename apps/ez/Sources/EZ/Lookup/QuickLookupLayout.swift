@@ -18,9 +18,10 @@ struct QuickLookupLayout: Equatable {
     var minimumHeight: CGFloat {
         // The composer reserves room for validation so filling a field doesn't resize the panel.
         let composerControls: CGFloat = showsChoices ? 82 : 0
+        let sectionHeadings: CGFloat = showsChoices && showsAnswer ? 48 : 0
         return max(
             200,
-            150 + composerControls + Self.inputHeight(fieldCount: fieldCount)
+            150 + composerControls + sectionHeadings + Self.inputHeight(fieldCount: fieldCount)
                 + (showsImageInput ? 150 : 0) + min(146, CGFloat(noticeCount) * 34) + (showsAnswer ? 118 : 0)
                 + (showsFollowUp ? 72 : 0))
     }

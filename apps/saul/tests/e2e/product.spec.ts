@@ -70,19 +70,19 @@ test('provider profiles preserve their own credentials and clear keys across ori
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Presets');
   await apiConnections(popup);
-  await popup.getByLabel('Connection name', { exact: true }).fill('Local test');
+  await popup.getByLabel('Endpoint profile name', { exact: true }).fill('Local test');
   await popup.getByPlaceholder('https://api.openai.com/v1').fill(fixtureServer.origin + '/v1');
   await popup.getByPlaceholder('Optional for local models').fill('fixture-key-one');
-  await popup.getByRole('button', { name: 'Add API connection', exact: true }).click();
+  await popup.getByRole('button', { name: 'Add endpoint profile', exact: true }).click();
   await expect(popup.getByPlaceholder('Optional for local models')).toHaveValue('');
-  await popup.getByLabel('Connection name', { exact: true }).fill('Second profile');
+  await popup.getByLabel('Endpoint profile name', { exact: true }).fill('Second profile');
   await popup.getByPlaceholder('Optional for local models').fill('fixture-key-two');
   await popup
-    .getByLabel('Saved API connection', { exact: true })
+    .getByRole('combobox', { name: 'Endpoint profile', exact: true })
     .selectOption({ label: 'Local test' });
   await expect(popup.getByPlaceholder('Optional for local models')).toHaveValue('fixture-key-one');
   await popup
-    .getByLabel('Saved API connection', { exact: true })
+    .getByRole('combobox', { name: 'Endpoint profile', exact: true })
     .selectOption({ label: 'Second profile' });
   await expect(popup.getByPlaceholder('Optional for local models')).toHaveValue('fixture-key-two');
   await popup.getByText('Endpoint templates', { exact: true }).click();
@@ -95,7 +95,7 @@ test('provider profiles preserve their own credentials and clear keys across ori
   await settingsSection(popup, 'Presets');
   await apiConnections(popup);
   await popup
-    .getByLabel('Saved API connection', { exact: true })
+    .getByRole('combobox', { name: 'Endpoint profile', exact: true })
     .selectOption({ label: 'Local test' });
   await expect(popup.getByPlaceholder('Optional for local models')).toHaveValue('fixture-key-one');
   await settingsSection(popup, 'Presets');
@@ -316,7 +316,7 @@ test('save locks the draft; provider tests lock only provider settings and remai
     await popup.getByRole('button', { name: 'Test generation', exact: true }).click();
     await expect.poll(() => server.requests.length).toBe(1);
     await settingsSection(popup, 'Connections');
-    await expect(popup.getByLabel('Connection name', { exact: true })).toBeDisabled();
+    await expect(popup.getByLabel('Endpoint profile name', { exact: true })).toBeDisabled();
     await settingsSection(popup, 'Actions');
     await expect(popup.getByLabel('Response language', { exact: true })).toBeEnabled();
     await popup.getByLabel('Response language', { exact: true }).selectOption('English');
@@ -324,7 +324,7 @@ test('save locks the draft; provider tests lock only provider settings and remai
     await stop.click();
     await expect(stop).toHaveCount(0);
     expect(server.requests).toHaveLength(1);
-    await expect(popup.getByLabel('Connection name', { exact: true })).toBeEnabled();
+    await expect(popup.getByLabel('Endpoint profile name', { exact: true })).toBeEnabled();
     // Hold the actual storage write so the save boundary can be observed reliably.
     await worker.evaluate(() => {
       const original = chrome.storage.local.set.bind(chrome.storage.local) as (
@@ -339,7 +339,7 @@ test('save locks the draft; provider tests lock only provider settings and remai
       }) as typeof chrome.storage.local.set;
     });
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(popup.getByLabel('Connection name', { exact: true })).toBeDisabled();
+    await expect(popup.getByLabel('Endpoint profile name', { exact: true })).toBeDisabled();
     await expect(popup.getByLabel('Response language', { exact: true })).toBeDisabled();
     await worker.evaluate(() =>
       (

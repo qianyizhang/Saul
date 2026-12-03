@@ -5,14 +5,14 @@
 
 ## Open and use
 
-| Goal                   | Outcome                                                                                                                                                                                                                |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open a connected board | [Register and verify Saul](native-messaging.md#register-with-codex). Ask **Open the Saul Tab board**. `saul_workspace_show` supplies the resource. A compatible desktop host can open the panel or thread entry point. |
-| Find tabs              | Filter connected normal windows by title or hostname. Fold and reorder cards locally. [Shared window controls](product.md#window-and-tab-board)                                                                        |
-| Summarize a selection  | Open the Chrome reader for the exact selection. The [Call runner](calls.md#runtime-owners) owns scheduling and persistence. Source text and credentials stay outside the board.                                        |
-| Ask Codex for a plan   | **Ask Codex → Send** sends the draft. **Attach browser selection** is off by default and adds session, revision and selected tab IDs. Inventory and page text use separately scoped tools.                             |
-| Approve or dismiss     | Review moves and duplicate counts, adjust names or duplicate removal, then **Apply** or **Discard**. Manual arrangement resumes after dismissal or application.                                                        |
-| Use a limited host     | If widget sending is unavailable, use the chat composer. If app rendering is unavailable, inventory and proposals remain readable. Apply requires the compatible review surface.                                       |
+| Goal                   | Outcome                                                                                                                                                                                                                                                                    |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open a connected board | [Register and verify Saul](native-messaging.md#register-with-codex). Ask **Open the Saul Tab board**. `saul_workspace_show` supplies the resource. A compatible desktop host can open the panel or thread entry point.                                                     |
+| Find tabs              | Filter connected normal windows by title or hostname. Fold and reorder cards locally. [Shared window controls](product.md#window-and-tab-board)                                                                                                                            |
+| Summarize a selection  | Open the Chrome reader for the exact selection. The [Call runner](calls.md#runtime-owners) owns scheduling and persistence. Source text and credentials stay outside the board.                                                                                            |
+| Ask Codex for a plan   | **Ask Codex → Send** submits the draft to the current chat. The board reports when delivery is awaiting confirmation. **Attach browser selection** is off by default and adds session, revision and selected tab IDs. Inventory and page text use separately scoped tools. |
+| Approve or dismiss     | Review moves and duplicate counts, including the tab position and window of the copy to keep. Adjust names or duplicate removal, then **Apply proposal** or **Discard proposal**. Manual arrangement resumes after dismissal or application.                               |
+| Use a limited host     | If widget sending is unavailable, use the chat composer. If app rendering is unavailable, inventory and proposals remain readable. Apply requires the compatible review surface.                                                                                           |
 
 ### Manual controls
 
@@ -76,7 +76,7 @@ from selected tabs requires **Pages → Write**.
 | [Native installer](../native/installation/cli.mts)  | Stages and activates a complete immutable helper generation                                                               |
 
 - **Delivery** — Native build bundles the pinned MCP Apps SDK. Each server freezes the hash-addressed resource. `saul_workspace_show` opens it. Proposal tools update it by notification.
-- **Host lifecycle** — Register notifications before initialization, gate actions by host capability and end polls and local requests at teardown. The SDK owns request IDs. Keep drafts and report uncertain delivery without resend.
+- **Host lifecycle** — Register notifications before initialization, gate actions by host capability and end polls and local requests at teardown. The SDK owns request IDs. Keep drafts and report uncertain delivery without resend. If the user starts a new draft during delivery, identify which request is pending.
 - **Acceptance** — [Read-only connection check](native-messaging.md#connect-and-verify), [isolated Chrome test host](testing.md#test-layers), [dated timing](testing.md#tab-board-timing--2026-10-19). Test host covers CSP, tools, timeout, teardown, keyboard group creation and real tab changes. Denied local storage produces a preference error. Verify installed panel rendering separately.
 - **References** — [MCP App UI](https://developers.openai.com/plugins/build/chatgpt-ui), [conversation panels](https://developers.openai.com/plugins/build/extensions), [MCP Apps standard](https://modelcontextprotocol.io/extensions/apps/overview).
 

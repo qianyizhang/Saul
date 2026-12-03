@@ -412,7 +412,8 @@ function AnnotationEditor({
       () => setLocated(unavailable),
     );
   };
-  const reviewedComment = reviewed && draft.phase === 'blocked';
+  const reviewedComment =
+    draft.phase === 'blocked' || draft.phase === 'saving' ? reviewed?.comment : undefined;
 
   return (
     <article className="annotation-editor" aria-label="Annotation editor">
@@ -483,7 +484,7 @@ function AnnotationEditor({
             comment={record.comment}
             fieldId="annotation-comment"
             fieldRef={commentField}
-            action={reviewedComment ? 'Save draft against latest' : 'Save'}
+            latestSavedComment={reviewedComment}
             draft={
               editing
                 ? {
@@ -512,19 +513,14 @@ function AnnotationEditor({
                 Edited by {formatAuthor(record.editedBy)}
               </small>
             )}
-            {draft.phase === 'blocked' &&
-              (reviewed ? (
-                <Notice tone="warning">
-                  <p>Latest saved comment: {reviewed.comment}</p>
-                </Notice>
-              ) : (
-                <Notice tone="danger" className="annotation-draft-error">
-                  <p>{draft.error}</p>
-                  <button type="button" className="btn" disabled={reviewing} onClick={reviewLatest}>
-                    Read latest
-                  </button>
-                </Notice>
-              ))}
+            {draft.phase === 'blocked' && !reviewed && (
+              <Notice tone="danger" className="annotation-draft-error">
+                <p>{draft.error}</p>
+                <button type="button" className="btn" disabled={reviewing} onClick={reviewLatest}>
+                  Read latest
+                </button>
+              </Notice>
+            )}
           </AnnotationCardBody>
           {!editing && (
             <AnnotationActions

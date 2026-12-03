@@ -25,6 +25,7 @@ import { nativeCredentialCall } from '../native/credentials';
 import type { SettingsState } from '../settings/contract';
 import { readCallSources } from './capture/capture';
 import type { CallEditorStorage } from '../custom-actions/contract';
+import type { ModelPreset } from '../../shared/model/presets.ts';
 import { SUMMARY_PROMPT } from './execution/summary';
 
 type Start = Extract<DigestRequest, { action: 'start' }>;
@@ -33,6 +34,18 @@ export type AdmittedCall =
   | { message: Start; snapshot: DigestBatch; credential: string }
   | { message: Lookup; snapshot: CallLookup; credential?: never }
   | { message: CallControl; snapshot?: never; credential?: string };
+
+function describeRoute(settings: Configuration, preset: ModelPreset): string {
+  const connection = settings.connections.find(
+    (candidate) => candidate.key === preset.connectionKey,
+  );
+  const profile = settings.profiles?.find((candidate) => candidate.id === preset.profileId);
+  const route =
+    connection?.name ??
+    profile?.name ??
+    (preset.provider === 'chatgpt-plan' ? 'ChatGPT plan' : 'OpenAI compatible');
+  return [preset.name, route, preset.model].join(' · ');
+}
 
 export async function retryCallCredential(
   batch: DigestBatch,
@@ -151,26 +164,26 @@ export function createCallAdmission({
     reason: 'choose' | 'repair' | 'changed',
     message: string,
   ): CallLaunchResult {
-    const presets =
-      view.settings.state === 'ready' ? configurationFor(view.settings.settings).presets : [];
+    const settings = view.settings.state === 'ready' ? view.settings.settings : undefined;
+    const presets = settings ? configurationFor(settings).presets : [];
     const preset = presets.find((p) => p.id === view.presetId);
-    const connection =
-      view.settings.state === 'ready'
-        ? view.settings.settings.connections.find((c) => c.key === preset?.connectionKey)
-        : undefined;
-    const availablePresets = view.selected
-      ? []
-      : presets
-          .filter((p) => {
-            if (view.settings.state !== 'ready') return false;
-            try {
-              prepareWritePreset(view.settings.settings, p.id);
-              return true;
-            } catch {
-              return false;
-            }
-          })
-          .map(({ id, name }) => ({ id, name }));
+    const availablePresets =
+      view.selected || !settings
+        ? []
+        : presets
+            .filter((p) => {
+              try {
+                prepareWritePreset(settings, p.id);
+                return true;
+              } catch {
+                return false;
+              }
+            })
+            .map((choice) => ({
+              id: choice.id,
+              name: choice.name,
+              ...(reason === 'changed' && { routeLabel: describeRoute(settings, choice) }),
+            }));
     return {
       kind: 'setup',
       reason,
@@ -183,15 +196,13 @@ export function createCallAdmission({
       presetId: view.presetId,
       presetName: preset?.name,
       ...(reason === 'changed' && {
-        reviewSources: view.sources.items.map(({ title, url }) => ({ title, url })),
-        routeLabel: [
-          view.selected?.revision.name ?? 'Summarize',
-          preset?.name,
-          connection?.name,
-          preset?.model,
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        reviewSources: view.sources.items.map(({ title, url, error }) => ({
+          title,
+          url,
+          ...(error && { error }),
+        })),
+        operationName: view.selected?.revision.name,
+        routeLabel: settings && preset ? describeRoute(settings, preset) : undefined,
       }),
       presets: availablePresets,
     };

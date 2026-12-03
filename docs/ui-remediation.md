@@ -31,6 +31,37 @@ The [original audit](issues.md) is the inventory. This spec records implementati
 4. Put cross-app presentation rules in one living owner with focused fixtures exercised by both implementations. Enforce reproducible violations with repository checks. Preserve native semantic roles, app-specific terms and revisioned data. Add a Retry symbol to the registry if adopted, regenerate its outputs and check its consumers.
 5. Reconcile design docs, shortcuts, generated files and links. EZ already delegates feature review to the root workflow. Preserve historical ADR rationale and a verified revision-pinned route to the Behavior Atlas if retiring its tracked copy. Convert machine-local links in the inventory to repository-relative paths.
 
+## Visual acceptance after the first implementation
+
+The December 4 review of `af09345` reopened the following 22 findings. The numbered items correspond to the approved visual audit. Its original screenshot index is available locally at `.artifacts/shared/final-visual-audit-af09345/index.html`. Use comparable synthetic records, viewports and themes to verify the fixes.
+
+1. **Dark reading overlay.** Missing-key repair and mute controls, dock subjects and saved status remain legible on the dark surfaces over a light page. Measure rendered text contrast against its actual background and check the light equivalents.
+2. **Permission choices.** Pages and Annotations describe the effects of the selected Off, Read or Write level in both modes. The description is also available to assistive technology.
+3. **Changed Call route.** The last button before generation identifies the operation and affected page count. The reviewed account or route stays visible beside the decision. Exercise one and multiple sources and verify when generation begins.
+4. **Settings Overview.** The action, preset and connection describe one coherent default binding. Visiting another preset editor leaves that summary accurate. Explain unavailable bindings and route to their repair.
+5. **Save scope.** Read-only Overview has no redundant clean Save. Deep Dives identifies its instruction edit separately from pending changes in other sections. Dirty drafts retain reachable review and reload. Make the discard consequence recognizable in Min Mode before confirmation.
+6. **Browser-local Connections.** Distinguish the library connection from its endpoint profile. Place ordinary setup and credential fields before destructive management. Preserve the two owners, credential scope and migration paths.
+7. **Repair in context.** A removed-model warning in the preset editor leads directly to the relevant picker. A missing native helper offers setup or repair beside its error. Reconnect remains useful where a retry can succeed.
+8. **Annotation conflicts.** Page card and sidebar present the latest saved comment, local draft and decision in the same order and language. State the consequence of replacing the saved version. Preserve the draft through a second concurrent edit or failed retry.
+9. **History export.** Label a Library-wide export by scope even while an answer is open. An empty Library gives a useful first-entry cue. Distinguish an empty Library from a filtered list with no matches.
+10. **Recently deleted.** Make Restore easy to find. Give bulk management secondary visual weight. Preserve shared scope, confirmation, expiry and selected permanent deletion.
+11. **Narrow navigation.** Reduce stacked chrome before the first useful record or field at popup widths. Keep the selected location obvious and all destinations keyboard-reachable, including Recently deleted.
+12. **Action picker.** Remove obsolete Tailwind utilities and browser-default bullets or indentation. Selected action and bound preset are distinguishable. Long names wrap in the intended column.
+13. **Inspection.** Keep the exact prompt and captured fields accessible and copyable while avoiding redundant context in the initial view. Label the comparison **Compare with current page** in both modes and preserve its on-demand behavior.
+14. **Tab board scopes.** Clearly distinguish proposal Apply from actions on currently selected tabs. Identify the retained duplicate by its window and recognizable tab information. Keep header utilities together at narrow widths.
+15. **Board delivery.** Use user-facing wording that distinguishes a host acknowledgement from confirmed delivery or a reply. Keep it relevant to the current proposal or pending request.
+16. **Quick Lookup draft and answer.** When a new draft coexists with an earlier answer, the new Run target, the displayed answer and its follow-up are distinct in Standard and Min Mode. Preserve both draft contents and keyboard access.
+17. **Dictionary composer.** Use a meaningful field label and match validation to Run. Preserve user-authored labels and legacy action/template bindings. Keep Send for follow-ups.
+18. **EZ metrics.** Group observed timing and token facts under accurate labels. When none are recorded, show a single unavailable state. Preserve valid zeros and partially recorded metrics.
+19. **Shortcut Settings.** Both modes identify bound actions and explain the draft effect of switching. Use New lookup consistently. Keep unavailable positions and user overrides legible.
+20. **History file.** The Finder action names its file destination and stays distinct from opening History in EZ.
+21. **Offline Connections preview.** A synthetic connected account clearly explains any preview-only limitation. It must not suggest that a connected user needs to register again merely because external checks are unavailable.
+22. **Capability chips.** Use native UI typography for Write, Draw and Speak. Verify light and dark connection rows.
+
+**Chooser reliability.** At the review baseline the main-window chooser missed presentation in the full native UI suite and passed in isolation. Exercise the original full order, main window and Quick Lookup panel, dismissal, reopening, search and focus return. Investigate whether the failure belongs to app behavior or the harness. Verify the repair with repeated runs and record any residual uncertainty.
+
+Update the [coverage ledger](ui-remediation-coverage.md) against the delivered revision, especially its claims about Overview and the Tailwind migration. The commissioning chat independently inspects the changed screens and failure paths before closing this round.
+
 ## Completion
 
 The implementation chat may delegate disjoint work and owns integration across all slices. Run the repository gates, browser end-to-end journeys and applicable native checks. Inspect matched before/after screens and exercise failure, keyboard, narrow-layout and Min Mode states through their normal entry points. Use disposable profiles and synthetic history for mutations. Preserve original evidence until the final review.

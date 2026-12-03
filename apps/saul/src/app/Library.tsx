@@ -1,5 +1,4 @@
 import { HistoryEntry } from '../reading/ui/HistoryEntry';
-import { ActionLabel } from '../ui/ActionLabel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ControlIcon } from '../ui/ControlIcon';
@@ -61,6 +60,7 @@ export function Library({
   deleted?: boolean;
 }) {
   const [items, setItems] = useState<HistoryItem[]>([]);
+  const [hasEntries, setHasEntries] = useState(false);
   const [query, setQuery] = useState('');
   const [bookmarks, setBookmarks] = useState(false);
   const [cursors, setCursors] = useState<string[]>([]);
@@ -89,14 +89,22 @@ export function Library({
     const timer = setTimeout(
       () => {
         fetchHistory(size, cursor, query, bookmarks && !deleted, deleted ? 'masked' : 'visible')
-          .then(({ items, cursor: next }) => {
+          .then(async ({ items, cursor: next }) => {
             if (request.current !== id) return;
             if (!items.length && cursor !== undefined) {
               setCursors((previous) => previous.slice(0, -1));
               return;
             }
+            const filtered = Boolean(query) || bookmarks;
+            const anyEntries =
+              !deleted &&
+              (items.length > 0 ||
+                (filtered &&
+                  (await fetchHistory(1, undefined, '', false, 'visible')).items.length > 0));
+            if (request.current !== id) return;
             setItems(items);
             setNextCursor(next);
+            setHasEntries(anyEntries);
           })
           .catch((err) => {
             if (request.current === id) setError(errorMessage(err));
@@ -211,16 +219,9 @@ export function Library({
   }
   return (
     <div className="stack">
-      <div className="row between standard-only">
-        <div>
-          <h2 className="view-title">{deleted ? 'Recently deleted' : 'History'}</h2>
-          {!deleted && (
-            <p className="muted small">
-              Select text on a page, then choose Explain. Find it here alongside EZ history.
-            </p>
-          )}
-        </div>
-      </div>
+      <h2 className="view-title library-title standard-only">
+        {deleted ? 'Recently deleted' : 'History'}
+      </h2>
       <div className="row library-search">
         <input
           className="search grow"
@@ -244,6 +245,18 @@ export function Library({
             }}
           >
             <ControlIcon symbol="bookmark" />
+          </button>
+        )}
+        {!deleted && hasEntries && !error && (
+          <button
+            type="button"
+            className="btn library-export"
+            disabled={actionBusy || busy}
+            aria-label="Export Library to Markdown"
+            title="Export Library to Markdown"
+            onClick={() => action(async () => downloadMarkdown(await exportKnowledgeMarkdown()))}
+          >
+            Export Library
           </button>
         )}
       </div>
@@ -272,19 +285,19 @@ export function Library({
               ? query
                 ? 'No matching deleted records.'
                 : 'No recently deleted records.'
-              : query
-                ? 'No matching history.'
-                : bookmarks
-                  ? 'No bookmarks yet.'
-                  : 'No history yet.'}
+              : !hasEntries
+                ? 'No history yet.'
+                : query
+                  ? 'No matching history.'
+                  : 'No bookmarks yet.'}
           </p>
           {!deleted && (
-            <p className="muted small standard-only">
-              {query
-                ? 'Try another word, source title, or phrase.'
-                : bookmarks
-                  ? 'Use the bookmark button on a saved explanation.'
-                  : `Select text on a webpage and click Explain, or press ${explainSelectionShortcuts[1].label}.`}
+            <p className="muted small">
+              {!hasEntries
+                ? `Select text on a webpage and click Explain, or press ${explainSelectionShortcuts[1].label}.`
+                : query
+                  ? 'Try another word, source title, or phrase.'
+                  : 'Use the bookmark button on a saved explanation.'}
             </p>
           )}
         </div>
@@ -303,7 +316,7 @@ export function Library({
                   )}
                   <div className="row wrap">
                     <button
-                      className="btn"
+                      className="btn primary"
                       disabled={actionBusy || busy}
                       onClick={() => void action(() => restoreHistorySelection(item))}
                     >
@@ -357,30 +370,18 @@ export function Library({
           </button>
         </div>
       )}
-      {deleted ? (
-        <button
-          type="button"
-          className="btn danger"
-          aria-disabled={actionBusy || !!retry}
-          onClick={() => {
-            if (!retry) void prepareMove();
-          }}
-        >
-          {moveHistoryLabel}…
-        </button>
-      ) : (
-        <div className="row library-tools">
+      {deleted && (
+        <div className="row">
           <button
-            className="btn"
-            disabled={actionBusy}
-            aria-label="Export to Markdown"
-            title="Export to Markdown"
-            onClick={() => action(async () => downloadMarkdown(await exportKnowledgeMarkdown()))}
+            type="button"
+            className="btn quiet library-management"
+            aria-disabled={actionBusy || !!retry}
+            onClick={() => {
+              if (!retry) void prepareMove();
+            }}
           >
-            <ControlIcon symbol="download" />
-            <ActionLabel short="Export" full="Export to Markdown" />
+            {moveHistoryLabel}…
           </button>
-          <p className="small muted standard-only">Export includes all saved Library records.</p>
         </div>
       )}
       {confirmation && (

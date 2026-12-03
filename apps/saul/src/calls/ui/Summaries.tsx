@@ -9,7 +9,7 @@ import { confirmAction } from '../../ui/confirm';
 import { attemptStatus } from '../../ui/status';
 import { formatOption, formatProvider, requestedSpeed } from '../../ui/format';
 import { ActionLabel } from '../../ui/ActionLabel';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { SummaryProgress } from '../../../shared/protocol/protocol.mts';
 import { sendDigestMessage } from '../client';
 import { sendWorkspaceMessage } from '../../native/workspace-client';
@@ -195,6 +195,24 @@ export function SummaryReader({
     setup?.reason === 'choose' || (setup?.reason === 'changed' && !setup.presetId),
   );
   const showPicker = Boolean(pickPreset && setup?.presets.length);
+  const changedSetup = setup?.reason === 'changed';
+  const reviewCount =
+    setup?.reviewSources?.filter(({ error }) => !error).length ?? tabIds?.length ?? 0;
+  const canConfirmSetup = changedSetup
+    ? reviewCount > 0 && (!pickPreset || showPicker)
+    : showPicker;
+  const pageScope = reviewCount === 1 ? '1 page' : `${reviewCount} pages`;
+  const reviewedRoute = showPicker
+    ? setup?.presets.find((option) => option.id === preset)?.routeLabel
+    : setup?.routeLabel;
+  const routeDescription = useId();
+  const confirmLabel = changedSetup
+    ? setup?.operationName
+      ? `Run ${setup.operationName} on ${pageScope}`
+      : showPicker
+        ? `Save preset and summarize ${pageScope}`
+        : `Summarize ${pageScope}`
+    : 'Save and start';
   const brokenPreset = setup?.reason === 'repair';
   const editPreset = brokenPreset && setup.presetName ? setup.presetId : undefined;
   const presetSettings = chrome.runtime.getURL(
@@ -290,33 +308,32 @@ export function SummaryReader({
             )}
             {setup.message}
           </p>
-          {setup.reason === 'changed' && (
-            <>
-              {setup.routeLabel && <p>{setup.routeLabel}</p>}
-              {setup.reviewSources?.length ? (
-                <ol className="call-setup-sources" aria-label="Sources in run order">
-                  {setup.reviewSources.map((item, index) => {
-                    const url = sourceUrl(item.url);
-                    return (
-                      <li key={index}>
-                        {(batch || !single) && <strong>{item.title}</strong>}
-                        {url && (
-                          <a className="small" href={url} target="_blank" rel="noreferrer">
-                            {url}
-                          </a>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              ) : null}
-            </>
+          {changedSetup && setup.reviewSources?.length ? (
+            <ol className="call-setup-sources" aria-label="Sources in run order">
+              {setup.reviewSources.map((item, index) => {
+                const url = sourceUrl(item.url);
+                return (
+                  <li key={index}>
+                    {(batch || !single || item.error) && <strong>{item.title}</strong>}
+                    {url && (
+                      <a className="small" href={url} target="_blank" rel="noreferrer">
+                        {url}
+                      </a>
+                    )}
+                    {item.error && <p className="small muted">{item.error}</p>}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : null}
+          {changedSetup && reviewCount === 0 && (
+            <Notice tone="warning">No selected pages can run this Call.</Notice>
           )}
           <form
             className="stack"
             onSubmit={(event) => {
               event.preventDefault();
-              if (preset && showPicker) void confirmSetup();
+              if (!busy && canConfirmSetup && (!showPicker || preset)) void confirmSetup();
             }}
           >
             {showPicker && (
@@ -338,20 +355,20 @@ export function SummaryReader({
                 </select>
               </label>
             )}
+            {reviewedRoute && (
+              <p className="small" id={routeDescription}>
+                {reviewedRoute}
+              </p>
+            )}
             <div className="row">
-              {showPicker && (
-                <button className="btn primary" type="submit" disabled={!preset || busy}>
-                  Save and start
-                </button>
-              )}
-              {setup.reason === 'changed' && !pickPreset && (
+              {canConfirmSetup && (
                 <button
                   className="btn primary"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void confirmSetup()}
+                  type="submit"
+                  disabled={busy || (showPicker && !preset)}
+                  aria-describedby={reviewedRoute ? routeDescription : undefined}
                 >
-                  Continue
+                  {confirmLabel}
                 </button>
               )}
               {(brokenPreset || (pickPreset && !showPicker)) && (

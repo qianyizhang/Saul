@@ -224,7 +224,7 @@ test('Tab board groups across windows, moves directly without deduplication, and
       return a.windowId === destination && a.groupId === b.groupId && a.groupId >= 0;
     })
     .toBe(true);
-  await expect(ui.getByRole('button', { name: 'Apply', exact: true })).toHaveCount(0);
+  await expect(ui.getByRole('button', { name: 'Apply proposal', exact: true })).toHaveCount(0);
   expect(
     ((await call('saul_tabs_list')) as TabSnapshot).tabs.filter((t) => t.url === article.url()),
   ).toHaveLength(2);

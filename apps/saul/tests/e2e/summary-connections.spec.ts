@@ -142,11 +142,13 @@ test('built-in summary reviews changed setup before starting and remembers its p
   await start.click();
   await expect(reader.getByRole('status')).toContainText('The source or Call settings changed');
   await expect(reader.getByRole('link', { name: source.url() })).toBeVisible();
+  const reviewedStart = reader.getByRole('button', { name: 'Save preset and summarize 1 page' });
+  await expect(reviewedStart).toHaveAccessibleDescription(`${home.name} · Home · ${home.model}`);
   if (reviewScreenshots)
     await reader.screenshot({ path: info.outputPath('call-setup-changed.png') });
   expect(await generations(browser.worker)).toEqual([]);
   await expect(choice).toHaveValue(home.id);
-  await start.click();
+  await reviewedStart.click();
   await expect(reader.getByRole('status')).toHaveText('Saved');
   expect(await generations(browser.worker)).toMatchObject([{ accountId: 'bound' }]);
   browser = await sandbox.launch();
@@ -159,7 +161,7 @@ test('built-in summary reviews changed setup before starting and remembers its p
   await expect(reader.getByRole('combobox', { name: 'Write preset' })).toHaveCount(0);
 });
 
-test('changed window setup shows the new preset and lists sources in run order before Continue', async ({
+test('changed window setup shows the route and run order before summarizing two pages', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -185,6 +187,8 @@ test('changed window setup shows the new preset and lists sources in run order b
     setup.getByRole('list', { name: 'Sources in run order' }).getByRole('link'),
   ).toHaveText([second.url(), first.url()]);
   expect(await generations(worker)).toEqual([]);
+  const start = setup.getByRole('button', { name: 'Summarize 2 pages', exact: true });
+  await expect(start).toHaveAccessibleDescription(`${work.name} · Work · ${work.model}`);
   await reader.setViewportSize({ width: 390, height: 850 });
   await reader.emulateMedia({ colorScheme: 'dark' });
   expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -192,7 +196,7 @@ test('changed window setup shows the new preset and lists sources in run order b
   );
   if (reviewScreenshots)
     await reader.screenshot({ path: info.outputPath('call-setup-changed-window.png') });
-  await setup.getByRole('button', { name: 'Continue' }).click();
+  await start.click();
   await expect(reader.getByRole('status')).toContainText('2 of 2 summarized');
   expect(await generations(worker)).toMatchObject([
     { accountId: 'spare', model: work.model },

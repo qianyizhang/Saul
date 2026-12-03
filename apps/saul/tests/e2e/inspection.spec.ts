@@ -44,9 +44,12 @@ test('inspection matches the submitted request, retains literal output, and surv
       .locator('pre')
       .textContent(),
   ).toBe(saved.responseRaw);
-  await expect(
-    inspector.getByRole('region', { name: 'Selected text', exact: true }).locator('pre'),
-  ).toHaveText('Gradient descent');
+  const capture = inspector.getByText('Captured context', { exact: true });
+  const capturedText = inspector.getByRole('region', { name: 'Selected text', exact: true });
+  await expect(capturedText).toHaveCount(0);
+  await capture.press('Enter');
+  await expect(capturedText.locator('pre')).toHaveText('Gradient descent');
+  await expect(capturedText.getByRole('button', { name: 'Copy Selected text' })).toBeVisible();
 
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Actions');

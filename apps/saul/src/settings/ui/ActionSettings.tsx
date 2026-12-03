@@ -46,30 +46,38 @@ export function ActionSettings({
   }
   return (
     <div className="stack">
-      <ul aria-label="Reading actions" className="action-bindings m-0 list-none p-0">
-        {configuration.recipes.map((item) => {
-          const bound = recipePreset(configuration, item);
-          return (
-            <li key={item.id}>
-              <button
-                type="button"
-                className="settings-link"
-                aria-pressed={item.id === recipe.id}
-                onClick={() => {
-                  onEdit({ type: 'select-recipe', id: item.id });
-                  if (!bound) setFocusPresetFor(item.id);
-                }}
-              >
-                <span className="min-w-0 break-words">{item.name}</span>
-                <span className="min-w-0 break-words text-right">
-                  {bound?.name ?? <strong>Choose preset</strong>}
-                  {item.id === configuration.selectedRecipeId && ' · Default'}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <div>
+        <div className="action-binding-columns small muted">
+          <span>Action</span>
+          <span>Bound preset</span>
+        </div>
+        <ul aria-label="Reading actions" className="action-bindings">
+          {configuration.recipes.map((item) => {
+            const bound = recipePreset(configuration, item);
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="settings-link"
+                  aria-pressed={item.id === recipe.id}
+                  onClick={() => {
+                    onEdit({ type: 'select-recipe', id: item.id });
+                    if (!bound) setFocusPresetFor(item.id);
+                  }}
+                >
+                  <span>
+                    {item.name}
+                    {item.id === configuration.selectedRecipeId && (
+                      <span className="badge">Default</span>
+                    )}
+                  </span>
+                  <span>{bound?.name ?? <strong>Choose preset</strong>}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
       <section className="stack" aria-label={`Edit ${recipe.name}`}>
         <div className="row between">
           <h3 className="view-title">{recipe.name}</h3>

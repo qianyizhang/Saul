@@ -334,16 +334,12 @@ function CommentCard({
         {receipt && <Notice>{receipt}</Notice>}
         {missing && <small className="card-note">Target unavailable on this page.</small>}
         {record?.imageError && <small className="card-note">{record.imageError}</small>}
-        {mode !== 'read' && reviewed && (
-          <Notice tone="warning">
-            <p>Latest saved comment: {reviewed.comment}</p>
-          </Notice>
-        )}
         {mode === 'edit' && (
           <AnnotationCardBody
             comment={record?.comment ?? ''}
             draft={controls}
             action={card.existing ? 'Save' : 'Save comment'}
+            latestSavedComment={reviewed?.comment}
             fieldRef={field}
           />
         )}

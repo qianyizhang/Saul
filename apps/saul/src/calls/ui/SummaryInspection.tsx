@@ -2,6 +2,8 @@ import { ActionLabel } from '../../ui/ActionLabel';
 import { useCallback, useEffect, useState } from 'react';
 import { Disclosure } from '../../ui/Disclosure';
 import { Notice } from '../../ui/Notice';
+import { MetadataList } from '../../ui/MetadataList';
+import { CopyButton } from '../../ui/CopyButton';
 import type {
   DigestBatch,
   DigestComparison,
@@ -65,11 +67,18 @@ export function SummaryInspection({
     void load();
   }, [load]);
   const source = view === 'saved' ? value?.saved : value?.current;
+  const capturedFields =
+    source &&
+    ([
+      ['Page title', view === 'saved' ? item.title : source.title || 'Not recorded'],
+      ['Page URL', item.url],
+      [
+        source.kind === 'pdf-url' ? 'Prepared' : 'Captured',
+        new Date(source.capturedAt).toLocaleString(),
+      ],
+    ] as const);
   return (
     <div className="saul-inspection-content">
-      <p className="saul-inspection-note standard-only">
-        Saved generation input. Compare checks the current source without a model request.
-      </p>
       {error && (
         <Notice tone="danger">
           {error}{' '}
@@ -79,16 +88,25 @@ export function SummaryInspection({
         </Notice>
       )}
       {busy && <p role="status">Reading input…</p>}
+      {source && (
+        <MetadataList
+          fields={[
+            ['Coverage', source.coverage],
+            source.kind === 'pdf-url'
+              ? ['Input type', 'PDF URL attachment']
+              : [
+                  'Characters',
+                  source.text.length.toLocaleString() + (source.truncated ? ' · truncated' : ''),
+                ],
+          ]}
+        />
+      )}
       {tabId !== undefined && (
-        <button
-          className="btn"
-          disabled={busy}
-          onClick={() => void load(true)}
-          aria-label="Compare current page"
-          title="Compare current page"
-        >
-          <ActionLabel short="Compare" full="Compare current page" />
-        </button>
+        <div className="row">
+          <button className="btn" type="button" disabled={busy} onClick={() => void load(true)}>
+            Compare with current page
+          </button>
+        </div>
       )}
       {value?.comparison && (
         <>
@@ -124,39 +142,14 @@ export function SummaryInspection({
           </button>
         </div>
       )}
-      {source ? (
-        <>
-          <dl className="saul-metadata">
-            <div>
-              <dt>Page title</dt>
-              <dd>{view === 'saved' ? item.title : source.title || 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Page URL</dt>
-              <dd>{item.url}</dd>
-            </div>
-            <div>
-              <dt>{source.kind === 'pdf-url' ? 'Prepared' : 'Captured'}</dt>
-              <dd>{new Date(source.capturedAt).toLocaleString()}</dd>
-            </div>
-            <div>
-              <dt>{source.kind === 'pdf-url' ? 'Input type' : 'Characters'}</dt>
-              <dd>
-                {source.kind === 'pdf-url' ? (
-                  'PDF URL attachment'
-                ) : (
-                  <>
-                    {source.text.length.toLocaleString()}
-                    {source.truncated ? ' · truncated' : ''}
-                  </>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Coverage</dt>
-              <dd>{source.coverage}</dd>
-            </div>
-          </dl>
+      {source && capturedFields ? (
+        <Disclosure label="Captured source" summaryLabel="Captured source">
+          <MetadataList fields={capturedFields} />
+          <CopyButton
+            text={capturedFields.map(([name, content]) => name + '\t' + content).join('\n')}
+            label="Copy captured fields"
+            iconOnly={false}
+          />
           {source.kind === 'pdf-url' ? (
             <>
               <a
@@ -185,7 +178,7 @@ export function SummaryInspection({
               text={source.text}
             />
           )}
-        </>
+        </Disclosure>
       ) : (
         !busy && <p className="saul-inspection-note">No source input recorded for this attempt.</p>
       )}

@@ -8,34 +8,35 @@ export function OverviewSettings({
   preset,
   connection,
   onSectionChange,
+  openAction,
+  openPreset,
+  openConnection,
 }: {
   visible: boolean;
   action?: string;
   preset?: string;
   connection?: string;
   onSectionChange: (section: Section) => void;
+  openAction: () => void;
+  openPreset: () => void;
+  openConnection: () => void;
 }) {
   const links = [
-    ['reading', 'Actions', action],
-    ['models', 'Presets', preset],
-    ['connections', 'Connections', connection],
-    ['calls', 'Calls', undefined],
+    ['Actions', action ?? 'Choose a default action', openAction],
+    ['Presets', preset ?? 'Choose a compatible preset', openPreset],
+    ['Connections', connection ?? 'Unavailable until a preset is set', openConnection],
+    ['Calls', undefined, () => onSectionChange('calls')],
   ] as const;
   return (
     <SettingsSection label="Overview" visible={visible}>
       <div className="settings-overview">
         <AppVersion />
-        {links.map(([section, label, value]) => (
-          <button
-            key={section}
-            type="button"
-            className="settings-link"
-            onClick={() => onSectionChange(section)}
-          >
+        {links.map(([label, value, open]) => (
+          <button key={label} type="button" className="settings-link" onClick={open}>
             <span>{label}</span>
-            <span>
-              {value}
-              <span aria-hidden="true"> ›</span>
+            <span className="settings-link-value">
+              <span>{value}</span>
+              <span aria-hidden="true">›</span>
             </span>
           </button>
         ))}

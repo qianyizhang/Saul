@@ -42,6 +42,11 @@ export function SettingsFeedback({
 }) {
   const { dirty, saved, saving, save } = draft;
   const { testing, notice } = providerTest;
+  const readOnlySection = section === 'overview' || section === 'preferences';
+  const showActions = !readOnlySection || dirty || draft.blocked;
+  if (!showActions && !testing && !actionBuilding && !error && !draft.recoveryNotice && !notice)
+    return null;
+  const reloadLabel = dirty ? 'Discard settings draft…' : 'Reload saved settings';
   return (
     <div className="settings-save">
       {testing && (
@@ -78,48 +83,54 @@ export function SettingsFeedback({
           {notice}
         </p>
       )}
-      <div className="row between">
-        <span className="small muted" role="status">
-          {dirty ? 'Unsaved changes' : saved ? 'Saved' : null}
-        </span>
-        <div className="row">
-          {draft.blocked && (
+      {showActions && (
+        <div className="row between">
+          <span className="small muted" role="status">
+            {dirty ? 'Unsaved changes' : saved ? 'Saved' : null}
+          </span>
+          <div className="row">
+            {draft.blocked && (
+              <button
+                ref={reviewButton}
+                className="btn primary"
+                disabled={testing || saving || speechBusy}
+                onClick={() => {
+                  providerTest.clear();
+                  void draft.reviewLatest();
+                }}
+              >
+                Review latest
+              </button>
+            )}
             <button
-              ref={reviewButton}
-              className="btn primary"
+              className="btn"
               disabled={testing || saving || speechBusy}
               onClick={() => {
                 providerTest.clear();
-                void draft.reviewLatest();
+                void draft.reload();
               }}
+              aria-label={reloadLabel}
+              title={reloadLabel}
             >
-              Review latest
+              {dirty ? (
+                reloadLabel
+              ) : (
+                <ActionLabel short="Reload" full={reloadLabel} symbol="reload" />
+              )}
             </button>
-          )}
-          <button
-            className="btn"
-            disabled={testing || saving || speechBusy}
-            onClick={() => {
-              providerTest.clear();
-              void draft.reload();
-            }}
-            aria-label="Reload saved settings"
-            title="Reload saved settings"
-          >
-            <ActionLabel short="Reload" full="Reload saved settings" symbol="reload" />
-          </button>
-          {showSave && (
-            <button
-              ref={saveButton}
-              className="btn primary"
-              disabled={!dirty || testing || saving || speechBusy || draft.blocked}
-              onClick={save}
-            >
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-          )}
+            {showSave && !(readOnlySection && draft.blocked) && (
+              <button
+                ref={saveButton}
+                className="btn primary"
+                disabled={!dirty || testing || saving || speechBusy || draft.blocked}
+                onClick={save}
+              >
+                {saving ? 'Saving…' : readOnlySection ? 'Save settings' : 'Save'}
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

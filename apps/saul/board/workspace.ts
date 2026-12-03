@@ -393,7 +393,7 @@ function renderMoveControls(
   const ids = source ? selectedIds(source) : [];
   const pins = source?.tabs.some((t) => selection.has(t.id) && t.pinned);
   $('move-controls').hidden = !ids.length;
-  $('moving-title').textContent = ids.length + ' selected';
+  $('moving-title').textContent = quantity(ids.length, 'selected tab');
   $('destination').replaceChildren(
     element('option', '', 'Move to…'),
     ...[...windows, { id: 'new', title: 'New window' }].map((w) => {
@@ -493,6 +493,15 @@ function renameWindow(head: HTMLElement, button: HTMLButtonElement, window: Boar
   input.select();
 }
 
+function describeDuplicate(tab: TabView | undefined, url: string, source: TabSnapshot): string {
+  const title = `“${tabLabel(tab?.title || '', url)}”`;
+  if (!tab) return title;
+  const windowIndex = source.windows.findIndex((window) => window.id === tab.windowId);
+  const window = source.windows[windowIndex];
+  if (!window) return title;
+  return `${title} (tab ${tab.index + 1} in ${window.title || `Window ${windowIndex + 1}`})`;
+}
+
 function renderProposal(
   proposal: DisplayProposal | null | undefined,
   snapshot: TabSnapshot | null | undefined,
@@ -555,7 +564,7 @@ function renderProposal(
         element(
           'li',
           '',
-          `Close “${tabLabel(tab?.title || '', duplicate.url)}”; keep “${tabLabel(keeper?.title || '', duplicate.url)}” (tab ${duplicate.keepTabId}).`,
+          `Close ${describeDuplicate(tab, duplicate.url, proposal.before)}. Keep ${describeDuplicate(keeper, duplicate.url, proposal.before)}.`,
         ),
       );
     }
@@ -589,7 +598,7 @@ function renderProposal(
   }
   if (receipt) detail.append(element('p', '', receipt.message));
   if (pending) {
-    const apply = element('button', 'primary', busy ? 'Applying…' : 'Apply');
+    const apply = element('button', 'primary', busy ? 'Applying…' : 'Apply proposal');
     apply.id = 'apply';
     apply.disabled = !board.canApply();
     if (snapshot?.localAccess?.tabs === 'read')
@@ -604,7 +613,7 @@ function renderProposal(
       };
       row.append(renew);
     }
-    const reset = element('button', '', 'Discard');
+    const reset = element('button', '', 'Discard proposal');
     reset.disabled = !board.idle() || !snapshot;
     reset.onclick = () => void manual('saul_workspace_discard');
     row.append(reset, apply);
@@ -612,7 +621,9 @@ function renderProposal(
   if (proposal.status === 'failed') {
     detail.open = true;
   }
-  panel.append(row, detail);
+  const heading = element('h2', 'proposal-title', 'Proposed changes');
+  heading.id = 'proposal-title';
+  panel.append(heading, row, detail);
 }
 
 function render() {
@@ -642,6 +653,12 @@ function render() {
   );
   const snapshot = data?.snapshot;
   const proposal = board.displayProposal();
+  if (
+    sendFeedback === 'acknowledged' &&
+    proposal?.status === 'pending' &&
+    proposal.id !== proposalBeforeSend
+  )
+    clearSendFeedback();
   $('refresh').disabled = !board.idle();
   $('ask').disabled =
     busy || staging || refreshing || (standalone ? false : !ready || !capabilities.message);
@@ -992,25 +1009,36 @@ window.addEventListener('keydown', (event) => {
 });
 const messageLabel = standalone ? 'Copy message' : 'Send';
 let copyFeedback: ReturnType<typeof setTimeout> | undefined;
+let sendFeedback: 'pending' | 'acknowledged' | 'copied' | 'error' | undefined;
+let proposalBeforeSend: string | undefined;
 function renderSendControl() {
   $('ask').innerHTML = controlSymbols[standalone ? (copyFeedback ? 'copied' : 'copy') : 'send'].svg;
   $('ask').setAttribute('aria-label', messageLabel);
   $('ask').title = copyFeedback ? 'Copied' : messageLabel;
 }
-function clearCopyFeedback() {
-  if (copyFeedback === undefined) return;
+function clearSendFeedback() {
+  if (sendFeedback === 'pending') return;
   clearTimeout(copyFeedback);
   copyFeedback = undefined;
+  sendFeedback = undefined;
   $('send-status').hidden = true;
   renderSendControl();
 }
-$('request').addEventListener('input', clearCopyFeedback);
-$('attach-context').addEventListener('change', clearCopyFeedback);
+function updateFeedbackForDraft() {
+  if (sendFeedback === 'pending') {
+    sendStatus('Sending the previous request to this chat…', 'pending');
+  } else {
+    clearSendFeedback();
+  }
+}
+$('request').addEventListener('input', updateFeedbackForDraft);
+$('attach-context').addEventListener('change', updateFeedbackForDraft);
 
-function sendStatus(message: string, error = false) {
+function sendStatus(message: string, phase: NonNullable<typeof sendFeedback>) {
+  sendFeedback = phase;
   $('send-status').hidden = false;
   $('send-status').textContent = message;
-  $('send-status').className = error ? 'error' : '';
+  $('send-status').className = phase === 'error' ? 'error' : '';
 }
 let lastSend: string | undefined;
 $('app-info').append(diagnostics.button());
@@ -1029,10 +1057,12 @@ $('ask').onclick = async () => {
   }
   const attachContext = $('attach-context').checked;
   if (attachContext && !data?.session) {
-    sendStatus('Select a connected browser session before attaching context.', true);
+    sendStatus('Select a connected browser session before attaching context.', 'error');
     return;
   }
-  clearCopyFeedback();
+  clearSendFeedback();
+  proposalBeforeSend = data?.proposal?.id;
+  if (!standalone) sendStatus('Sending request to this chat…', 'pending');
   board.setSending(true);
   try {
     const ids = selectedIds();
@@ -1049,26 +1079,27 @@ $('ask').onclick = async () => {
     lastSend = diagnostics.lastInteraction;
     $('inspect-send').disabled = false;
     await sending;
-    if (
-      !standalone &&
-      $('request').value === goal &&
-      $('attach-context').checked === attachContext
-    ) {
+    const draftMatchesSend =
+      $('request').value === goal && $('attach-context').checked === attachContext;
+    if (!standalone && draftMatchesSend) {
       $('request').value = '';
       $('attach-context').checked = false;
       $('composer').open = false;
       $('composer').querySelector('summary')?.focus();
     }
-    if (standalone) copyFeedback = setTimeout(clearCopyFeedback, clipboardFeedbackMs);
+    if (standalone) copyFeedback = setTimeout(clearSendFeedback, clipboardFeedbackMs);
     sendStatus(
       standalone
         ? 'Copied message. Paste it into your chosen conversation.'
-        : 'Accepted by host. Check this chat for arrival and a response.',
+        : draftMatchesSend
+          ? 'Delivery to this chat is awaiting confirmation.'
+          : 'The previous request is awaiting delivery confirmation in this chat.',
+      standalone ? 'copied' : 'acknowledged',
     );
   } catch (error) {
     sendStatus(
       standalone ? 'Could not copy. Select the message and copy it manually.' : errorMessage(error),
-      true,
+      'error',
     );
   } finally {
     board.setSending(false);

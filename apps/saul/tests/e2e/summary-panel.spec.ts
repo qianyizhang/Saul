@@ -77,10 +77,23 @@ test('summary side panel keeps the source active, survives tab switches and clos
     await expect
       .poll(() =>
         panel.evaluate(
-          () => document.querySelector('.saul-inspection-block pre')?.textContent?.length || 0,
+          () =>
+            document.querySelector('[aria-label="Prompt · user"] pre')?.textContent?.length || 0,
         ),
       )
       .toBeGreaterThan(1000);
+    expect(
+      await panel.evaluate(() => ({
+        captureClosed:
+          !document.querySelector('summary[aria-label="Captured source"]')?.closest('details')
+            ?.open &&
+          !document.querySelector('[aria-label="Captured page text"]')?.checkVisibility(),
+        compare: Array.from(document.querySelectorAll('button')).some(
+          (button) =>
+            button.textContent?.trim() === 'Compare with current page' && button.checkVisibility(),
+        ),
+      })),
+    ).toEqual({ captureClosed: true, compare: true });
     for (const theme of ['light', 'dark'] as const) {
       await panel.appearance(theme);
       await panel.screenshot(info.outputPath('summary-side-panel-inspection-' + theme + '.png'));

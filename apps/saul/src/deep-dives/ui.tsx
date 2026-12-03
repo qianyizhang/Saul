@@ -276,7 +276,7 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
               setError('');
             }}
           >
-            Discard changes
+            Discard instruction draft
           </button>
         </div>
       </form>

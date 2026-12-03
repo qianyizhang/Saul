@@ -42,6 +42,18 @@ header {
 .brand {
   justify-content: flex-start;
 }
+.header-utilities {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--design-space-xs);
+}
+#refresh {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  min-width: var(--design-space-control-row);
+}
 .duplicate-choice {
   display: flex;
   align-items: center;
@@ -256,6 +268,12 @@ h2 {
   gap: 10px;
   flex-wrap: wrap;
 }
+.proposal-title {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--design-size-control);
+  color: var(--ink);
+}
 .proposal-summary {
   margin-right: auto;
 }
@@ -411,6 +429,7 @@ h2 {
 .move-controls {
   margin-bottom: 14px;
   z-index: 5;
+  background: var(--card);
 }
 .move-controls strong {
   display: block;

@@ -638,6 +638,10 @@ test('managed connections preserve setup after failure and report removed models
     popup.getByRole('alert').filter({ hasText: 'no longer available' }).first(),
   ).toBeVisible();
   await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('future-model');
+  const chooseModel = popup.getByRole('button', { name: 'Choose model', exact: true });
+  await chooseModel.focus();
+  await chooseModel.press('Enter');
+  await expect(popup.getByLabel('Model name', { exact: true })).toBeFocused();
   await popup.screenshot({ path: info.outputPath('model-removed.png') });
   const saved = await worker.evaluate(
     () =>
@@ -1114,11 +1118,23 @@ test('standalone Saul can delete an unused connection definition', async ({ sand
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Connections');
   const empty = popup.getByRole('button', { name: 'ChatGPT plan', exact: true });
+  const manage = popup.getByLabel('Manage library connection', { exact: true });
   await expect(empty).toBeVisible();
   await expect(popup.getByRole('button', { name: 'Move presets', exact: true })).toHaveCount(0);
   await popup.getByRole('button', { name: 'OpenAI API', exact: true }).click();
+  await expect(popup.getByLabel('Library connection name', { exact: true })).toHaveValue(
+    'OpenAI API',
+  );
+  await expect(
+    popup.getByRole('combobox', { name: 'Endpoint profile', exact: true }),
+  ).toBeVisible();
+
+  await manage.click();
   await expect(popup.getByRole('button', { name: 'Move presets', exact: true })).toBeVisible();
   await empty.click();
+  if (!(await popup.getByRole('button', { name: 'Delete connection', exact: true }).isVisible())) {
+    await manage.click();
+  }
   await popup.getByRole('button', { name: 'Delete connection', exact: true }).click();
   const deletion = popup.getByRole('form', { name: 'Delete connection', exact: true });
   await deletion.getByRole('button', { name: 'Delete connection', exact: true }).click();

@@ -1,3 +1,4 @@
+import EZCore
 import Foundation
 import SaulTestSupport
 
@@ -68,6 +69,77 @@ private struct PresentationFixture: Decodable {
                 try expectEqual(Presentation.requestedSpeed(row.value), row.requested, "Requested speed")
                 try expectEqual(Presentation.servedTier(row.value), row.served, "Served tier")
             }
-        }
+        },
+        stateCase("Dictionary uses its Run label without changing template keys") { fixture in
+            let lookup = fixture.model.lookup
+            lookup.chooseAction(fixture.single.id)
+            try expectEqual(lookup.inputFields, ["text"], "Dictionary template key changed")
+            try expectEqual(
+                lookup.currentAction?.inputLabel("text"), "Word or phrase", "Missing Dictionary label")
+            try expectEqual(
+                lookup.requestIssue, "Enter a value for ‘Word or phrase’ before running.",
+                "Run validation disagrees with the field label")
+            lookup.setInput("petrichor", for: "text")
+            try expectEqual(lookup.requestIssue, nil, "Legacy input key no longer satisfies validation")
+            let entry = try fixture.single.prepare(
+                values: lookup.inputValues, preset: fixture.configuration.presets[0],
+                models: fixture.model.modelsForPreset(fixture.configuration.presets[0]),
+                provider: .chatGPTPlan)
+            try expectEqual(entry.inputValues, ["text": "petrichor"], "Saved template key changed")
+            var edited = fixture.single
+            edited.template = "{{My own term}}"
+            try expectEqual(edited.inputLabel("My own term"), "My own term", "User field label changed")
+            lookup.chooseAction(fixture.multi.id)
+            try expectEqual(
+                lookup.requestIssue, "Enter a value for ‘fuzzy term’ before running.",
+                "Custom input validation lost its name")
+        },
+        stateCase("Quick Lookup only labels an earlier saved answer when the draft differs") { fixture in
+            let lookup = fixture.model.lookup
+            lookup.chooseAction(fixture.single.id)
+            lookup.query = "Serendipity"
+            let preset = fixture.configuration.presets[0]
+            var entry = try fixture.single.prepare(
+                values: lookup.inputValues, preset: preset, models: fixture.model.modelsForPreset(preset),
+                provider: .chatGPTPlan)
+            entry.status = "completed"
+            try expect(!lookup.hasSeparateDraft(for: entry), "The current answer was labeled as earlier")
+            lookup.chooseLookupPreset(fixture.alternate.id)
+            try expect(lookup.hasSeparateDraft(for: entry), "The changed Run preset was ignored")
+            lookup.chooseLookupPreset(nil)
+            lookup.query = "A different question"
+            lookup.followUpDrafts[entry.id] = "A separate follow-up"
+            try expect(lookup.hasSeparateDraft(for: entry), "Distinct draft and earlier answer were combined")
+            for status in ["pending", "unsaved"] {
+                entry.status = status
+                try expect(
+                    !lookup.hasSeparateDraft(for: entry), "Current \(status) result was labeled as earlier")
+            }
+            try expectEqual(lookup.query, "A different question", "The new draft changed")
+            try expectEqual(
+                lookup.followUpDrafts[entry.id], "A separate follow-up", "The follow-up draft changed")
+        },
+        CheckCase("state: Details retains partial telemetry and observed zeros") { _ in
+            var entry = HistoryEntry(
+                mode: .ask, query: "Metrics", model: "fixture", effort: "", requestedServiceTier: nil)
+            entry.metrics = ResponseMetrics()
+            try expect(RecordedLookupMetrics(entry: entry).isEmpty, "Empty telemetry became measurements")
+            entry.metrics = ResponseMetrics(inputTokens: 0, outputTokens: 0, timeToFirstTokenSeconds: 0)
+            let partial = RecordedLookupMetrics(entry: entry)
+            try expectEqual(
+                partial.tokens.map(\.label), ["Input", "Output"], "Partial counts lost their meaning")
+            try expectEqual(partial.tokens.map(\.value), ["0", "0"], "Zero tokens were treated as missing")
+            try expectEqual(partial.timing.map(\.value), ["0.0 s"], "Zero time was treated as missing")
+            try expectEqual(partial.throughput, nil, "Missing reasoning usage fabricated answer speed")
+            entry.metrics = ResponseMetrics(
+                inputTokens: 12, reasoningTokens: 3, outputTokens: 7, timeToFirstTokenSeconds: 0,
+                durationSeconds: 2)
+            let complete = RecordedLookupMetrics(entry: entry)
+            try expectEqual(
+                complete.tokens.map(\.label), ["Input", "Thinking", "Answer"], "Count categories drifted")
+            try expectEqual(
+                complete.timing.map(\.label), ["First text", "Total time"], "Timing label drifted")
+            try expectEqual(complete.throughput?.value, "2.0 tokens/s", "Throughput lost its units")
+        },
     ]
 }

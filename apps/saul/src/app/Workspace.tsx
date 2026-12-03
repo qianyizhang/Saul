@@ -119,6 +119,32 @@ export function Workspace({ popup = false }: { popup?: boolean }) {
         <div className="brand">
           <h1>Saul</h1>
         </div>
+        <nav className="nav" aria-label="Main navigation">
+          {(
+            [
+              ['history', 'History'],
+              ['tabs', 'Window'],
+              ['settings', 'Settings'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              aria-current={
+                view === id ||
+                (id === 'history' &&
+                  (view === 'summary' || historyViews.some(([kind]) => kind === view)))
+                  ? 'page'
+                  : undefined
+              }
+              onClick={() => {
+                if (id === 'history') refreshReading((n) => n + 1);
+                navigate(id);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
         {popup && (
           <a
             className="btn icon"
@@ -131,32 +157,6 @@ export function Workspace({ popup = false }: { popup?: boolean }) {
           </a>
         )}
       </header>
-      <nav className="nav" aria-label="Main navigation">
-        {(
-          [
-            ['history', 'History'],
-            ['tabs', 'Window'],
-            ['settings', 'Settings'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            aria-current={
-              view === id ||
-              (id === 'history' &&
-                (view === 'summary' || historyViews.some(([kind]) => kind === view)))
-                ? 'page'
-                : undefined
-            }
-            onClick={() => {
-              if (id === 'history') refreshReading((n) => n + 1);
-              navigate(id);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
       {historyViews.some(([kind]) => kind === view) && (
         <nav className="history-kinds" aria-label="History type">
           {historyViews.map(([kind, label]) => (
@@ -192,6 +192,19 @@ export function Workspace({ popup = false }: { popup?: boolean }) {
               </button>
             ))}
           </nav>
+          <label className="field settings-section-picker">
+            <span>Settings section</span>
+            <select
+              value={settingsSection}
+              onChange={(event) => setSettingsSection(event.target.value as SettingsSection)}
+            >
+              {SETTINGS_SECTIONS.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="settings-content">
             <section
               hidden={settingsSection !== 'preferences'}

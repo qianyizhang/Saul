@@ -77,7 +77,6 @@ struct ContentView: View {
                     }
                 }
                 if !model.minimumMode, let entry = lookup.selectedEntry {
-                    Divider()
                     LookupStatusLine(entry: entry)
                         .padding(.horizontal, 20).padding(.vertical, 7)
                 }

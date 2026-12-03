@@ -11,13 +11,13 @@
 
 ## Connect and verify
 
-| Goal                            | Control or evidence                                                                                                                                         |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Connect the tab host            | Enable **Local tool access** in Settings → Preferences → Integrations. Use **Reconnect** for an immediate retry while access is on.                         |
-| Grant additional capabilities   | Enable **History Read** or **Organize tabs and windows**, or set **Pages** and **Annotations** to the [permission level](#local-tool-permissions) you need. |
-| Verify the installed connection | `pnpm verify:connection` from `apps/saul`, with optional `--extension-id YOUR_ID`                                                                           |
-| Interpret verification          | **0** connected, **2** waiting for a matching browser, **1** error                                                                                          |
-| Activate an upgrade             | Reconnect after current work ends. Quit and reopen Codex to replace its old MCP process. [Panel diagnosis](mcp-app.md#troubleshooting-the-codex-panel)      |
+| Goal                            | Control or evidence                                                                                                                                                                                                                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connect the tab host            | Enable **Local tool access** in Settings → Preferences → Integrations. If Chrome cannot find the tab helper, choose **Set up tab helper** for the installation command, then **Reconnect after setup**. For other disconnections, use **Reconnect** while access is on. |
+| Grant additional capabilities   | Enable **History Read** or **Organize tabs and windows**, or set **Pages** and **Annotations** to the [permission level](#local-tool-permissions) you need.                                                                                                             |
+| Verify the installed connection | `pnpm verify:connection` from `apps/saul`, with optional `--extension-id YOUR_ID`                                                                                                                                                                                       |
+| Interpret verification          | **0** connected, **2** waiting for a matching browser, **1** error                                                                                                                                                                                                      |
+| Activate an upgrade             | Reconnect after current work ends. Quit and reopen Codex to replace its old MCP process. [Panel diagnosis](mcp-app.md#troubleshooting-the-codex-panel)                                                                                                                  |
 
 - **Read-only check** — Uses the existing `saul-tabs` command, environment and working directory. Checks MCP initialization, expected tools, the App resource, browser sessions and inventory counts. Omits titles, URLs and page text. Rejects missing, disabled or non-local registrations.
 - **Limits** — A fresh MCP process does not refresh an active chat or prove page actions, inference or rendering. Use the [disposable-profile harness](testing.md) for simulated mutations.
@@ -87,10 +87,11 @@ the same permissions for the selected Chrome profile.
 | Tabs        | List tabs, windows and groups. Preview organization. Included with Local tool access.                                              | **Organize tabs and windows** enables applying changes, including Tab board Apply, drag edits and Undo. |
 | Pages       | Read live page content and preview supported actions.                                                                              | Click, fill, navigate or start a new Summary from the Tab board.                                        |
 | History     | **History Read** allows searching and reading visible saved passages and EZ lookups. Off by default for new and existing profiles. | None.                                                                                                   |
-| Annotations | List and read saved notes and optionally their screenshots.                                                                        | Create or change saved notes. Changes apply immediately.                                                |
+| Annotations | List and read saved notes and optionally their screenshots.                                                                        | Create, edit or remove saved notes. Changes apply immediately.                                          |
 
-Pages and Annotations each offer **Off**, **Read** and **Write**. Write includes
-Read. Turning off Local tool access suspends all bridge permissions and keeps
+Pages and Annotations each offer **Off**, **Read** and **Write**. Each selector
+describes its current level in both display modes. Write includes Read. Turning
+off Local tool access suspends all bridge permissions and keeps
 the selected levels. The extension’s own Window and Summary flows and opening a
 saved Summary from the Tab board keep their existing behavior. Starting a new
 Summary from selected tabs can send page content to the configured provider.

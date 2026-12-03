@@ -229,8 +229,9 @@ struct ActionInputs: View {
                     ScrollView {
                         VStack(spacing: 8) {
                             ForEach(lookup.inputFields, id: \.self) { field in
+                                let label = lookup.currentAction?.inputLabel(field) ?? field
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(field).font(AppStyle.control).foregroundStyle(.secondary)
+                                    Text(label).font(AppStyle.control).foregroundStyle(.secondary)
                                     TextField(
                                         "",
                                         text: Binding(
@@ -238,7 +239,7 @@ struct ActionInputs: View {
                                             set: { lookup.setInput($0, for: field) }), axis: .vertical
                                     )
                                     .lineLimit(compact ? 2 : 4, reservesSpace: true)
-                                    .notebookEditor(focused: focusedField == field).accessibilityLabel(field)
+                                    .notebookEditor(focused: focusedField == field).accessibilityLabel(label)
                                     .focused($focusedField, equals: field)
                                     .multilineDraftReturn()
                                 }.id(field)

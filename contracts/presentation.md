@@ -40,10 +40,10 @@ dimensions as **1024 × 1024**. Display **Fast** for a priority request and
 preserve the reported tier as its own fact.
 
 Inspect uses **Instructions**, **Prompt · user** and **Response · raw text**
-for those recorded blocks. Add named context when it contributes information.
-Saul Calls retain recorded source coverage, PDF attachments and an explicit
-current-page comparison. Inspect opens the recorded material. Current-page
-comparison is a separate action.
+for those recorded blocks. In Saul reading, **Captured context** discloses the
+separate captured fields while leaving the literal prompt and response visible.
+Saul Calls retain recorded source coverage and PDF attachments in Inspect.
+**Compare with current page** captures the live page on demand.
 
 ## Status and recovery
 

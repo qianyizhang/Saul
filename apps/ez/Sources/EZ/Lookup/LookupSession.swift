@@ -273,6 +273,17 @@ import SaulNativeValues
             || overridePresetID != nil || outputFormatOverride != nil
             || (usesSketch && (sketch.canUndo || sketch.canRedo))
     }
+    func hasSeparateDraft(for entry: HistoryEntry) -> Bool {
+        guard entry.status == "completed", hasRetainedDraft, !busy, !launcherPending else { return false }
+        let matchesInput =
+            entry.inputValues.map { $0 == inputValues }
+            ?? (inputFields.count == 1 && query == entry.displayQuery)
+        return !matchesInput
+            || entry.actionSnapshot.map { $0 != currentAction } == true
+            || entry.presetSnapshot.map { $0 != currentPreset } == true
+            || (entry.capability == .draw && outputFormat != entry.imageOptions.outputFormat)
+            || inputImage?.name != entry.inputImage?.name
+    }
     var currentPreset: ModelPreset? { draft.preset(in: configuration) }
     var inputFields: [String] { currentAction.flatMap { try? PromptTemplate($0.template).fields } ?? [] }
 

@@ -9,10 +9,8 @@ Escape cancels picking. Chrome can reassign the shortcut.
 The numbered marker opens the saved conversation. **Reply** adds an attributed
 entry. **Locate** returns to the passage. **Edit** opens the saved comment with
 **Save** and **Cancel**. **Mark done** and **Reopen** change its state. Closing
-an unfinished page-card draft retains it in the current
-document. Cancel discards the draft. If the record changed, **Read latest**
-shows the saved comment alongside the draft. Save applies the draft to the
-revision you reviewed. A further change requires another review.
+an unfinished page-card draft retains it in the current document. Cancel
+discards the draft.
 
 ## Records and replies
 
@@ -46,8 +44,10 @@ and output. These views read the saved attempt.
 The sidebar preserves unfinished drafts across tab switches. **Save** applies the edit
 to the recorded comment and **Cancel** discards the draft.
 An older save in another editor cannot erase newer draft text for the same annotation.
-After a conflict, **Read latest** shows the saved comment alongside the draft.
-**Save draft against latest** applies the draft to the reviewed revision.
+After a conflict in either editor, **Read latest** shows the latest saved comment
+above your draft. **Replace saved comment** applies your draft to that reviewed
+revision. If the saved comment changes again, read the new version before
+deciding.
 If a save acknowledgment is lost, the editor checks the stored operation
 before asking for another save.
 The editor sends one manual reply at a time. You can type the next reply while

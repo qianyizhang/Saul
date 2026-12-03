@@ -179,7 +179,9 @@ test('creates a Speak preset through its editor and keeps API setup in Connectio
   await popup.getByLabel('Speech voice').selectOption('cedar');
   await expect(popup.getByLabel('API key', { exact: true })).toBeHidden();
   await settingsSection(popup, 'Connections');
-  await popup.getByLabel('Edit connection', { exact: true }).selectOption('openai-api');
+  await popup
+    .getByRole('combobox', { name: 'Library connection', exact: true })
+    .selectOption('openai-api');
   await popup.getByLabel('API key', { exact: true }).fill('fixture-only-no-network');
   await expect(popup.getByLabel('Speech model')).toBeHidden();
   for (const minimum of [true, false]) {

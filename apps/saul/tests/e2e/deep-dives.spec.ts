@@ -1,3 +1,4 @@
+import { settingsSection } from './driver.ts';
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { CHATGPT_ORIGIN, DEEP_DIVE_MENU } from '../../src/deep-dives/model';
 import { reviewScreenshots } from './artifacts';
@@ -138,6 +139,20 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   await popup.getByText('Deep dives', { exact: true }).click();
   const instruction = popup.getByRole('textbox', { name: 'Deep dive instruction' });
   await instruction.fill(customInstruction);
+  await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toHaveCount(0);
+  await expect(
+    popup.getByRole('button', { name: 'Discard instruction draft', exact: true }),
+  ).toBeEnabled();
+  await settingsSection(popup, 'Actions');
+  await popup.getByLabel('Response language', { exact: true }).selectOption('Chinese');
+  await settingsSection(popup, 'Preferences');
+  await expect(instruction).toHaveValue(customInstruction);
+  await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toBeEnabled();
+  popup.once('dialog', (dialog) => dialog.accept());
+  await popup.getByRole('button', { name: 'Discard settings draft…', exact: true }).click();
+  await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toHaveCount(0);
+  await expect(instruction).toHaveValue(customInstruction);
+
   await popup.getByRole('button', { name: 'Save instruction' }).click();
   await expect(popup.getByRole('button', { name: 'Save instruction' })).toBeDisabled();
   if (reviewScreenshots)

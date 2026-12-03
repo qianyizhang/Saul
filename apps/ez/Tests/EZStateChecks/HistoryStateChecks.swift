@@ -8,6 +8,27 @@ import SaulTestSupport
 
 @MainActor func historyStateChecks() -> [CheckCase] {
     [
+        CheckCase("state: Finder reveals the shared history file") { directory in
+            let library = directory.appendingPathComponent("library")
+            let model = fixtureModel(directory: directory, historyDirectory: library, includesLibrary: true)
+            defer { model.shutdown() }
+            await model.waitForHistory()
+            var revealed: URL?
+            model.showHistoryFileInFinder { revealed = $0 }
+            try expectEqual(
+                revealed, HistoryStore.databaseURL(in: library), "Revealed a different Finder target")
+            try expect(
+                revealed.map { FileManager.default.fileExists(atPath: $0.path) } == true, "Missing file")
+        },
+        CheckCase("state: Finder stays disabled when history is unavailable") { directory in
+            let model = fixtureModel(
+                directory: directory, historyPreparation: .unavailable("Offline fixture"))
+            defer { model.shutdown() }
+            var revealCount = 0
+            model.showHistoryFileInFinder { _ in revealCount += 1 }
+            try expect(model.historyFileForFinder == nil, "An unavailable history file was advertised")
+            try expectEqual(revealCount, 0, "Finder received a replacement destination")
+        },
         CheckCase("state: deletion persists clears selection and preserves composer draft") { directory in
             let f = try StateFixture(directory: directory)
             defer { f.model.shutdown() }

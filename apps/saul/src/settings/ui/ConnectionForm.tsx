@@ -11,11 +11,13 @@ interface Field {
 /** The mode-specific editor owns draft and persistence; this renders the common fields. */
 export function ConnectionForm({
   name,
+  nameLabel = 'Connection name',
   endpoint,
   apiKey,
   showKeyOption = false,
 }: {
   name?: Field;
+  nameLabel?: string;
   endpoint?: Field;
   apiKey?: Field;
   showKeyOption?: boolean;
@@ -24,7 +26,7 @@ export function ConnectionForm({
   return (
     <>
       {name && (
-        <FormField label="Connection name">
+        <FormField label={nameLabel}>
           <input
             maxLength={80}
             disabled={name.disabled}

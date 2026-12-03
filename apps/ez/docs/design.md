@@ -16,7 +16,8 @@ views and stages/verifies its bundle before replacement.
 | `make surface-preview` | **EZ Surface Preview.app**: interactive fixtures, synthetic Write/Draw providers, main/panel and Settings journeys |
 
 Previews use disposable history, no real accounts/Keychain/network, and no global
-shortcut. `surface-preview` uses synthetic connection status. `--unsaved-attempt`
+shortcut. Connections displays sample status and explains that live checks and
+sign-in are unavailable in a preview. `--unsaved-attempt`
 fails its first terminal save to check the result and history failure states. It starts in Min Mode without
 reading/writing the personal preference. Fixture names and actions live in
 [UI QA](ui-qa.md); previews do not prove installed or live-service behavior.
@@ -24,7 +25,7 @@ reading/writing the personal preference. Fixture names and actions live in
 ## Min Mode and Settings
 
 Both lookup surfaces share the local [Min Mode](../../../DESIGN.md#min-mode)
-preference. **Reveal history** sits in **Settings → Preferences**. See
+preference. **Show history file in Finder** sits in **Settings → Preferences**. See
 [surfaces](surfaces.md) for Settings and the reading journeys.
 
 ## Controls and metadata
@@ -38,10 +39,13 @@ preference. **Reveal history** sits in **Settings → Preferences**. See
 - Disclosure headers use a full-width button at least 32 points high. Chevron,
   label and whitespace toggle once; expanded content remains interactive.
   Keyboard activation and an accessible Expanded/Collapsed value are required.
-- Details uses label/value rows and three-column token and timing groups. The
-  Standard footer shows first-text and total time.
+- Details groups recorded token counts, timing and answer speed. When all are
+  absent, it says **Metrics unavailable**. The Standard footer shows observed
+  first-text and total time.
 - Main composer information describes Next lookup. Quick Lookup shows Answer
   details when selected, with Next lookup collapsed in both modes.
+- Quick Lookup labels a distinct visible draft and the earlier saved answer
+  separately. Min Mode opens the retained draft with **Edit draft**.
 - Give every draft field a persistent name, including a single text input. Apply the
   [Notebook editor](../../../DESIGN.md#notebook) to the composer and follow-ups.
   Keep focused fields reachable in long forms and budget fewer lines in Quick Lookup.
