@@ -53,6 +53,10 @@ execution and retry.
 - **Delete connection** removes the definition after its saved preset references
   have been moved or removed, including browser-local preset references in Saul’s
   settings. Sign-out and API key removal are separate credential operations.
+- **Remove shared preset** checks saved Saul Reading and EZ Action references under
+  the settings write lock. The save lists any actions that still need a replacement.
+  An action rebind staged in the same save counts toward the check. Existing missing
+  references stay visible for explicit repair.
 
 ## Unified configuration scopes
 

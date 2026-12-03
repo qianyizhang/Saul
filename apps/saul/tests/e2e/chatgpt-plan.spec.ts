@@ -402,7 +402,7 @@ test('missing signed credential helper preserves local settings and offers Integ
   await popup.getByText('Integrations', { exact: true }).click();
   await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).click();
   await expect(
-    popup.getByRole('alert').filter({ hasText: 'signed Saul credential helper' }),
+    popup.getByRole('alert').filter({ hasText: 'Chrome couldn’t find Saul’s credential helper' }),
   ).toBeVisible();
   expect(await saved()).toEqual(before);
   await expect(popup.getByRole('button', { name: 'Connect to Saul', exact: true })).toBeVisible();

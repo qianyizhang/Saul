@@ -45,7 +45,10 @@ export function Workspace({ popup = false }: { popup?: boolean }) {
   const [settingsSection, setSettingsSection] = useState<SettingsSection>(() => {
     const linkedSection = settingsLink.get('section');
     return viewFromHash() === 'settings' &&
-      (linkedSection === 'models' || linkedSection === 'calls' || linkedSection === 'connections')
+      (linkedSection === 'models' ||
+        linkedSection === 'calls' ||
+        linkedSection === 'connections' ||
+        linkedSection === 'reading')
       ? linkedSection
       : 'overview';
   });
@@ -205,6 +208,7 @@ export function Workspace({ popup = false }: { popup?: boolean }) {
             </div>
             <Settings
               initialPresetId={settingsLink.get('preset') ?? undefined}
+              initialActionId={settingsLink.get('action') ?? undefined}
               onDirty={markSettingsDirty}
               section={settingsSection}
               onSectionChange={setSettingsSection}

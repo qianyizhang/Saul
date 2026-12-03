@@ -228,6 +228,14 @@ export function configurationFor(
   return settings.configuration;
 }
 
+export function recipePreset(configuration: ReadingConfiguration, recipe: Recipe) {
+  return configuration.presets.find(
+    (preset) =>
+      preset.id === recipe.presetId &&
+      (preset.capability ?? 'write') === (recipe.capability ?? 'write'),
+  );
+}
+
 function record(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error(`${label} must be an object.`);

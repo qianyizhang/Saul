@@ -116,7 +116,7 @@ import SaulNativeValues
             guard updated.presets.first(where: { $0.id == originalPreset.id }) == originalPreset
             else { throw changed("preset") }
             let references = updated.actions.filter { $0.presetID == originalPreset.id }.map(\.name)
-            guard references.isEmpty else {
+            guard updated.sharedPresetRevision != nil || references.isEmpty else {
                 throw EZError(
                     "Change the default preset of \(references.joined(separator: ", ")) before removing this preset."
                 )

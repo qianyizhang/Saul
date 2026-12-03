@@ -20,15 +20,18 @@ import type { SettingsPreferences } from '../draft';
 export function Settings({
   onDirty,
   initialPresetId,
+  initialActionId,
   section = 'overview',
   onSectionChange = () => {},
 }: {
   initialPresetId?: string;
+  initialActionId?: string;
   onDirty?: (dirty: boolean) => void;
   section?: SettingsSection;
   onSectionChange?: (section: SettingsSection) => void;
 }) {
   const [connectionDirty, setConnectionDirty] = useState(false);
+  const [returnError, setReturnError] = useState('');
   const draft = useSettingsEditor((value) => onDirty?.(value || connectionDirty));
   const { configuration: settings, inspection, loaded, dirty, saved, saving, save } = draft;
   const reviewButton = useRef<HTMLButtonElement>(null),
@@ -68,6 +71,16 @@ export function Settings({
     setConnectionDirty(value);
     onDirty?.(value || dirty);
   };
+  async function returnToSelection() {
+    try {
+      const tab = await chrome.tabs.getCurrent();
+      if (tab?.openerTabId === undefined) throw new Error('Source tab unavailable');
+      await chrome.tabs.update(tab.openerTabId, { active: true });
+      setReturnError('');
+    } catch {
+      setReturnError('The source tab is no longer available.');
+    }
+  }
   if (!loaded)
     return error ? (
       <div className="stack settings-layout">
@@ -214,6 +227,7 @@ export function Settings({
           section={section}
           configuration={configuration}
           recipeId={draft.selectedRecipeId}
+          initialActionId={initialActionId}
           responseLanguage={settings.responseLanguage}
           contextPolicy={settings.contextPolicy}
           onEdit={draft.edit}
@@ -261,6 +275,14 @@ export function Settings({
           saveButton={saveButton}
           reviewButton={reviewButton}
         />
+        {initialActionId && section === 'reading' && saved && (
+          <div className="row">
+            <button type="button" className="btn" onClick={() => void returnToSelection()}>
+              Return to selection
+            </button>
+            {returnError && <span role="alert">{returnError}</span>}
+          </div>
+        )}
       </fieldset>
     </>
   );

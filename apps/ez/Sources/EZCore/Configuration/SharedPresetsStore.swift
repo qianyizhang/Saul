@@ -45,14 +45,16 @@ public final class SharedPresetsStore {
         return (scope.revision, scope.value, try SharedSettingsDocument.library(document))
     }
 
-    private func appSection(_ document: [String: Any], _ section: String) throws -> (
+    private func appSection(_ document: [String: Any], _ section: String, app: String = "ez") throws -> (
         revision: Int, value: [String: Any]?
     ) {
         guard let rawApps = document["apps"] else { return (0, nil) }
         guard let apps = rawApps as? [String: Any] else { throw EZError("Invalid app settings.") }
-        guard let rawEZ = apps["ez"] else { return (0, nil) }
-        guard let ez = rawEZ as? [String: Any] else { throw EZError("Invalid EZ settings.") }
-        guard let raw = ez[section] else { return (0, nil) }
+        guard let rawApp = apps[app] else { return (0, nil) }
+        guard let sections = rawApp as? [String: Any] else {
+            throw EZError(app == "ez" ? "Invalid EZ settings." : "Invalid Saul settings.")
+        }
+        guard let raw = sections[section] else { return (0, nil) }
         guard let saved = raw as? [String: Any], let revision = saved["revision"] as? Int,
             revision >= 0, let value = saved["value"] as? [String: Any]
         else { throw EZError("Invalid scoped settings. Original file preserved.") }
@@ -109,6 +111,29 @@ public final class SharedPresetsStore {
         guard current.revision == revision else {
             throw EZError(
                 "Shared presets changed in the other app. Reload saved settings before saving again.")
+        }
+        let removed = Set(current.presets.map(\.id)).subtracting(presets.map(\.id))
+        if !removed.isEmpty {
+            let saul = try appSection(document, "settings", app: "saul").value
+            let reading = saul?["configuration"] as? [String: Any]
+            let ez = try appSection(document, "configuration").value
+            let references = [
+                (app: "Saul", recipes: reading?["recipes"], key: "presetId"),
+                (app: "EZ", recipes: ez?["recipes"], key: "presetID"),
+            ].flatMap { source in
+                (source.recipes as? [Any] ?? []).compactMap { (value: Any) -> String? in
+                    guard let recipe = value as? [String: Any],
+                        let id = (recipe[source.key] as? String).flatMap(UUID.init(uuidString:)),
+                        removed.contains(id)
+                    else { return nil }
+                    return "\(recipe["name"] as? String ?? "Action") (\(source.app))"
+                }
+            }
+            if !references.isEmpty {
+                throw EZError(
+                    "Choose a replacement preset for \(references.joined(separator: ", ")) before removing the shared preset."
+                )
+            }
         }
         let definitions = connections ?? current.connections
         try ConnectionDefinition.validate(definitions)
@@ -178,18 +203,6 @@ public final class SharedPresetsStore {
         )
     {
         try update(fence: fence) { document in
-            guard try appSection(document, "configuration").revision == scopedRevision else {
-                throw EZError("EZ settings changed. Reload before saving again.")
-            }
-            let library: SharedPresets
-            if let revision = configuration.sharedPresetRevision {
-                library = try setPresets(
-                    &document, configuration.presets, revision: revision,
-                    connections: configuration.connections)
-            } else {
-                library = try importPresets(
-                    &document, configuration.presets, connections: configuration.connections)
-            }
             guard
                 var value = try JSONSerialization.jsonObject(with: JSONEncoder().encode(configuration))
                     as? [String: Any]
@@ -199,6 +212,15 @@ public final class SharedPresetsStore {
             for key in ["presets", "connections", "sharedPresetRevision"] { value.removeValue(forKey: key) }
             let savedScope = try setAppSection(
                 &document, "configuration", value: value, revision: scopedRevision)
+            let library: SharedPresets
+            if let revision = configuration.sharedPresetRevision {
+                library = try setPresets(
+                    &document, configuration.presets, revision: revision,
+                    connections: configuration.connections)
+            } else {
+                library = try importPresets(
+                    &document, configuration.presets, connections: configuration.connections)
+            }
             return (savedScope, library)
         }
     }

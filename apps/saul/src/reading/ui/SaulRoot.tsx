@@ -17,6 +17,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
     outputFormat,
     setOutputFormat,
     chooseRecipe,
+    choosePreset,
     explain,
     pinned,
     minimum,
@@ -52,6 +53,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
           recipes={recipes}
           recipeId={recipeChoice || defaultRecipeId}
           onRecipe={chooseRecipe}
+          onChoosePreset={(id) => void choosePreset(id)}
           outputFormat={
             outputFormat ??
             recipes.find((r) => r.id === (recipeChoice || defaultRecipeId))?.outputFormat ??

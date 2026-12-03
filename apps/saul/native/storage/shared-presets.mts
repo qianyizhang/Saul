@@ -95,16 +95,18 @@ export class SharedPresetsStore {
   private scope(
     document: Record<string, unknown>,
     section: string,
+    app: 'saul' | 'ez' = 'saul',
   ): import('../../shared/protocol/shared-presets-contract.mts').ScopedConfig {
     const apps = document.apps;
     if (apps !== undefined && !isRecord(apps)) throw new Error('Invalid app settings.');
-    const saul = apps?.saul;
-    if (saul !== undefined && !isRecord(saul)) throw new Error('Invalid Saul settings.');
-    const value = saul?.[section];
+    const sections = apps?.[app];
+    if (sections !== undefined && !isRecord(sections))
+      throw new Error(app === 'saul' ? 'Invalid Saul settings.' : 'Invalid EZ settings.');
+    const value = sections?.[section];
     if (value === undefined) return { revision: 0 };
     if (!validScopedConfig(value))
       throw new Error('Invalid scoped settings. Original file preserved.');
-    if (value.value !== undefined) validateScopedConfigValue(value.value);
+    if (app === 'saul' && value.value !== undefined) validateScopedConfigValue(value.value);
     return value;
   }
   saveScope(section: string, revision: number, value: Record<string, unknown>) {
@@ -181,6 +183,30 @@ export class SharedPresetsStore {
       throw new Error(
         'Shared presets changed in the other app. Reload saved settings before saving again.',
       );
+    const retained = new Set(presets.map((preset) => preset.id.toLowerCase()));
+    const removed = new Set(
+      current.presets.filter((preset) => !retained.has(preset.id)).map((p) => p.id),
+    );
+    if (removed.size) {
+      const reading = this.scope(document, 'settings').value?.configuration;
+      const ez = this.scope(document, 'configuration', 'ez').value;
+      const references = [
+        { app: 'Saul', recipes: isRecord(reading) ? reading.recipes : undefined, key: 'presetId' },
+        { app: 'EZ', recipes: ez?.recipes, key: 'presetID' },
+      ].flatMap(({ app, recipes, key }) =>
+        (Array.isArray(recipes) ? recipes : []).flatMap((recipe: unknown) => {
+          if (!isRecord(recipe)) return [];
+          const id = recipe[key];
+          return typeof id === 'string' && removed.has(id.toLowerCase())
+            ? [`${typeof recipe.name === 'string' ? recipe.name : 'Action'} (${app})`]
+            : [];
+        }),
+      );
+      if (references.length)
+        throw new Error(
+          `Choose a replacement preset for ${references.join(', ')} before removing the shared preset.`,
+        );
+    }
     const definitions = connections ?? current.connections;
     validateConnections(definitions);
     validateConnectionChanges(current.connections, definitions);

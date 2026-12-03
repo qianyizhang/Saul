@@ -365,7 +365,11 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
       };
     case 'remove-preset': {
       const used = configuration.recipes.filter((recipe) => recipe.presetId === draft.presetId);
-      if (used.length)
+      const target = configuration.presets.find((preset) => preset.id === draft.presetId);
+      const shared =
+        draft.retained.sharedPresetRevision !== undefined &&
+        (target?.provider === 'chatgpt-plan' || target?.shared);
+      if (used.length && !shared)
         throw new Error(
           `This preset is used by ${used.map((recipe) => recipe.name).join(', ')}. Choose another default preset for those actions first.`,
         );

@@ -83,7 +83,11 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await configureFixtureProvider(popup, fixtureServer.origin);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(popup.getByRole('main')).toHaveCount(1);
-  await expect(popup.getByLabel('Default action', { exact: true })).toBeVisible();
+  await expect(
+    popup
+      .getByRole('region', { name: 'Overview' })
+      .getByRole('button', { name: /^Actions Explain/ }),
+  ).toBeVisible();
   await expect(popup.getByLabel('Response language', { exact: true })).toBeVisible();
   const identity = await popup.evaluate(async () => {
     const response = await fetch(chrome.runtime.getURL('/build-info.json'));
@@ -103,8 +107,8 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await expect(popup.getByLabel('Model name', { exact: true })).toBeFocused();
   await expect(popup.getByRole('button', { name: 'Add preset', exact: true })).toHaveText('+');
   await settingsSection(popup, 'Actions');
-  const edit = popup.getByLabel('Edit actions', { exact: true });
-  expect(await edit.innerText()).toBe('Actions');
+  const edit = popup.getByText('Edit action', { exact: true });
+  expect(await edit.innerText()).toBe('Edit action');
   await edit.focus();
   await popup.keyboard.press('Enter');
   await expect(popup.getByLabel('Template syntax', { exact: true })).toBeHidden();

@@ -1,6 +1,6 @@
 import { isId, isRecord } from '../../shared/model/value.mts';
 import type { Passage } from '../../shared/protocol/history-types.ts';
-import { configurationFor, type Configuration } from '../configuration/definition';
+import { configurationFor, recipePreset, type Configuration } from '../configuration/definition';
 import { SETTINGS_STORAGE_KEY } from '../configuration/store';
 import { HISTORY_WORKSPACE_TARGET, validateWorkspace } from '../contracts/workspace';
 import { runnerRequest, type RunnerDbCall } from '../platform/chrome/runner';
@@ -63,24 +63,32 @@ export function initReadingHost(db: RunnerDbCall, currentSettings: () => Promise
       case 'mute-errors':
         await setErrorNotificationsMuted(request.muted);
         return {};
+      case 'choose-preset': {
+        const search = new URLSearchParams({ section: 'reading', action: request.recipeId });
+        await chrome.tabs.create({
+          url: chrome.runtime.getURL(`library.html?${search}#settings`),
+          windowId: sender.tab!.windowId,
+          openerTabId: sender.tab!.id,
+        });
+        return {};
+      }
       case 'policy': {
         const settings = await currentSettings();
         const configuration = configurationFor(settings);
         return {
           policy: settings.contextPolicy,
           selectedRecipeId: configuration.selectedRecipeId,
-          recipes: configuration.recipes.map((recipe) => ({
-            id: recipe.id,
-            name: recipe.name,
-            capability: recipe.capability,
-            outputFormat: configuration.presets.find((p) => p.id === recipe.presetId)?.imageOptions
-              ?.outputFormat,
-            presetName:
-              configuration.presets.find((preset) => preset.id === recipe.presetId)?.name ||
-              'Unavailable preset',
-            fast:
-              configuration.presets.find((preset) => preset.id === recipe.presetId)?.fast === true,
-          })),
+          recipes: configuration.recipes.map((recipe) => {
+            const preset = recipePreset(configuration, recipe);
+            return {
+              id: recipe.id,
+              name: recipe.name,
+              capability: recipe.capability,
+              outputFormat: preset?.imageOptions?.outputFormat,
+              presetAvailable: !!preset,
+              fast: preset?.fast === true,
+            };
+          }),
         };
       }
       case 'list':

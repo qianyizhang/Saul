@@ -306,7 +306,6 @@ a:hover {
 .settings-disclosure {
   margin-top: 12px;
 }
-.settings-pair,
 .api-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -316,7 +315,6 @@ a:hover {
   grid-column: 1 / -1;
 }
 @media (max-width: 479px) {
-  .settings-pair,
   .api-fields {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -942,6 +940,19 @@ progress::-webkit-progress-value {
 }
 .settings-link > span:last-child {
   color: var(--muted);
+}
+.action-bindings .settings-link {
+  min-height: 44px;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--design-radius-control);
+}
+.action-bindings .settings-link[aria-pressed='true'] {
+  background: var(--design-color-subtle);
+}
+.action-bindings strong {
+  color: var(--ink);
 }
 @container (max-width: 760px) {
   .settings-workspace {

@@ -44,7 +44,7 @@ export interface ReadingOperations {
       recipes: {
         id: string;
         name: string;
-        presetName: string;
+        presetAvailable: boolean;
         fast: boolean;
         capability?: 'write' | 'draw';
         outputFormat?: 'png' | 'gif';
@@ -54,6 +54,10 @@ export interface ReadingOperations {
   };
   'mute-errors': {
     request: { action: 'mute-errors'; muted: boolean };
+    result: EmptyResult;
+  };
+  'choose-preset': {
+    request: { action: 'choose-preset'; recipeId: string };
     result: EmptyResult;
   };
   submit: {
@@ -170,6 +174,9 @@ export function validateReading(v: unknown): asserts v is ReadingRequest {
       break;
     case 'mute-errors':
       valid = typeof v.muted === 'boolean';
+      break;
+    case 'choose-preset':
+      valid = isId(v.recipeId);
       break;
     case 'regenerate':
       valid =

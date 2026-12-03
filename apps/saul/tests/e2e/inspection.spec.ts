@@ -50,7 +50,7 @@ test('inspection matches the submitted request, retains literal output, and surv
 
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Edit actions', { exact: true }).click();
+  await popup.getByText('Edit action', { exact: true }).click();
   await popup.getByLabel('System instructions', { exact: true }).click();
   await popup
     .getByLabel('Action system instructions', { exact: true })

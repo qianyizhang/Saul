@@ -235,6 +235,7 @@ export function useReadingSession(isContextValid: () => boolean) {
     }
     const visible = () => {
       if (document.visibilityState === 'visible') {
+        void refreshRecipes();
         void refresh().then(summary);
       }
     };
@@ -333,6 +334,15 @@ export function useReadingSession(isContextValid: () => boolean) {
       return result;
     });
   }
+  async function choosePreset(recipeId: string) {
+    const owner = routeIdentity();
+    try {
+      await sendReadingMessage({ action: 'choose-preset', recipeId });
+      if (currentRoute(owner)) setToast(null);
+    } catch (error) {
+      if (currentRoute(owner)) setToast({ text: (error as Error).message, error: true });
+    }
+  }
   async function explain(
     selection: Captured | null = captured,
     regenerate = false,
@@ -341,11 +351,18 @@ export function useReadingSession(isContextValid: () => boolean) {
     if (!selection) return;
     const requestedRecipeId = recipeChoice || (recipes.length ? defaultRecipeId : undefined);
     await perform(async (matchesRoute) => {
-      const { policy, selectedRecipeId } = await sendReadingMessage({ action: 'policy' });
+      const {
+        policy,
+        recipes: latestRecipes,
+        selectedRecipeId,
+      } = await sendReadingMessage({
+        action: 'policy',
+      });
       if (!matchesRoute()) return;
       const recipeId = requestedRecipeId || selectedRecipeId;
       if (location.href !== selection.snapshot.page.url)
         throw new Error('The page changed. Select the passage again.');
+      const latestRecipe = latestRecipes.find((recipe) => recipe.id === recipeId);
       const context = buildResolvedContext(selection.snapshot, selection.range, policy);
       async function showReuse(id: string) {
         open(id);
@@ -381,8 +398,15 @@ export function useReadingSession(isContextValid: () => boolean) {
             }
           : {}),
         ...(regenerate ? { regenerate: true } : {}),
+      }).catch((error: unknown) => {
+        if (regenerate || !latestRecipe || latestRecipe.presetAvailable) throw error;
+        if (matchesRoute()) {
+          setRecipes(latestRecipes);
+          setDefaultRecipeId(selectedRecipeId);
+          setCaptured(selection);
+        }
       });
-      if (!matchesRoute() || location.href !== selection.snapshot.page.url) return;
+      if (!result || !matchesRoute() || location.href !== selection.snapshot.page.url) return;
       setCaptured(null);
       window.getSelection()?.removeAllRanges();
       // Opening belongs to the accepted user action, never to a later completion.
@@ -512,6 +536,7 @@ export function useReadingSession(isContextValid: () => boolean) {
       setRecipeChoice(id);
       setOutputFormat(undefined);
     },
+    choosePreset,
     explain,
     pinned,
     minimum,

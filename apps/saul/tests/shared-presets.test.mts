@@ -60,6 +60,57 @@ it('blocks deleting a connection used by shared or browser-local presets', () =>
   }
 });
 
+it('guards shared preset removal across both action scopes and checks a staged rebind atomically', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'saul-preset-delete-'));
+  try {
+    const store = new SharedPresetsStore(join(directory, 'settings.json'));
+    const current = {
+      id: '559977a6-69e5-4014-a562-29b72522780f',
+      name: 'Current',
+      model: 'test',
+      effort: '',
+      fast: false,
+    };
+    const replacement = { ...current, id: '8391979c-da75-41d6-8806-792a10e0b92f', name: 'mid' };
+    writeFileSync(
+      store.path,
+      JSON.stringify({
+        apps: {
+          ez: {
+            configuration: {
+              revision: 1,
+              value: {
+                recipes: [{ name: 'Define', presetID: current.id.toUpperCase() }],
+              },
+            },
+          },
+        },
+      }),
+    );
+    const library = store.save(0, [current, replacement]);
+    const original = { configuration: { recipes: [{ name: 'Lookup', presetId: current.id }] } };
+    const rebound = { configuration: { recipes: [{ name: 'Lookup', presetId: replacement.id }] } };
+    const scope = store.saveScope('settings', 0, original);
+    expect(() => store.save(library.revision, [replacement])).toThrow('Lookup (Saul), Define (EZ)');
+    const before = readFileSync(store.path, 'utf8');
+    expect(() =>
+      store.commit('settings', scope.revision, rebound, library.revision, [replacement]),
+    ).toThrow('Define (EZ)');
+    expect(readFileSync(store.path, 'utf8')).toBe(before);
+
+    const document = JSON.parse(before);
+    document.apps.ez.configuration.value.recipes[0].presetID = replacement.id.toUpperCase();
+    writeFileSync(store.path, JSON.stringify(document));
+    const committed = store.commit('settings', scope.revision, rebound, library.revision, [
+      replacement,
+    ]);
+    expect(committed.config.value).toEqual(rebound);
+    expect(committed.library.presets.map((preset) => preset.id)).toEqual([replacement.id]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 it('shares edits, migrates once, keeps accounts outside presets, and refuses a stale settings save', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'saul-shared-presets-'));
   try {
@@ -199,8 +250,11 @@ it('shares edits, migrates once, keeps accounts outside presets, and refuses a s
     expect((await sharedPresets.load(stored)).summaryConnectionKey).toBeUndefined();
     expect(store.read().presets.find((p) => p.id === draw.id)).toEqual(draw);
     expect(JSON.parse(readFileSync(store.path, 'utf8')).appearance).toEqual({ theme: 'dark' });
-    const current = store.read();
-    store.save(current.revision, []);
+    // An older writer can leave missing references. Loading keeps those actions repairable.
+    const external = JSON.parse(readFileSync(store.path, 'utf8'));
+    external.modelPresets.presets = [];
+    external.modelPresets.revision++;
+    writeFileSync(store.path, JSON.stringify(external));
     expect(
       (await sharedPresets.load(stored)).configuration!.presets.filter(
         (p) => p.shared || p.provider === 'chatgpt-plan',

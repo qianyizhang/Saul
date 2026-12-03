@@ -24,6 +24,49 @@ import SaulTestSupport
                 try canonical.saveAppSection("configuration", value: [:], revision: 0), 1,
                 "The canonical settings path should remain usable")
         },
+        CheckCase("configuration: removing a shared preset checks both apps and stages rebinds atomically") {
+            directory in
+            let shared = SharedPresetsStore(url: directory.appendingPathComponent("settings.json"))
+            let store = ConfigurationStore(directory: directory.appendingPathComponent("ez"), shared: shared)
+            let current = ModelPreset(name: "Current", model: "fixture", effort: "low", fast: false)
+            let replacement = ModelPreset(name: "mid", model: "fixture", effort: "medium", fast: false)
+            var settings = Configuration(presets: [current, replacement])
+            settings.actions = [Action(name: "Define", presetID: current.id, template: "{{text}}")]
+            var draft = try store.save(settings)
+            let initial = try Data(contentsOf: shared.url)
+            guard var document = try JSONSerialization.jsonObject(with: initial) as? [String: Any],
+                var apps = document["apps"] as? [String: Any]
+            else { throw EZError("Expected both apps in the settings fixture.") }
+            func setLookupPreset(_ id: UUID) throws {
+                apps["saul"] = [
+                    "settings": [
+                        "revision": 1,
+                        "value": [
+                            "configuration": [
+                                "recipes": [
+                                    ["name": "Lookup", "presetId": id.uuidString.lowercased()]
+                                ]
+                            ]
+                        ],
+                    ]
+                ]
+                document["apps"] = apps
+                try JSONSerialization.data(withJSONObject: document).write(to: shared.url)
+            }
+            try setLookupPreset(current.id)
+            draft.presets = [replacement]
+            let error = try expectThrows(EZError.self) { try store.save(draft) }
+            try expect(error.localizedDescription.contains("Lookup (Saul), Define (EZ)"), "Missing usages")
+            draft.actions[0].presetID = replacement.id
+            let before = try Data(contentsOf: shared.url)
+            let other = try expectThrows(EZError.self) { try store.save(draft) }
+            try expect(other.localizedDescription.contains("Lookup (Saul)"), "Saul reference was missed")
+            try expectEqual(try Data(contentsOf: shared.url), before, "Rejected removal partially saved")
+            try setLookupPreset(replacement.id)
+            let saved = try store.save(draft)
+            try expectEqual(saved.presets, [replacement], "Unreferenced preset was not removed")
+            try expectEqual(saved.actions[0].presetID, replacement.id, "Rebind was not saved")
+        },
         CheckCase("configuration: whole saves reject either stale revision without partial changes") {
             directory in
             let shared = SharedPresetsStore(url: directory.appendingPathComponent("settings.json"))
@@ -116,7 +159,16 @@ import SaulTestSupport
             loaded.presets[0].effort = "high"
             try expectThrows(EZError.self) { try ez.save(loaded) }
             try expectEqual(try ez.load()!.presets[0].name, "Edited in Saul", "Other app edit was lost")
-            _ = try shared.save([], revision: saved.revision)
+            // An older writer can leave missing references. Loading keeps them repairable.
+            guard
+                var external = try JSONSerialization.jsonObject(with: Data(contentsOf: shared.url))
+                    as? [String: Any],
+                var library = external["modelPresets"] as? [String: Any]
+            else { throw EZError("Expected a shared preset library in the fixture.") }
+            library["presets"] = []
+            library["revision"] = saved.revision + 1
+            external["modelPresets"] = library
+            try JSONSerialization.data(withJSONObject: external).write(to: shared.url)
             try expect(try ez.load()!.presets.isEmpty, "Deleted shared presets were reimported")
             var repaired = try ez.load()!
             repaired.presets = [ModelPreset(name: "Replacement", model: "fixture", effort: "", fast: false)]

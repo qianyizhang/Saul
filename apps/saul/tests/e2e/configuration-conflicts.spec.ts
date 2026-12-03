@@ -54,7 +54,6 @@ test('bound plan inspection and preset edits preserve the saved account binding'
   await expect(popup.getByLabel('Connection', { exact: true })).toHaveValue('bound-plan');
   await expect(popup.getByText('Unsaved changes', { exact: true })).toHaveCount(0);
   await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Edit actions', { exact: true }).click();
   await popup.getByLabel('Response language', { exact: true }).selectOption('Chinese');
   const save = async () => {
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
@@ -146,10 +145,8 @@ test('preset inspection stays clean through an unrelated save and stale-save rev
   const other = await context.newPage();
   await other.goto(popup.url().replace('popup.html', 'library.html'));
   await settingsSection(other, 'Actions');
-  await other.getByLabel('Edit actions', { exact: true }).click();
   await other.getByLabel('Response language', { exact: true }).selectOption('English');
   await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Edit actions', { exact: true }).click();
   await popup.getByLabel('Response language', { exact: true }).selectOption('Chinese');
   await other.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(other.getByText('Saved', { exact: true })).toBeVisible();
@@ -187,11 +184,11 @@ test('two Settings surfaces retain a stale draft until deliberate reload', async
   await settingsSection(other, 'Presets');
   await expect(other.getByLabel('Model name', { exact: true })).toBeVisible();
   await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Edit actions', { exact: true }).click();
+  await popup.getByText('Edit action', { exact: true }).click();
   await popup.getByLabel('Action name', { exact: true }).fill('Saved in first surface');
   await settingsSection(other, 'Actions');
-  await other.getByLabel('Edit actions', { exact: true }).click();
-  await other.getByLabel('Edit action', { exact: true }).selectOption('recipe-lookup');
+  await other.getByRole('button', { name: /^Lookup / }).click();
+  await other.getByText('Edit action', { exact: true }).click();
   await other.getByLabel('Prompt template', { exact: true }).fill('Keep this draft: {{text}}');
   await other.getByLabel('Response language', { exact: true }).selectOption('Chinese');
   await popup.getByRole('button', { name: 'Save', exact: true }).click();
@@ -199,7 +196,10 @@ test('two Settings surfaces retain a stale draft until deliberate reload', async
   await other.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(other.getByRole('alert')).toContainText('Settings changed in another surface');
   await expect(other.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-  await expect(other.getByLabel('Edit action', { exact: true })).toHaveValue('recipe-lookup');
+  await expect(other.getByRole('button', { name: /^Lookup / })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(other.getByLabel('Prompt template', { exact: true })).toHaveValue(
     'Keep this draft: {{text}}',
   );
@@ -243,6 +243,7 @@ test('two Settings surfaces retain a stale draft until deliberate reload', async
   );
   other.once('dialog', (dialog) => dialog.accept());
   await other.getByRole('button', { name: 'Reload saved settings', exact: true }).click();
+  await other.getByText('Edit action', { exact: true }).click();
   await expect(other.getByLabel('Action name', { exact: true })).toHaveValue(
     'Saved in first surface',
   );
@@ -257,7 +258,7 @@ test('an uncertain commit reply keeps the draft and never sends the commit again
   const { popup } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Edit actions', { exact: true }).click();
+  await popup.getByText('Edit action', { exact: true }).click();
   await popup.getByLabel('Action name', { exact: true }).fill('Saved but acknowledgement lost');
   await popup.evaluate(() => {
     const original = chrome.runtime.sendMessage.bind(chrome.runtime) as (
@@ -312,11 +313,11 @@ test('review latest keeps edits through read failure and cancel, resolves fields
   const { popup, context } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Edit actions', { exact: true }).click();
+  await popup.getByText('Edit action', { exact: true }).click();
   const other = await context.newPage();
   await other.goto(popup.url().replace('popup.html', 'library.html'));
   await settingsSection(other, 'Actions');
-  await other.getByLabel('Edit actions', { exact: true }).click();
+  await other.getByText('Edit action', { exact: true }).click();
   await other.getByLabel('Action name', { exact: true }).fill('My reading');
   await other.getByLabel('Response language', { exact: true }).selectOption('Chinese');
   await popup.getByLabel('Action name', { exact: true }).fill('Remote name');
@@ -402,7 +403,7 @@ test('an appearance change in another surface does not conflict with a settings 
   const { popup, context } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Edit actions', { exact: true }).click();
+  await popup.getByText('Edit action', { exact: true }).click();
   await popup.getByLabel('Action name', { exact: true }).fill('Personal recipe');
   const other = await context.newPage();
   await other.goto(popup.url().replace('popup.html', 'library.html'));

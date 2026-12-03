@@ -39,11 +39,11 @@ async function lastSelectedCharacter(page: Page) {
   });
 }
 
-async function expectAtSelectionEnd(page: Page, trigger: Locator) {
+async function expectAtSelectionEnd(page: Page, toolbar: Locator) {
   await expect
     .poll(async () => {
       const end = await lastSelectedCharacter(page);
-      const box = await trigger.boundingBox();
+      const box = await toolbar.boundingBox();
       return box
         ? Math.max(Math.abs(box.x + box.width - end.right), Math.abs(box.y - end.bottom - 8))
         : Infinity;
@@ -61,12 +61,14 @@ for (const backwards of [false, true]) {
     await page.goto(fixtureServer.origin + '/multiline');
     await expect(page.locator('saul-root')).toBeAttached();
     await selectAcrossBlocks(page, backwards);
-    const trigger = page.getByRole('button', { name: 'Explain & open', exact: true });
-    await expect(trigger).toBeVisible();
-    await expectAtSelectionEnd(page, trigger);
+    const toolbar = page.getByRole('group', { name: 'Selection actions', exact: true });
+    await expect(
+      toolbar.getByRole('button', { name: 'Explain & open', exact: true }),
+    ).toBeVisible();
+    await expectAtSelectionEnd(page, toolbar);
     await page.mouse.wheel(0, 70);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
-    await expectAtSelectionEnd(page, trigger);
+    await expectAtSelectionEnd(page, toolbar);
     // With no room below, keep the control just above the first selected line.
     const end = await lastSelectedCharacter(page);
     await page.setViewportSize({ width: 1000, height: Math.ceil(end.bottom + 30) });
@@ -76,7 +78,7 @@ for (const backwards of [false, true]) {
           const rect = window.getSelection()!.getRangeAt(0).getClientRects()[0]!;
           return { top: rect.top, right: rect.right };
         });
-        const box = await trigger.boundingBox();
+        const box = await toolbar.boundingBox();
         return box
           ? Math.max(
               Math.abs(box.x + box.width - first.right),

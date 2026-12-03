@@ -5,6 +5,11 @@ import { configureFixtureProvider, createFixtureServer } from './support.ts';
 import { getFirstHistory, getHistory, openFirstPageExplanation, sendDb } from './driver.ts';
 import type { Page } from '@playwright/test';
 import type { Configuration } from '../../src/configuration/definition';
+import {
+  DEFAULT_CONNECTIONS,
+  type ScopedConfig,
+} from '../../shared/protocol/shared-presets-contract.mts';
+import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
 
 test('a saved attempt with a changed credential owner shows a preset-selection hint without sending', async ({
   sandbox,
@@ -36,11 +41,15 @@ test('a saved attempt with a changed credential owner shows a preset-selection h
   await article.screenshot({ path: info.outputPath('changed-route-hint.png') });
 });
 
-async function selectRecipe(page: Page, recipeId: string) {
+async function selectRecipe(
+  page: Page,
+  recipeId: 'recipe-explain' | 'recipe-lookup' | 'recipe-nudge',
+) {
   await page.locator('#concept').click({ clickCount: 3 });
   await expect(page.getByRole('combobox', { name: 'Action', exact: true })).toBeVisible();
   await page.getByRole('combobox', { name: 'Action', exact: true }).selectOption(recipeId);
-  await page.getByRole('button', { name: 'Explain & open', exact: true }).click();
+  const names = { 'recipe-explain': 'Explain', 'recipe-lookup': 'Lookup', 'recipe-nudge': 'Nudge' };
+  await page.getByRole('button', { name: `${names[recipeId]} & open`, exact: true }).click();
 }
 function sentRequest(server: Awaited<ReturnType<typeof createFixtureServer>>, index: number) {
   return JSON.parse(server.requests[index]!.body) as {
@@ -48,6 +57,91 @@ function sentRequest(server: Awaited<ReturnType<typeof createFixtureServer>>, in
     messages: { role: string; content: string }[];
   };
 }
+
+test('a missing default preset is repairable from the selected text and does not send until run', async ({
+  sandbox,
+  fixtureServer,
+}, info) => {
+  const { popup, worker, context } = await sandbox.launch();
+  const initialRequests = fixtureServer.requests.length;
+  await configureFixtureProvider(popup, fixtureServer.origin);
+  await worker.evaluate(
+    async (connections) => {
+      const data = await chrome.storage.local.get('saul_user_settings');
+      const settings = data.saul_user_settings as Configuration;
+      settings.sharedPresetRevision = 1;
+      settings.configuration!.selectedRecipeId = 'recipe-lookup';
+      for (const recipe of settings.configuration!.recipes) {
+        if (recipe.id === 'recipe-lookup' || recipe.id === 'recipe-nudge')
+          recipe.presetId = '559977a6-69e5-4014-a562-29b72522780f';
+      }
+      await chrome.storage.local.set({ saul_user_settings: settings });
+      let config: ScopedConfig = { revision: 0 };
+      let library = { revision: 1, presets: [], connections };
+      setStorageControlFixture(
+        async (_host, { id, request }: { id: string; request: StorageHelperRequest }) => {
+          switch (request.action) {
+            case 'presets-read':
+              return { id, event: { type: 'result', library } };
+            case 'config-read':
+              return { id, event: { type: 'result', config } };
+            case 'config-save':
+              config = { revision: 1, value: request.value };
+              return { id, event: { type: 'result', config } };
+            case 'config-commit':
+              config = { revision: config.revision + 1, value: request.value };
+              library = { ...library, revision: library.revision + 1 };
+              return { id, event: { type: 'result', config, library } };
+          }
+        },
+      );
+    },
+    [...DEFAULT_CONNECTIONS],
+  );
+
+  const article = await context.newPage();
+  await article.goto(fixtureServer.origin + '/article');
+  await article.locator('#concept').click({ clickCount: 3 });
+  const choices = article.getByRole('combobox', { name: 'Action', exact: true });
+  await expect(choices).toHaveValue('recipe-lookup');
+  await expect(article.getByText('Lookup needs a preset', { exact: true })).toBeVisible();
+  await article.keyboard.press('ControlOrMeta+Enter');
+  await expect(article.getByRole('button', { name: 'Lookup & open' })).toHaveCount(0);
+  await choices.selectOption('recipe-explain');
+  await expect(article.getByRole('button', { name: 'Explain & open', exact: true })).toBeVisible();
+  await choices.selectOption('recipe-lookup');
+  if (reviewScreenshots)
+    await article.screenshot({ path: info.outputPath('lookup-needs-preset.png') });
+
+  const opened = context.waitForEvent('page');
+  await article.getByRole('button', { name: 'Choose preset', exact: true }).click();
+  const settings = await opened;
+  await expect(settings.getByRole('region', { name: 'Edit Lookup', exact: true })).toBeVisible();
+  await expect(
+    settings.getByRole('button', { name: /^Lookup Choose preset.*Default/ }),
+  ).toBeVisible();
+  await expect(settings.getByRole('button', { name: /^Nudge Choose preset/ })).toBeVisible();
+  const preset = settings.getByRole('combobox', { name: 'Model preset for Lookup', exact: true });
+  await expect(preset).toBeFocused();
+  await expect(preset).toHaveValue('');
+  if (reviewScreenshots) await settings.screenshot({ path: info.outputPath('lookup-repair.png') });
+  await preset.selectOption('preset-current');
+  await settings.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(settings.getByText('Saved', { exact: true })).toBeVisible();
+  await settings.getByRole('button', { name: 'Return to selection', exact: true }).click();
+  const run = article.getByRole('button', { name: 'Lookup & open', exact: true });
+  await expect(run).toBeVisible();
+  expect(fixtureServer.requests).toHaveLength(initialRequests);
+  await run.click();
+  await expect.poll(() => fixtureServer.requests.length).toBe(initialRequests + 1);
+  expect(
+    sentRequest(fixtureServer, initialRequests).messages.find((message) => message.role === 'user')
+      ?.content,
+  ).toContain('Define this word or phrase in context.');
+  await expect
+    .poll(async () => (await getFirstHistory(popup)).latest.recipe?.id)
+    .toBe('recipe-lookup');
+});
 
 test('named presets and recipes save, choose their models, and create a new attempt on the same source', async ({
   sandbox,
@@ -68,9 +162,9 @@ test('named presets and recipes save, choose their models, and create a new atte
   await popup.getByLabel('Model name', { exact: true }).fill('careful-model');
   const carefulId = await popup.getByLabel('Preset', { exact: true }).inputValue();
   await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Edit actions', { exact: true }).click();
-  await popup.getByLabel('Edit action', { exact: true }).selectOption('recipe-lookup');
-  await popup.getByLabel('Default preset', { exact: true }).selectOption(carefulId);
+  await popup.getByRole('button', { name: /^Lookup / }).click();
+  await popup.getByLabel('Model preset for Lookup', { exact: true }).selectOption(carefulId);
+  await popup.getByText('Edit action', { exact: true }).click();
   await popup
     .getByLabel('Prompt template', { exact: true })
     .fill('Look up {{text}}.\nUse this source:\n{{context}}');
@@ -98,11 +192,15 @@ test('named presets and recipes save, choose their models, and create a new atte
   expect(prompt).toContain('Look up Gradient descent.');
   expect(prompt).not.toContain('Please explain this concept');
   expect(prompt.match(/Title: Calculus reading fixture/g)).toHaveLength(1);
-  await popup.getByLabel('Default action', { exact: true }).selectOption('recipe-lookup');
+  await settingsSection(popup, 'Actions');
+  await popup.getByRole('button', { name: /^Lookup / }).click();
+  await popup.getByRole('button', { name: 'Set as default', exact: true }).click();
   await popup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
   await popup.reload();
-  await expect(popup.getByLabel('Default action', { exact: true })).toHaveValue('recipe-lookup');
+  await settingsSection(popup, 'Actions');
+  await expect(popup.getByRole('button', { name: /^Lookup .*Default/ })).toBeVisible();
+  await settingsSection(popup, 'Presets');
   await expect(popup.getByLabel('Preset name', { exact: true })).toHaveValue('Careful');
   await article.reload();
   await article.locator('#second').click({ clickCount: 3 });
@@ -111,16 +209,13 @@ test('named presets and recipes save, choose their models, and create a new atte
   await expect.poll(() => fixtureServer.requests.length).toBe(initialRequests + 3);
   expect(sentRequest(fixtureServer, initialRequests + 2).model).toBe('careful-model');
 
-  await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Edit actions', { exact: true }).click();
-  await settingsSection(popup, 'Presets');
   for (const width of [360, 440]) {
     for (const scheme of ['light', 'dark'] as const) {
       await popup.setViewportSize({ width, height: 700 });
       await popup.emulateMedia({ colorScheme: scheme });
       await settingsSection(popup, 'Actions');
-      await popup.getByLabel('Edit action', { exact: true }).selectOption('recipe-lookup');
-      await popup.getByLabel('Edit actions', { exact: true }).scrollIntoViewIfNeeded();
+      await popup.getByRole('button', { name: /^Lookup / }).click();
+      await popup.getByLabel('Model preset for Lookup', { exact: true }).scrollIntoViewIfNeeded();
       expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
@@ -136,7 +231,7 @@ test('named presets and recipes save, choose their models, and create a new atte
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
       await article.locator('#third').click({ clickCount: 3 });
       const choice = article.getByLabel('Action', { exact: true });
-      await expect(choice.locator('option:checked')).toHaveText('Lookup · Careful');
+      await expect(choice.locator('option:checked')).toHaveText('Lookup');
       const box = (await choice.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.x).toBeGreaterThanOrEqual(0);
@@ -222,10 +317,9 @@ test('missing recipe context or connection blocks submission without using anoth
   await configureFixtureProvider(popup, fixtureServer.origin);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Edit actions', { exact: true }).click();
-  await settingsSection(popup, 'Actions');
   await popup.getByLabel('Include with selected text', { exact: true }).click();
-  await popup.getByLabel('Edit action', { exact: true }).selectOption('recipe-nudge');
+  await popup.getByRole('button', { name: /^Nudge / }).click();
+  await popup.getByText('Edit action', { exact: true }).click();
   await popup.getByLabel('Prompt template', { exact: true }).fill('{{text}}\n{{heading}}');
   await popup.getByLabel('Section heading', { exact: true }).uncheck();
   await popup.getByRole('button', { name: 'Save', exact: true }).click();

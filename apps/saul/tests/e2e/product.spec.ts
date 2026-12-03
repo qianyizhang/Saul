@@ -313,8 +313,8 @@ test('save locks the draft; provider tests lock only provider settings and remai
     await expect.poll(() => server.requests.length).toBe(1);
     await settingsSection(popup, 'Connections');
     await expect(popup.getByLabel('Profile name', { exact: true })).toBeDisabled();
-    await expect(popup.getByLabel('Response language', { exact: true })).toBeEnabled();
     await settingsSection(popup, 'Actions');
+    await expect(popup.getByLabel('Response language', { exact: true })).toBeEnabled();
     await popup.getByLabel('Response language', { exact: true }).selectOption('English');
     const stop = popup.getByRole('button', { name: 'Stop test', exact: true });
     await stop.click();
