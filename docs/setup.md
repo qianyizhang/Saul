@@ -1,5 +1,8 @@
 # Selective setup
 
+- **Both apps** — `make install` copies the unpacked Saul extension to its load path and installs EZ. Select one with `make install APP=saul` or `make install APP=ez`. Use `DRY_RUN=1` to print the plan.
+- **Saul storage helper** — After loading the extension in Chrome, use the actual extension ID. `make install APP=saul EXTENSION_ID=YOUR_ID UPDATE=1 EXTENSION_DIR="$HOME/.saul/extension"` updates that extension and installs its required helper. Use your actual loaded directory if it differs. `APP=all` also installs EZ.
+- **Existing copies** — Quit EZ before installing it. For Saul, pass `UPDATE=1` with the existing `EXTENSION_DIR` and reload Saul in Chrome after installation. See the [identity and recovery rules](#existing-installations-and-repository-migration).
 - **Coordinator** — Run `node scripts/setup.mts --help` from the repository root. No arguments opens the interactive selector in a terminal.
 - **Preview or prepare** — `--dry-run` shows the plan. `--prepare` builds without installing. `--skip-build` uses prepared browser artifacts.
 - **Partial failure** — Completed components may remain installed. Check them with `--verify` before retrying.
@@ -39,7 +42,7 @@ For optional Local tool access, include `tabs` in step 3. Add `--codex` for a ne
 
 | Invariant                  | Outcome                                                                                                                                                                                |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Extension load path and ID | Keep the loaded directory until an explicit identity- and data-preserving upgrade. Removing and re-adding can change identity. The coordinator refuses an existing destination.        |
+| Extension load path and ID | Keep the loaded path. Explicit updates require the real directory and the same manifest key. Removing and re-adding can change identity.                                               |
 | Helper entry paths         | Complete generations live under `~/.saul/generations/`. `bridge` selects one generation. `bin` points into it. Chrome host paths, `bin/saul` and `bridge/mcp.mjs` stay stable.         |
 | Running work               | Each launch resolves one generation. Existing processes keep their modules and board assets. Activation neither stops work nor resends requests.                                       |
 | Installed components       | Updating one payload copies the other installed payloads and Node/proxy configuration. Preserve actual extension IDs, allowed origins and each pinned Node executable until reinstall. |
@@ -61,6 +64,12 @@ helper, reload Saul in `chrome://extensions` and refresh the affected page.
 - **Outcome** — Old directories retained at the printed `.legacy-<id>/` path. Reconnect after success. The flag confirms the manual disconnect and process inspection cannot prevent a race with a new connection.
 
 ### Failed preparation and explicit recovery
+
+An interrupted Saul extension update keeps its staging directory next to the
+load path as `<extension-dir>.setup`. If the load path is missing and
+`previous/` exists there, restore that directory to the load path before
+retrying. Inspect the contents and confirm setup has stopped before removing
+the staging directory.
 
 | Condition                          | Outcome                                                                                                                                                                                      |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

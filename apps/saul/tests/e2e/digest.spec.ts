@@ -240,6 +240,11 @@ test('programmatic summary opens immediately, runs two streams, survives closure
     .getByRole('region', { name: 'Saved summaries' })
     .getByRole('button');
   await expect(savedEntry).toContainText(batchTitle);
+  if (reviewScreenshots)
+    await relaunched.popup.screenshot({
+      path: info.outputPath('popup-summaries.png'),
+      fullPage: true,
+    });
   const batch = await relaunched.popup.evaluate(async (id) => {
     const reply = await chrome.runtime.sendMessage({
       target: 'saul-digest',

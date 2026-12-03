@@ -44,6 +44,10 @@ cat > "$staged_app/Contents/Info.plist" <<PLIST
 PLIST
 codesign --force --sign - "$staged_app"
 codesign --verify --strict "$staged_app"
+if [[ "$kind" == surface && "${2:-}" == --capture ]]; then
+    "$staged_app/Contents/MacOS/$executable" --capture "${3:?capture directory required}" "${4:-all}"
+    exit
+fi
 if [[ -e "$preview" ]]; then mv "$preview" "$staging/previous.app"; fi
 mv "$staged_app" "$preview"
 printf 'Built offline preview: %s\n' "$preview"

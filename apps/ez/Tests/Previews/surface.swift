@@ -4,9 +4,24 @@ import SwiftUI
 
 @testable import EZApplication
 
+@main enum EZSurfacePreviewEntry {
+    @MainActor static func main() {
+        guard let flag = CommandLine.arguments.firstIndex(of: "--capture") else {
+            EZSurfacePreview.main()
+            return
+        }
+        let application = NSApplication.shared
+        application.setActivationPolicy(.accessory)
+        let preview = EZSurfacePreview()
+        let arguments = Array(CommandLine.arguments.dropFirst(flag + 1))
+        Task { await preview.capture(arguments) }
+        application.run()
+    }
+}
+
 // Production surfaces, disposable storage, no auth connection or global shortcut.
-@main struct EZSurfacePreview: App {
-    @StateObject private var model: AppModel
+private struct EZSurfacePreview: App {
+    private let model: AppModel
     private let controller: QuickLookupController
     private let syntheticAttempt: Bool
     private let fixtures = FixtureConnections()
@@ -144,8 +159,14 @@ import SwiftUI
                 try storage.delete(entry.recordID)
             }
         } catch { model.error = error.localizedDescription }
-        _model = StateObject(wrappedValue: model)
+        self.model = model
         controller = QuickLookupController(model: model)
+    }
+
+    func capture(_ arguments: [String]) async {
+        await SurfacePreviewControls(
+            model: model, controller: controller, syntheticAttempt: syntheticAttempt, fixtures: fixtures
+        ).captureSurfaces(arguments)
     }
 
     var body: some Scene {
@@ -237,14 +258,93 @@ private struct SurfacePreviewControls: View {
         .task(id: scenario) {
             model.lookup.stop()
             await model.waitForPersistence()
-            if !Task.isCancelled { loadFixture() }
+            if !Task.isCancelled { await loadFixture(scenario) }
         }
         .onChange(of: dark) { _, value in
             NSApp.appearance = NSAppearance(named: value ? .darkAqua : .aqua)
         }
     }
 
-    private func loadFixture() {
+    func captureSurfaces(_ arguments: [String]) async {
+        let status: Int32
+        do {
+            guard arguments.count == 2,
+                ["all", "notebook", "quick-lookup", "settings"].contains(arguments[1])
+            else { throw EZError("Use --capture DIRECTORY all|notebook|quick-lookup|settings.") }
+            let root = URL(fileURLWithPath: arguments[0], isDirectory: true)
+            let surface = arguments[1]
+            await model.waitForHistory()
+            if surface != "settings" {
+                for fixture in ["Empty", "Answer", "Two inputs", "Meme blank"] {
+                    await loadFixture(fixture)
+                    await model.waitForHistorySelection()
+                    if fixture == "Answer", model.lookup.selectedEntry?.status != "completed" {
+                        throw EZError("The saved answer fixture did not load.")
+                    }
+                    let name = fixture.lowercased().replacingOccurrences(of: " ", with: "-")
+                    if surface == "all" || surface == "notebook" {
+                        try capture(
+                            ContentView(model: model, lookup: model.lookup), surface: "notebook", name: name,
+                            size: NSSize(width: 960, height: 700), root: root)
+                    }
+                    if surface == "all" || surface == "quick-lookup" {
+                        try capture(
+                            QuickLookupView(model: model, lookup: model.lookup, controller: controller),
+                            surface: "quick-lookup", name: name, size: NSSize(width: 440, height: 600),
+                            root: root)
+                    }
+                }
+            }
+            if surface == "all" || surface == "settings" {
+                await loadFixture("Empty")
+                for section in SettingsSection.allCases {
+                    model.settingsSection = section
+                    try capture(
+                        SettingsView(model: model), surface: "settings", name: section.title.lowercased(),
+                        size: NSSize(width: 900, height: 750), root: root)
+                }
+            }
+            status = 0
+        } catch {
+            FileHandle.standardError.write(Data("EZ capture failed: \(error.localizedDescription)\n".utf8))
+            status = 1
+        }
+        controller.shutdown()
+        model.shutdown()
+        try? FileManager.default.removeItem(at: model.directory)
+        exit(status)
+    }
+
+    private func capture(
+        _ view: some View, surface: String, name: String, size: NSSize, root: URL
+    ) throws {
+        let directory = root.appendingPathComponent(surface, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let bounds = NSRect(origin: .zero, size: size)
+        for (theme, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+            let host = NSHostingView(
+                rootView:
+                    view
+                    .frame(width: size.width, height: size.height)
+                    .background(Color(nsColor: .windowBackgroundColor))
+                    .environment(\.colorScheme, scheme))
+            let window = NSWindow(
+                contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: bounds) else {
+                throw EZError("Cannot allocate a bitmap for \(surface) / \(name).")
+            }
+            host.cacheDisplay(in: bounds, to: bitmap)
+            guard let data = bitmap.representation(using: .png, properties: [:]) else {
+                throw EZError("Cannot encode \(surface) / \(name).")
+            }
+            try data.write(to: directory.appendingPathComponent("\(name)-\(theme).png"), options: .atomic)
+        }
+    }
+
+    private func loadFixture(_ scenario: String) async {
         model.lookup.newQuery()
         model.storageWarning = nil
         model.error = nil
@@ -252,7 +352,8 @@ private struct SurfacePreviewControls: View {
         fixtures.models.removeAll { $0.id == "fixture-luna" }
         fixtures.models.append(
             ConnectionModel(
-                id: "fixture-luna", name: "Luna (offline fixture)", efforts: ["medium", "high"],
+                id: "fixture-luna", name: "Luna (offline fixture)", capabilities: [.write],
+                efforts: ["medium", "high"],
                 fastTier: "priority"))
         fixtures.planConnected = scenario != "Signed out"
         var config = Configuration.starters(model: "fixture-luna", effort: "medium", fast: true)
@@ -286,6 +387,10 @@ private struct SurfacePreviewControls: View {
         }
         if scenario == "No actions" { config.actions = [] }
         do { try model.saveConfiguration(config) } catch { model.error = error.localizedDescription }
+        for connection in config.connections {
+            await model.connectionChecks.refresh(connection, intent: .check)
+        }
+        guard !Task.isCancelled else { return }
         let action: Action?
         if scenario.hasPrefix("Meme") {
             action = config.actions.first { $0.imageInput != nil }

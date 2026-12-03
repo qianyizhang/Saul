@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
-import { cp, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createPlan, executePlan, installExtension, runCommand } from '../scripts/setup.mts';
@@ -15,6 +15,58 @@ const environment = {
   node: '/fixture/node',
 };
 const id = 'a'.repeat(32);
+
+test('make -n prints installer commands without executing them', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'workspace-install-make-'));
+  try {
+    const bin = join(dir, 'bin');
+    const invoked = join(dir, 'node-was-called');
+    await mkdir(bin);
+    await cp(new URL('../Makefile', import.meta.url), join(dir, 'Makefile'));
+    await writeFile(join(bin, 'node'), '#!/bin/sh\ntouch "$SAUL_INSTALL_MARKER"\n', {
+      mode: 0o700,
+    });
+    execFileSync('make', ['-n', 'install', 'APP=saul'], {
+      cwd: dir,
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SAUL_INSTALL_MARKER: invoked },
+    });
+    await assert.rejects(readFile(invoked), { code: 'ENOENT' });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('an explicit extension update keeps the load path and rejects identity changes', async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'workspace-extension-update-')));
+  try {
+    const source = join(dir, 'source');
+    const target = join(dir, 'target');
+    await mkdir(source);
+    const manifest = (key: string) => JSON.stringify({ manifest_version: 3, key });
+    await writeFile(join(source, 'manifest.json'), manifest('existing-key'));
+    await writeFile(join(source, 'build-info.json'), '{"app":"saul"}');
+    await writeFile(join(source, 'old.js'), 'original');
+    await installExtension(source, target);
+    await rm(join(source, 'old.js'));
+    await writeFile(join(source, 'new.js'), 'updated');
+    await installExtension(source, target, true);
+    assert.equal(await readFile(join(target, 'new.js'), 'utf8'), 'updated');
+    await assert.rejects(readFile(join(target, 'old.js')), { code: 'ENOENT' });
+
+    await writeFile(join(source, 'manifest.json'), manifest('different-key'));
+    await assert.rejects(installExtension(source, target, true), /manifest key changed/);
+    assert.equal(await readFile(join(target, 'manifest.json'), 'utf8'), manifest('existing-key'));
+    const alias = join(dir, 'alias');
+    await symlink(target, alias);
+    await assert.rejects(installExtension(source, alias, true), /real directory/);
+    assert.throws(
+      () => createPlan({ components: 'extension', updateExtension: true }, environment),
+      /explicit --extension-dir/,
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 test('extension, helpers and native app are independently selectable; Codex is explicit', () => {
   const extension = createPlan({ components: 'extension' }, environment);
@@ -50,6 +102,7 @@ test('unsupported combinations and missing helper identity fail before execution
     { components: 'ez', skipBuild: true },
     { components: 'extension', prepare: true, verify: true },
     { components: 'extension', extensionDir: '/fixture/home' },
+    { components: 'extension', extensionDir: '/', updateExtension: true },
   ])
     assert.throws(() => createPlan(options, environment));
   assert.throws(() => createPlan({ components: 'ez' }, { ...environment, platform: 'linux' }));
@@ -108,7 +161,7 @@ test('tab preparation builds the board and both helpers share one activation tra
 });
 
 test('extension copy retains bytes, verifies artifact, and refuses to replace existing data or symlinks', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'workspace-install-'));
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'workspace-install-')));
   try {
     const source = join(dir, 'apps/saul/.output/chrome-mv3');
     const target = join(dir, 'installed');
@@ -175,6 +228,15 @@ test('extension copy retains bytes, verifies artifact, and refuses to replace ex
     await rm(join(target, 'extra'));
     await writeFile(join(dir, 'input'), 'edited after building');
     await assert.rejects(verify(), /build is stale/);
+    const update = createPlan(
+      { components: 'extension', extensionDir: target, updateExtension: true, skipBuild: true },
+      { ...environment, repo: dir, home: join(dir, 'home') },
+    );
+    await assert.rejects(
+      executePlan(update, { run: async () => 'v24.0.0', log() {} }),
+      /build is stale/,
+    );
+    assert.equal(await readFile(join(target, 'payload'), 'utf8'), 'fixture');
     await writeFile(join(source, 'manifest.json'), '{}');
     await assert.rejects(installExtension(source, join(dir, 'bad')), /not a Chrome MV3/);
   } finally {

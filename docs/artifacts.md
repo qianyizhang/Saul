@@ -17,6 +17,29 @@
 - **Browser runs** — `latest` is replaced on rerun. Set `SAUL_TEST_RUN=<scope>` to isolate results and reports. [Test commands](../apps/saul/docs/testing.md#commands)
 - **Review at 30 days** — Keep older bundles only for a named use and next review date. Check readers and preserve evidence supporting live claims before removing spent material.
 
+## Screenshot review
+
+Run `make ss` from the root to build and capture both apps with offline fixtures.
+Open `.artifacts/shared/screenshots/index.html` to review the result.
+
+| Goal                    | Command                                                        |
+| ----------------------- | -------------------------------------------------------------- |
+| Saul or EZ only         | `make ss APP=saul` or `make ss APP=ez`                         |
+| One surface             | `make ss SURFACE=side-panel` or `make ss SURFACE=quick-lookup` |
+| List available surfaces | `make ss SURFACE=list`                                         |
+
+The gallery compares each named PNG with its last successful capture. **New**
+has no prior capture. **Updated** links to the previous PNG. **Unchanged**
+means the PNG bytes match. Scoped runs keep other surfaces' comparison history.
+Failed captures are reported in the gallery and make exits with an error.
+Keep the `images/` folder with the gallery to preserve the comparison history.
+
+Saul uses [Playwright](../apps/saul/docs/testing.md#artifacts-and-debugging) and
+the pinned Chromium. EZ captures the production SwiftUI views in its
+[offline preview](../apps/ez/docs/ui-qa.md). The EZ images cover view content.
+Window chrome, native menus and OS compositing need a live visual check. The
+offscreen notebook capture can render the selected History row as a solid fill.
+
 ## Historical references
 
 | Reference                                                                                                                                                   | Evidence                                                                                                                                     |

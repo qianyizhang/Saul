@@ -2,19 +2,9 @@
 import { errorCode } from '../apps/saul/shared/model/value.mts';
 import { errorMessage } from '../apps/saul/native/transport.mts';
 import { spawn } from 'node:child_process';
-import {
-  access,
-  cp,
-  lstat,
-  mkdir,
-  mkdtemp,
-  readFile,
-  realpath,
-  rename,
-  rm,
-} from 'node:fs/promises';
+import { access, cp, lstat, mkdir, readFile, realpath, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createInterface } from 'node:readline/promises';
@@ -38,6 +28,7 @@ interface SetupOptions {
   extensionId?: string;
   installDir?: string;
   extensionDir?: string;
+  updateExtension?: boolean;
   manifestDir?: string;
   applicationsDir?: string;
   dryRun?: boolean;
@@ -67,6 +58,7 @@ Options:
   --verify                 Check installed artifacts only; no writes or live inference
   --extension-id ID         Actual 32-letter ID from chrome://extensions (helpers)
   --extension-dir DIR       Stable unpacked extension directory (defaults to ~/.saul/extension)
+  --update-extension       Replace the bundle at an explicit existing --extension-dir
   --install-dir DIR         Helper installation root (defaults to ~/.saul)
   --manifest-dir DIR        Chrome NativeMessagingHosts override
   --applications-dir DIR    EZ installation directory (defaults to ~/Applications)
@@ -110,6 +102,16 @@ export function createPlan(
     throw new Error('--migrate-legacy requires a helper component.');
   if (options.codex && !components.includes('tabs'))
     throw new Error('--codex requires the tabs component.');
+  if (
+    options.updateExtension &&
+    (!options.extensionDir ||
+      !components.includes('extension') ||
+      options.prepare ||
+      options.verify)
+  )
+    throw new Error(
+      '--update-extension requires an explicit --extension-dir and an extension install.',
+    );
   if (components.includes('ez') && platform !== 'darwin')
     throw new Error('EZ requires macOS; select browser components on this platform.');
   const hasHelper = components.some((v) => ['chatgpt', 'tabs', 'actions'].includes(v));
@@ -121,17 +123,18 @@ export function createPlan(
   const native = join(repo, 'apps/ez');
   const helperRoot = resolve(options.installDir ?? join(home, '.saul'));
   const extensionDir = resolve(options.extensionDir ?? join(helperRoot, 'extension'));
+  const extensionPrefix = extensionDir.endsWith(sep) ? extensionDir : extensionDir + sep;
   const extensionSource = join(browser, '.output/chrome-mv3');
   // Refuse targets that would replace source, home, or the helper runtime tree.
   for (const protectedPath of [
-    repo,
+    resolve(repo),
     home,
     helperRoot,
     join(helperRoot, 'bridge'),
     join(helperRoot, 'bin'),
     join(browser, '.output/chrome-mv3'),
   ]) {
-    if (protectedPath === extensionDir || protectedPath.startsWith(extensionDir + '/')) {
+    if (protectedPath === extensionDir || protectedPath.startsWith(extensionPrefix)) {
       // Read-only checks may inspect an established extension loaded from the
       // build output itself. This exception never authorizes installation there.
       if (options.verify && options.extensionDir && extensionDir === extensionSource) continue;
@@ -208,6 +211,7 @@ export function createPlan(
     commands,
     hosts,
     extensionDir,
+    updateExtension: Boolean(options.updateExtension),
     extensionSource,
     appSource: join(native, 'dist/EZ.app'),
     app: join(applicationsDir, 'EZ.app'),
@@ -248,31 +252,56 @@ export function runCommand(
   });
 }
 
-export async function installExtension(source: string, destination: string) {
+async function installedExtension(destination: string) {
+  const entry = await lstat(destination);
+  if (!entry.isDirectory() || (await realpath(destination)) !== destination)
+    throw new Error('Select the real directory of the loaded extension.');
+  const manifest = JSON.parse(await readFile(join(destination, 'manifest.json'), 'utf8'));
+  if (manifest.manifest_version !== 3) throw new Error('Installed extension is not Chrome MV3.');
+  const info = JSON.parse(await readFile(join(destination, 'build-info.json'), 'utf8'));
+  if (info.app !== 'saul') throw new Error('The selected directory does not contain a Saul build.');
+  return manifest;
+}
+
+export async function installExtension(source: string, destination: string, update = false) {
   const manifest = JSON.parse(await readFile(join(source, 'manifest.json'), 'utf8'));
   if (manifest.manifest_version !== 3)
     throw new Error('Prepared artifact is not a Chrome MV3 extension.');
-  try {
-    await lstat(destination);
-    throw new Error(
-      'Extension destination already exists. Keep the loaded path and upgrade it explicitly; setup refuses to replace profile-linked artifacts.',
-    );
-  } catch (error) {
-    if (errorCode(error) !== 'ENOENT') throw error;
-  }
   await mkdir(dirname(destination), { recursive: true });
-  const staging = await mkdtemp(join(dirname(destination), '.extension-'));
+  const staging = `${destination}.setup`;
   try {
-    await cp(source, join(staging, 'bundle'), { recursive: true, errorOnExist: true });
-    // Recheck before rename; never knowingly replace an existing installation.
-    try {
-      await lstat(destination);
-      throw new Error('Extension destination appeared during setup.');
-    } catch (error) {
-      if (errorCode(error) !== 'ENOENT') throw error;
+    await mkdir(staging);
+  } catch (error) {
+    if (errorCode(error) !== 'EEXIST') throw error;
+    throw new Error(`Extension setup is running or was interrupted. Inspect ${staging}.`, {
+      cause: error,
+    });
+  }
+  const bundle = join(staging, 'bundle');
+  const backup = join(staging, 'previous');
+  let restore = false;
+  try {
+    await cp(source, bundle, { recursive: true, errorOnExist: true });
+    if (update) {
+      const previous = await installedExtension(destination);
+      if (previous.key !== manifest.key)
+        throw new Error(
+          'The extension manifest key changed. Keep the existing extension identity.',
+        );
+      await rename(destination, backup);
+      restore = true;
+    } else {
+      try {
+        await lstat(destination);
+        throw new Error('Extension destination already exists. Use an explicit update.');
+      } catch (error) {
+        if (errorCode(error) !== 'ENOENT') throw error;
+      }
     }
-    await rename(join(staging, 'bundle'), destination);
+    await rename(bundle, destination);
+    restore = false;
   } finally {
+    if (restore) await rename(backup, destination);
     await rm(staging, { recursive: true, force: true });
   }
 }
@@ -335,13 +364,16 @@ export async function executePlan(
   }
   // Check prerequisites before the first installation action.
   if (plan.mode === 'install' && plan.components.includes('extension')) {
-    try {
-      await lstat(plan.extensionDir);
-      throw new Error(
-        'Extension destination already exists. Preserve the loaded path; setup will not replace it.',
-      );
-    } catch (error) {
-      if (errorCode(error) !== 'ENOENT') throw error;
+    if (plan.updateExtension) await installedExtension(plan.extensionDir);
+    else {
+      try {
+        await lstat(plan.extensionDir);
+        throw new Error(
+          'Extension destination already exists. Preserve the loaded path; setup will not replace it.',
+        );
+      } catch (error) {
+        if (errorCode(error) !== 'ENOENT') throw error;
+      }
     }
   }
   if (plan.components.some((v) => v !== 'ez')) {
@@ -369,10 +401,18 @@ export async function executePlan(
   }
   for (const { command, args, cwd, env } of plan.commands) await run(command, args, { cwd, env });
   if (plan.components.includes('extension')) {
-    if (plan.mode === 'install') await installExtension(plan.extensionSource, plan.extensionDir);
-    log(
-      `Extension prepared at ${plan.mode === 'install' ? plan.extensionDir : plan.extensionSource}. Load it explicitly in chrome://extensions. Existing profiles and extensions were not changed.`,
-    );
+    if (plan.updateExtension) {
+      await verifyBuildInfo(join(plan.extensionSource, 'build-info.json'), plan.repo, 'saul');
+      await installExtension(plan.extensionSource, plan.extensionDir, true);
+      log(
+        `Saul updated at ${plan.extensionDir}. Reload it in chrome://extensions and refresh affected pages.`,
+      );
+    } else if (plan.mode === 'install') {
+      await installExtension(plan.extensionSource, plan.extensionDir);
+      log(`Saul copied to ${plan.extensionDir}. Load it in chrome://extensions.`);
+    } else {
+      log(`Saul built at ${plan.extensionSource}.`);
+    }
   }
   if (plan.hosts.length && plan.mode === 'install')
     log(
@@ -389,6 +429,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         components: { type: 'string' },
         'extension-id': { type: 'string' },
         'extension-dir': { type: 'string' },
+        'update-extension': { type: 'boolean' },
         'install-dir': { type: 'string' },
         'manifest-dir': { type: 'string' },
         'applications-dir': { type: 'string' },
