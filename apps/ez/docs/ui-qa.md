@@ -143,8 +143,8 @@ completion/metrics, then restart for account/history restoration.
 
 The Surface Preview seeds two masked synthetic lookups. Open **Recently deleted**
 from the main sidebar. Select a lookup and restore it, then confirm it returns
-to its original history position. Delete it again and check that the prompt uses
-the reversible action. Test the destructive confirmations separately using
+to its original history position. Delete it again. The idle row should move immediately and remain restorable.
+Test the bulk move and permanent-deletion confirmations separately using
 the disposable preview database. Add a visible lookup, then cancel **Move all
 history to Recently deleted…** and check that History is unchanged. Confirm
 the move and check that the previous masks remain. Restore the moved record.

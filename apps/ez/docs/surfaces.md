@@ -115,11 +115,11 @@ lookups; older history may have none. See [metrics](architecture.md#metrics-and-
 for their meaning.
 
 The main-window history row also offers deletion through its context menu.
-Delete moves the record to **Recently deleted** in both apps for 365 days.
+Delete moves an idle record immediately to **Recently deleted** in both apps for 365 days.
 **Stop and delete** settles an active EZ lookup first. EZ asks the user to stop
 active Saul work in Saul. Deletion preserves the current draft.
 **Recently deleted** offers **Restore** and **Delete permanently** for selected
-records. **Move all history to Recently deleted…** confirms a reversible move
+records. **Move all history to Recently deleted…** asks for confirmation in the same sheet before a reversible move
 of visible Saul passages and EZ lookups in the shared Library. See
 [shared deletion](../../../contracts/history.md#deletion-and-retention).
 [Persistence](architecture.md#persistence-contract) owns inference Retry, save failures

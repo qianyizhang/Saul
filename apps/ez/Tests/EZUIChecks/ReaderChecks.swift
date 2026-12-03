@@ -42,7 +42,7 @@ import SwiftUI
             }
         }
         return readerTabs + [
-            CheckCase("recently deleted: the History control opens a sheet without masking history") {
+            CheckCase("recently deleted: History confirms or cancels a recoverable bulk move") {
                 directory in
                 let store = try HistoryStore(directory: directory)
                 var entry = HistoryEntry(
@@ -50,6 +50,11 @@ import SwiftUI
                     requestedServiceTier: nil)
                 entry.status = "completed"
                 try store.append(entry)
+                var other = HistoryEntry(
+                    mode: .ask, query: "Another visible question", model: "fixture", effort: "",
+                    requestedServiceTier: nil)
+                other.status = "completed"
+                try store.append(other)
                 let model = fixtureModel(directory: directory, includesLibrary: true)
                 defer { model.shutdown() }
                 await model.refreshHistory()?.value
@@ -64,6 +69,16 @@ import SwiftUI
                 defer { window.close() }
                 try await rendered(host)
                 try expect(model.canMaintainLibrary, "Fixture cannot maintain its library")
+                model.lookup.selection = entry.id
+                await model.waitForHistory()
+                NSApp.activate(ignoringOtherApps: true)
+                window.makeKeyAndOrderFront(nil)
+                try await Task.sleep(for: .milliseconds(200))
+                // Delete on the displayed idle answer moves just that record, with no second click.
+                try await click(window, at: NSPoint(x: 880, y: 494))
+                try await expectMasked(entry, in: store)
+                try expect(window.attachedSheet == nil, "Idle Delete opened a modal")
+                let firstMask = try store.get(entry.recordID, visibility: .masked)?.maskedAt
                 try await click(window, at: NSPoint(x: 110, y: 81))
                 for _ in 0..<25 where window.attachedSheet == nil {
                     try await Task.sleep(for: .milliseconds(40))
@@ -72,9 +87,30 @@ import SwiftUI
                     throw CheckFailure("History did not open Recently deleted.")
                 }
                 try expect(librarySheet.frame.width < 800, "The History control opened the wrong sheet")
-                try expect(try store.entry(entry.recordID) != nil, "Opening Recently deleted masked history")
+                try expect(try store.entry(other.recordID) != nil, "Opening Recently deleted masked history")
+                librarySheet.makeKeyAndOrderFront(nil)
+                try await Task.sleep(for: .milliseconds(240))
+                try await click(librarySheet, at: NSPoint(x: 100, y: 68))
+                try await click(librarySheet, at: NSPoint(x: 50, y: 31))
+                // The confirmation button is gone after Cancel, so its old location cannot submit.
+                try await click(librarySheet, at: NSPoint(x: 120, y: 31))
+                try expect(try store.entry(other.recordID) != nil, "Cancel masked the visible record")
+                try await click(librarySheet, at: NSPoint(x: 100, y: 68))
+                try await click(librarySheet, at: NSPoint(x: 120, y: 31))
+                try await expectMasked(other, in: store)
+                try expectEqual(
+                    try store.get(entry.recordID, visibility: .masked)?.maskedAt, firstMask,
+                    "Bulk move changed the existing restore window")
             }
         ]
+    }
+
+    private static func expectMasked(_ entry: HistoryEntry, in store: HistoryStore) async throws {
+        for _ in 0..<50 {
+            if try store.get(entry.recordID, visibility: .masked) != nil { return }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        throw CheckFailure("Expected restorable entry: \(entry.displayQuery)")
     }
 
     private static func rendered(_ view: NSView) async throws {
@@ -91,10 +127,12 @@ import SwiftUI
                     windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
                     pressure: 1)
             else { throw CheckFailure("Cannot create click event") }
-            window.sendEvent(event)
+            // Standard native buttons track these events on the application run loop.
+            NSApp.postEvent(event, atStart: false)
+            try await Task.sleep(for: .milliseconds(40))
         }
+        try await Task.sleep(for: .milliseconds(180))
     }
-
 }
 
 private final class ReaderProbe: ObservableObject {

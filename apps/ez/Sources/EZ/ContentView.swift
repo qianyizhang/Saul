@@ -5,7 +5,11 @@ import SwiftUI
 struct ContentView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var lookup: LookupSession
-    @State private var lookupToDelete: HistoryRow?
+    private struct StopAndDelete {
+        let row: HistoryRow
+        let attemptID: UUID
+    }
+    @State private var pendingStop: StopAndDelete?
     @State private var page = AttemptReaderPage.answer
     @State private var showsRecentlyDeleted = false
 
@@ -85,24 +89,22 @@ struct ContentView: View {
         .tint(AppStyle.accent)
         .disclosureGroupStyle(FullRowDisclosureStyle())
         .alert(
-            "Delete entry?",
+            "Stop and delete?",
             isPresented: Binding(
-                get: { lookupToDelete != nil },
-                set: { if !$0 { lookupToDelete = nil } }
-            ), presenting: lookupToDelete
-        ) { entry in
-            if model.canStopAndDeleteLookup(entry.recordID) {
-                Button("Stop and delete", role: .destructive) { model.stopAndDeleteLookup(entry.recordID) }
-            } else {
-                Button("Delete", role: .destructive) {
-                    model.deleteLookup(entry.recordID, expectedRevision: entry.revision)
-                }
-                .disabled(!model.canDeleteLookup(entry.recordID))
-            }
+                get: { pendingStop != nil },
+                set: { if !$0 { pendingStop = nil } }
+            ), presenting: pendingStop
+        ) { intent in
+            Button("Stop and delete", role: .destructive) {
+                guard lookup.runningAttempt?.entry.id == intent.attemptID else { return }
+                model.stopAndDeleteLookup(intent.row.recordID)
+            }.disabled(
+                lookup.runningAttempt?.entry.id != intent.attemptID
+                    || !model.canStopAndDeleteLookup(intent.row.recordID))
             Button("Cancel", role: .cancel) {}
-        } message: { entry in
+        } message: { intent in
             Text(
-                "Move “\(entry.displayQuery)” to Recently deleted in EZ and Saul? You can restore it for 365 days."
+                "Stop the active request and move “\(intent.row.displayQuery)” to Recently deleted in EZ and Saul? You can restore it for 365 days."
             )
         }
         .sheet(isPresented: $model.showSettings) { SettingsView(model: model) }
@@ -268,7 +270,11 @@ struct ContentView: View {
 
     private func deleteButton(_ entry: HistoryRow) -> some View {
         Button(role: .destructive) {
-            lookupToDelete = entry
+            if model.canStopAndDeleteLookup(entry.recordID), let attempt = lookup.runningAttempt {
+                pendingStop = StopAndDelete(row: entry, attemptID: attempt.entry.id)
+            } else {
+                model.deleteLookup(entry.recordID, expectedRevision: entry.revision)
+            }
         } label: {
             ControlLabel(symbol: .trash, title: "Delete", iconOnly: false, showsIconWithTitle: true)
         }.disabled(!model.canDeleteLookup(entry.recordID) && !model.canStopAndDeleteLookup(entry.recordID))
