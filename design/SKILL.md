@@ -46,9 +46,10 @@ a separate design document is needed only for a new reusable decision.
 4. **Close the findings.** Fix observed confusion, crowding, repeated facts and lost
    context, then recheck the affected state. Keep source, fixtures, documentation and
    generated design receipts consistent. Run `pnpm design:check`, `pnpm check`
-   and `make ss APP=… SURFACE=…` for affected gallery surfaces. Deliver current
-   evidence with build, fixture and appearance. Record blocks separately from
-   rendered and installed verification.
+   and `make ss APP=… SURFACE=…` for affected surfaces. Inspect the matching
+   case pages in [UI Review](../docs/artifacts.md#screenshot-review). Include the
+   build, fixture and appearance with the evidence. Use an exact link when sharing
+   a pair. Record blocks separately from rendered and installed verification.
 
 ## Generate
 
