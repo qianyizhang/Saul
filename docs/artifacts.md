@@ -20,31 +20,95 @@
 ## Screenshot review
 
 Run `make ss` from the root to build and capture both apps with offline fixtures.
-Open `.artifacts/shared/screenshots/index.html` to review the result.
+The encoder uses `python3` with [Pillow and WebP support](https://pillow.readthedocs.io/en/stable/installation/basic-installation.html).
+The browser build uses the repository's pinned Node, pnpm and Playwright Chromium.
+EZ uses the macOS Swift toolchain and its offline preview.
 
-| Goal                    | Command                                                        |
-| ----------------------- | -------------------------------------------------------------- |
-| Saul or EZ only         | `make ss APP=saul` or `make ss APP=ez`                         |
-| One surface             | `make ss SURFACE=side-panel` or `make ss SURFACE=quick-lookup` |
-| List available surfaces | `make ss SURFACE=list`                                         |
+Run `make ss SURFACE=view` in a separate terminal and open [UI Review](http://127.0.0.1:4394/).
+The command serves the latest saved manifest on loopback, in the foreground.
+Ctrl+C stops it. The viewer and exact links work from a fresh browser tab
+whenever this command is running. Reload after a new capture. Review can stay
+open while a capture runs in another terminal.
 
-The gallery compares each named PNG with its last successful capture. **New**
-has no prior capture. **Updated** links to the previous PNG. **Unchanged**
-means the PNG bytes match. Scoped runs keep other surfaces' comparison history.
-Failed captures are reported in the gallery and make exits with an error.
-Keep the `images/` folder with the gallery to preserve the comparison history.
+| Goal                                           | Command                                                        |
+| ---------------------------------------------- | -------------------------------------------------------------- |
+| Capture both apps                              | `make ss`                                                      |
+| Capture one app                                | `make ss APP=saul` or `make ss APP=ez`                         |
+| Capture one surface                            | `make ss SURFACE=side-panel` or `make ss SURFACE=quick-lookup` |
+| List capture surfaces                          | `make ss SURFACE=list`                                         |
+| Open the viewer                                | `make ss SURFACE=view`                                         |
+| Promote selected After frames                  | `make ss PROMOTE=1 APP=ez SURFACE=notebook`                    |
+| Import an existing gallery without recapturing | `make ss SURFACE=migrate`                                      |
+| Recover an interrupted run                     | `make ss SURFACE=recover`                                      |
 
-Saul uses [Playwright](../apps/saul/docs/testing.md#artifacts-and-debugging) and
-the pinned Chromium. EZ captures the production SwiftUI views in its
-[offline preview](../apps/ez/docs/ui-qa.md). The EZ images cover view content.
-Window chrome, native menus and OS compositing need a live visual check. The
-offscreen notebook capture can render the selected History row as a solid fill.
+In the viewer choose a case, then use **Previous**, **Next**, or the **Page**
+picker. **Compare** switches between Saul/EZ, Light/Dark and Before/After.
+The app or theme picker holds the other dimension fixed. Mode, layout and zoom
+stay selected while you page. Some pages have a single matching frame.
+**Copy exact link** records both frame IDs, including an absent side. An older
+link continues to show the same pair after capture or promotion. Use **Show
+current pair** to return to the current pointers. Retired captures are shown
+as unavailable.
+
+### Baseline and capture status
+
+For each variant, its first usable capture initializes both **Before** and
+**After**. If the old gallery is present, its imported latest frames initialize
+those variants. Capture advances **After** for successful selected variants.
+Promotion updates **Before** to the selected **After** frames without running a
+fixture. Omit the app and surface filters to promote the entire collection.
+Earlier links continue to resolve while their frame records and WebPs are kept.
+
+**Capture status** shows recent unfinished or failed surfaces and their source
+run. A failed run exits with an error after publishing usable captures from
+successful producers, including successful browser specs in a partly failing
+run. A failed spec's frames keep their previous pointers. The source Playwright
+report holds assertions, traces and its original PNGs. EZ stores each completed
+PNG atomically, so a preview that fails later can still publish those images.
+The manifest records the revision at each producer's start and flags a checkout
+that changed while it ran.
+
+If a capture is killed before its status is saved, confirm its producer
+commands have exited, then run `make ss SURFACE=recover`. The command checks
+the recorded owner process and marks unfinished surfaces as interrupted.
+An old gallery may have left a directory named `.capture` with a staged
+`index.html`. Once its writer has exited, move that directory to a scratch
+location under `.artifacts/shared/` before running migration.
+
+### Agent access and legacy evidence
+
+Read `.artifacts/shared/screenshots/manifest.json` directly, or open **Manifest**
+in the viewer. [The manifest and link contract](ui-review-spec.md#manifest-and-links)
+describes how to resolve an exact pair. Images live in
+`.artifacts/shared/screenshots/images/`. Each distinct encoded image occupies
+one lossless WebP. Retina captures are reduced to logical pixels when the
+scale is known and wide images are capped at 1,400 px. The whole page is kept.
+Use the original PNG in the frame's source run for pixel-level inspection.
+Headless EZ previews render view content. Window chrome, native menus and OS
+compositing require a live review. The offscreen Notebook can render a selected
+History row as a solid fill.
+
+Migration preserves `.artifacts/shared/screenshots/legacy.html` and its
+relative `images/*.png` links. It imports the old gallery's indexed latest PNGs
+as review frames. It leaves the misclassified side-panel typing entry in the
+archive. The matching in-page fixture remains in the case catalog. Keep the
+archive and its PNG directory together to reopen
+its earlier comparisons. The old index was a rolling latest snapshot, with
+one prior image exposed per visible changed entry. Older cached PNGs can be
+opened by hash when retained. Their labels, source revisions and full capture
+chronology may be unavailable.
+
+Apply the [30-day review](#layout-and-retention) to the screenshot collection
+and source runs. Keep the manifest and referenced WebPs together for links
+still in use. Original PNGs needed by the legacy gallery or pixel review have
+the same evidence retention rules. Before cleaning, stop the viewer and any
+capture writers. [Periodic cleanup](#periodic-cleanup) covers all of these paths.
 
 ### Visual QA rubric
 
-Review each current gallery entry before handing the gallery to a human reviewer.
-Start with the intended surface, fixture, theme and viewport. Open the original
-PNG when a thumbnail obscures text, control edges or apparent clipping.
+Review each affected page before handing the comparison to a human reviewer.
+Start with the intended case, surface, fixture, theme and viewport. Open the
+original PNG when review scaling obscures text, control edges or apparent clipping.
 
 | Check                     | What to look for                                                                                                                                    |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |

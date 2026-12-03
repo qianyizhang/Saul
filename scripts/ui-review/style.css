@@ -1,0 +1,256 @@
+:root {
+  color-scheme: light dark;
+  --base: light-dark(#f4f5f2, #171916);
+  --panel: light-dark(#fff, #212420);
+  --stage: light-dark(#e8ebe6, #151814);
+  --ink: light-dark(#222922, #f2f5ef);
+  --quiet: light-dark(#4f5b52, #b7c2b8);
+  --line: light-dark(#cbd3cb, #424b42);
+  --control: light-dark(#87978a, #748678);
+  --accent: light-dark(#226440, #a4d9b7);
+  --target: 2.25rem;
+  font:
+    1rem/1.45 system-ui,
+    sans-serif;
+  background: var(--base);
+  color: var(--ink);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+select {
+  min-block-size: var(--target);
+  min-inline-size: var(--target);
+  max-inline-size: 100%;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--control);
+  border-radius: 0.4rem;
+  background: var(--panel);
+}
+button:enabled {
+  cursor: pointer;
+}
+button:enabled:hover {
+  background: var(--stage);
+}
+button:disabled {
+  opacity: 0.5;
+}
+label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.5rem;
+  min-inline-size: 0;
+  color: var(--quiet);
+}
+label select {
+  color: var(--ink);
+}
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+  min-block-size: 3.5rem;
+  padding: 0.5rem clamp(1rem, 4vw, 3.25rem);
+  background: var(--panel);
+  border-block-end: 1px solid var(--line);
+}
+h1 {
+  font-size: 1.2rem;
+  letter-spacing: -0.025em;
+}
+h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+.utilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+  align-items: center;
+}
+.utilities a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target);
+  font-size: 0.875rem;
+}
+main {
+  padding: clamp(1rem, 3vw, 2.35rem) clamp(1rem, 4vw, 3.25rem);
+  max-inline-size: 106rem;
+  margin-inline: auto;
+}
+.context {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 0.75rem 1.5rem;
+  margin-block-end: 1.1rem;
+}
+.group {
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: var(--accent);
+}
+h2 {
+  font-size: clamp(1.75rem, 3vw, 2.8rem);
+  line-height: 1.13;
+  letter-spacing: -0.045em;
+}
+.case-picker select {
+  max-inline-size: min(24rem, 100%);
+}
+.pager,
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.7rem;
+}
+.pager {
+  padding-block-end: 0.7rem;
+  border-block-end: 1px solid var(--line);
+}
+#page-position {
+  font-size: 0.85rem;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+.toolbar {
+  padding-block: 0.75rem;
+  font-size: 0.875rem;
+}
+.toolbar .utilities {
+  margin-inline-start: auto;
+}
+.feedback {
+  color: var(--quiet);
+  font-size: 0.9rem;
+  margin-block-end: 0.55rem;
+}
+.feedback:empty {
+  display: none;
+}
+#panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.6rem, 2vw, 1.2rem);
+}
+.pane {
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--panel);
+  margin: 0;
+}
+figcaption {
+  padding: 0.75rem 0.95rem;
+  display: grid;
+  gap: 0.2rem;
+}
+.pane-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+.pane-title h3 {
+  font-size: 1.03rem;
+}
+.pane-title a {
+  font-size: 0.8rem;
+}
+.pane-meta {
+  font:
+    0.82rem/1.4 system-ui,
+    sans-serif;
+  color: var(--quiet);
+  overflow-wrap: anywhere;
+}
+.stage {
+  min-block-size: 12rem;
+  block-size: clamp(20rem, 63vh, 55rem);
+  overflow: auto;
+  padding: 0.85rem;
+  border-block-start: 1px solid var(--line);
+  background: var(--stage);
+  border-radius: 0 0 0.65rem 0.65rem;
+}
+.stage img {
+  display: block;
+  inline-size: var(--image-width);
+  block-size: auto;
+  margin-inline: auto;
+  border-radius: 0.2rem;
+}
+.stage[data-fit] img {
+  max-inline-size: 100%;
+}
+.stage p {
+  max-inline-size: 34ch;
+  margin: 2rem auto;
+  text-align: center;
+  color: var(--quiet);
+}
+#diagnostics {
+  margin-block-start: 1rem;
+  color: var(--quiet);
+}
+#diagnostics summary {
+  width: fit-content;
+  min-block-size: var(--target);
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+#diagnostics ul {
+  padding-inline-start: 1.2rem;
+  overflow-wrap: anywhere;
+}
+#diagnostics li + li {
+  margin-block-start: 0.45rem;
+}
+@media (max-width: 46rem) {
+  #panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toolbar .utilities {
+    margin-inline-start: 0;
+  }
+}
+@media (pointer: coarse) {
+  :root {
+    --target: 2.75rem;
+  }
+}

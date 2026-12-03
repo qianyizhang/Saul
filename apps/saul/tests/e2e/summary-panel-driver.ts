@@ -102,6 +102,11 @@ export async function summaryPanelDriver(context: BrowserContext) {
     async screenshot(path: string) {
       if (!reviewScreenshots) return;
       const { data } = await send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+      const bounds = await evaluate(() => ({
+        viewport: { width: innerWidth, height: innerHeight },
+        pixelRatio: devicePixelRatio,
+      }));
+      await writeFile(path + '.json', JSON.stringify(bounds));
       await writeFile(path, Buffer.from(data, 'base64'));
     },
     async detach() {

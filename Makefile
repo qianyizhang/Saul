@@ -3,10 +3,10 @@
 
 APP ?= all
 SURFACE ?= all
-export APP SURFACE EXTENSION_ID EXTENSION_DIR UPDATE DRY_RUN
+export APP SURFACE PROMOTE EXTENSION_ID EXTENSION_DIR UPDATE DRY_RUN
 
 help:
-	@printf '%s\n' 'make install [APP=all|saul|ez] [DRY_RUN=1]' '  Saul update: EXTENSION_DIR=… EXTENSION_ID=… UPDATE=1' 'make ss [APP=all|saul|ez] [SURFACE=…] (make ss SURFACE=list for names)'
+	@printf '%s\n' 'make install [APP=all|saul|ez] [DRY_RUN=1]' '  Saul update: EXTENSION_DIR=… EXTENSION_ID=… UPDATE=1' 'make ss [APP=all|saul|ez] [SURFACE=…] [PROMOTE=1]' '  List surfaces: make ss SURFACE=list' '  Open UI Review: make ss SURFACE=view'
 
 # Keep the recursive recipe separate so make -n never runs the Node installer.
 ifeq ($(APP)$(filter 1,$(DRY_RUN)),ez)

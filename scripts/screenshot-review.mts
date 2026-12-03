@@ -1,309 +1,360 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { link, mkdir, readFile, readdir, rm, unlink, writeFile } from 'node:fs/promises';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorCode, isRecord } from '../apps/saul/shared/model/value.mts';
-import { runCommand } from './setup.mts';
+import { browserSurfaces, nativeSurfaces } from './ui-review/catalog.mts';
+import { migrateLegacy } from './ui-review/legacy.mts';
+import { serve, viewerURL } from './ui-review/server.mts';
+import {
+  encodeReady,
+  importCaptures,
+  promote,
+  publish,
+  readManifest,
+  reportInterrupted,
+  sourceRevision,
+  startRun,
+} from './ui-review/store.mts';
+import type { Capture } from './ui-review/store.mts';
+import type { App, Manifest, ReviewRun, Scope } from './ui-review/model.mts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const reports = join(root, '.artifacts/shared/screenshots');
-const browserSurfaces = [
-  {
-    id: 'popup',
-    title: 'Toolbar popup',
-    specs: ['ui-layout', 'deep-dives', 'digest', 'history'],
-    images: /^(01-|03-|04-|05-|popup-summaries|deep-dives-|recently-deleted|cross-app-reader)/,
-  },
-  {
-    id: 'workspace',
-    title: 'Full workspace and Settings',
-    specs: ['ui-layout', 'settings-layout', 'inspection'],
-    images: /^(06-|07-|settings-|integrations-|inspection-)/,
-  },
-  {
-    id: 'side-panel',
-    title: 'Chrome side panel',
-    specs: ['summary-panel', 'browser-annotations'],
-    images:
-      /^(summary-side-panel-|saved-summaries-|sidebar-review|annotation-(late-image|light|dark))/,
-  },
-  {
-    id: 'reading',
-    title: 'In-page reading and annotations',
-    specs: ['ui-layout', 'browser-annotations', 'illustrate'],
-    images:
-      /^(02-|08-|09-|10-|11-|12-|13-|page-(index-)?card|anchored-note|annotation-typing|corner-dock-|illustrate-)/,
-  },
-  {
-    id: 'summaries',
-    title: 'Summary reader',
-    specs: ['digest', 'pdf-summary', 'summary-context-menu'],
-    images: /^(summary-reader|pdf-summary|single-summary-)/,
-  },
-  {
-    id: 'tab-board',
-    title: 'Tab Board',
-    specs: ['mcp-app', 'tab-interactions'],
-    images: /^(board-|tab-board|duplicate-|workspace-(preview|applied)|composer-)/,
-  },
-] as const;
-const nativeSurfaces = [
-  { id: 'notebook', title: 'EZ notebook' },
-  { id: 'quick-lookup', title: 'EZ Quick Lookup' },
-  { id: 'settings', title: 'EZ Settings' },
-] as const;
+const directory = join(root, '.artifacts/shared/screenshots');
+const lock = join(directory, '.capture');
+const apps = ['saul', 'ez'] as const;
+let interruption: NodeJS.Signals | undefined;
+let activeProducer: number | undefined;
 
-type Surface = (typeof browserSurfaces)[number] | (typeof nativeSurfaces)[number];
-type Capture = {
-  label: string;
-  hash: string;
-  width: number;
-  height: number;
-  previous?: string;
-  status: 'New' | 'Updated' | 'Unchanged';
-};
-type Section = { surface: Surface; captures?: Capture[]; error?: string };
-
-async function pngFiles(directory: string) {
-  const entries = await readdir(directory, { recursive: true, withFileTypes: true });
-  return entries.filter(
-    (entry) => entry.isFile() && entry.name.endsWith('.png') && !/^page-\d+\.png$/.test(entry.name),
-  );
-}
-
-function escape(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-}
-
-function gallery(sections: Section[], run: string, baseline: Record<string, string>) {
-  const captures = sections.flatMap((section) => section.captures ?? []);
-  const counts = (['New', 'Updated', 'Unchanged'] as const)
-    .map(
-      (status) =>
-        `${captures.filter((capture) => capture.status === status).length} ${status.toLowerCase()}`,
-    )
-    .join(' · ');
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Saul and EZ screenshot review</title>
-<style>
-  :root { color-scheme: light dark; --paper: light-dark(#f5f6f3, #171916); --card: light-dark(#fff, #222520); --ink: light-dark(#1d261f, #f2f5ef); --quiet: light-dark(#505c52, #b3c1b5); --line: light-dark(#d8e0d8, #3e4840); --accent: light-dark(#226440, #a4d9b7); }
-  * { box-sizing: border-box; }
-  body { margin: 0 auto; max-inline-size: 95rem; padding: clamp(1rem, 4vw, 4rem); background: var(--paper); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
-  header { padding-block-end: 1.25rem; border-block-end: 1px solid var(--line); }
-  h1 { font-size: clamp(1.85rem, 4vw, 3rem); letter-spacing: -.04em; margin: 0; }
-  h2 { font-size: 1.35rem; margin: 0 0 1rem; }
-  p { color: var(--quiet); margin: .35rem 0; overflow-wrap: anywhere; }
-  nav ul { display: flex; flex-wrap: wrap; gap: .45rem; list-style: none; padding: 0; margin: 1rem 0 0; }
-  nav a { display: block; border: 1px solid var(--line); padding: .32rem .7rem; border-radius: .45rem; }
-  a { color: var(--accent); text-underline-offset: .2em; }
-  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  section { margin-block: 2.5rem; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; }
-  figure { min-inline-size: 0; margin: 0; border: 1px solid var(--line); border-radius: .75rem; background: var(--card); padding: .85rem; }
-  figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem .5rem; margin-block-end: .65rem; overflow-wrap: anywhere; }
-  .status { border: 1px solid var(--line); border-radius: 2rem; font-size: .8rem; padding: .1rem .55rem; color: var(--quiet); }
-  .updated, .new { color: var(--accent); border-color: currentColor; }
-  .image { display: grid; place-items: start center; border-radius: .35rem; background: var(--paper); }
-  img { display: block; max-inline-size: 100%; inline-size: auto; block-size: auto; max-block-size: 26rem; object-fit: contain; }
-  .previous { font-size: .85rem; display: inline-block; margin-block-start: .55rem; }
-</style>
-</head>
-<body>
-<header>
-<h1>Screenshot review</h1>
-<p>${counts} · ${escape(run)}</p>
-<nav aria-label="Surfaces"><ul>${sections.map(({ surface }) => `<li><a href="#${surface.id}">${surface.title}</a></li>`).join('')}</ul></nav>
-</header>
-<main>
-${sections
-  .map(
-    ({ surface, captures, error }) => `<section id="${surface.id}">
-<h2>${surface.title}</h2>
-${
-  error
-    ? `<p>Capture failed. ${escape(error)}</p>`
-    : `<div class="grid">${captures
-        ?.map(
-          ({ label, hash, width, height, status, previous }) => `<figure>
-<figcaption><strong>${escape(label)}</strong><span class="status ${status.toLowerCase()}">${status}</span></figcaption>
-<a class="image" href="images/${hash}.png"><img src="images/${hash}.png" width="${width}" height="${height}" loading="lazy" alt="Open ${escape(label)} at full size"></a>
-${previous ? `<a class="previous" href="images/${previous}.png">Previous capture</a>` : ''}
-</figure>`,
-        )
-        .join('')}</div>`
-}
-</section>`,
-  )
-  .join('\n')}
-</main>
-<script type="application/json" id="baseline">${JSON.stringify(baseline).replaceAll('<', '\\u003c')}</script>
-</body>
-</html>\n`;
-}
-
-async function previousCaptures(): Promise<Record<string, string>> {
+function interrupt(signal: NodeJS.Signals) {
+  interruption = signal;
+  if (!activeProducer) return;
   try {
-    const report = await readFile(join(reports, 'index.html'), 'utf8');
-    const saved: unknown = JSON.parse(
-      report.match(/<script type="application\/json" id="baseline">([^<]*)<\/script>/)?.[1] ?? '{}',
+    process.kill(-activeProducer, signal);
+  } catch (error) {
+    if (errorCode(error) !== 'ESRCH') throw error;
+  }
+}
+
+function runProducer(program: string, args: string[], cwd: string, env = {}) {
+  return new Promise<string | undefined>((resolve) => {
+    if (interruption) return resolve(`Interrupted by ${interruption}.`);
+    const child = spawn(program, args, {
+      cwd,
+      env: { ...process.env, ...env },
+      stdio: 'inherit',
+      detached: true,
+    });
+    activeProducer = child.pid;
+    child.once('error', (error) => resolve(error.message));
+    child.once('close', (code, signal) => {
+      activeProducer = undefined;
+      resolve(code === 0 ? undefined : `${program} stopped (${signal ?? code}).`);
+    });
+  });
+}
+
+async function takeLock() {
+  await mkdir(directory, { recursive: true });
+  const ticket = `${lock}-${randomUUID()}`;
+  try {
+    await writeFile(
+      ticket,
+      JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }),
+      { flag: 'wx' },
     );
-    if (!isRecord(saved)) throw new Error('Invalid screenshot review baseline.');
-    return Object.fromEntries(
-      Object.entries(saved).filter(
-        (entry): entry is [string, string] =>
-          typeof entry[1] === 'string' && /^[a-f0-9]{64}$/.test(entry[1]),
-      ),
+    await link(ticket, lock);
+  } catch (error) {
+    if (errorCode(error) !== 'EEXIST') throw error;
+    throw new Error(
+      `Screenshot capture is active or was interrupted. Use make ss SURFACE=recover to check ${lock}.`,
+      { cause: error },
     );
+  } finally {
+    await rm(ticket, { force: true });
+  }
+}
+
+async function releaseStaleLock() {
+  const guard = `${lock}-recovery`;
+  await mkdir(guard);
+  try {
+    let pid: number;
+    try {
+      ({ pid } = JSON.parse(await readFile(lock, 'utf8')));
+    } catch (error) {
+      if (errorCode(error) === 'ENOENT') return;
+      if (errorCode(error) === 'EISDIR')
+        throw new Error(
+          `The old gallery left a lock directory at ${lock}. Follow the legacy recovery instructions in docs/artifacts.md.`,
+          { cause: error },
+        );
+      throw error;
+    }
+    if (!Number.isSafeInteger(pid) || pid < 1)
+      throw new Error(`Unreadable capture owner in ${lock}.`);
+    try {
+      process.kill(pid, 0);
+      throw new Error(`Capture process ${pid} is still active.`);
+    } catch (error) {
+      if (errorCode(error) !== 'ESRCH') throw error;
+    }
+    await unlink(lock);
+  } finally {
+    await rm(guard, { recursive: true });
+  }
+}
+
+async function pngFiles(path: string) {
+  try {
+    const entries = await readdir(path, { recursive: true, withFileTypes: true });
+    return entries
+      .filter(
+        (entry) =>
+          entry.isFile() && entry.name.endsWith('.png') && !/^page-\d+\.png$/.test(entry.name),
+      )
+      .sort((a, b) => join(a.parentPath, a.name).localeCompare(join(b.parentPath, b.name), 'en'));
   } catch (error) {
     if (errorCode(error) !== 'ENOENT') throw error;
-    return {};
+    return [];
   }
 }
 
-async function record(surface: Surface, paths: string[], baseline: Record<string, string>) {
-  if (!paths.length) throw new Error('The fixture produced no review images.');
-  const captures = await Promise.all(
-    paths
-      .sort((left, right) => basename(left).localeCompare(basename(right)))
-      .map(async (path): Promise<Capture> => {
-        const png = await readFile(path);
-        const hash = createHash('sha256').update(png).digest('hex');
-        const file = basename(path, '.png');
-        const key = `${surface.id}/${file}`;
-        const previous = baseline[key];
-        await writeFile(join(reports, 'images', `${hash}.png`), png, { flag: 'wx' }).catch(
-          (error) => {
-            if (errorCode(error) !== 'EEXIST') throw error;
-          },
-        );
-        const label = file
-          .replace(/^\d+-/, '')
-          .replaceAll('-', ' ')
-          .replace(/^./, (letter) => letter.toUpperCase());
-        return {
-          label,
-          hash,
-          width: png.readUInt32BE(16),
-          height: png.readUInt32BE(20),
-          status: previous === hash ? 'Unchanged' : previous ? 'Updated' : 'New',
-          previous: previous === hash ? undefined : previous,
-        };
-      }),
+type PlaywrightSuite = {
+  file?: string;
+  suites?: PlaywrightSuite[];
+  specs?: { tests: { status: string }[] }[];
+};
+
+async function failedSpecs(directory: string, expected: string[]) {
+  const report: { suites: PlaywrightSuite[]; errors?: unknown[] } = JSON.parse(
+    await readFile(join(directory, 'results.json'), 'utf8'),
   );
-  for (const [index, path] of paths.entries())
-    baseline[`${surface.id}/${basename(path, '.png')}`] = captures[index].hash;
-  return captures;
+  if (report.errors?.length) return new Set(expected);
+  const failures = new Set(expected);
+  for (const { file, suites, specs } of report.suites) {
+    if (!file) continue;
+    const statuses = [...(specs ?? [])].flatMap(({ tests }) => tests.map(({ status }) => status));
+    const nested = [...(suites ?? [])];
+    while (nested.length) {
+      const suite = nested.pop()!;
+      nested.push(...(suite.suites ?? []));
+      for (const spec of suite.specs ?? [])
+        statuses.push(...spec.tests.map(({ status }) => status));
+    }
+    if (
+      statuses.includes('expected') &&
+      statuses.every((status) => status === 'expected' || status === 'skipped')
+    ) {
+      failures.delete(basename(file, '.spec.ts'));
+    }
+  }
+  return failures;
 }
 
-async function review(app: string, selection: string) {
-  if (!['all', 'saul', 'ez'].includes(app)) throw new Error('APP must be all, saul, or ez.');
-  const saul = browserSurfaces.filter(
-    ({ id }) => app !== 'ez' && (selection === 'all' || selection === id),
-  );
-  const ez = nativeSurfaces.filter(
-    ({ id }) => app !== 'saul' && (selection === 'all' || selection === id),
-  );
-  if (selection === 'list') {
-    if (app !== 'ez') console.log('Saul:', browserSurfaces.map(({ id }) => id).join(', '));
-    if (app !== 'saul') console.log('EZ:', nativeSurfaces.map(({ id }) => id).join(', '));
+async function panelBounds(path: string): Promise<Capture['measured']> {
+  const data: unknown = JSON.parse(await readFile(path + '.json', 'utf8'));
+  if (!isRecord(data) || !isRecord(data.viewport)) throw new Error('Missing side panel viewport.');
+  const { width, height } = data.viewport;
+  const { pixelRatio } = data;
+  if (
+    typeof width !== 'number' ||
+    typeof height !== 'number' ||
+    typeof pixelRatio !== 'number' ||
+    ![width, height, pixelRatio].every((value) => Number.isFinite(value) && value > 0)
+  ) {
+    throw new Error('Invalid side panel viewport.');
+  }
+  return { viewport: { width, height }, pixelRatio };
+}
+
+async function captureApp(app: App, runId: string, run: ReviewRun, manifest: Manifest) {
+  const scopes = run.scopes.filter((scope) => scope.app === app);
+  const source = join(root, app === 'saul' ? '.artifacts/saul/e2e' : '.artifacts/ez', runId);
+  const evidence = relative(root, source);
+  for (const scope of scopes) scope.source = evidence;
+  const issues = new Map<string, string[]>();
+  const issue = (surface: string, error: string) =>
+    issues.set(surface, [...(issues.get(surface) ?? []), error]);
+
+  const started = new Date().toISOString();
+  const revision = await sourceRevision(root);
+  const captures: Capture[] = [];
+  if (app === 'saul') {
+    const selected = browserSurfaces.filter(({ id }) =>
+      scopes.some(({ surface }) => surface === id),
+    );
+    const specs = [...new Set<string>(selected.flatMap(({ specs }) => [...specs]))];
+    const error = await runProducer(
+      'pnpm',
+      ['test:e2e', ...specs.map((spec) => `tests/e2e/${spec}.spec.ts`)],
+      root,
+      { SAUL_TEST_RUN: runId, SAUL_CAPTURE_REVIEW: '1' },
+    );
+    const failed = error
+      ? await failedSpecs(source, specs).catch(() => new Set(specs))
+      : new Set<string>();
+    if (error && !failed.size) for (const spec of specs) failed.add(spec);
+    const files = await pngFiles(join(source, 'results'));
+    for (const { id, specs, images } of selected) {
+      const bad = specs.filter((spec) => failed.has(spec));
+      if (bad.length) issue(id, `Fixtures failed or did not finish: ${bad.join(', ')}. ${error}`);
+      for (const { name, parentPath } of files) {
+        if (
+          images.test(name) &&
+          specs.some((spec) => !failed.has(spec) && basename(parentPath).startsWith(`${spec}-`))
+        ) {
+          const path = join(parentPath, name);
+          let measured: Capture['measured'];
+          if (id === 'side-panel') {
+            try {
+              measured = await panelBounds(path);
+            } catch (error) {
+              issue(id, `${name}: ${error instanceof Error ? error.message : String(error)}`);
+              continue;
+            }
+          }
+          captures.push({ scope: { app, surface: id }, name, path, measured });
+        }
+      }
+    }
+  } else {
+    await mkdir(source, { recursive: true });
+    const error = await runProducer(
+      'bash',
+      [
+        'scripts/preview.sh',
+        'surface',
+        '--capture',
+        source,
+        scopes.length > 1 ? 'all' : scopes[0].surface,
+      ],
+      join(root, 'apps/ez'),
+    );
+    for (const { surface } of scopes) {
+      if (error) issue(surface, `Native preview did not finish. ${error}`);
+      for (const { name, parentPath } of await pngFiles(join(source, surface))) {
+        captures.push({ scope: { app, surface }, name, path: join(parentPath, name) });
+      }
+    }
+  }
+  if (interruption) {
+    reportInterrupted(manifest);
     return;
   }
-  if (!saul.length && !ez.length)
+  const endRevision = await sourceRevision(root);
+  const sourceChanged =
+    revision.commit !== endRevision.commit || revision.worktree !== endRevision.worktree;
+  const { imported, errors } = await importCaptures(
+    root,
+    directory,
+    manifest,
+    runId,
+    captures,
+    revision,
+    started,
+  );
+  for (const { capture, message } of errors)
+    issue(capture.scope.surface, `${capture.name}: ${message}`);
+  for (const scope of scopes) {
+    if (sourceChanged) scope.sourceChanged = true;
+    scope.count = imported.filter(({ scope: { surface } }) => surface === scope.surface).length;
+    const messages = issues.get(scope.surface);
+    if (messages?.length || !scope.count) {
+      scope.status = 'failed';
+      scope.error = messages?.join(' ') ?? 'The fixture produced no review images.';
+      console.error(`${app}/${scope.surface}: ${scope.error} Raw evidence: ${source}`);
+    } else {
+      scope.status = 'complete';
+    }
+  }
+}
+
+async function main(app: string, selection: string, promotion: boolean) {
+  if (app !== 'all' && !apps.some((value) => value === app)) {
+    throw new Error('APP must be all, saul, or ez.');
+  }
+  const allowed = (candidate: App) => app === 'all' || app === candidate;
+  if (!promotion && selection === 'list') {
+    if (allowed('saul')) console.log('Saul:', browserSurfaces.map(({ id }) => id).join(', '));
+    if (allowed('ez')) console.log('EZ:', nativeSurfaces.map(({ id }) => id).join(', '));
+    return;
+  }
+  if (!promotion && selection === 'view') return serve(directory);
+
+  const scopes: Scope[] = [
+    ...(allowed('saul')
+      ? browserSurfaces.map(({ id }) => ({ app: 'saul' as const, surface: id }))
+      : []),
+    ...(allowed('ez') ? nativeSurfaces.map(({ id }) => ({ app: 'ez' as const, surface: id })) : []),
+  ].filter(({ surface }) => selection === 'all' || surface === selection);
+  const recovery = !promotion && selection === 'recover';
+  const migration = !promotion && selection === 'migrate';
+  if (!scopes.length && !recovery && !migration) {
     throw new Error('Unknown surface for this APP. Run make ss SURFACE=list.');
-  await mkdir(join(reports, 'images'), { recursive: true });
-  const lock = join(reports, '.capture');
-  await mkdir(lock).catch((error) => {
-    if (errorCode(error) !== 'EEXIST') throw error;
-    throw new Error(`Screenshot review is running or was interrupted. Inspect ${lock}.`);
-  });
-  const run = `review-${randomUUID()}`;
-  const sections: Section[] = [];
-  const stagedReport = join(lock, 'index.html');
+  }
+  if (recovery) await releaseStaleLock();
+  await takeLock();
+  process.on('SIGINT', interrupt);
+  process.on('SIGTERM', interrupt);
   try {
-    const baseline = await previousCaptures();
-    if (saul.length) {
-      const specs = [...new Set(saul.flatMap(({ specs }) => [...specs]))];
-      const browserRun = join(root, '.artifacts/saul/e2e', run);
-      try {
-        await runCommand(
-          'pnpm',
-          ['test:e2e', ...specs.map((spec) => `tests/e2e/${spec}.spec.ts`)],
-          { cwd: root, env: { SAUL_TEST_RUN: run, SAUL_CAPTURE_REVIEW: '1' } },
-        );
-        const images = await pngFiles(join(browserRun, 'results'));
-        for (const surface of saul) {
-          const files = images.filter(
-            ({ name, parentPath }) =>
-              surface.images.test(name) &&
-              surface.specs.some((spec) => basename(parentPath).startsWith(`${spec}-`)),
-          );
-          sections.push({
-            surface,
-            captures: await record(
-              surface,
-              files.map(({ name, parentPath }) => join(parentPath, name)),
-              baseline,
-            ),
-          });
+    const manifest = await readManifest(directory);
+    const interrupted = reportInterrupted(manifest);
+    if (interrupted) await publish(directory, manifest);
+    if (recovery) {
+      console.log(`Recovered UI Review. ${interrupted} unfinished surface(s) marked interrupted.`);
+      return;
+    }
+    if (!promotion) await encodeReady();
+    if (!manifest.legacy && !promotion) {
+      await migrateLegacy(root, directory, manifest);
+      if (manifest.legacy) await publish(directory, manifest);
+    }
+    if (migration) {
+      await publish(directory, manifest);
+    } else if (promotion) {
+      const count = promote(manifest, scopes);
+      if (count) await publish(directory, manifest);
+      console.log(`Promoted ${count} After frame(s) to Before.`);
+    } else {
+      const runId = `review-${randomUUID()}`;
+      const run = startRun(manifest, runId, 'capture', scopes, await sourceRevision(root));
+      await publish(directory, manifest);
+      for (const candidate of apps) {
+        if (interruption) break;
+        if (!scopes.some(({ app }) => app === candidate)) continue;
+        try {
+          await captureApp(candidate, runId, run, manifest);
+        } catch (error) {
+          for (const scope of run.scopes.filter(({ app }) => app === candidate)) {
+            scope.status = 'failed';
+            scope.error = error instanceof Error ? error.message : String(error);
+          }
+          console.error(error);
         }
-      } catch (error) {
-        console.error(`Saul evidence: ${browserRun}`);
-        for (const surface of saul.filter(
-          (item) => !sections.some((section) => section.surface === item),
-        ))
-          sections.push({ surface, error: `${String(error)} · ${browserRun}` });
+        await publish(directory, manifest);
+      }
+      if (interruption) reportInterrupted(manifest);
+      run.finishedAt = new Date().toISOString();
+      await publish(directory, manifest);
+      if (interruption || run.scopes.some(({ status }) => status !== 'complete')) {
+        process.exitCode = interruption === 'SIGINT' ? 130 : interruption === 'SIGTERM' ? 143 : 1;
       }
     }
-    if (ez.length) {
-      const directory = join(root, '.artifacts/ez', run);
-      try {
-        await mkdir(directory, { recursive: true });
-        await runCommand(
-          'bash',
-          ['scripts/preview.sh', 'surface', '--capture', directory, selection],
-          { cwd: join(root, 'apps/ez') },
-        );
-        for (const surface of ez) {
-          const images = await pngFiles(join(directory, surface.id));
-          sections.push({
-            surface,
-            captures: await record(
-              surface,
-              images.map(({ name, parentPath }) => join(parentPath, name)),
-              baseline,
-            ),
-          });
-        }
-      } catch (error) {
-        console.error(`EZ evidence: ${directory}`);
-        for (const surface of ez.filter(
-          (item) => !sections.some((section) => section.surface === item),
-        ))
-          sections.push({ surface, error: `${String(error)} · ${directory}` });
-      }
-    }
-    await writeFile(stagedReport, gallery(sections, new Date().toLocaleString(), baseline));
-    await rename(stagedReport, join(reports, 'index.html'));
-    console.log(`Screenshot review: ${join(reports, 'index.html')}`);
-    if (sections.some((section) => section.error)) process.exitCode = 1;
+    console.log(`UI Review: ${viewerURL()} (start with make ss SURFACE=view)`);
+    console.log(`Manifest: ${join(directory, 'manifest.json')}`);
   } finally {
-    await unlink(stagedReport).catch((error) => {
-      if (errorCode(error) !== 'ENOENT') throw error;
-    });
-    await rmdir(lock);
+    process.off('SIGINT', interrupt);
+    process.off('SIGTERM', interrupt);
+    await unlink(lock);
   }
 }
 
 try {
-  await review(process.argv[2] ?? 'all', process.argv[3] ?? 'all');
+  if (!['', '0', '1'].includes(process.env.PROMOTE ?? ''))
+    throw new Error('PROMOTE must be 0 or 1.');
+  await main(process.argv[2] ?? 'all', process.argv[3] ?? 'all', process.env.PROMOTE === '1');
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;

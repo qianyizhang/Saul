@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>UI Review · Saul and EZ</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="viewer.mts"></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <h1><a href="./">UI Review</a></h1>
+      <div class="utilities">
+        <a id="legacy" href="legacy.html" hidden>Legacy gallery</a>
+        <a href="manifest.json">Manifest</a>
+      </div>
+    </header>
+    <main>
+      <p id="message" role="status">Loading the review…</p>
+      <div id="review" hidden>
+        <div class="context">
+          <div>
+            <p id="group" class="group"></p>
+            <h2 id="case-title"></h2>
+          </div>
+          <label class="case-picker"
+            >Case
+            <select id="case"></select
+          ></label>
+        </div>
+        <nav class="pager" aria-label="Case pages">
+          <button type="button" id="previous">← Previous</button>
+          <label class="page-picker"
+            >Page
+            <select id="page"></select
+          ></label>
+          <span id="page-position" role="status"></span>
+          <button type="button" id="next">Next →</button>
+        </nav>
+        <div class="toolbar">
+          <label
+            >Compare
+            <select id="axis"></select
+          ></label>
+          <label id="app-field"
+            >App
+            <select id="app"></select
+          ></label>
+          <label id="theme-field"
+            >Theme
+            <select id="theme"></select
+          ></label>
+          <label id="mode-field"
+            >Mode
+            <select id="mode"></select
+          ></label>
+          <label id="layout-field"
+            >Layout
+            <select id="layout"></select
+          ></label>
+          <label
+            >Zoom
+            <select id="zoom"></select
+          ></label>
+          <div class="utilities">
+            <button id="current" type="button" hidden>Show current pair</button>
+            <button id="copy" type="button">Copy exact link</button>
+          </div>
+        </div>
+        <p id="feedback" class="feedback" role="status"></p>
+        <div id="panes" class="panes" aria-label="Comparison"></div>
+        <details id="diagnostics" hidden>
+          <summary id="diagnostics-title">Capture status</summary>
+          <ul id="diagnostics-list"></ul>
+        </details>
+      </div>
+    </main>
+  </body>
+</html>

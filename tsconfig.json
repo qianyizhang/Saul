@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["scripts/*.mts", "design/*.mts", "tests/*.mts", "tests/*.ts", "vitest.config.ts"]
+  "include": ["scripts/**/*.mts", "design/*.mts", "tests/*.mts", "tests/*.ts", "vitest.config.ts"]
 }
