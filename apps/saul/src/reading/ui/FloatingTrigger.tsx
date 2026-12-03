@@ -40,7 +40,11 @@ export const FloatingTrigger: React.FC<FloatingTriggerProps> = ({
       style={{ ...style, maxWidth: 'min(calc(100vw - 24px), 24rem)' }}
       className="flex items-stretch bg-accent text-on-accent text-xs font-sans font-medium rounded-control saul-elevated border border-accent select-none"
     >
-      <button type="button" onClick={onAnnotate} className="shrink-0 px-2.5 py-1.5">
+      <button
+        type="button"
+        onClick={onAnnotate}
+        className="shrink-0 px-2.5 py-1.5 rounded-l-control border-r border-on-accent/25 hover:bg-accent-hover"
+      >
         Annotate
       </button>
       {recipe?.presetAvailable ? (

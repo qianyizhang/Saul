@@ -9,6 +9,14 @@ import type {
   Annotation,
   AnnotationSummary,
 } from '../../shared/protocol/annotations.ts';
+import tokens from '../../assets/design-tokens.css?inline';
+import captureStyles from './capture.css?inline';
+
+function attachOverlayStyles(root: ShadowRoot) {
+  const style = document.createElement('style');
+  style.textContent = tokens + captureStyles;
+  root.append(style);
+}
 export const viewport = () => ({
   width: innerWidth,
   height: innerHeight,
@@ -148,27 +156,34 @@ function showNotice(text: string, id?: string) {
   document.querySelector('saul-annotation-notice')?.remove();
   const host = document.createElement('saul-annotation-notice');
   const root = host.attachShadow({ mode: 'open' });
+  attachOverlayStyles(root);
   const box = document.createElement('div');
   box.setAttribute('role', 'status');
-  box.style.cssText =
-    'position:fixed;right:16px;bottom:16px;z-index:2147483647;background:Canvas;color:CanvasText;border:1px solid;padding:12px;font:14px system-ui;max-width:360px;border-radius:8px;';
+  box.className = 'saul-notice';
   const p = document.createElement('p');
   p.textContent = text;
   box.append(p);
+  const actions = document.createElement('div');
+  actions.className = 'saul-notice-actions';
   if (id) {
     const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'primary';
     open.textContent = 'Open annotation';
     open.onclick = () =>
       void annotationMessage({ action: 'open', id }).then(
         () => host.remove(),
         (e) => (p.textContent = String(e)),
       );
-    box.append(open);
+    actions.append(open);
   }
   const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'quiet';
   close.textContent = 'Dismiss';
   close.onclick = () => host.remove();
-  box.append(close);
+  actions.append(close);
+  box.append(actions);
   root.append(box);
   document.documentElement.append(host);
   if (id)
@@ -261,29 +276,44 @@ export function resolveTarget(a: Pick<Annotation, 'url' | 'target'>): DOMRect | 
     return;
   }
 }
+let annotationCount = 0;
+const countListeners = new Set<() => void>();
+
+function publishAnnotationCount(next: number) {
+  if (annotationCount === next) return;
+  annotationCount = next;
+  for (const listener of countListeners) listener();
+}
+
+export function subscribeAnnotationCount(listener: () => void) {
+  countListeners.add(listener);
+  return () => {
+    countListeners.delete(listener);
+  };
+}
+
+export function getAnnotationCount() {
+  return annotationCount;
+}
+
+export function openAnnotationIndex() {
+  void annotationMessage({ action: 'open' }).catch((e) => showNotice(String(e)));
+}
+
 export function installAnnotationCapture() {
   const markers = document.createElement('saul-annotation-markers');
   const markerRoot = markers.attachShadow({ mode: 'open' });
+  attachOverlayStyles(markerRoot);
   document.documentElement.append(markers);
   let saved: AnnotationSummary[] = [],
     frame = 0,
     disposed = false;
   const buttons = new Map<string, HTMLButtonElement>();
-  const count = document.createElement('button');
-  count.style.cssText =
-    'position:fixed;bottom:12px;right:12px;z-index:2147483645;padding:5px 9px;border:1px solid;border-radius:16px;color:CanvasText;background:Canvas;font:13px system-ui;cursor:pointer;';
-  count.hidden = true;
-  count.onclick = (event) => {
-    if (event.isTrusted)
-      void annotationMessage({ action: 'open' }).catch((e) => showNotice(String(e)));
-  };
-  markerRoot.append(count);
   const position = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       if (disposed) return;
-      count.hidden = !saved.length;
-      count.textContent = 'Annotations ' + saved.length;
+      publishAnnotationCount(saved.length);
       const visible = new Set<string>();
       for (const note of saved) {
         if (note.state !== 'open') continue;
@@ -300,8 +330,8 @@ export function installAnnotationCapture() {
         let button = buttons.get(note.id);
         if (!button) {
           button = document.createElement('button');
-          button.style.cssText =
-            'position:fixed;z-index:2147483645;background:Canvas;color:CanvasText;border:2px solid #1967d2;border-radius:50%;min-width:28px;min-height:28px;font:14px system-ui;cursor:pointer;';
+          button.type = 'button';
+          button.className = 'saul-marker';
           buttons.set(note.id, button);
           markerRoot.append(button);
         }
@@ -361,19 +391,18 @@ export function installAnnotationCapture() {
     const previous = document.activeElement;
     const host = document.createElement('saul-annotation-overlay'),
       root = host.attachShadow({ mode: 'open' });
+    attachOverlayStyles(root);
     const overlay = document.createElement('div');
     overlay.tabIndex = 0;
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-label', 'Select an annotation target');
-    overlay.style.cssText =
-      'position:fixed;inset:0;z-index:2147483646;cursor:crosshair;outline:none;';
+    overlay.className = 'saul-overlay';
     const hint = document.createElement('div');
     hint.textContent =
       'Click an element or drag an area. Arrow keys move the target; Enter captures. Escape cancels.';
-    hint.style.cssText =
-      'position:absolute;top:8px;left:8px;max-width:70vw;background:Canvas;color:CanvasText;border:1px solid;padding:8px;font:14px system-ui;pointer-events:none;';
+    hint.className = 'saul-overlay-hint';
     const border = document.createElement('div');
-    border.style.cssText = 'position:fixed;border:2px solid #1967d2;pointer-events:none;';
+    border.className = 'saul-overlay-box';
     overlay.append(hint, border);
     root.append(overlay);
     document.documentElement.append(host);
@@ -536,6 +565,7 @@ export function installAnnotationCapture() {
   chrome.runtime.onMessage.addListener(listener);
   return () => {
     disposed = true;
+    publishAnnotationCount(0);
     dismissAnnotationCard();
     cancelAnimationFrame(frame);
     observer.disconnect();

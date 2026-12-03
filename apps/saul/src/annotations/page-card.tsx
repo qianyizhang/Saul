@@ -9,6 +9,7 @@ import type {
 } from '../../shared/protocol/annotations.ts';
 import tokens from '../../assets/design-tokens.css?inline';
 import styles from './page-card.css?inline';
+import { ControlIcon } from '../ui/ControlIcon';
 
 type Card = {
   capture: AnnotationCapture;
@@ -272,37 +273,159 @@ function CommentCard({
   }
   return (
     <section role="dialog" aria-label="Annotation" ref={frame} tabIndex={-1}>
-      <header>
-        <strong>
-          {record ? 'Annotation ' + record.number : card.existing ? 'Annotation' : 'New annotation'}
-        </strong>
-        <button disabled={busy} onClick={close} aria-label="Close annotation">
-          ×
+      <header className="card-header">
+        <div className="card-title">
+          <strong>
+            {record
+              ? 'Annotation ' + record.number
+              : card.existing
+                ? 'Annotation'
+                : 'New annotation'}
+          </strong>
+          {record?.state === 'done' && <span className="badge">Done</span>}
+        </div>
+        <button
+          type="button"
+          className="icon-btn"
+          disabled={busy}
+          onClick={close}
+          aria-label="Close annotation"
+          title="Close"
+        >
+          <ControlIcon symbol="close" />
         </button>
       </header>
-      <blockquote>{capture.target.label}</blockquote>
-      {receipt && <small role="status">{receipt}</small>}
-      {missing && <small>Target unavailable on this page.</small>}
-      {record?.imageError && <small>{record.imageError}</small>}
-      {mode !== 'read' && reviewed && <p>Latest saved comment: {reviewed.comment}</p>}
+      <div className="card-body">
+        <blockquote>{capture.target.label}</blockquote>
+        {receipt && (
+          <small className="card-receipt" role="status">
+            {receipt}
+          </small>
+        )}
+        {missing && <small className="card-note">Target unavailable on this page.</small>}
+        {record?.imageError && <small className="card-note">{record.imageError}</small>}
+        {mode !== 'read' && reviewed && (
+          <div className="card-conflict">
+            <p>Latest saved comment: {reviewed.comment}</p>
+          </div>
+        )}
+        {mode === 'read' && record && (
+          <>
+            <p className={record.comment ? 'card-comment' : 'card-comment muted'}>
+              {record.comment || 'Empty comment'}
+            </p>
+            {!!record.replies.length && (
+              <details className="card-replies">
+                <summary>Replies · {record.replies.length}</summary>
+                <div className="card-reply-list">
+                  {record.replies.map((r) => (
+                    <div className="card-reply" key={r.id}>
+                      <div className="card-reply-head">
+                        <strong>{r.author.name}</strong>
+                        <small>{new Date(r.createdAt).toLocaleString()}</small>
+                      </div>
+                      <p>{r.text}</p>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+          </>
+        )}
+        {mode !== 'read' && (
+          <form
+            className="card-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!locked.current && !invalidDraft)
+                session.enqueue(
+                  () => submit(mode === 'reply' ? 'append' : 'edit'),
+                  setErrorFromCause,
+                );
+            }}
+          >
+            <label>
+              <span>{mode === 'reply' ? 'Reply' : 'Comment'}</span>
+              <textarea
+                ref={field}
+                rows={3}
+                value={text}
+                readOnly={busy}
+                maxLength={16000}
+                placeholder={mode === 'reply' ? 'Write a reply…' : 'Write a comment…'}
+                onKeyDown={(e) => {
+                  if (
+                    (e.metaKey || e.ctrlKey) &&
+                    e.key === 'Enter' &&
+                    !locked.current &&
+                    !invalidDraft
+                  ) {
+                    e.preventDefault();
+                    session.enqueue(
+                      () => submit(mode === 'reply' ? 'append' : 'edit'),
+                      setErrorFromCause,
+                    );
+                  }
+                }}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  if (session.base() === undefined) session.setBase(record?.revision);
+                  drafts.set(key, {
+                    id: capture.id,
+                    text: e.target.value,
+                    mode,
+                    revision: session.base(),
+                  });
+                }}
+              />
+            </label>
+            <footer className="card-footer">
+              <button
+                type="button"
+                className="quiet"
+                disabled={busy}
+                onClick={() => {
+                  drafts.delete(key);
+                  session.setBase(undefined);
+                  showReviewed(undefined);
+                  if (!pendingChanges.has(key)) setError('');
+                  if (!record) close();
+                  else {
+                    setText('');
+                    setMode('read');
+                  }
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="primary"
+                disabled={invalidDraft}
+                aria-disabled={busy || undefined}
+              >
+                {busy ? 'Saving…' : mode === 'reply' ? 'Add reply' : 'Save comment'}
+              </button>
+            </footer>
+          </form>
+        )}
+        {error && (
+          <p className="card-error" role="alert">
+            <span>{error}</span>
+            {card.existing && (
+              <button type="button" disabled={busy} onClick={() => void reviewLatest()}>
+                Read latest
+              </button>
+            )}
+          </p>
+        )}
+      </div>
       {mode === 'read' && record && (
-        <>
-          {record.state === 'done' && <small>Done</small>}
-          <p>{record.comment || 'Empty comment'}</p>
-          {!!record.replies.length && (
-            <details>
-              <summary>Replies · {record.replies.length}</summary>
-              {record.replies.map((r) => (
-                <p key={r.id}>
-                  <strong>{r.author.name}</strong>
-                  <br />
-                  {r.text}
-                </p>
-              ))}
-            </details>
-          )}
-          <footer>
+        <footer className="card-footer card-read-footer">
+          <div className="card-footer-actions">
             <button
+              type="button"
+              className="primary"
               disabled={busy}
               onClick={() => {
                 setReceipt('');
@@ -313,12 +436,20 @@ function CommentCard({
             >
               Reply
             </button>
-            <button disabled={missing || busy} onClick={card.locate}>
+            <button
+              type="button"
+              className="quiet"
+              disabled={missing || busy}
+              onClick={card.locate}
+            >
               Locate
             </button>
-            <details>
-              <summary>More</summary>
+          </div>
+          <details className="card-more">
+            <summary>More</summary>
+            <div className="card-more-menu">
               <button
+                type="button"
                 disabled={busy}
                 onClick={() => {
                   setReceipt('');
@@ -330,6 +461,7 @@ function CommentCard({
                 Edit comment
               </button>
               <button
+                type="button"
                 disabled={busy || !!error}
                 onClick={() =>
                   session.enqueue(
@@ -340,74 +472,9 @@ function CommentCard({
               >
                 {record.state === 'open' ? 'Mark done' : 'Reopen'}
               </button>
-            </details>
-          </footer>
-        </>
-      )}
-      {mode !== 'read' && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!locked.current && !invalidDraft)
-              session.enqueue(
-                () => submit(mode === 'reply' ? 'append' : 'edit'),
-                setErrorFromCause,
-              );
-          }}
-        >
-          <label>
-            {mode === 'reply' ? 'Reply' : 'Comment'}
-            <textarea
-              ref={field}
-              rows={3}
-              value={text}
-              readOnly={busy}
-              maxLength={16000}
-              onChange={(e) => {
-                setText(e.target.value);
-                if (session.base() === undefined) session.setBase(record?.revision);
-                drafts.set(key, {
-                  id: capture.id,
-                  text: e.target.value,
-                  mode,
-                  revision: session.base(),
-                });
-              }}
-            />
-          </label>
-          <footer>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                drafts.delete(key);
-                session.setBase(undefined);
-                showReviewed(undefined);
-                if (!pendingChanges.has(key)) setError('');
-                if (!record) close();
-                else {
-                  setText('');
-                  setMode('read');
-                }
-              }}
-            >
-              Cancel
-            </button>
-            <button className="primary" disabled={invalidDraft} aria-disabled={busy || undefined}>
-              {busy ? 'Saving…' : mode === 'reply' ? 'Add reply' : 'Save comment'}
-            </button>
-          </footer>
-        </form>
-      )}
-      {error && (
-        <p role="alert">
-          {error}{' '}
-          {card.existing && (
-            <button disabled={busy} onClick={() => void reviewLatest()}>
-              Read latest
-            </button>
-          )}
-        </p>
+            </div>
+          </details>
+        </footer>
       )}
     </section>
   );

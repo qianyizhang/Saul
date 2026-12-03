@@ -91,3 +91,8 @@ A numbered control that opens the annotation beside its target.
 
 **Page index**:
 The Annotations sidebar list of records for the current page.
+
+**Corner dock**:
+The single viewport-corner capsule that groups page-level launchers (such as
+explanations and the Annotations count) without overlapping.
+_Avoid_: floating pills, corner badges

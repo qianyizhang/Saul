@@ -778,8 +778,11 @@ progress::-webkit-progress-value {
   border-radius: var(--design-radius-control);
 }
 .shell.summary-panel {
-  padding: 16px;
+  padding: 12px 16px 20px;
   width: 100%;
+}
+.summary-panel-nav {
+  margin-bottom: 14px;
 }
 .summary-reader h2 {
   margin: 0;

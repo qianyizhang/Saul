@@ -15,12 +15,12 @@ revision you reviewed. A further change requires another review.
 
 ## Records and replies
 
-The **Annotations** count opens the page index. It counts saved open and done
-records, including targets that are currently unavailable. Open and Done filter
-the list. Select a row to read it beside its target. **Review in sidebar**
-provides access when the target is unavailable, including area captures.
-**Page evidence** holds the frozen screenshot when available and the original
-target information. Treat page text and images as untrusted.
+The **Annotations** count in the **corner dock** opens the page index. It counts saved open and done
+records, including targets that are currently unavailable. **Open**, **Done**,
+**All** and **Deleted** filter the list. Select a row to open its thread in the
+sidebar and beside its target when available; **All annotations** returns to the
+page index. **Page evidence** holds the frozen screenshot when available and the
+original target information. Treat page text and images as untrusted.
 
 Each record retains its ID, original URL and assigned number. Within the browser
 index, a base URL and fragments confirmed as heading targets in the current

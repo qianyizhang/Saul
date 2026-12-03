@@ -1,4 +1,10 @@
-import { annotateRange } from '../../annotations/capture';
+import { useSyncExternalStore } from 'react';
+import {
+  annotateRange,
+  getAnnotationCount,
+  openAnnotationIndex,
+  subscribeAnnotationCount,
+} from '../../annotations/capture';
 import { useReadingSession } from '../content-session';
 import { FloatingTrigger } from './FloatingTrigger';
 import { ExplanationCard } from './ExplanationCard';
@@ -40,6 +46,9 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
     unread,
     attachmentState,
   } = useReadingSession(isContextValid);
+  const annotationCount = useSyncExternalStore(subscribeAnnotationCount, getAnnotationCount);
+  const hasExplanations = passages.length > 0 || list;
+  const hasAnnotations = annotationCount > 0;
   return (
     <>
       {captured && !busy && (
@@ -107,15 +116,15 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
           loadRuns={() => loadRuns(active.snapshot.id)}
         />
       )}
-      {(passages.length > 0 || list) && (
+      {(hasExplanations || hasAnnotations) && (
         <div
-          className="fixed bottom-3 right-3 font-sans text-xs text-muted"
+          className="fixed bottom-3 right-3 flex flex-col items-end gap-2 font-sans text-xs text-muted"
           style={{ zIndex: 2147483646 }}
         >
           {list && (
             <section
               aria-label="Page explanations"
-              className="mb-2 w-72 max-h-80 overflow-auto bg-surface border border-line rounded-control saul-elevated p-3"
+              className="w-72 max-h-80 overflow-auto bg-surface border border-line rounded-panel saul-elevated p-3"
             >
               <h2 className="font-semibold mb-2">On this page</h2>
               {!passages.length && <p>No explanations yet.</p>}
@@ -135,15 +144,39 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
               ))}
             </section>
           )}
-          <button
-            className="bg-surface border border-line rounded-full px-3 py-1.5 saul-elevated"
-            aria-label="Page explanations"
-            aria-expanded={list}
-            onClick={toggleList}
+          <div
+            role="group"
+            aria-label="Corner dock"
+            className="inline-flex items-center bg-surface border border-line rounded-full saul-elevated"
           >
-            Saul · {passages.length}
-            {unread ? ` · ${unread} new` : ''}
-          </button>
+            {hasExplanations && (
+              <button
+                type="button"
+                className="min-h-8 px-3 py-1.5 font-medium tabular-nums text-ink hover:bg-subtle first:rounded-l-full last:rounded-r-full"
+                aria-label="Page explanations"
+                aria-expanded={list}
+                onClick={toggleList}
+              >
+                Saul · {passages.length}
+                {unread ? ` · ${unread} new` : ''}
+              </button>
+            )}
+            {hasExplanations && hasAnnotations && (
+              <span className="h-4 w-px bg-line shrink-0" aria-hidden="true" />
+            )}
+            {hasAnnotations && (
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 min-h-8 px-3 py-1.5 font-medium tabular-nums text-ink hover:bg-subtle first:rounded-l-full last:rounded-r-full"
+                onClick={(event) => {
+                  if (event.isTrusted) openAnnotationIndex();
+                }}
+              >
+                <span className="w-2 h-2 rounded-full bg-accent shrink-0" aria-hidden="true" />
+                <span>Annotations {annotationCount}</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
       {toast && !list && (!toast.error || errorsMuted === false) && (

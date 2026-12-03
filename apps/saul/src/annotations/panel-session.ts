@@ -207,6 +207,11 @@ export function createAnnotationPanelSession(deps: PanelDependencies) {
       selectedByUser++;
       publish({ selected: id });
     },
+    clearSelection() {
+      if (state.selected === undefined) return;
+      selectedByUser++;
+      publish({ selected: undefined });
+    },
     check(id: string, checked: boolean) {
       if (!state.records.some((record) => record.id === id)) return;
       publish({

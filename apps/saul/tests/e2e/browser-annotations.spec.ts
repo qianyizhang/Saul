@@ -192,6 +192,17 @@ test('annotation status recovers at startup and attaches an image at the same re
   const panel = await summaryPanelDriver(context);
   try {
     await expect
+      .poll(() =>
+        panel.evaluate(
+          () =>
+            document.querySelectorAll('.annotation-item').length === 2 ||
+            !!document.querySelector('.annotation-back'),
+        ),
+      )
+      .toBe(true);
+    if (await panel.evaluate(() => !!document.querySelector('.annotation-back')))
+      await panel.click('All annotations');
+    await expect
       .poll(() => panel.evaluate(() => document.querySelectorAll('.annotation-item').length))
       .toBe(2);
     await panel.evaluate(() =>
@@ -302,10 +313,6 @@ async function openSelectionEditor(sandbox: ExtensionSandbox, fixtureServer: Fix
   await expect
     .poll(() => panel.evaluate(() => document.querySelector('.annotation-editor h2')?.textContent))
     .toBe('Annotation 1');
-  const editorOpen = await panel.evaluate(
-    () => document.querySelector('.annotation-editor')?.closest('details')?.open,
-  );
-  if (!editorOpen) await panel.click('Review in sidebar');
   await expect
     .poll(() =>
       panel.evaluate(() => document.querySelector('.annotation-editor')?.checkVisibility()),
@@ -619,11 +626,7 @@ test('queued edits preserve a concurrent comment and an older save cannot erase 
     await expect
       .poll(() => panel.evaluate(() => !!document.querySelector('.annotation-editor')))
       .toBe(false);
-    await panel.evaluate(() => {
-      const filter = document.querySelector<HTMLSelectElement>('select')!;
-      filter.value = 'deleted';
-      filter.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await panel.click('Deleted');
     await expect
       .poll(() => panel.evaluate(() => document.querySelectorAll('.annotation-item').length))
       .toBe(1);
@@ -1435,5 +1438,75 @@ test('closing and retrying an anchored draft retains the full comment and create
     if (reviewScreenshots) await page.screenshot({ path: info.outputPath('anchored-note.png') });
   } finally {
     await visibleCard.detach();
+  }
+});
+
+test('corner dock groups explanations and annotations without overlap', async ({
+  sandbox,
+  fixtureServer,
+}, info) => {
+  const { context, popup } = await sandbox.launch();
+  await configureFixtureProvider(popup, fixtureServer.origin);
+  const page = await context.newPage();
+  await page.goto(fixtureServer.origin + '/article');
+  await page.bringToFront();
+  await expect(page.locator('saul-root')).toBeAttached();
+
+  await page.locator('#concept').click({ clickCount: 3 });
+  await page.getByRole('button', { name: 'Explain & open', exact: true }).click();
+  const card = page.getByRole('region', { name: 'Saul explanation' });
+  await expect(card).toContainText('steepest increase');
+  await page.getByRole('button', { name: 'Close explanation', exact: true }).click();
+
+  await page.locator('#concept').click({ clickCount: 3 });
+  await page.getByRole('button', { name: 'Annotate', exact: true }).click();
+  await savePageComment(page, 'Check corner dock');
+
+  const dock = page.getByRole('group', { name: 'Corner dock' });
+  const explanations = page.getByRole('button', { name: 'Page explanations', exact: true });
+  const annotations = page.getByRole('button', { name: 'Annotations 1', exact: true });
+  await expect(dock).toBeVisible();
+  await expect(explanations).toBeVisible();
+  await expect(annotations).toBeVisible();
+
+  const [exBox, anBox, noticeBox] = await Promise.all([
+    explanations.boundingBox(),
+    annotations.boundingBox(),
+    page.getByRole('button', { name: 'Open annotation', exact: true }).boundingBox(),
+  ]);
+  expect(exBox && anBox).toBeTruthy();
+  expect(exBox!.x + exBox!.width).toBeLessThanOrEqual(anBox!.x);
+  if (noticeBox) expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(anBox!.y);
+
+  if (reviewScreenshots) {
+    await page.screenshot({ path: info.outputPath('corner-dock-light.png') });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.screenshot({ path: info.outputPath('corner-dock-dark.png') });
+    await page.emulateMedia({ colorScheme: 'light' });
+  }
+
+  await explanations.click();
+  await expect(page.getByRole('region', { name: 'Page explanations' })).toBeVisible();
+
+  await annotations.click();
+  const panel = await summaryPanelDriver(context);
+  try {
+    await expect
+      .poll(() => panel.evaluate(() => document.querySelectorAll('.annotation-item').length))
+      .toBe(1);
+    await panel.evaluate(() =>
+      document.querySelector<HTMLButtonElement>('.annotation-item')!.click(),
+    );
+    await expect
+      .poll(() => panel.evaluate(() => document.activeElement?.ariaLabel))
+      .toBe('All annotations');
+    await panel.click('All annotations');
+    await expect
+      .poll(() =>
+        panel.evaluate(() => document.activeElement?.classList.contains('annotation-item')),
+      )
+      .toBe(true);
+  } finally {
+    await panel.detach();
   }
 });

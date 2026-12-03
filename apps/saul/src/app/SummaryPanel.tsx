@@ -127,17 +127,17 @@ export function SummaryPanel() {
   }, []);
   return (
     <main className="shell summary-panel" data-minimum={minimum}>
-      <nav className="row" aria-label="Saul panel">
+      <nav className="nav summary-panel-nav" aria-label="Saul panel">
         <button
-          className="btn"
-          aria-pressed={!annotationView}
+          type="button"
+          aria-current={!annotationView ? 'page' : undefined}
           onClick={() => selectView('summary')}
         >
           Summary
         </button>
         <button
-          className="btn"
-          aria-pressed={annotationView}
+          type="button"
+          aria-current={annotationView ? 'page' : undefined}
           onClick={() => selectView('annotations')}
         >
           Annotations
