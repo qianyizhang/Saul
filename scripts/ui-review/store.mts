@@ -23,7 +23,6 @@ export type Capture = {
   scope: Scope;
   name: string;
   path: string;
-  expectedHash?: string;
   measured?: { viewport: Dimensions; pixelRatio: number };
 };
 type Encoding = Omit<Frame, 'variant' | 'run' | 'source' | 'revision' | 'capturedAt'> &
@@ -151,7 +150,6 @@ export async function importCaptures(
       JSON.stringify(
         unique.map(({ capture, viewport }) => ({
           path: capture.path,
-          expectedHash: capture.expectedHash,
           app: capture.scope.app,
           viewport: capture.measured?.viewport ?? viewport,
           pixelRatio: capture.measured?.pixelRatio,

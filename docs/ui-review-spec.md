@@ -16,7 +16,7 @@ UI Review lets a person or agent open the same product case, select the same pag
 1. Open Shared saved answer and compare Saul and EZ at Answer. Select Dark for both, then go to Details and Inspect and back. Verify the pairing, zoom and page context survive. Reopen the deep link and resolve the same captures directly from the manifest.
 2. Compare themes and revisions for the same surface. Capture one app/surface again, verify the unrelated frames and pinned Before still resolve, then explicitly promote. Previously issued links retain their identity.
 3. Verify missing counterparts, partial failure, a narrow native panel, a wide desktop surface, a long page, and duplicate WebP reuse. Check visible image quality and successful decoding at the delivered size.
-4. Migrate the current gallery's usable cases and preserve the earlier review evidence. Document the old format's limits and the recovery route. Keep capture, command and packaging checks appropriate to the changed paths.
+4. Resolve previously imported frames and legacy archive links through the [retained evidence](artifacts.md#agent-access-and-legacy-evidence).
 
 ## Manifest and links
 

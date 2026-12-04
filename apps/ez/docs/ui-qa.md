@@ -19,6 +19,7 @@ SwiftUI/AppKit controls.
 
 | Fixture / action                                                                                             | Expected result                                                                                                                                                                               |
 | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connection recovery → Repair key → enter `fixture-repair` | The pending setup clears and the offline custom endpoint appears as connected. |
 | Signed out → Settings → Connections                                                                            | Clear connection route and readable blockers; offline account mutations disabled.                                                                                                             |
 | Empty → type/clear; Two inputs → fill using Tab                                                              | Equal Action/Preset buttons above the full-width fields. Check stable labels, ordered field focus and a message near Run that updates as each required field is filled.                                                           |
 | Many inputs → Tab through all eight, then Shift-Tab                                                          | Focused input scrolls into view; Run remains outside the scrolling form.                                                                                                                      |
@@ -57,7 +58,7 @@ and unsaved results keep their own state. The synthetic capture command covers
 these cases at the narrow viewport.
 
 ```sh
-bash scripts/preview.sh surface --capture ../../.artifacts/ez/lookup-capture all --unsaved-attempt
+bash scripts/preview.sh --capture ../../.artifacts/ez/lookup-capture all --unsaved-attempt
 ```
 
 ## Bound connection status

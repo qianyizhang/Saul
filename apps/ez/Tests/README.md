@@ -103,9 +103,8 @@ compiler flags and module/object discovery for SwiftPM and Xcode build layouts;
 missing required objects fail before linking. `make test-tooling` tests both
 layouts with disposable files and is part of `make check`.
 
-Offline preview app sources live in `Tests/Previews/`; `make design-preview`,
-`make configuration-preview` and `make surface-preview` package them through
-`scripts/preview.sh`. The Services callback check lives in `Tests/Services/`.
+`make surface-preview` packages the [offline preview](../docs/design.md#offline-preview)
+from `Tests/Previews/surface.swift` through `scripts/preview.sh`. The Services callback check lives in `Tests/Services/`.
 These are development fixtures, not shipped application resources. Build,
 installation, signing and tool bootstrap scripts stay separate because they own
 different effects and recovery contracts.

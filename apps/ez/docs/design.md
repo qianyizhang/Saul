@@ -4,23 +4,18 @@
 controls and `AppStyle` roles backed by generated `DesignTokens.swift`. Use the
 [shared generator](../../../design/SKILL.md#generate) to change those roles.
 
-## Offline previews
+## Offline preview
 
-Run these from `apps/ez`; each builds a separate app under `dist/` from production
-views and stages/verifies its bundle before replacement.
+Run `make surface-preview` from `apps/ez` to build **EZ Surface Preview.app**
+under `dist/`. It uses production Notebook, Quick Lookup and Settings views
+with disposable History and synthetic Write and Draw providers. It stages and
+verifies the bundle before replacement. Live accounts, Keychain, network and
+the global shortcut are unavailable in the preview.
 
-| Command                | Use                                                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `make design-preview`  | **EZ Design Preview.app**: disabled production controls, main/Settings and appearance comparison                   |
-| `make configuration-preview` | **EZ Configuration Preview.app**: editable Settings and synthetic connections, catalogs and recovery |
-| `make surface-preview` | **EZ Surface Preview.app**: interactive fixtures, synthetic Write/Draw providers, main/panel and Settings journeys |
-
-Previews use disposable history, no real accounts/Keychain/network, and no global
-shortcut. Connections displays sample status and explains that live checks and
-sign-in are unavailable in a preview. `--unsaved-attempt`
-fails its first terminal save to check the result and history failure states. It starts in Min Mode without
-reading/writing the personal preference. Fixture names and actions live in
-[UI QA](ui-qa.md); previews do not prove installed or live-service behavior.
+Choose **Connection recovery** in the fixture picker to open Settings with a
+pending API-key repair. Enter `fixture-repair` to finish the synthetic setup.
+Use `--unsaved-attempt` to fail the first terminal save in that fixture.
+The [native QA runbook](ui-qa.md#fixed-journey) records the repeatable journeys.
 
 ## Min Mode and Settings
 

@@ -67,7 +67,7 @@ account sign-in and background submission require separate acceptance.
 ## Artifacts and debugging
 
 - **Location and retention** — [Artifact policy](../../../docs/artifacts.md#layout-and-retention).
-- **Review captures** — `SAUL_CAPTURE_REVIEW=1` enables named screenshots. Assertions and failure diagnostics always run. Successful traces are discarded.
+- **Review captures** — `SAUL_CAPTURE_REVIEW=1` enables named screenshots. Assertions and failure diagnostics always run. Successful traces are discarded. `make ss` keeps the JSON result and raw attachments. Direct browser runs also write an HTML report.
 
 ```sh
 pnpm exec playwright show-report ../../.artifacts/saul/e2e/latest/report

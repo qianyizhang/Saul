@@ -19,6 +19,10 @@ import SwiftUI
     }
 }
 
+private let recoveryConnection = ConnectionDefinition(
+    key: "fixture-recovery", name: "Offline custom endpoint", kind: .openAIAPI,
+    baseUrl: "https://fixture.example/v1")
+
 // Production surfaces, disposable storage, no auth connection or global shortcut.
 private struct EZSurfacePreview: App {
     private let model: AppModel
@@ -143,8 +147,23 @@ private struct EZSurfacePreview: App {
                 },
                 delete: { try await writer.discard($0) })
         }
+        var recoveryKeyAccepted = false
         let model = fixtureModel(
-            directory: directory, attemptExecution: execution, connections: fixtures, includesLibrary: true)
+            directory: directory, attemptExecution: execution, connections: fixtures,
+            client: .init(
+                saveKey: { connection, key, _ in
+                    guard connection.key == recoveryConnection.key else {
+                        throw EZError("Credential storage is unavailable.")
+                    }
+                    recoveryKeyAccepted = key == "fixture-repair"
+                },
+                keyStatus: { connection in
+                    guard connection.key == recoveryConnection.key else {
+                        throw EZError("Credential status is unavailable.")
+                    }
+                    return ConnectionStatus(connected: recoveryKeyAccepted, endpoint: connection.endpoint)
+                }),
+            includesLibrary: true)
         do {
             let storage = try HistoryStore(directory: directory)
             for question in [
@@ -202,10 +221,12 @@ private struct SurfacePreviewControls: View {
         self.syntheticAttempt = syntheticAttempt
         self.fixtures = fixtures
         _scenario = State(
-            initialValue: CommandLine.arguments.contains("--meme")
-                ? "Meme blank"
-                : CommandLine.arguments.contains("--actions")
-                    ? "Draw" : syntheticAttempt ? "Unsaved" : "Empty")
+            initialValue: CommandLine.arguments.contains("--connection-recovery")
+                ? "Connection recovery"
+                : CommandLine.arguments.contains("--meme")
+                    ? "Meme blank"
+                    : CommandLine.arguments.contains("--actions")
+                        ? "Draw" : syntheticAttempt ? "Unsaved" : "Empty")
     }
     var body: some View {
         VStack(spacing: 0) {
@@ -218,6 +239,7 @@ private struct SurfacePreviewControls: View {
                             "Thinking",
                             "Streaming", "Blocked", "Prose corrections",
                             "No actions", "Selector hitboxes", "Long metadata", "Legacy answer",
+                            "Connection recovery",
                             "Draw", "Draw result", "Draw GIF", "Draw waiting", "Draw error",
                             "Research", "Research result", "Research waiting", "Research error",
                             "Meme blank", "Meme", "Meme result", "Meme invalid",
@@ -349,6 +371,20 @@ private struct SurfacePreviewControls: View {
                     SettingsView(model: model), surface: "settings", name: "shortcuts-standard-overridden",
                     size: NSSize(width: 900, height: 750), root: root)
             }
+            if CommandLine.arguments.contains("--connection-recovery"), surface != "notebook",
+                surface != "quick-lookup"
+            {
+                try await seedConnectionRecovery()
+                model.settingsSection = .connections
+                try await capture(
+                    SettingsView(model: model), surface: "settings", name: "connection-recovery",
+                    size: NSSize(width: 900, height: 750), root: root)
+                let setup = try recoverySetup()
+                try await model.repairConnectionSetup(setup.id, choice: .replaceKey, key: "fixture-repair")
+                guard model.configuration.connections.contains(recoveryConnection),
+                    !model.session.pendingSetups.contains(where: { $0.id == setup.id })
+                else { throw EZError("The synthetic connection was not recovered.") }
+            }
             status = 0
         } catch {
             FileHandle.standardError.write(Data("EZ capture failed: \(error.localizedDescription)\n".utf8))
@@ -460,6 +496,28 @@ private struct SurfacePreviewControls: View {
             }
             try data.write(to: directory.appendingPathComponent("\(name)-\(theme).png"), options: .atomic)
         }
+    }
+
+    private func recoverySetup() throws -> ConnectionSetup {
+        guard let setup = model.session.pendingSetups.first(where: { $0.definition == recoveryConnection }),
+            model.session.repairChoice(for: setup.id) == .replaceKey
+        else { throw EZError("The synthetic connection does not have a repairable setup.") }
+        return setup
+    }
+
+    private func seedConnectionRecovery() async throws {
+        guard !model.session.pendingSetups.contains(where: { $0.definition == recoveryConnection })
+        else {
+            _ = try recoverySetup()
+            return
+        }
+        do {
+            try await model.saveConnection(recoveryConnection, previous: nil, key: "fixture-initial")
+        } catch {
+            if (try? recoverySetup()) != nil { return }
+            throw error
+        }
+        throw EZError("The synthetic credential unexpectedly passed verification.")
     }
 
     private func loadFixture(_ scenario: String) async {
@@ -622,6 +680,11 @@ private struct SurfacePreviewControls: View {
             model.error =
                 "The selected preset is unavailable. Open Configuration to choose a supported model."
             model.storageWarning = "Answer could not be saved. Copy it before quitting."
+        }
+        if scenario == "Connection recovery" {
+            do { try await seedConnectionRecovery() } catch { model.error = error.localizedDescription }
+            model.settingsSection = .connections
+            model.showSettings = true
         }
         if scenario == "Saving" {
             model.lookup.query = "Serendipity [saving]"

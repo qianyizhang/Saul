@@ -5,7 +5,6 @@ import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorCode, isRecord } from '../apps/saul/shared/model/value.mts';
 import { browserSurfaces, nativeSurfaces } from './ui-review/catalog.mts';
-import { migrateLegacy } from './ui-review/legacy.mts';
 import { serve, viewerURL } from './ui-review/server.mts';
 import {
   encodeReady,
@@ -193,7 +192,7 @@ async function captureApp(app: App, runId: string, run: ReviewRun, manifest: Man
       'pnpm',
       ['test:e2e', ...specs.map((spec) => `tests/e2e/${spec}.spec.ts`)],
       root,
-      { SAUL_TEST_RUN: runId, SAUL_CAPTURE_REVIEW: '1' },
+      { SAUL_TEST_RUN: runId, SAUL_CAPTURE_REVIEW: '1', SAUL_JSON_REPORT_ONLY: '1' },
     );
     const failed = error
       ? await failedSpecs(source, specs).catch(() => new Set(specs))
@@ -226,13 +225,7 @@ async function captureApp(app: App, runId: string, run: ReviewRun, manifest: Man
     await mkdir(source, { recursive: true });
     const error = await runProducer(
       'bash',
-      [
-        'scripts/preview.sh',
-        'surface',
-        '--capture',
-        source,
-        scopes.length > 1 ? 'all' : scopes[0].surface,
-      ],
+      ['scripts/preview.sh', '--capture', source, scopes.length > 1 ? 'all' : scopes[0].surface],
       join(root, 'apps/ez'),
     );
     for (const { surface } of scopes) {
@@ -293,8 +286,7 @@ async function main(app: string, selection: string, promotion: boolean) {
     ...(allowed('ez') ? nativeSurfaces.map(({ id }) => ({ app: 'ez' as const, surface: id })) : []),
   ].filter(({ surface }) => selection === 'all' || surface === selection);
   const recovery = !promotion && selection === 'recover';
-  const migration = !promotion && selection === 'migrate';
-  if (!scopes.length && !recovery && !migration) {
+  if (!scopes.length && !recovery) {
     throw new Error('Unknown surface for this APP. Run make ss SURFACE=list.');
   }
   if (recovery) await releaseStaleLock();
@@ -310,13 +302,7 @@ async function main(app: string, selection: string, promotion: boolean) {
       return;
     }
     if (!promotion) await encodeReady();
-    if (!manifest.legacy && !promotion) {
-      await migrateLegacy(root, directory, manifest);
-      if (manifest.legacy) await publish(directory, manifest);
-    }
-    if (migration) {
-      await publish(directory, manifest);
-    } else if (promotion) {
+    if (promotion) {
       const count = promote(manifest, scopes);
       if (count) await publish(directory, manifest);
       console.log(`Promoted ${count} After frame(s) to Before.`);

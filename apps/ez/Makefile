@@ -1,4 +1,4 @@
-.PHONY: build check check-scripts test-tooling test-credentials test test-core test-state test-services test-ui test-install lint lint-swift lint-shell lint-workflows format tools app run install signing-setup clean design-preview configuration-preview surface-preview credentials-app credentials-install
+.PHONY: build check check-scripts test-tooling test-credentials test test-core test-state test-services test-ui test-install lint lint-swift lint-shell lint-workflows format tools app run install signing-setup clean surface-preview credentials-app credentials-install
 build:
 	./scripts/swift.sh build --product EZ
 test:
@@ -58,11 +58,5 @@ run: app
 	open dist/EZ.app
 clean:
 	./scripts/swift.sh package clean
-design-preview:
-	bash scripts/preview.sh design
-
-configuration-preview:
-	bash scripts/preview.sh configuration
-
 surface-preview:
-	bash scripts/preview.sh surface
+	bash scripts/preview.sh

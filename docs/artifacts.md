@@ -30,16 +30,15 @@ Ctrl+C stops it. The viewer and exact links work from a fresh browser tab
 whenever this command is running. Reload after a new capture. Review can stay
 open while a capture runs in another terminal.
 
-| Goal                                           | Command                                                        |
-| ---------------------------------------------- | -------------------------------------------------------------- |
-| Capture both apps                              | `make ss`                                                      |
-| Capture one app                                | `make ss APP=saul` or `make ss APP=ez`                         |
-| Capture one surface                            | `make ss SURFACE=side-panel` or `make ss SURFACE=quick-lookup` |
-| List capture surfaces                          | `make ss SURFACE=list`                                         |
-| Open the viewer                                | `make ss SURFACE=view`                                         |
-| Promote selected After frames                  | `make ss PROMOTE=1 APP=ez SURFACE=notebook`                    |
-| Import an existing gallery without recapturing | `make ss SURFACE=migrate`                                      |
-| Recover an interrupted run                     | `make ss SURFACE=recover`                                      |
+| Goal                          | Command                                                        |
+| ----------------------------- | -------------------------------------------------------------- |
+| Capture both apps             | `make ss`                                                      |
+| Capture one app               | `make ss APP=saul` or `make ss APP=ez`                         |
+| Capture one surface           | `make ss SURFACE=side-panel` or `make ss SURFACE=quick-lookup` |
+| List capture surfaces         | `make ss SURFACE=list`                                         |
+| Open the viewer               | `make ss SURFACE=view`                                         |
+| Promote selected After frames | `make ss PROMOTE=1 APP=ez SURFACE=notebook`                    |
+| Recover an interrupted run    | `make ss SURFACE=recover`                                      |
 
 In the viewer choose a case, then use **Previous**, **Next**, or the **Page**
 picker. **Compare** switches between Saul/EZ, Light/Dark and Before/After.
@@ -53,8 +52,7 @@ as unavailable.
 ### Baseline and capture status
 
 For each variant, its first usable capture initializes both **Before** and
-**After**. If the old gallery is present, its imported latest frames initialize
-those variants. Capture advances **After** for successful selected variants.
+**After**. Capture advances **After** for successful selected variants.
 Promotion updates **Before** to the selected **After** frames without running a
 fixture. Omit the app and surface filters to promote the entire collection.
 Earlier links continue to resolve while their frame records and WebPs are kept.
@@ -62,8 +60,8 @@ Earlier links continue to resolve while their frame records and WebPs are kept.
 **Capture status** shows recent unfinished or failed surfaces and their source
 run. A failed run exits with an error after publishing usable captures from
 successful producers, including successful browser specs in a partly failing
-run. A failed spec's frames keep their previous pointers. The source Playwright
-report holds assertions, traces and its original PNGs. EZ stores each completed
+run. A failed spec's frames keep their previous pointers. The source run holds the Playwright JSON result, failure traces and original
+PNGs. Standalone browser runs also write an HTML report. EZ stores each completed
 PNG atomically, so a preview that fails later can still publish those images.
 The manifest records the revision at each producer's start and flags a checkout
 that changed while it ran.
@@ -71,9 +69,6 @@ that changed while it ran.
 If a capture is killed before its status is saved, confirm its producer
 commands have exited, then run `make ss SURFACE=recover`. The command checks
 the recorded owner process and marks unfinished surfaces as interrupted.
-An old gallery may have left a directory named `.capture` with a staged
-`index.html`. Once its writer has exited, move that directory to a scratch
-location under `.artifacts/shared/` before running migration.
 
 ### Agent access and legacy evidence
 
@@ -88,15 +83,14 @@ Headless EZ previews render view content. Window chrome, native menus and OS
 compositing require a live review. The offscreen Notebook can render a selected
 History row as a solid fill.
 
-Migration preserves `.artifacts/shared/screenshots/legacy.html` and its
-relative `images/*.png` links. It imports the old gallery's indexed latest PNGs
-as review frames. It leaves the misclassified side-panel typing entry in the
-archive. The matching in-page fixture remains in the case catalog. Keep the
-archive and its PNG directory together to reopen
-its earlier comparisons. The old index was a rolling latest snapshot, with
-one prior image exposed per visible changed entry. Older cached PNGs can be
-opened by hash when retained. Their labels, source revisions and full capture
-chronology may be unavailable.
+The completed legacy import retained `legacy.html` and its relative PNGs in
+the screenshot directory. One misfiled typing capture remains in that archive.
+Older cached PNGs may lack labels, revision and capture time. Keep the HTML and
+its linked PNGs together. To import a pre-UI Review gallery, copy its screenshot
+directory into a scratch checkout of `6086ed9` and run that revision’s
+`make ss SURFACE=migrate`. If its old writer left a `.capture` directory,
+confirm the writer has exited and move that directory aside in the scratch
+checkout before importing.
 
 Apply the [30-day review](#layout-and-retention) to the screenshot collection
 and source runs. Keep the manifest and referenced WebPs together for links
@@ -139,10 +133,16 @@ repeated issues once and link their affected frames.
 
 ## Periodic cleanup
 
-| Goal                                      | Root command                   |
-| ----------------------------------------- | ------------------------------ |
-| Preview directories, count and bytes      | `pnpm artifacts:clean`         |
-| Clear all disposable outputs after review | `pnpm artifacts:clean --apply` |
+| Goal                                      | Root command                                     |
+| ----------------------------------------- | ------------------------------------------------ |
+| Preview directories, count and bytes      | `pnpm artifacts:clean`                           |
+| Preview named browser runs                | `pnpm artifacts:clean --browser-run RUN`         |
+| Remove the selected runs after review     | `pnpm artifacts:clean --browser-run RUN --apply` |
+| Clear all disposable outputs after review | `pnpm artifacts:clean --apply`                   |
+
+Repeat `--browser-run` to select more than one run. The command refuses to
+remove runs referenced by UI Review, including historical captures and failed
+capture records. Check review links elsewhere before applying.
 
 - **Before clearing** — Stop writers and close reports. The command cannot detect active writers.
 - **Scope guards** — Fixed `.artifacts/` target. Refuses a symlink root or tracked contents. Skips nested symlink targets. Retains the empty root. Cleanup is manual.

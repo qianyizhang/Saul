@@ -14,8 +14,6 @@ from PIL import Image, ImageCms, features
 def encode(item: dict, directory: Path) -> dict:
     raw = Path(item["path"]).read_bytes()
     source_hash = hashlib.sha256(raw).hexdigest()
-    if item.get("expectedHash") and source_hash != item["expectedHash"]:
-        raise ValueError("The legacy PNG does not match its saved hash.")
     with Image.open(io.BytesIO(raw), formats=["PNG"]) as png:
         width, height = png.size
         viewport = item["viewport"]
@@ -25,9 +23,6 @@ def encode(item: dict, directory: Path) -> dict:
             if scale >= 1 and height == round(viewport["height"] * scale):
                 ratio = scale
             else:
-                viewport = None
-        if viewport and item.get("expectedHash") and item["app"] == "saul":
-            if width != viewport["width"] or height < viewport["height"]:
                 viewport = None
         factor = min(1 / (ratio or 1), 1400 / width, 16383 / height)
         size = (max(1, round(width * factor)), max(1, round(height * factor)))
