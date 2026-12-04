@@ -4,9 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 fixture=$(mktemp -d "${TMPDIR:-/tmp}/ez-install-check.XXXXXX")
 trap 'rm -rf "$fixture"' EXIT
-mkdir -p "$fixture/scripts" "$fixture/bin"
+mkdir -p "$fixture/scripts" "$fixture/bin" "$fixture/Resources"
 cp scripts/{signing,configure-signing,install-app}.sh "$fixture/scripts/"
 cp scripts/build-app.sh "$fixture/scripts/build-app-real.sh"
+cp Resources/Info.plist "$fixture/Resources/"
 fingerprint=1111111111111111111111111111111111111111
 cat > "$fixture/scripts/build-app.sh" <<'SH'
 #!/bin/bash
@@ -170,8 +171,6 @@ if bash scripts/configure-signing.sh > result.log 2>&1; then exit 1; fi
 [[ ! -e SHOULD_NOT_EXIST ]]
 # Exercise the real packaging entry point as well as the installer's build stub.
 cp scripts/build-app-real.sh scripts/build-app.sh
-mkdir -p Resources
-printf fixture > Resources/Info.plist
 cat > scripts/swift.sh <<'SH'
 #!/bin/bash
 set -eu
@@ -204,6 +203,10 @@ chmod +x scripts/swift.sh "$fixture/bin/"*
 reset_install
 bash scripts/build-app.sh > result.log
 [[ "$(cat .build/signing-used)" == "$fingerprint" ]]
+if [[ "$(plutil -extract CFBundleIdentifier raw -o - dist/EZ.app/Contents/Info.plist)" != local.ez.app ]]; then
+    printf 'EZ.app must keep CFBundleIdentifier local.ez.app.\n' >&2
+    exit 1
+fi
 [[ "$(cat dist/EZ.app/Contents/Resources/build-info.json)" == '{"build":"fixture"}' ]]
 EZ_SIGNING_IDENTITY=- bash scripts/build-app.sh > result.log
 [[ "$(cat .build/signing-used)" == - ]]

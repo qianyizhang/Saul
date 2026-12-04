@@ -26,6 +26,9 @@ host-only globals, including through `globalThis`. Shared imports are static so
 lint can enforce their ownership. Each environment also has a separate TypeScript
 check; shared code retains DOM typings for portable Web APIs such as `URL` and
 `TextEncoder`, while lint rejects browser-only globals.
+The [runtime lint rules](../eslint.config.mjs) also check static and literal
+dynamic imports in the extension and board. Pure settings and configuration
+modules leave storage and network effects to their callers.
 
 Background settings and offscreen history use the same
 [framing and request correlation](../src/native/storage-connection.ts). Settings

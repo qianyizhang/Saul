@@ -23,6 +23,13 @@ repos:
         args: [--markdown-linebreak-ext=md]
   - repo: local
     hooks:
+      - id: tracked-paths
+        name: Tracked source and artifact paths
+        entry: node scripts/check-tracked-files.mts --paths-only
+        language: system
+        stages: [pre-commit, manual]
+        pass_filenames: false
+        always_run: true
       - id: design-web
         name: Browser design contract
         entry: pnpm design:check:web

@@ -65,6 +65,7 @@
 ## TypeScript maintenance
 
 - **Source** — Author code and types together. Validate external JSON at the boundary. [Compiler and delivery checks](../apps/saul/docs/testing.md#typescript-and-delivered-helper-checks)
+- **Coverage** — `pnpm check:tracked-files` verifies that tracked TypeScript belongs to a strict project run by the workspace gate. [Source inventory check](../scripts/check-tracked-files.mts)
 - **Delivery** — Complete helper builds live outside WXT output. Installed helpers use emitted modules and stable entry paths without a TypeScript loader. [Artifact decision](adr/0005-separate-saul-helper-source-from-installed-artifacts.md)
 
 ## Naming reminder

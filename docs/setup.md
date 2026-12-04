@@ -40,6 +40,11 @@ For optional Local tool access, include `tabs` in step 3. Add `--codex` for a ne
 
 ## Existing installations and repository migration
 
+Offline checks pin repo-owned [EZ bundle](../apps/ez/scripts/check-install.sh),
+[credential bundle and host](../apps/ez/scripts/check-credential-install.sh),
+and [Keychain record identities](../native/credentials/Tests/CredentialChecks/main.swift).
+Chrome registration uses the extension ID supplied for the installation.
+
 | Invariant                  | Outcome                                                                                                                                                                                |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Extension load path and ID | Keep the loaded path. Explicit updates require the real directory and the same manifest key. Removing and re-adding can change identity.                                               |

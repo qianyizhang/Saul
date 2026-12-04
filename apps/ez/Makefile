@@ -1,4 +1,4 @@
-.PHONY: build check check-scripts test-tooling test-credentials test test-core test-state test-services test-ui test-install lint lint-swift lint-shell lint-workflows format tools app run install signing-setup clean surface-preview credentials-app credentials-install
+.PHONY: build check check-scripts test-tooling test-credentials test test-core test-state test-services test-ui test-install lint lint-swift lint-shell lint-workflows check-credential-boundary format tools app run install signing-setup clean surface-preview credentials-app credentials-install
 build:
 	./scripts/swift.sh build --product EZ
 test:
@@ -19,12 +19,14 @@ test-install:
 	bash scripts/check-credential-install.sh
 lint: lint-swift lint-shell lint-workflows
 	plutil -lint Resources/Info.plist
-lint-swift:
+lint-swift: check-credential-boundary
 	xcrun swift-format lint --strict --recursive ../../native/credentials/Sources ../../native/credentials/Tests ../../native/credentials/Package.swift
 	xcrun swift-format lint --strict --recursive Sources Tests scripts Package.swift
 	@test -x .build/tools/swiftlint || { echo 'Run make tools first.' >&2; exit 1; }
 	.build/tools/swiftlint lint --strict --quiet --no-cache --disable-sourcekit
 	xcrun swift -module-cache-path .build/module-cache scripts/check-ui-style.swift
+check-credential-boundary:
+	xcrun swift -module-cache-path .build/module-cache scripts/check-credential-boundary.swift
 lint-shell:
 	@test -x .build/tools/shellcheck || { echo 'Run make tools first.' >&2; exit 1; }
 	@for script in scripts/*.sh scripts/lib/*.sh Tests/Tooling/*.sh integrations/raycast/*.sh ../../scripts/*.sh; do bash -n "$$script" || exit; done

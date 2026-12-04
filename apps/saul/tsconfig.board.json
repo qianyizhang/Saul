@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["board/*.ts"]
+  "include": ["board/**/*.ts", "browser/**/*.ts"]
 }

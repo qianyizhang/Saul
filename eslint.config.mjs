@@ -3,7 +3,12 @@ import globals from 'globals';
 import ts from 'typescript-eslint';
 
 export default ts.config(
-  { ignores: ['apps/**', 'node_modules/**'] },
+  {
+    ignores: [
+      'apps/**',
+      '**/{.artifacts,.build,.cache,.local,.output,.pnpm-store,.swiftpm,.wxt,coverage,dist}/**',
+    ],
+  },
   {
     files: ['**/*.{js,mjs,cjs}'],
     ignores: ['eslint.config.mjs'],

@@ -11,7 +11,7 @@
 | Durable measurements         | [Saul benchmarks](../apps/saul/docs/benchmarks/README.md) | Tracked evidence                                                     |
 | Hosted CI                    | [Workflows](ci.md)                                        | Failure diagnostics for seven days, installable bundles for fourteen |
 
-- **Disposable outputs** — Root `.artifacts/` only. Git and formatting ignore it. Keep source, credentials, user data, signing state and sole durable copies outside it.
+- **Disposable outputs** — Root `.artifacts/` only. Git and formatting ignore it. The [tracked path check](../scripts/check-tracked-files.mts) rejects force-added outputs. Keep source, credentials, user data, signing state and sole durable copies outside it.
 - **Major outcomes** — Keep one bundle per outcome. Its README records the result, source revision, final checks, limits and retention. Routine passing checks need no saved logs or checksum receipts.
 - **Durable evidence** — Promote the minimum result, command, conditions, source and limitations into the owning tracked doc. Scrub private content and identifiers.
 - **Browser runs** — `latest` is replaced on rerun. Set `SAUL_TEST_RUN=<scope>` to isolate results and reports. [Test commands](../apps/saul/docs/testing.md#commands)

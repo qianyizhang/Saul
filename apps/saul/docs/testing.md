@@ -102,7 +102,7 @@ pnpm exec playwright show-trace ../../.artifacts/saul/e2e/latest/results/<case>/
 ## Evidence limits
 
 - **Offline only** — Browser fixtures cover plan handling and retired-route regressions. [Native credential checks](../../ez/docs/verification.md#repeatable-offline-gate) cover signed storage and protocol. Personal registration, real provider output and other browsers require separate acceptance.
-- **Linux CI** — Skips “shared window labels load initially and duplicate removals stay editable until Apply” because native pointer delivery remains unverified there. Other board and summary journeys stay enabled.
+- **Board acceptance** — Headed macOS Chrome is required for the native Chrome naming journey. Linux CI also skips the shared window labels and duplicate removal Apply journey because native pointer delivery remains unverified there. [Board tests](../tests/e2e/mcp-app.spec.ts)
 - **Harness guidance** — [Browser-testing skill](../../../.agents/skills/saul-browser-testing/SKILL.md).
 
 ## Explicit live summary check

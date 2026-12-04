@@ -15,6 +15,7 @@
   "include": [
     "tests/*.mts",
     "tests/*.ts",
+    "tests/helpers/**/*.ts",
     "vitest.config.ts",
     "wxt.config.ts",
     "src/types/assets.d.ts"

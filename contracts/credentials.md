@@ -71,6 +71,9 @@ remote revocation. Keep the original registration and host ID for re-sign-in.
 
 ## Acceptance
 
+Native lint checks the EZ app's production target dependencies and confines
+direct Keychain record APIs to the signed owner's adapter. [Credential boundary check](../apps/ez/scripts/check-credential-boundary.swift)
+
 Keep one verification plan: isolated storage and cross-process refresh checks,
 native and browser protocol checks, both app gates, and installed acceptance
 with the same signed owner across changed builds. Exercise mixed versions,

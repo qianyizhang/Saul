@@ -24,11 +24,25 @@ const sharedHostGlobals = [
     ...Object.keys(globals.node).filter((name) => !Object.hasOwn(globals.browser, name)),
   ]),
 ];
-const extensionImportPatterns = [
-  'node:*',
-  '**/native/**/*.mts',
-  '**/native/storage/**',
-  '**/board/**',
+const nodeImports = {
+  regex: `^(?:node:|(?:${builtinModules.join('|')})$)`,
+  message: 'Use the native helper for Node operations.',
+};
+const extensionImports = [
+  nodeImports,
+  {
+    regex: '(?:^|/)(?:native/(?:.*\\.[cm]ts$|storage/)|board/)',
+    message: 'Use an extension-side adapter to reach native helpers or the Tab board.',
+  },
+];
+const extensionFiles = ['src/**/*.{ts,tsx,mts,cts}', 'entrypoints/**/*.{ts,tsx,mts,cts}'];
+const browserFiles = ['board/**/*.{ts,tsx,mts,cts}', 'browser/**/*.{ts,tsx,mts,cts}'];
+const browserImports = [
+  nodeImports,
+  {
+    regex: '(?:^|/)(?:src|entrypoints|native)/',
+    message: 'Use a browser presentation helper or shared protocol.',
+  },
 ];
 
 const generatedIcons = { name: 'lucide-react', message: 'Use a generated control symbol.' };
@@ -52,25 +66,33 @@ const uiSyntax = [
   },
 ];
 
+function restrictImports(patterns, syntax = uiSyntax) {
+  const dynamicImports = patterns.map(({ regex, message }) => {
+    const literal = `/${regex.replaceAll('/', '\\/')}/`;
+    return {
+      selector: [
+        `ImportExpression[source.value=${literal}]`,
+        `ImportExpression > TemplateLiteral[expressions.length=0] > TemplateElement[value.cooked=${literal}]`,
+      ].join(', '),
+      message,
+    };
+  });
+  return {
+    'no-restricted-imports': ['error', { paths: [generatedIcons], patterns }],
+    'no-restricted-syntax': ['error', ...syntax, ...dynamicImports],
+  };
+}
+
 function featureImports(files, blocked) {
-  const feature = `(?:^|/)(?:${blocked.join('|')})(?:/|$)`;
-  const message = 'Use a shared capability instead of importing this feature.';
   return {
     files,
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [generatedIcons],
-          patterns: [{ group: extensionImportPatterns }, { regex: feature, message }],
-        },
-      ],
-      'no-restricted-syntax': [
-        'error',
-        ...uiSyntax,
-        { selector: `ImportExpression[source.value=/${feature.replaceAll('/', '\\/')}/]`, message },
-      ],
-    },
+    rules: restrictImports([
+      ...extensionImports,
+      {
+        regex: `(?:^|/)(?:${blocked.join('|')})(?:/|$)`,
+        message: 'Use a shared capability instead of importing this feature.',
+      },
+    ]),
   };
 }
 
@@ -95,7 +117,7 @@ export default ts.config(
   js.configs.recommended,
   ...ts.configs.recommended,
   {
-    files: ['**/*.{ts,tsx,mts}'],
+    files: ['**/*.{ts,tsx,mts,cts}'],
     rules: {
       '@typescript-eslint/no-unused-vars': [
         'error',
@@ -104,35 +126,24 @@ export default ts.config(
     },
   },
   {
-    files: ['src/**/*.{ts,tsx}', 'entrypoints/**/*.{ts,tsx}', 'board/**/*.ts', 'browser/**/*.ts'],
-    ignores: ['src/ui/confirm.ts', 'browser/clipboard.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...uiSyntax] },
-  },
-  {
-    files: ['src/**/*.{ts,tsx}', 'entrypoints/**/*.{ts,tsx}'],
+    files: extensionFiles,
     languageOptions: { globals: { ...globals.browser, chrome: 'readonly' } },
     rules: {
       'no-restricted-globals': [
         'error',
-        'process',
-        'Buffer',
-        '__dirname',
-        '__filename',
-        'require',
-        'module',
-        'exports',
+        { globals: hostGlobals.filter((name) => name !== 'chrome'), checkGlobalObject: true },
       ],
-      'no-restricted-imports': [
-        'error',
-        { paths: [generatedIcons], patterns: extensionImportPatterns },
-      ],
+      ...restrictImports(extensionImports),
     },
   },
-  featureImports(['src/calls/**/*.{ts,tsx}'], ['annotations', 'reading']),
-  featureImports(['src/annotations/**/*.{ts,tsx}', 'src/reading/**/*.{ts,tsx}'], ['calls']),
-  featureImports(['src/custom-actions/**/*.{ts,tsx}'], ['calls', 'annotations', 'reading']),
+  featureImports(['src/calls/**/*.{ts,tsx,mts,cts}'], ['annotations', 'reading']),
   featureImports(
-    ['src/ui/**/*.{tsx,ts}'],
+    ['src/annotations/**/*.{ts,tsx,mts,cts}', 'src/reading/**/*.{ts,tsx,mts,cts}'],
+    ['calls'],
+  ),
+  featureImports(['src/custom-actions/**/*.{ts,tsx,mts,cts}'], ['calls', 'annotations', 'reading']),
+  featureImports(
+    ['src/ui/**/*.{ts,tsx,mts,cts}'],
     ['calls', 'annotations', 'reading', 'settings', 'deep-dives'],
   ),
   {
@@ -143,37 +154,17 @@ export default ts.config(
     rules: {
       'no-restricted-globals': [
         'error',
-        'chrome',
-        'fetch',
-        'process',
-        'Buffer',
-        '__dirname',
-        '__filename',
-        'require',
-        'module',
-        'exports',
+        { globals: ['fetch', ...sharedHostGlobals], checkGlobalObject: true },
       ],
-      'no-restricted-imports': [
-        'error',
+      ...restrictImports([
+        ...extensionImports,
         {
-          paths: [generatedIcons],
-          patterns: [
-            'node:*',
-            '**/native/**/*.mts',
-            '**/native/storage/**',
-            '**/board/**',
-            '../storage/*',
-            '../native/*',
-            './store',
-            './chrome-storage',
-            './client',
-            '../configuration/store',
-            '../configuration/chrome-storage',
-            '../configuration/client',
-            '**/reading/**',
-          ],
+          regex:
+            '^(?:\\.\\./(?:storage|native)/|(?:\\./|\\.\\./configuration/)(?:store|chrome-storage|client)(?:\\.[cm]?tsx?)?$)|(?:^|/)reading/',
+          message:
+            'Keep configuration logic pure. Call storage and network adapters from its caller.',
         },
-      ],
+      ]),
     },
   },
   {
@@ -191,19 +182,14 @@ export default ts.config(
     },
   },
   {
-    files: ['board/**/*.ts', 'browser/**/*.ts'],
+    files: browserFiles,
+    languageOptions: { globals: globals.browser },
     rules: {
-      'no-restricted-globals': ['error', ...hostGlobals],
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [generatedIcons],
-          patterns: ['node:*', '**/src/**', '**/entrypoints/**', '**/native/**'],
-        },
-      ],
+      'no-restricted-globals': ['error', { globals: hostGlobals, checkGlobalObject: true }],
+      ...restrictImports(browserImports),
     },
   },
-  { files: ['board/**/*.ts', 'browser/**/*.ts'], languageOptions: { globals: globals.browser } },
+  { files: ['browser/clipboard.ts'], rules: restrictImports(browserImports, []) },
   {
     files: ['shared/**/*.{mts,ts}'],
     rules: {

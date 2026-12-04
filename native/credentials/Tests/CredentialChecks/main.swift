@@ -50,6 +50,16 @@ func rejects(_ operation: () throws -> Void) throws {
       withExtendedLifetime(lease) {}
       return
     }
+    let installedRecords: [(CredentialRecord, String, String)] = [
+      (.chatGPT, "com.saul.credentials.chatgpt", "accounts"),
+      (.openAI, "com.saul.credentials.openai", "api-key"),
+      (.connections, "com.saul.credentials.connections", "api-key"),
+    ]
+    for (record, service, account) in installedRecords {
+      try expect(
+        record.rawValue == service && record.account == account,
+        "Installed Keychain record identity changed")
+    }
     let memory = MemoryRecords()
     let vault = VerifiedCredentialRecords(memory)
     let original = Data("synthetic original".utf8)
