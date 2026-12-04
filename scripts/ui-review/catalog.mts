@@ -172,6 +172,7 @@ const journeys: CaseRule[] = [
     [
       [/^summary-reader(?:-narrow)?$/, 'reader', 'Read the combined results'],
       [/^popup-summaries$/, 'history', 'Find the saved batch'],
+      [/^summary-reader-delete-confirmation(?:-narrow)?$/, 'delete', 'Confirm summary deletion'],
     ],
   ],
   [

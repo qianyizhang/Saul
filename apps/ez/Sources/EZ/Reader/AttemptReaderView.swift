@@ -45,7 +45,8 @@ struct AttemptReaderView<Actions: View>: View {
             case .inspect:
                 InputOutputInspector(entry: entry).id(entry.id)
             }
-            if let status = Presentation.status(entry.status), entry.status != "pending",
+            if let status = Presentation.saveState(entry.status) ?? Presentation.status(entry.status),
+                entry.status != "pending",
                 entry.status != "completed"
             {
                 Text(status.label).font(AppStyle.caption).foregroundStyle(status.tone.foreground)

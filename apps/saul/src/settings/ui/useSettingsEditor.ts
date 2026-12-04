@@ -1,9 +1,10 @@
-import { confirmAction } from '../../ui/confirm';
+import { useConfirmation } from '../../ui/ConfirmationProvider';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createSettingsEditor } from '../editor';
 import { requestSettings } from '../../configuration/client';
 
 export function useSettingsEditor(onDirty?: (dirty: boolean) => void) {
+  const requestConfirmation = useConfirmation();
   const [editor] = useState(() => createSettingsEditor(requestSettings));
   const state = useSyncExternalStore(editor.subscribe, editor.getSnapshot);
   const notifyDirty = useRef(onDirty);
@@ -44,13 +45,17 @@ export function useSettingsEditor(onDirty?: (dirty: boolean) => void) {
     setCredentialOwner: editor.setCredentialOwner,
     finishConnection: editor.finishConnection,
     manageConnection: editor.manageConnection,
-    reload: async () => {
-      if (
-        editor.getSnapshot().dirty &&
-        !confirmAction('Discard your draft and reload the latest saved settings?')
-      )
+    reload: () => {
+      if (!editor.getSnapshot().dirty) {
+        void editor.reload();
         return;
-      await editor.reload();
+      }
+      requestConfirmation({
+        title: 'Discard settings draft?',
+        message: 'This replaces your draft with the latest saved settings.',
+        action: 'Discard and reload',
+        onConfirm: () => void editor.reload(),
+      });
     },
   };
 }

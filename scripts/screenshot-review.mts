@@ -47,9 +47,12 @@ function runProducer(program: string, args: string[], cwd: string, env = {}) {
       detached: true,
     });
     activeProducer = child.pid;
-    child.once('error', (error) => resolve(error.message));
-    child.once('close', (code, signal) => {
+    child.once('error', (error) => {
       activeProducer = undefined;
+      resolve(error.message);
+    });
+    child.once('close', (code, signal) => {
+      if (activeProducer === child.pid) activeProducer = undefined;
       resolve(code === 0 ? undefined : `${program} stopped (${signal ?? code}).`);
     });
   });

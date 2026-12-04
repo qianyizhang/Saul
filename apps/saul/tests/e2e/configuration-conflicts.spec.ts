@@ -234,15 +234,17 @@ test('two Settings surfaces retain a stale draft until deliberate reload', async
     }
   }
   await settingsSection(other, 'Actions');
-  other.once('dialog', (dialog) => dialog.dismiss());
   const reload = other.getByRole('button', { name: 'Discard settings draft…', exact: true });
   await reload.focus();
   await other.keyboard.press('Enter');
+  const discard = other.getByRole('dialog', { name: 'Discard settings draft?' });
+  await discard.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(reload).toBeFocused();
   await expect(other.getByLabel('Prompt template', { exact: true })).toHaveValue(
     'Keep this draft: {{text}}',
   );
-  other.once('dialog', (dialog) => dialog.accept());
-  await other.getByRole('button', { name: 'Discard settings draft…', exact: true }).click();
+  await reload.click();
+  await discard.getByRole('button', { name: 'Discard and reload', exact: true }).click();
   await other.getByText('Edit action', { exact: true }).click();
   await expect(other.getByLabel('Action name', { exact: true })).toHaveValue(
     'Saved in first surface',

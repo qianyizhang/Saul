@@ -397,14 +397,13 @@ test('a foreign setup names its origin and requires explicit inactive release', 
         (r) => r.action === 'connection-setup-release',
       ),
     );
-  const cancelled = popup.waitForEvent('dialog');
-  const clickCancel = release.click();
-  const confirmation = await cancelled;
-  expect(confirmation.message()).toContain('Release the setup for OpenAI API from EZ?');
-  expect(confirmation.message()).toContain('The credential may already have changed.');
-  expect(confirmation.message()).toContain('keeps the current credential and saved connection.');
-  await confirmation.dismiss();
-  await clickCancel;
+  await release.click();
+  const releaseDialog = popup.getByRole('dialog', {
+    name: 'Release the setup for OpenAI API from EZ?',
+  });
+  await expect(releaseDialog).toContainText('The credential may already have changed.');
+  await expect(releaseDialog).toContainText('keeps the current credential and saved connection.');
+  await releaseDialog.getByRole('button', { name: 'Cancel' }).click();
   expect(await releaseRequests()).toEqual([]);
 
   await worker.evaluate(() => {
@@ -412,8 +411,8 @@ test('a foreign setup names its origin and requires explicit inactive release', 
     current.active = true;
     current.token = crypto.randomUUID();
   });
-  popup.once('dialog', (dialog) => dialog.accept());
   await release.click();
+  await releaseDialog.getByRole('button', { name: 'Release setup', exact: true }).click();
   await expect(popup.getByRole('alert')).toContainText('Connection setup changed');
   expect(await releaseRequests()).toEqual([
     { action: 'connection-setup-release', connectionKey: 'openai-api', token: original.token },
@@ -429,8 +428,8 @@ test('a foreign setup names its origin and requires explicit inactive release', 
     return current.token;
   });
   await check.click();
-  popup.once('dialog', (dialog) => dialog.accept());
   await release.click();
+  await releaseDialog.getByRole('button', { name: 'Release setup', exact: true }).click();
   await expect(popup.getByText('EZ setup for OpenAI API', { exact: true })).toHaveCount(0);
   expect((await releaseRequests()).at(-1)).toEqual({
     action: 'connection-setup-release',
@@ -1267,24 +1266,21 @@ test('signed-out status and the revocation warning survive the follow-up status 
   const signOutStatus = plan.getByText('Signed out', { exact: true });
   await expect(plan.getByRole('status')).toHaveText('✓ Connected');
 
-  let confirmation = '';
-  popup.once('dialog', async (dialog) => {
-    confirmation = dialog.message();
-    await dialog.accept();
-  });
+  const signOutDialog = popup.getByRole('dialog', { name: 'Sign out?' });
   await plan.getByLabel('More for ChatGPT plan').click();
   await signOut.click();
+  await expect(signOutDialog).toContainText('in both Saul and EZ');
+  await signOutDialog.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(popup.getByText('Could not write the local account change.')).toBeVisible();
-  expect(confirmation).toContain('in both Saul and EZ');
   await expect(plan.getByRole('status')).toHaveText('✓ Connected');
   await expect(revokeWarning).toHaveCount(0);
 
   await worker.evaluate(() => {
     (globalThis as FixtureGlobal).connectionFixture.rejectLogout = false;
   });
-  popup.once('dialog', (dialog) => dialog.accept());
   await plan.getByLabel('More for ChatGPT plan').click();
   await signOut.click();
+  await signOutDialog.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(signOutStatus).toBeVisible();
   await expect(revokeWarning).toBeVisible();
   await expect

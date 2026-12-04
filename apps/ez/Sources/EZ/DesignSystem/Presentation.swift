@@ -27,16 +27,25 @@ enum PresentationOption: String {
 }
 
 enum Presentation {
+    private static let savedStatus = AttemptPresentationStatus("Saved")
+
+    static func saveState(_ state: String) -> AttemptPresentationStatus? {
+        switch state {
+        case "saved": savedStatus
+        case "unsaved": AttemptPresentationStatus("Not saved", .danger)
+        default: nil
+        }
+    }
+
     static func status(_ state: String) -> AttemptPresentationStatus? {
         switch state {
         case "queued": AttemptPresentationStatus("Waiting…")
         case "pending", "running": AttemptPresentationStatus("Running…")
         case "saving": AttemptPresentationStatus("Saving…")
-        case "completed": AttemptPresentationStatus("Saved")
+        case "completed": savedStatus
         case "failed": AttemptPresentationStatus("Incomplete", .danger)
         case "interrupted": AttemptPresentationStatus("Interrupted", .warning)
         case "cancelled": AttemptPresentationStatus("Stopped", .warning)
-        case "unsaved": AttemptPresentationStatus("Not saved", .danger)
         default: nil
         }
     }

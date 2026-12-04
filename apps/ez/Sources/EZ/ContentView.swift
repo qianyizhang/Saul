@@ -156,7 +156,10 @@ struct ContentView: View {
                                 NativeSymbol.actionImage(named: entry.actionSymbol)
                                 Text(entry.actionName)
                             }
-                            if entry.status != "completed", let status = Presentation.status(entry.status) {
+                            if entry.status != "completed",
+                                let status = Presentation.saveState(entry.status)
+                                    ?? Presentation.status(entry.status)
+                            {
                                 Text(status.label).foregroundStyle(status.tone.foreground)
                             }
                         }.font(AppStyle.caption).foregroundStyle(.secondary)

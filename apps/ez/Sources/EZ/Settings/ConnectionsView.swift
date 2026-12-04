@@ -472,9 +472,10 @@ struct ConnectionsView: View {
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
-                CopyButton(text: name, title: "Copy name and open ChatGPT", iconOnly: false) {
-                    editor.signIn(using: model, suggestedAppName: name)
-                }.disabled(!model.allowsExternalServices)
+                CopyButton(
+                    text: name, title: "Copy name and open ChatGPT", iconOnly: false,
+                    onCopy: { editor.signIn(using: model, suggestedAppName: name) }
+                ).disabled(!model.allowsExternalServices)
                 Button("Back") { editor.discardRegistration() }
             }
         }

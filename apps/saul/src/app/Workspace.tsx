@@ -1,4 +1,4 @@
-import { confirmAction } from '../ui/confirm';
+import { ConfirmationProvider, useConfirmation } from '../ui/ConfirmationProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ControlIcon } from '../ui/ControlIcon';
 import { Library } from './Library';
@@ -31,6 +31,15 @@ function viewFromHash(): View {
     : 'history';
 }
 export function Workspace({ popup = false }: { popup?: boolean }) {
+  return (
+    <ConfirmationProvider>
+      <WorkspaceContent popup={popup} />
+    </ConfirmationProvider>
+  );
+}
+
+function WorkspaceContent({ popup }: { popup: boolean }) {
+  const requestConfirmation = useConfirmation();
   const presentation = useMinimumMode();
   const [route, setRoute] = useState(location.hash);
   const [view, setView] = useState<View>(viewFromHash);
@@ -67,31 +76,42 @@ export function Workspace({ popup = false }: { popup?: boolean }) {
   }, [view]);
   const [readingRevision, refreshReading] = useState(0);
   const navigate = useCallback(
-    (next: View) => {
-      if (next === view) return;
-      if (
-        (settingsDirty.current || deepDiveSettingsDirty.current) &&
-        !confirmAction('Discard unsaved settings?')
-      ) {
-        history.replaceState(null, '', `#${view}`);
+    (next: View, nextRoute = `#${next}`) => {
+      if (next === view) {
+        if (next === 'summary') setRoute(nextRoute);
         return;
       }
-      settingsDirty.current = false;
-      deepDiveSettingsDirty.current = false;
-      setView(next);
-      if (next !== 'summary') location.hash = next;
-      window.scrollTo(0, 0);
+      const apply = () => {
+        settingsDirty.current = false;
+        deepDiveSettingsDirty.current = false;
+        setView(next);
+        setRoute(nextRoute);
+        if (location.hash !== nextRoute) location.hash = nextRoute;
+        window.scrollTo(0, 0);
+      };
+      if (settingsDirty.current || deepDiveSettingsDirty.current) {
+        if (location.hash !== route)
+          history.replaceState(null, '', route || location.pathname + location.search);
+        requestConfirmation({
+          title: 'Discard unsaved settings?',
+          message: 'Leaving Settings will discard your unsaved changes.',
+          action: 'Discard changes',
+          onConfirm: apply,
+        });
+        return;
+      }
+      apply();
     },
-    [view],
+    [requestConfirmation, route, view],
   );
   useEffect(() => {
     const onHashChange = () => {
-      setRoute(location.hash);
-      navigate(viewFromHash());
+      navigate(viewFromHash(), location.hash);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         !event.defaultPrevented &&
+        !(event.target instanceof Element && event.target.closest('dialog')) &&
         !event.isComposing &&
         !event.repeat &&
         (event.metaKey || event.ctrlKey) &&

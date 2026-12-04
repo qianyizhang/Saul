@@ -48,7 +48,10 @@ Saul Calls retain recorded source coverage and PDF attachments in Inspect.
 ## Status and recovery
 
 The [presentation fixture](fixtures/presentation.json) defines equivalent
-status labels, tones and options. Each app exercises its own formatter in its
+execution labels, save states, tones and options. App-specific execution
+states include Saul’s **Reading page…** and **Page unavailable** and EZ’s
+pending lookups. Use the warning tone for a skipped page in Saul’s single-page
+and batch readers. Each app exercises its own formatter in its
 [Saul check](../apps/saul/tests/presentation.test.ts) or
 [EZ check](../apps/ez/Tests/EZStateChecks/PresentationStateChecks.swift).
 Use **Saved** after persistence confirms the result. Present unsaved output
@@ -58,12 +61,15 @@ announcement.
 
 **Copy** reports success after the clipboard accepts the write. The copied
 indicator expires and resets when its reader changes. A denied write shows a
-recoverable message and keeps the text selectable.
+recoverable message and keeps the text selectable. EZ anchors that message to
+Copy in a popover so the reader toolbar keeps its size.
 
 **Save** acts on a dirty draft. **Reload** stays reachable and confirms before
 discarding dirty edits. Failed saves keep the draft. Overview shows loaded
 identity and points to editors. Actions owns Response language. Deep Dives
-has its own **Save instruction** in Saul Preferences.
+has its own **Save instruction** in Saul Preferences. Saul uses its shared
+dialog for in-app confirmations. Chrome supplies the prompt when the user
+closes or reloads a document with an unsaved Settings draft.
 
 **Delete** moves an idle History entry to **Recently deleted**. A running
 attempt can offer **Stop and delete** where its owner can stop and settle it.

@@ -148,8 +148,11 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   await settingsSection(popup, 'Preferences');
   await expect(instruction).toHaveValue(customInstruction);
   await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toBeEnabled();
-  popup.once('dialog', (dialog) => dialog.accept());
   await popup.getByRole('button', { name: 'Discard settings draft…', exact: true }).click();
+  await popup
+    .getByRole('dialog', { name: 'Discard settings draft?' })
+    .getByRole('button', { name: 'Discard and reload', exact: true })
+    .click();
   await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toHaveCount(0);
   await expect(instruction).toHaveValue(customInstruction);
 
@@ -231,6 +234,19 @@ test('deep dive verifies the first message, reuses the article, and saves both l
     customInstruction,
   );
   expect(resumedSends).toHaveLength(0);
+
+  const dive = restarted.popup.getByRole('listitem').filter({
+    has: restarted.popup.getByRole('link', { name: 'Open ChatGPT chat' }),
+  });
+  await dive.getByText('More', { exact: true }).click();
+  await dive.getByRole('button', { name: 'Remove saved deep dive' }).click();
+  const remove = restarted.popup.getByRole('dialog', { name: 'Remove saved deep dive?' });
+  await remove.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dive).toBeVisible();
+  await dive.getByText('More', { exact: true }).click();
+  await dive.getByRole('button', { name: 'Remove saved deep dive' }).click();
+  await remove.getByRole('button', { name: 'Remove deep dive' }).click();
+  await expect(dive).toHaveCount(0);
 });
 
 test('unconfirmed sign-in leaves a reopenable manual draft and links it after the user sends', async ({

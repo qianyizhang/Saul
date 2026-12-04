@@ -105,8 +105,11 @@ test('compact workspace supports reading, tab controls and reachable settings', 
   await expect(popup.getByRole('alert')).toBeInViewport();
   await settingsSection(popup, 'Presets');
   await popup.getByLabel('Model name', { exact: true }).fill('changed-model');
-  popup.once('dialog', (dialog) => dialog.dismiss());
   await popup.getByRole('button', { name: 'Window', exact: true }).click();
+  await popup
+    .getByRole('dialog', { name: 'Discard unsaved settings?' })
+    .getByRole('button', { name: 'Cancel', exact: true })
+    .click();
   await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('changed-model');
   await save.click();
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();

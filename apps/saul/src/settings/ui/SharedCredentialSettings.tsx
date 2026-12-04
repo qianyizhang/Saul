@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Configuration } from '../../configuration/definition';
 import { credentialCall, credentialErrorDetails } from '../../native/credentials';
-import { confirmAction } from '../../ui/confirm';
+import { useConfirmation } from '../../ui/ConfirmationProvider';
 import { Disclosure } from '../../ui/Disclosure';
 import { SettingsError } from './SettingsError';
 
@@ -70,13 +70,8 @@ function LegacyAPIKey({ disabled }: { disabled: boolean }) {
       active = false;
     };
   }, []);
+  const requestConfirmation = useConfirmation();
   async function remove() {
-    if (
-      !confirmAction(
-        'Remove the shared OpenAI API key from Saul and EZ? ChatGPT sign-in stays connected.',
-      )
-    )
-      return;
     setBusy(true);
     try {
       await credentialCall({ action: 'api-key-remove' });
@@ -107,7 +102,15 @@ function LegacyAPIKey({ disabled }: { disabled: boolean }) {
               className="btn danger"
               type="button"
               disabled={disabled || busy}
-              onClick={() => void remove()}
+              onClick={() =>
+                requestConfirmation({
+                  title: 'Remove shared API key?',
+                  message:
+                    'This removes the shared OpenAI API key from Saul and EZ. ChatGPT sign-in stays connected.',
+                  action: 'Remove shared key',
+                  onConfirm: () => void remove(),
+                })
+              }
             >
               Remove shared key
             </button>

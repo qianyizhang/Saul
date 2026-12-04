@@ -226,27 +226,41 @@ export function runCommand(
     cwd,
     env = {},
     capture = false,
-  }: { cwd?: string; env?: NodeJS.ProcessEnv; capture?: boolean } = {},
+    input,
+    trimOutput = true,
+  }: {
+    cwd?: string;
+    env?: NodeJS.ProcessEnv;
+    capture?: boolean;
+    input?: string;
+    trimOutput?: boolean;
+  } = {},
 ): Promise<string> {
   return new Promise((resolveResult, reject) => {
     const child = spawn(command, args, {
       cwd,
       env: { ...process.env, ...env },
       shell: false,
-      stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+      stdio: [
+        input === undefined ? (capture ? 'ignore' : 'inherit') : 'pipe',
+        capture ? 'pipe' : 'inherit',
+        capture ? 'pipe' : 'inherit',
+      ],
     });
     let out = '';
     let err = '';
-    child.stdout?.on('data', (value) => {
+    child.stdout?.setEncoding('utf8').on('data', (value) => {
       out += value;
     });
-    child.stderr?.on('data', (value) => {
+    child.stderr?.setEncoding('utf8').on('data', (value) => {
       err += value;
     });
     child.once('error', reject);
+    child.stdin?.on('error', reject);
+    child.stdin?.end(input);
     child.once('close', (code) =>
       code === 0
-        ? resolveResult(out.trim())
+        ? resolveResult(trimOutput ? out.trim() : out)
         : reject(new Error(`${command} failed (${code}). ${err.trim()}`)),
     );
   });

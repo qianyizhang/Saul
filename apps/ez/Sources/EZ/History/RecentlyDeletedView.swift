@@ -41,8 +41,7 @@ struct RecentlyDeletedView: View {
     @State private var page: [HistoryRow] = []
     @State private var next: HistoryCursor?
     @State private var selected: UUID?
-    @State private var selectedForPurge: HistoryRow?
-    @State private var moveToConfirm: LibraryMove?
+    @State private var confirmation: Confirmation?
     @State private var failure: String?
     @State private var loading = false
     @State private var retry: LibraryMove?
@@ -74,7 +73,6 @@ struct RecentlyDeletedView: View {
                     Text("No recently deleted history").foregroundStyle(.secondary)
                 }
             }
-            .disabled(moveToConfirm != nil)
             if let failure {
                 VStack(alignment: .leading) {
                     AppNotice(message: failure, tone: .danger)
@@ -90,34 +88,17 @@ struct RecentlyDeletedView: View {
             if let status {
                 AppNotice(message: status, tone: .info)
             }
-            if let move = moveToConfirm {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Move all history to Recently deleted?").font(AppStyle.control)
-                    Text(
-                        "Move all visible Library records in Saul and EZ on this Mac. You can restore the moved records for 365 days."
-                    )
-                    HStack {
-                        Button("Cancel", role: .cancel) { moveToConfirm = nil }
-                            .keyboardShortcut(.cancelAction)
-                        Button("Move all history", role: .destructive) {
-                            moveToConfirm = nil
-                            Task { await change(.move(move)) }
-                        }
-                    }
+            Button("Move all history to Recently deleted…", role: .destructive) {
+                Task { await prepareMove() }
+            }.disabled(!model.canMaintainLibrary || loading || retry != nil)
+            HStack {
+                Spacer()
+                if let row = selectedRow {
+                    Button("Delete permanently…", role: .destructive) { confirmation = .purge(row) }
+                    Button("Restore") { Task { await change(.restore(row)) } }
                 }
-            } else {
-                Button("Move all history to Recently deleted…", role: .destructive) {
-                    Task { await prepareMove() }
-                }.disabled(!model.canMaintainLibrary || loading || retry != nil)
-                HStack {
-                    Spacer()
-                    if let row = selectedRow {
-                        Button("Delete permanently…", role: .destructive) { selectedForPurge = row }
-                        Button("Restore") { Task { await change(.restore(row)) } }
-                    }
-                    Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
-                }.disabled(loading)
-            }
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }.disabled(loading)
         }
         .padding(20)
         .frame(minWidth: 500, idealWidth: 620, minHeight: 360)
@@ -125,23 +106,61 @@ struct RecentlyDeletedView: View {
         .task { await reload() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
             _ in
+            guard confirmation == nil else { return }
             Task { await reload() }
         }
         .alert(
-            "Delete permanently?",
+            confirmation?.title ?? "",
             isPresented: Binding(
-                get: { selectedForPurge != nil }, set: { if !$0 { selectedForPurge = nil } }),
-            presenting: selectedForPurge
-        ) { row in
-            Button("Delete permanently", role: .destructive) { Task { await change(.purge(row)) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { row in
-            Text("Permanently delete “\(row.displayQuery)” from EZ and Saul?")
+                get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),
+            presenting: confirmation
+        ) { decision in
+            Button(decision.action, role: .destructive) {
+                confirmation = nil
+                Task { await change(decision.mutation) }
+            }
+            Button("Cancel", role: .cancel) { confirmation = nil }
+        } message: { decision in
+            Text(decision.message)
+        }
+    }
+
+    private enum Confirmation {
+        case purge(HistoryRow)
+        case move(LibraryMove)
+
+        var title: String {
+            switch self {
+            case .purge: "Delete permanently?"
+            case .move: "Move all history to Recently deleted?"
+            }
+        }
+
+        var action: String {
+            switch self {
+            case .purge: "Delete permanently"
+            case .move: "Move all history"
+            }
+        }
+
+        var message: String {
+            switch self {
+            case .purge(let row): "Permanently delete “\(row.displayQuery)” from EZ and Saul?"
+            case .move:
+                "Move all visible Library records in Saul and EZ on this Mac. You can restore the moved records for 365 days."
+            }
+        }
+
+        var mutation: Mutation {
+            switch self {
+            case .purge(let row): .purge(row)
+            case .move(let move): .move(move)
+            }
         }
     }
 
     private func reload(after cursor: HistoryCursor? = nil) async {
-        guard !loading else { return }
+        guard !loading, confirmation == nil else { return }
         loading = true
         defer { loading = false }
         do {
@@ -161,7 +180,7 @@ struct RecentlyDeletedView: View {
         failure = nil
         defer { loading = false }
         do {
-            moveToConfirm = try await library.prepareMove()
+            confirmation = try await .move(library.prepareMove())
         } catch {
             failure = error.localizedDescription
         }

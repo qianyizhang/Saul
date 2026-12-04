@@ -285,16 +285,19 @@ test('workspace navigation protects drafts and offers only available connections
   );
   await settingsSection(popup, 'Presets');
   await popup.getByLabel('Model name', { exact: true }).fill('unsaved-model');
-  popup.once('dialog', (dialog) => dialog.dismiss());
   await popup.evaluate(() => {
     location.hash = 'tabs';
   });
+  const discard = popup.getByRole('dialog', { name: 'Discard unsaved settings?' });
+  await expect(discard.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await popup.keyboard.press('Escape');
+  await expect(discard).toHaveCount(0);
   await expect(popup).toHaveURL(/#settings$/);
   await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('unsaved-model');
-  popup.once('dialog', (dialog) => dialog.accept());
   await popup.evaluate(() => {
     location.hash = 'tabs';
   });
+  await discard.getByRole('button', { name: 'Discard changes' }).click();
   await expect(popup.getByRole('button', { name: 'Refresh tabs', exact: true })).toBeVisible();
   await popup.goBack();
   await expect(popup.getByLabel('Model name', { exact: true })).not.toHaveValue('unsaved-model');

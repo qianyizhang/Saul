@@ -1,7 +1,7 @@
 import { ConnectionForm } from './ConnectionForm';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { OverflowMenu } from '../../ui/OverflowMenu';
-import { confirmAction } from '../../ui/confirm';
+import { useConfirmation } from '../../ui/ConfirmationProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   connectionCapabilities,
@@ -311,16 +311,15 @@ export function ConnectionSettings({
   useEffect(() => {
     if (preparingRegistration) suggestedNameInput.current?.focus();
   }, [preparingRegistration]);
-  const remove = async (connection: ConnectionDefinition) => {
-    const action =
-      connection.kind === 'chatgpt-plan' ? 'Sign out of this account' : 'Remove this API key';
-    if (
-      !confirmAction(
-        `${action} in both Saul and EZ? Presets keep this connection and will show that setup is required.`,
-      )
-    )
-      return;
-    await setup.disconnect(connection);
+  const requestConfirmation = useConfirmation();
+  const remove = (connection: ConnectionDefinition) => {
+    const action = connection.kind === 'chatgpt-plan' ? 'Sign out' : 'Remove API key';
+    requestConfirmation({
+      title: `${action}?`,
+      message: `${action} in both Saul and EZ. Presets keep this connection and will show that setup is required.`,
+      action,
+      onConfirm: () => void setup.disconnect(connection),
+    });
   };
   return (
     <section hidden={!visible} className="settings-section" aria-label="Connections">
@@ -359,14 +358,15 @@ export function ConnectionSettings({
                   type="button"
                   className="btn"
                   disabled={busy || dirty || disabled}
-                  onClick={() => {
-                    if (
-                      confirmAction(
-                        `Release the setup for ${name} from EZ? The credential may already have changed. Releasing keeps the current credential and saved connection.`,
-                      )
-                    )
-                      void setup.release(reservation);
-                  }}
+                  onClick={() =>
+                    requestConfirmation({
+                      title: `Release the setup for ${name} from EZ?`,
+                      message:
+                        'The credential may already have changed. Releasing keeps the current credential and saved connection.',
+                      action: 'Release setup',
+                      onConfirm: () => void setup.release(reservation),
+                    })
+                  }
                 >
                   Release setup
                 </button>

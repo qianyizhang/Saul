@@ -5,7 +5,7 @@ import { Disclosure } from '../../ui/Disclosure';
 import { OverflowMenu } from '../../ui/OverflowMenu';
 import { Notice } from '../../ui/Notice';
 import { MetadataList } from '../../ui/MetadataList';
-import { confirmAction } from '../../ui/confirm';
+import { useConfirmation } from '../../ui/ConfirmationProvider';
 import { attemptStatus } from '../../ui/status';
 import { formatOption, formatProvider, requestedSpeed } from '../../ui/format';
 import { ActionLabel } from '../../ui/ActionLabel';
@@ -235,12 +235,9 @@ export function SummaryReader({
       setSourceError(cause instanceof Error ? cause.message : String(cause));
     }
   };
+  const requestConfirmation = useConfirmation();
   const statusLabel = singleItem
-    ? singleItem.status === 'capturing'
-      ? 'Reading page…'
-      : singleItem.status === 'skipped'
-        ? 'Page unavailable'
-        : attemptStatus(singleItem.status).label
+    ? attemptStatus(singleItem.status).label
     : `${done} of ${batch?.items.length || 0} ${custom ? 'complete' : 'summarized'} · ${settled} processed${running ? ' · Working…' : ''}`;
   const issue = [batch?.error, singleItem?.error].filter(
     (message) =>
@@ -461,7 +458,12 @@ export function SummaryReader({
             <progress aria-label="Summary progress" value={settled} max={batch.items.length} />
           )}
           {[...new Set(issue)].map((message) => (
-            <Notice key={message} tone={singleItem?.status === 'skipped' ? 'warning' : 'danger'}>
+            <Notice
+              key={message}
+              tone={
+                singleItem?.status === 'skipped' ? attemptStatus(singleItem.status).tone : 'danger'
+              }
+            >
               {message}
             </Notice>
           ))}
@@ -511,10 +513,14 @@ export function SummaryReader({
                       type="button"
                       className="btn danger"
                       disabled={busy}
-                      onClick={() => {
-                        if (confirmAction('Delete this saved summary and captured source text?'))
-                          void control('delete');
-                      }}
+                      onClick={() =>
+                        requestConfirmation({
+                          title: 'Delete summary?',
+                          message: 'This deletes the saved summary and captured source text.',
+                          action: 'Delete summary',
+                          onConfirm: () => void control('delete'),
+                        })
+                      }
                     >
                       Delete summary
                     </button>

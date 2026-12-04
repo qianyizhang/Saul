@@ -16,29 +16,36 @@ struct CopyButton: View {
     let text: String
     let title: String
     var iconOnly = true
+    var write: @MainActor (String) -> Bool = TextClipboard.write
     var onCopy: (() -> Void)?
     @State private var feedback = CopyFeedback.ready
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 4) {
-            Button {
-                feedback = CopyFeedback.write(text)
-                if case .copied = feedback { onCopy?() }
-            } label: {
-                if case .copied = feedback {
-                    ControlLabel(symbol: .copied, title: "Copied", iconOnly: iconOnly)
-                } else {
-                    ControlLabel(symbol: .copy, title: title, iconOnly: iconOnly)
-                }
+        Button {
+            feedback = CopyFeedback.write(text, using: write)
+            if case .copied = feedback { onCopy?() }
+        } label: {
+            if case .copied = feedback {
+                ControlLabel(symbol: .copied, title: "Copied", iconOnly: iconOnly)
+            } else {
+                ControlLabel(symbol: .copy, title: title, iconOnly: iconOnly)
             }
-            .buttonStyle(.borderless)
-            .disabled(text.isEmpty)
-            .help(feedback == .ready ? title : feedback == .failed ? TextClipboard.failure : "Copied")
-            .accessibilityLabel(title)
-            .accessibilityValue(accessibilityValue)
-            if feedback == .failed {
-                AppNotice(message: TextClipboard.failure, tone: .danger)
-            }
+        }
+        .buttonStyle(.borderless)
+        .disabled(text.isEmpty)
+        .help(feedback == .ready ? title : feedback == .failed ? TextClipboard.failure : "Copied")
+        .accessibilityLabel(title)
+        .accessibilityValue(accessibilityValue)
+        .popover(
+            isPresented: Binding(
+                get: { feedback == .failed },
+                set: { presented in
+                    if !presented && feedback == .failed { feedback = .ready }
+                })
+        ) {
+            AppNotice(message: TextClipboard.failure, tone: .danger)
+                .frame(width: 260)
+                .padding(12)
         }
         .onChange(of: text) { _, _ in feedback = .ready }
         .task(id: feedback) {

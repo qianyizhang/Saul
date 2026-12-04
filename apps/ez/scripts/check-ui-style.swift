@@ -6,11 +6,14 @@ struct Rule {
     let message: String
 }
 
-let source = URL(fileURLWithPath: "Sources/EZ", isDirectory: true)
+let source = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "Sources/EZ", isDirectory: true)
+let palette =
+    "accentColor|black|blue|brown|cyan|gray|green|indigo|mint|orange|pink|purple|red|teal|white|yellow"
+let colorModifiers = "background|fill|foregroundColor|foregroundStyle|stroke|strokeBorder|tint"
 let rules = [
     Rule(
         pattern:
-            #"\bColor\.(accentColor|red|orange|yellow|green|blue)\b|\.foregroundStyle\(\s*\.(red|orange|yellow|green|blue)\b"#,
+            #"\bColor\.(?:\#(palette))\b|\.(?:\#(colorModifiers))\(\s*(?:[\w.]+,\s*)*\.(?:\#(palette))\b"#,
         except: "DesignTokens.swift", message: "Use a semantic color role from DesignTokens or AppStyle."),
     Rule(
         pattern: #"Image\(\s*systemName:|systemImage:\s*""#, except: "NativeSymbol.swift",

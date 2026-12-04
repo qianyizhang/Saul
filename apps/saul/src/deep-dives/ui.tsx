@@ -1,4 +1,4 @@
-import { confirmAction } from '../ui/confirm';
+import { useConfirmation } from '../ui/ConfirmationProvider';
 import { useCallback, useEffect, useState } from 'react';
 import { request } from '../platform/chrome/messages';
 import { Disclosure } from '../ui/Disclosure';
@@ -27,6 +27,7 @@ const handoffText = {
 } as const;
 
 export function DeepDiveHistory() {
+  const requestConfirmation = useConfirmation();
   const [items, setItems] = useState<DeepDive[] | null>(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
@@ -137,10 +138,14 @@ export function DeepDiveHistory() {
                   <OverflowMenu>
                     <button
                       className="btn danger"
-                      onClick={() => {
-                        if (confirmAction('Remove this saved deep dive from Saul?'))
-                          void handle(() => send({ action: 'remove', id }));
-                      }}
+                      onClick={() =>
+                        requestConfirmation({
+                          title: 'Remove saved deep dive?',
+                          message: 'This removes the saved entry from Saul.',
+                          action: 'Remove deep dive',
+                          onConfirm: () => void handle(() => send({ action: 'remove', id })),
+                        })
+                      }
                     >
                       Remove saved deep dive
                     </button>
@@ -205,8 +210,22 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
     }
   }
 
+  const requestConfirmation = useConfirmation();
+
+  function requestReload() {
+    if (!changed) {
+      void reload();
+      return;
+    }
+    requestConfirmation({
+      title: 'Reload saved instruction?',
+      message: 'This replaces the unsaved deep dive instruction.',
+      action: 'Reload instruction',
+      onConfirm: () => void reload(),
+    });
+  }
+
   async function reload() {
-    if (changed && !confirmAction('Replace this draft with the saved instruction?')) return;
     setSaving(true);
     try {
       const result = await send({ action: 'instruction' });
@@ -258,7 +277,7 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
         {error && (
           <p className="notice error" role="alert">
             {error}{' '}
-            <button className="btn" type="button" disabled={saving} onClick={() => void reload()}>
+            <button className="btn" type="button" disabled={saving} onClick={requestReload}>
               Reload saved instruction
             </button>
           </p>

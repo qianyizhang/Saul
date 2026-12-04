@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../../../contracts/fixtures/presentation.json';
 import { formatOption, formatSeconds, requestedSpeed, servedTier } from '../src/ui/format';
-import { attemptStatus } from '../src/ui/status';
+import { attemptStatus, saveState } from '../src/ui/status';
 
 describe('shared presentation', () => {
-  it.each(fixture.statuses)(
+  it.each(fixture.executionStatus.filter(({ app }) => !app || app === 'saul'))(
     'reports $state with a shared label and tone',
     ({ state, label, tone }) => {
       expect(attemptStatus(state as Parameters<typeof attemptStatus>[0])).toEqual({ label, tone });
     },
   );
+
+  it.each(fixture.saveState)('reports save state $state', ({ state, label, tone }) => {
+    expect(saveState(state as Parameters<typeof saveState>[0])).toEqual({ label, tone });
+  });
 
   it.each(fixture.options)('formats $kind $value', ({ kind, value, label }) => {
     expect(formatOption(value, kind as Parameters<typeof formatOption>[1])).toBe(label);

@@ -1,5 +1,5 @@
 import { HistoryEntry } from '../reading/ui/HistoryEntry';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ControlIcon } from '../ui/ControlIcon';
 import { Notice } from '../ui/Notice';
@@ -296,7 +296,13 @@ export function Library({
               {!hasEntries ? (
                 <>
                   Select text on a page, then choose Explain or press{' '}
-                  <kbd>{explainSelectionShortcuts[1].label}</kbd>.
+                  {explainSelectionShortcuts.map(({ label }, index) => (
+                    <Fragment key={label}>
+                      {index > 0 && ' or '}
+                      <kbd>{label}</kbd>
+                    </Fragment>
+                  ))}
+                  .
                 </>
               ) : query ? (
                 'Try another word, source title, or phrase.'

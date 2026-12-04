@@ -64,10 +64,10 @@ export async function checkSaulUI(root: string): Promise<string[]> {
       failures.push(`${file}:${line}: ${message}`);
     }
 
-    function inspect(value: string, offset: number, styleSheet: boolean) {
+    function inspect(value: string, offset: number, styleSheet: boolean, inlineStyle = false) {
       // Keep offsets intact for diagnostics and ignore CSS strings such as content: "var(...)".
       const code = value.replace(
-        /\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'/g,
+        /\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\burl\([^)]*\)/gi,
         (fragment) => ' '.repeat(fragment.length),
       );
       const references = /(?<![\w-])var\(\s*(--design-[\w-]+)(?=\s*[,)])/gi;
@@ -77,11 +77,16 @@ export async function checkSaulUI(root: string): Promise<string[]> {
         const start = offset + match.index + match[0].indexOf(name);
         report(start, `undefined design token ${name}`);
       }
-      inspectColors(code, offset, styleSheet);
+      inspectColors(code, offset, styleSheet, inlineStyle);
       if (file.endsWith('.css')) checkDuplicateRules(code, value, report);
     }
 
-    function inspectColors(value: string, offset: number, styleSheet: boolean) {
+    function inspectColors(
+      value: string,
+      offset: number,
+      styleSheet: boolean,
+      inlineStyle: boolean,
+    ) {
       if (!checkColors) return;
       const inputs = styleSheet
         ? Array.from(value.matchAll(styleDeclarations), (match) => ({
@@ -92,7 +97,7 @@ export async function checkSaulUI(root: string): Promise<string[]> {
 
       for (const input of inputs) {
         for (const match of input.value.matchAll(color)) {
-          if (!styleSheet && match[0] !== input.value.trim()) continue;
+          if (!styleSheet && !inlineStyle && match[0] !== input.value.trim()) continue;
           report(input.offset + match.index, `use a design color token in place of ${match[0]}`);
         }
       }
@@ -102,7 +107,7 @@ export async function checkSaulUI(root: string): Promise<string[]> {
       inspect(source, 0, true);
     } else {
       // The board also sets CSS properties from TypeScript strings.
-      const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+      const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
       function visit(node: ts.Node) {
         if (
           ts.isStringLiteralLike(node) ||
@@ -112,7 +117,11 @@ export async function checkSaulUI(root: string): Promise<string[]> {
           const start = node.getStart(tree) + 1;
           const end = node.end - (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) ? 2 : 1);
           const value = source.slice(start, end);
-          inspect(value, start, value.includes('{') && value.includes(':'));
+          let ancestor = node.parent;
+          while (ancestor && !ts.isJsxAttribute(ancestor)) ancestor = ancestor.parent;
+          const inlineStyle =
+            ancestor && ts.isJsxAttribute(ancestor) && ancestor.name.getText(tree) === 'style';
+          inspect(value, start, value.includes('{') && value.includes(':'), inlineStyle);
         }
         ts.forEachChild(node, visit);
       }

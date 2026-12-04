@@ -382,8 +382,11 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
   await settingsSection(popup, 'Connections');
   const connection = popup.getByRole('article', { name: 'ChatGPT plan', exact: true });
   await connection.getByLabel('More for ChatGPT plan').click();
-  popup.once('dialog', (dialog) => dialog.accept());
   await connection.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await popup
+    .getByRole('dialog', { name: 'Sign out?' })
+    .getByRole('button', { name: 'Sign out', exact: true })
+    .click();
   await expect(connection.getByRole('status')).toHaveText('Signed out');
   expect(fixtureServer.requests).toHaveLength(initialApiRequests); // No API-key fallback.
 });

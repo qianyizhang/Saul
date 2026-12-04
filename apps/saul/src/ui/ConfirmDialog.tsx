@@ -18,14 +18,10 @@ export function ConfirmDialog({
 
   useEffect(() => {
     const element = dialog.current;
-    const trigger = document.activeElement;
     if (!element) return;
     element.showModal();
     cancel.current?.focus();
-    return () => {
-      element.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
-    };
+    return () => element.close();
   }, []);
 
   return (
@@ -34,21 +30,22 @@ export function ConfirmDialog({
       className="confirmation-dialog"
       aria-labelledby={label}
       aria-describedby={description}
-      onCancel={(event) => {
-        event.preventDefault();
-        onResolve(false);
+      onClose={(event) => {
+        const confirmed = event.currentTarget.returnValue === 'confirm';
+        event.currentTarget.returnValue = '';
+        onResolve(confirmed);
       }}
     >
       <h2 id={label}>{title}</h2>
       <p id={description}>{message}</p>
-      <div className="row wrap">
-        <button ref={cancel} type="button" className="btn" onClick={() => onResolve(false)}>
+      <form method="dialog" className="row wrap">
+        <button ref={cancel} value="cancel" className="btn">
           Cancel
         </button>
-        <button type="button" className="btn danger" onClick={() => onResolve(true)}>
+        <button value="confirm" className="btn danger">
           {action}
         </button>
-      </div>
+      </form>
     </dialog>
   );
 }

@@ -41,8 +41,10 @@ import SwiftUI
                 }
             }
         }
-        return readerTabs + [
-            CheckCase("recently deleted: History confirms or cancels a recoverable bulk move") {
+        let bulkMove = [true, false].map { accept in
+            CheckCase(
+                "recently deleted: History can \(accept ? "confirm" : "cancel") a recoverable bulk move"
+            ) {
                 directory in
                 let store = try HistoryStore(directory: directory)
                 var entry = HistoryEntry(
@@ -91,18 +93,76 @@ import SwiftUI
                 librarySheet.makeKeyAndOrderFront(nil)
                 try await Task.sleep(for: .milliseconds(240))
                 try await click(librarySheet, at: NSPoint(x: 100, y: 68))
-                try await click(librarySheet, at: NSPoint(x: 50, y: 31))
-                // The confirmation button is gone after Cancel, so its old location cannot submit.
-                try await click(librarySheet, at: NSPoint(x: 120, y: 31))
-                try expect(try store.entry(other.recordID) != nil, "Cancel masked the visible record")
-                try await click(librarySheet, at: NSPoint(x: 100, y: 68))
-                try await click(librarySheet, at: NSPoint(x: 120, y: 31))
-                try await expectMasked(other, in: store)
+                try await chooseAlertButton(accept ? "Move all history" : "Cancel")
+                if accept {
+                    try await expectMasked(other, in: store)
+                } else {
+                    try expect(try store.entry(other.recordID) != nil, "Cancel masked the visible record")
+                }
                 try expectEqual(
                     try store.get(entry.recordID, visibility: .masked)?.maskedAt, firstMask,
                     "Bulk move changed the existing restore window")
             }
+        }
+        return readerTabs + bulkMove + [
+            CheckCase("reader toolbar: rejected clipboard writes preserve row height") { _ in
+                var writes: [String] = []
+                let label = "Copy answer"
+                let host = NSHostingView(
+                    rootView: HStack {
+                        Text("Answer")
+                        Spacer()
+                        CopyButton(
+                            text: "Synthetic answer", title: label, iconOnly: false,
+                            write: {
+                                writes.append($0)
+                                return false
+                            }
+                        )
+                        .frame(width: 120)
+                    }
+                    .padding(10)
+                    .frame(width: 320)
+                )
+                let window = NSWindow(
+                    contentRect: NSRect(x: 120, y: 120, width: 320, height: 80),
+                    styleMask: [.titled], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = host
+                window.makeKeyAndOrderFront(nil)
+                defer { window.close() }
+                try await rendered(host)
+                let before = host.fittingSize.height
+                NSApp.activate(ignoringOtherApps: true)
+                window.makeKeyAndOrderFront(nil)
+                try await Task.sleep(for: .milliseconds(200))
+                try await click(window, at: NSPoint(x: 250, y: host.bounds.midY))
+                try expectEqual(
+                    writes, ["Synthetic answer"], "The Copy button did not attempt the clipboard write")
+                try await rendered(host)
+                try expectEqual(host.fittingSize.height, before, "Copy failure expanded the toolbar row")
+            }
         ]
+    }
+
+    private static func chooseAlertButton(_ title: String) async throws {
+        func findButton(in view: NSView) -> NSButton? {
+            if let button = view as? NSButton, button.title == title { return button }
+            return view.subviews.lazy.compactMap { findButton(in: $0) }.first
+        }
+        for _ in 0..<50 {
+            for window in NSApp.windows where window.isVisible {
+                if let content = window.contentView, let button = findButton(in: content) {
+                    NotificationCenter.default.post(
+                        name: NSApplication.didBecomeActiveNotification, object: nil)
+                    button.performClick(nil)
+                    try await Task.sleep(for: .milliseconds(180))
+                    return
+                }
+            }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        throw CheckFailure("Could not find the native alert button: \(title)")
     }
 
     private static func expectMasked(_ entry: HistoryEntry, in store: HistoryStore) async throws {

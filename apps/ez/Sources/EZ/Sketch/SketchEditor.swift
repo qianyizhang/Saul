@@ -129,7 +129,9 @@ struct SketchEditor: View {
                 .position(x: scaled.midX, y: scaled.midY)
             if resize {
                 RoundedRectangle(cornerRadius: 2).fill(AppStyle.accent)
-                    .overlay { RoundedRectangle(cornerRadius: 2).strokeBorder(.white, lineWidth: 1) }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 2).strokeBorder(DesignTokens.onPrimary, lineWidth: 1)
+                    }
                     .frame(width: 13, height: 13)
                     .position(
                         x: max(scaled.minX + 6.5, scaled.maxX - 6.5),

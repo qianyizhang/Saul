@@ -28,11 +28,7 @@ export function CallResults({ batch }: { batch: DigestBatch }) {
             {!single && (
               <div className="small muted">
                 {multipleWindows ? (item.windowTitle || batch.windowTitle) + ' · ' : ''}
-                {item.status === 'capturing'
-                  ? 'Reading page…'
-                  : item.status === 'skipped'
-                    ? 'Page unavailable'
-                    : attemptStatus(item.status).label}
+                {attemptStatus(item.status).label}
               </div>
             )}
             {!single && (
@@ -47,7 +43,9 @@ export function CallResults({ batch }: { batch: DigestBatch }) {
               </h3>
             )}
             {!single && item.error && (
-              <Notice tone={item.status === 'skipped' ? 'info' : 'danger'}>{item.error}</Notice>
+              <Notice tone={item.status === 'skipped' ? attemptStatus(item.status).tone : 'danger'}>
+                {item.error}
+              </Notice>
             )}
             {item.progress && activeItem(item) && (
               <p role="status" className="small muted">

@@ -9,6 +9,7 @@ private struct PresentationFixture: Decodable {
         let state: String
         let label: String
         let tone: String
+        let app: String?
     }
 
     struct Option: Decodable {
@@ -28,7 +29,8 @@ private struct PresentationFixture: Decodable {
         let served: String
     }
 
-    let statuses: [Status]
+    let executionStatus: [Status]
+    let saveState: [Status]
     let options: [Option]
     let seconds: [Seconds]
     let tiers: [Tier]
@@ -42,16 +44,18 @@ private struct PresentationFixture: Decodable {
                 .standardizedFileURL
             let data = try Data(contentsOf: fixture)
             let examples = try JSONDecoder().decode(PresentationFixture.self, from: data)
-            for row in examples.statuses {
+            for row in examples.executionStatus where row.app == nil || row.app == "ez" {
                 let presentation = Presentation.status(row.state)
                 try expectEqual(presentation?.label, row.label, "Status label for \(row.state)")
                 try expectEqual(
                     presentation.map { String(describing: $0.tone) }, row.tone,
                     "Status tone for \(row.state)")
             }
-            try expectEqual(
-                Presentation.status("pending")?.label, Presentation.status("running")?.label,
-                "Native pending label")
+            for row in examples.saveState {
+                let presentation = Presentation.saveState(row.state)
+                try expectEqual(presentation?.label, row.label, "Save label for \(row.state)")
+                try expectEqual(presentation?.tone.rawValue, row.tone, "Save tone for \(row.state)")
+            }
             let options: [String: PresentationOption] = [
                 "capability": .capability, "effort": .effort, "outputFormat": .outputFormat,
                 "imageSize": .imageSize,

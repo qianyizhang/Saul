@@ -1,3 +1,7 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { runCommand } from '../scripts/setup.mts';
 import { describe, expect, it } from 'vitest';
 import { describeCapture, sharedAnswer } from '../scripts/ui-review/catalog.mts';
 import { comparison, variantId } from '../scripts/ui-review/model.mts';
@@ -7,6 +11,7 @@ import {
   promote,
   reportInterrupted,
   startRun,
+  sourceRevision,
 } from '../scripts/ui-review/store.mts';
 
 const view: View = {
@@ -99,4 +104,34 @@ describe('UI Review manifest', () => {
     expect(review.reviewCase).toEqual(apply.reviewCase);
     expect([overview, review, apply].map(({ page }) => page.order)).toEqual([0, 2, 3]);
   });
+});
+
+it('fingerprints untracked paths with whitespace, newlines and quotes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'saul-review-revision-'));
+  const git = (...args: string[]) => runCommand('git', args, { cwd: root, capture: true });
+  try {
+    await git('init', '-q');
+    await git(
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.test',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-qm',
+      'Fixture',
+      '--allow-empty',
+    );
+    expect((await sourceRevision(root)).worktree).toBeNull();
+    const unusualPath = join(root, ' leading whitespace, "quote", backslash \\ and\nnewline');
+    await writeFile(unusualPath, 'first');
+    const first = await sourceRevision(root);
+    expect(first.worktree).toMatch(/^[a-f0-9]{64}$/);
+    expect(await sourceRevision(root)).toEqual(first);
+    await writeFile(unusualPath, 'edited');
+    expect((await sourceRevision(root)).worktree).not.toBe(first.worktree);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

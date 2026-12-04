@@ -256,4 +256,28 @@ test('programmatic summary opens immediately, runs two streams, survives closure
   expect(batch.items.map((i) => i.url)).toEqual(
     [0, 1, 2].map((i) => fixtureServer.origin + '/article#summary=' + i),
   );
+
+  const restoredReader = await relaunched.context.newPage();
+  await restoredReader.setViewportSize({ width: 420, height: 760 });
+  await restoredReader.emulateMedia({ colorScheme: 'dark' });
+  await restoredReader.goto(readerUrl);
+  const readerArticle = restoredReader.getByRole('article', { name: 'Summary reader' });
+  await expect(readerArticle.getByRole('heading', { name: batchTitle, exact: true })).toBeVisible();
+  const remove = readerArticle.getByRole('button', { name: 'Delete summary', exact: true });
+  const dialog = restoredReader.getByRole('dialog', { name: 'Delete summary?' });
+  await summaryMore(restoredReader);
+  await remove.click();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  if (reviewScreenshots)
+    await restoredReader.screenshot({
+      path: info.outputPath('summary-reader-delete-confirmation-dark-narrow.png'),
+    });
+  await restoredReader.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(readerArticle.getByRole('heading', { name: batchTitle, exact: true })).toBeVisible();
+  await summaryMore(restoredReader);
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Delete summary', exact: true }).click();
+  await expect(restoredReader).toHaveURL(/#summaries$/);
+  await expect(restoredReader.getByText(batchTitle, { exact: true })).toHaveCount(0);
 });

@@ -136,10 +136,6 @@ export default ts.config(
     ['calls', 'annotations', 'reading', 'settings', 'deep-dives'],
   ),
   {
-    files: ['src/ui/confirm.ts'],
-    rules: { 'no-restricted-syntax': 'off' },
-  },
-  {
     files: [
       'src/settings/{draft,recovery}.ts',
       'src/configuration/{codec,definition,inspect,resolver}.ts',

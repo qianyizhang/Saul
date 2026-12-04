@@ -1,12 +1,18 @@
 {
-  "statuses": [
+  "executionStatus": [
+    { "state": "capturing", "label": "Reading page…", "tone": "info", "app": "saul" },
+    { "state": "skipped", "label": "Page unavailable", "tone": "warning", "app": "saul" },
+    { "state": "pending", "label": "Running…", "tone": "info", "app": "ez" },
     { "state": "queued", "label": "Waiting…", "tone": "info" },
     { "state": "running", "label": "Running…", "tone": "info" },
     { "state": "saving", "label": "Saving…", "tone": "info" },
     { "state": "completed", "label": "Saved", "tone": "info" },
     { "state": "failed", "label": "Incomplete", "tone": "danger" },
     { "state": "interrupted", "label": "Interrupted", "tone": "warning" },
-    { "state": "cancelled", "label": "Stopped", "tone": "warning" },
+    { "state": "cancelled", "label": "Stopped", "tone": "warning" }
+  ],
+  "saveState": [
+    { "state": "saved", "label": "Saved", "tone": "info" },
     { "state": "unsaved", "label": "Not saved", "tone": "danger" }
   ],
   "options": [

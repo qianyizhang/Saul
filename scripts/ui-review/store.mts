@@ -85,10 +85,32 @@ export async function sourceRevision(root: string): Promise<Revision> {
   const [commit, patch, untracked] = await Promise.all([
     git(['rev-parse', 'HEAD']),
     git(['diff', '--no-ext-diff', '--binary', 'HEAD']),
-    git(['ls-files', '--others', '--exclude-standard', '-z']),
+    runCommand('git', ['ls-files', '--others', '--exclude-standard', '-z'], {
+      cwd: root,
+      capture: true,
+      trimOutput: false,
+    }),
   ]);
   const paths = untracked.split('\0').filter(Boolean);
-  const extra = paths.length ? await git(['hash-object', '--', ...paths]) : '';
+  // Git accepts C-quoted lines on stdin, including paths containing newlines.
+  const extra = paths.length
+    ? await runCommand('git', ['hash-object', '--stdin-paths'], {
+        cwd: root,
+        capture: true,
+        input: paths
+          .map(
+            (file) =>
+              '"' +
+              file.replace(/[\\"\n\r]/g, (character) => {
+                if (character === '\n') return '\\n';
+                if (character === '\r') return '\\r';
+                return '\\' + character;
+              }) +
+              '"\n',
+          )
+          .join(''),
+      })
+    : '';
   return { commit, worktree: patch || extra ? hash(JSON.stringify([patch, paths, extra])) : null };
 }
 
