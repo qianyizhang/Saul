@@ -108,6 +108,9 @@ and [native configuration](architecture.md#unified-configuration).
 ## Reading and inspection
 
 The main window follows the [shared History reader](../../../contracts/presentation.md#history-reader).
+The reader shows the full saved query with its original line breaks. Short
+queries use the heading size. Longer queries use body text and scroll with the
+answer. The reader text is selectable.
 Inspect shows the recorded instructions, assembled user or image prompt, and
 raw response once each. Long text has a bounded native Find view. Quick Lookup offers **Inspect** in
 its Details popover, alongside recorded choices and the separate Next lookup
@@ -115,6 +118,9 @@ settings. Metrics are saved with new
 lookups; older history may have none. See [metrics](architecture.md#metrics-and-activity)
 for their meaning.
 
+History rows show a preview of the saved input. Whitespace collapses to spaces
+in the preview, and longer text ends with an ellipsis after two lines. In Min
+Mode, rows without a status center the preview vertically.
 The main-window history row also offers deletion through its context menu.
 Delete moves an idle record immediately to **Recently deleted** in both apps for 365 days.
 **Stop and delete** settles an active EZ lookup first. EZ asks the user to stop
@@ -128,7 +134,7 @@ and restart behavior.
 
 Completed Spell Check answers with recognized corrected-text or changes labels
 show Original / Corrected columns, highlighted edits and expandable explanations.
-Narrow windows show the correction first; long originals sit behind Original text.
+Narrow windows show the correction first and offer **Original · compare changes**.
 Other response formats use the ordinary reader. Copy/Export retain the full
 response. See the [comparison presentation](design.md#activity-and-answer-presentation).
 
@@ -176,7 +182,7 @@ menu access remains available. [Raycast](raycast.md) owns launcher setup and use
 Select text in another app, then choose **Services → Look Up in EZ** from its menu
 or selection context menu. Fill any remaining fields and press **⌘ Return**.
 The service uses a dedicated pasteboard and needs no Accessibility permission.
-Finish active work, choose New lookup to clear an existing draft, and close Settings
+Finish active work, choose **New** in the main window to clear an existing draft, and close Settings
 before invoking it. [SelectedTextService](../Sources/EZ/SelectedTextService.swift)
 reads only the Services payload, validates before mutation and never queues or
 writes history before Send. Empty or oversized input, sign-in, Settings, active

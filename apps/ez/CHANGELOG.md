@@ -8,8 +8,14 @@
 - Connections identifies setup started in Saul. An inactive reservation can be
   explicitly released while preserving the saved credential and definition.
 
-- New run uses a borderless Notebook editor. History opens on Answer, with
+- **New** opens a borderless Notebook editor. History opens on Answer, with
   Details and Inspect alongside it. Long recorded text supports Find and Copy.
+
+- History previews center the input when there is no metadata, collapse saved
+  line breaks to spaces, and truncate long input after two lines.
+
+- The Notebook reader shows the complete query. Long queries use body text and
+  scroll with the answer.
 
 - Failed requests stay out of History. The current result still shows the
   error and offers Retry. Diagnostics go to macOS Unified Logging.

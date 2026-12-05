@@ -18,10 +18,15 @@ struct AttemptReaderView<Actions: View>: View {
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
+        let currentPage = page?.wrappedValue ?? .answer
+        let comparison =
+            currentPage == .answer && entry.capability != .draw && !entry.usesWebSearch
+            ? SpellingComparison(entry: entry) : nil
         VStack(alignment: .leading, spacing: compact ? 10 : 20) {
             if let page {
-                Text(entry.displayQuery).font(AppStyle.subject)
-                    .lineLimit(2).textSelection(.enabled).help(entry.displayQuery)
+                if comparison == nil, !entry.displayQuery.isEmpty {
+                    ReaderQuery(text: entry.displayQuery)
+                }
                 HStack(spacing: 4) {
                     ForEach(AttemptReaderPage.allCases, id: \.self) { item in
                         FullRowButton {
@@ -34,12 +39,12 @@ struct AttemptReaderView<Actions: View>: View {
                 }
                 Divider()
             }
-            switch page?.wrappedValue ?? .answer {
+            switch currentPage {
             case .answer:
                 LookupAnswerText(
                     entry: entry, activity: lookup.selectedResponseActivity, compact: compact,
-                    showsShortSubject: compact, imageData: model.imageData(for: entry),
-                    imageLoading: model.imageLoading)
+                    showsQuery: page == nil, imageData: model.imageData(for: entry),
+                    imageLoading: model.imageLoading, comparison: comparison)
             case .details:
                 LookupDetails(entry: entry)
             case .inspect:
@@ -76,6 +81,21 @@ struct AttemptReaderView<Actions: View>: View {
                 actions()
             }
         }
+    }
+}
+
+private struct ReaderQuery: View {
+    let text: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            if !text.contains(where: \.isNewline) {
+                Text(verbatim: text).font(AppStyle.subject).fixedSize()
+            }
+            Text(verbatim: text).font(AppStyle.body).lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .textSelection(.enabled)
     }
 }
 

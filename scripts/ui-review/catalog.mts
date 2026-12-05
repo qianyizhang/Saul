@@ -293,6 +293,7 @@ const journeys: CaseRule[] = [
       [/^empty$/, 'compose', 'Compose a lookup'],
       [/^two-inputs$/, 'inputs', 'Fill multiple inputs'],
       [/^answer$/, 'answer', 'Read the saved answer'],
+      [/^long-query-narrow$/, 'long-query', 'Read a long query and its answer'],
       [/^reader-details$/, 'details', 'Review long request details'],
       [/^reader-inspect$/, 'inspect', 'Inspect literal input and output'],
     ],
@@ -345,6 +346,7 @@ function nativeViewport(surface: string, stem: string) {
     return dimensions(440, 600);
   }
   if (stem.startsWith('shared-native-')) return dimensions(540, 520);
+  if (stem === 'long-query-narrow') return dimensions(780, 640);
   if (stem.startsWith('reader-')) return dimensions(540, 650);
   if (stem === 'recently-deleted') return dimensions(650, 530);
   return dimensions(960, 700);

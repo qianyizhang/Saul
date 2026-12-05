@@ -234,7 +234,8 @@ private struct SurfacePreviewControls: View {
                 Picker("Fixture", selection: $scenario) {
                     ForEach(
                         [
-                            "Empty", "Signed out", "Two inputs", "Many inputs", "Answer", "Retained draft",
+                            "Empty", "Signed out", "Two inputs", "Many inputs", "Answer", "Long query",
+                            "Retained draft",
                             "Waiting",
                             "Thinking",
                             "Streaming", "Blocked", "Prose corrections",
@@ -333,6 +334,15 @@ private struct SurfacePreviewControls: View {
                 if syntheticAttempt { try await captureCurrentResults(root: root) }
             }
             if surface == "all" || surface == "notebook" {
+                await loadFixture("Long query")
+                await model.waitForHistorySelection()
+                guard model.lookup.selectedEntry?.status == "completed" else {
+                    throw EZError("The long query fixture did not load.")
+                }
+                try await capture(
+                    ContentView(model: model, lookup: model.lookup), surface: "notebook",
+                    name: "long-query-narrow", size: NSSize(width: 780, height: 640), root: root,
+                    settles: true)
                 await loadFixture("Long metadata")
                 if let entry = model.lookup.selectedEntry {
                     for page in [AttemptReaderPage.details, .inspect] {
@@ -612,11 +622,21 @@ private struct SurfacePreviewControls: View {
         .contains(scenario) {
             model.lookup.query = "Serendipity"
         }
+        if scenario == "Long query" {
+            model.lookup.query = """
+                I found a book I loved while searching for something else. Can you explain how this is an example of serendipity, and how it differs from an ordinary coincidence?
+
+                Use a second example from everyday life. In that example, describe what the person originally intended to do, what they unexpectedly found, and why the discovery mattered.
+
+                End with a one-sentence definition I can share with a friend.
+                """
+        }
         if ["Waiting", "Thinking", "Streaming"].contains(scenario) {
             model.lookup.query = "Serendipity [\(scenario.lowercased())]"
             model.lookup.send()
         }
-        if ["Answer", "Retained draft", "Blocked", "Long metadata", "Legacy answer"].contains(scenario),
+        if ["Answer", "Long query", "Retained draft", "Blocked", "Long metadata", "Legacy answer"]
+            .contains(scenario),
             let action,
             let preset = model.lookup.currentPreset
         {

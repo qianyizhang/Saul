@@ -7,19 +7,22 @@ struct LookupAnswerText: View {
     let entry: HistoryEntry
     let activity: ResponseActivity?
     var compact = false
-    var showsShortSubject = true
+    var showsQuery: Bool
     var imageData: Data?
     var imageLoading = false
+    var comparison: SpellingComparison?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var playing: Bool?
 
     var body: some View {
         if entry.capability == .draw {
             VStack(alignment: .leading, spacing: 16) {
-                DisclosureGroup("Context") {
-                    Text(entry.displayQuery).font(AppStyle.body).lineSpacing(5)
-                        .textSelection(.enabled).padding(.top, 8)
-                }.font(AppStyle.caption).foregroundStyle(.secondary)
+                if showsQuery {
+                    DisclosureGroup("Context") {
+                        Text(entry.displayQuery).font(AppStyle.body).lineSpacing(5)
+                            .textSelection(.enabled).padding(.top, 8)
+                    }.font(AppStyle.caption).foregroundStyle(.secondary)
+                }
                 if let data = imageData, let image = NSImage(data: data) {
                     AnimatedOutputImage(image: image, playing: playing ?? !reduceMotion)
                         .aspectRatio(image.size.width / max(1, image.size.height), contentMode: .fit).frame(
@@ -39,19 +42,21 @@ struct LookupAnswerText: View {
                     AppNotice(message: "The saved image is unavailable.", tone: .warning)
                 }
             }
-        } else if !entry.usesWebSearch, let comparison = SpellingComparison(entry: entry) {
+        } else if let comparison {
             SpellingComparisonView(comparison: comparison, compact: compact)
         } else {
             VStack(alignment: .leading, spacing: 16) {
-                if entry.displayQuery.count > 120 || entry.displayQuery.contains("\n") {
-                    DisclosureGroup("Original text") {
-                        Text(entry.displayQuery).font(AppStyle.body).lineSpacing(5)
-                            .textSelection(.enabled).padding(.top, 8)
-                    }.font(AppStyle.caption).foregroundStyle(.secondary)
-                } else if showsShortSubject {
-                    Text(entry.displayQuery)
-                        .font(compact ? .system(size: 18, weight: .medium) : AppStyle.subject)
-                        .textSelection(.enabled)
+                if showsQuery {
+                    if entry.displayQuery.count > 120 || entry.displayQuery.contains("\n") {
+                        DisclosureGroup("Original text") {
+                            Text(entry.displayQuery).font(AppStyle.body).lineSpacing(5)
+                                .textSelection(.enabled).padding(.top, 8)
+                        }.font(AppStyle.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text(entry.displayQuery)
+                            .font(compact ? .system(size: 18, weight: .medium) : AppStyle.subject)
+                            .textSelection(.enabled)
+                    }
                 }
                 if entry.response.isEmpty && entry.status == "pending" {
                     Text(

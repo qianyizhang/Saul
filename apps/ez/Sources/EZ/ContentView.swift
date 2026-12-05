@@ -123,13 +123,14 @@ struct ContentView: View {
                     lookup.newQuery()
                 } label: {
                     Label {
-                        Text("New lookup")
+                        Text("New")
                     } icon: {
                         NativeSymbol.newDraft.image
                     }.labelStyle(.titleAndIcon)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .notebookRow(selected: lookup.selection == nil)
                 }
+                .accessibilityLabel("New lookup")
                 .accessibilityAddTraits(lookup.selection == nil ? .isSelected : [])
                 .disabled(lookup.busy || lookup.launcherPending)
                 HStack(spacing: 8) {
@@ -148,29 +149,37 @@ struct ContentView: View {
             }.foregroundStyle(.secondary).padding(.horizontal, 18)
             List(selection: $lookup.selection) {
                 ForEach(model.filteredEntries) { entry in
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(entry.displayQuery).font(AppStyle.control).foregroundStyle(DesignTokens.ink)
+                    let status =
+                        entry.status == "completed"
+                        ? nil : (Presentation.saveState(entry.status) ?? Presentation.status(entry.status))
+                    let showsMetadata = !model.minimumMode || status != nil
+                    let rowSpacing: CGFloat = 5
+                    VStack(alignment: .leading, spacing: rowSpacing) {
+                        Text(entry.displayQuery.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+                            .font(AppStyle.control.weight(.regular)).foregroundStyle(DesignTokens.ink)
                             .lineLimit(2)
-                        HStack(spacing: 4) {
-                            if !model.minimumMode {
-                                NativeSymbol.actionImage(named: entry.actionSymbol)
-                                Text(entry.actionName)
-                            }
-                            if entry.status != "completed",
-                                let status = Presentation.saveState(entry.status)
-                                    ?? Presentation.status(entry.status)
-                            {
-                                Text(status.label).foregroundStyle(status.tone.foreground)
-                            }
-                        }.font(AppStyle.caption).foregroundStyle(.secondary)
-                    }.padding(.vertical, 5).tag(entry.id)
-                        .listRowBackground(lookup.selection == entry.id ? DesignTokens.subtle : nil)
-                        .onAppear {
-                            if entry.id == model.entries.last?.id { model.loadMoreHistory() }
+                        if showsMetadata {
+                            HStack(spacing: 4) {
+                                if !model.minimumMode {
+                                    NativeSymbol.actionImage(named: entry.actionSymbol)
+                                    Text(entry.actionName)
+                                }
+                                if let status {
+                                    Text(status.label).foregroundStyle(status.tone.foreground)
+                                }
+                            }.font(AppStyle.caption).foregroundStyle(.secondary)
                         }
-                        .contextMenu {
-                            deleteButton(entry)
-                        }
+                    }
+                    // Keep the row height by distributing the unused metadata gap above and below the title.
+                    .padding(.vertical, showsMetadata ? rowSpacing : rowSpacing * 1.5)
+                    .tag(entry.id)
+                    .listRowBackground(lookup.selection == entry.id ? DesignTokens.subtle : nil)
+                    .onAppear {
+                        if entry.id == model.entries.last?.id { model.loadMoreHistory() }
+                    }
+                    .contextMenu {
+                        deleteButton(entry)
+                    }
                 }
                 if model.historyHasMore {
                     Button(model.historyLoading ? "Loading…" : "Load more") { model.loadMoreHistory() }
