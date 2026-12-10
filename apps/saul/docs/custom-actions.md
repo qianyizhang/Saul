@@ -97,7 +97,7 @@ and resumable steps are outside the Call contract.
 `.ts` or `.mts` file under 60 KB. Review the staged candidate, then **Save and select**.
 Editing the file alone changes neither selected code nor active work. Active jobs
 remain pinned to their saved revision while future jobs can use a newly loaded one.
-Use **Restore previous call** or **Use Summarize** explicitly to roll back.
+Use **Restore** or **Use Summarize** explicitly to roll back.
 
 The helper starts on demand and exits after 60 seconds without requests, loading
 or active runs. Its next connection reloads the exact approved revision only when

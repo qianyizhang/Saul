@@ -53,7 +53,7 @@ export function useSettingsEditor(onDirty?: (dirty: boolean) => void) {
       requestConfirmation({
         title: 'Discard settings draft?',
         message: 'This replaces your draft with the latest saved settings.',
-        action: 'Discard and reload',
+        action: 'Discard',
         onConfirm: () => void editor.reload(),
       });
     },

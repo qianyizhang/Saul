@@ -349,9 +349,7 @@ test('the toolbar opens recovery in a persistent Connections tab before sign-in'
   await link.click();
   const destination = await opened;
   await expect(destination).toHaveURL(/\/library\.html\?section=connections#settings$/);
-  await expect(
-    destination.getByRole('button', { name: 'Enable plan use', exact: true }),
-  ).toBeVisible();
+  await expect(destination.getByRole('button', { name: 'Enable plan', exact: true })).toBeVisible();
   expect(
     await worker.evaluate(() =>
       (globalThis as FixtureGlobal).connectionFixture.requests.some(
@@ -380,8 +378,8 @@ test('a foreign setup names its origin and requires explicit inactive release', 
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Connections');
-  await expect(popup.getByText('EZ setup for OpenAI API', { exact: true })).toBeVisible();
-  const check = popup.getByRole('button', { name: 'Active in EZ · Check again' });
+  await expect(popup.getByText('Active in EZ · OpenAI API', { exact: true })).toBeVisible();
+  const check = popup.getByRole('button', { name: 'Check again' });
   const release = popup.getByRole('button', { name: 'Release setup', exact: true });
   await expect(check).toBeVisible();
   await expect(release).toHaveCount(0);
@@ -430,7 +428,7 @@ test('a foreign setup names its origin and requires explicit inactive release', 
   await check.click();
   await release.click();
   await releaseDialog.getByRole('button', { name: 'Release setup', exact: true }).click();
-  await expect(popup.getByText('EZ setup for OpenAI API', { exact: true })).toHaveCount(0);
+  await expect(popup.getByText('EZ setup · OpenAI API', { exact: true })).toHaveCount(0);
   expect((await releaseRequests()).at(-1)).toEqual({
     action: 'connection-setup-release',
     connectionKey: 'openai-api',
@@ -507,10 +505,10 @@ test('managed connections preserve setup after failure and report removed models
   ).toBeVisible();
   await popup.screenshot({ path: info.outputPath('connections-light.png') });
   await plan.getByLabel('More for ChatGPT plan').click();
-  await plan.getByRole('button', { name: 'Sign in again', exact: true }).click();
+  await plan.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(popup.getByRole('combobox', { name: 'Saved account' })).toHaveCount(0);
-  await expect(popup.getByRole('button', { name: 'Register a new app' })).toHaveCount(0);
-  await popup.getByRole('button', { name: 'Sign in again', exact: true }).click();
+  await expect(popup.getByRole('button', { name: 'Register app' })).toHaveCount(0);
+  await popup.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect
     .poll(() =>
       worker.evaluate(() =>
@@ -524,7 +522,7 @@ test('managed connections preserve setup after failure and report removed models
   await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   await expect(popup.getByRole('button', { name: 'Save connection', exact: true })).toHaveCount(0);
   await popup.getByRole('combobox', { name: 'Saved account' }).selectOption('fixture-spare');
-  await popup.getByRole('button', { name: 'Enable plan use', exact: true }).click();
+  await popup.getByRole('button', { name: 'Enable plan', exact: true }).click();
   await expect
     .poll(() =>
       worker.evaluate(() =>
@@ -694,7 +692,7 @@ test('Plan setup recovery enables the original account through explicit consent 
       ),
     );
   const finish = popup.getByRole('button', { name: 'Finish setup', exact: true });
-  const enable = popup.getByRole('button', { name: 'Enable plan use', exact: true });
+  const enable = popup.getByRole('button', { name: 'Enable plan', exact: true });
   await expect(enable).toBeVisible();
   await finish.click();
   await expect(popup.getByRole('alert')).toContainText('allow plan use');
@@ -702,9 +700,9 @@ test('Plan setup recovery enables the original account through explicit consent 
 
   await enable.click();
   await expect(enable).toHaveCount(0);
-  await expect(popup.getByRole('button', { name: 'Sign in to original account' })).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
   await expect(popup.getByRole('button', { name: 'Check original account' })).toHaveCount(0);
-  await expect(popup.getByRole('button', { name: 'Register a new app' })).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: 'Register app' })).toHaveCount(0);
   const consent = {
     action: 'login',
     accountId: 'fixture-spare',
@@ -769,7 +767,7 @@ for (const end of ['cancel sign-in', 'close the Settings window'] as const) {
         popup.getByRole('article', { name: 'Unrelated API', exact: true }),
       ).toBeVisible();
     }
-    await popup.getByRole('button', { name: 'Enable plan use', exact: true }).click();
+    await popup.getByRole('button', { name: 'Enable plan', exact: true }).click();
     const cancel = popup.getByRole('button', { name: 'Cancel sign-in', exact: true });
     await expect(cancel).toBeVisible();
     await expect
@@ -890,7 +888,7 @@ test('Plan recovery cannot authorize an account bound elsewhere after the recove
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Connections');
-  const enable = popup.getByRole('button', { name: 'Enable plan use', exact: true });
+  const enable = popup.getByRole('button', { name: 'Enable plan', exact: true });
   await expect(enable).toBeVisible();
   await worker.evaluate(() => {
     const { library } = (globalThis as FixtureGlobal).connectionFixture;
@@ -924,7 +922,7 @@ test('registering a new app copies the name and requires explicit confirmation t
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Connections');
   await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
-  const register = popup.getByRole('button', { name: 'Register a new app', exact: true });
+  const register = popup.getByRole('button', { name: 'Register app', exact: true });
   await register.click();
   const name = popup.getByRole('textbox', { name: 'Name to paste in ChatGPT', exact: true });
   await expect(name).toHaveValue(/^Saul [0-9A-F]{12}$/);
@@ -935,7 +933,7 @@ test('registering a new app copies the name and requires explicit confirmation t
     path: info.outputPath('register-with-chatgpt-dark.png'),
     fullPage: true,
   });
-  await popup.getByRole('button', { name: 'Copy name and open ChatGPT', exact: true }).click();
+  await popup.getByRole('button', { name: 'Copy & open ChatGPT', exact: true }).click();
   const finishSetup = popup.getByRole('heading', { name: 'Finish ChatGPT setup' });
   await expect(finishSetup).toBeVisible();
   await expect(
@@ -976,7 +974,7 @@ test('registering a new app copies the name and requires explicit confirmation t
   await register.click();
   const secondSuggestion = await name.inputValue();
   expect(secondSuggestion).not.toBe(suggestion);
-  await popup.getByRole('button', { name: 'Copy name and open ChatGPT', exact: true }).click();
+  await popup.getByRole('button', { name: 'Copy & open ChatGPT', exact: true }).click();
   await expect(finishSetup).toBeVisible();
   await popup.getByLabel('Connection name', { exact: true }).fill('Kept default');
   await popup.getByRole('button', { name: 'Save connection', exact: true }).click();

@@ -192,15 +192,16 @@ export function BrowserLocalConnections({
                   </select>
                 </label>
                 <button
-                  className="btn"
+                  className="btn icon"
                   aria-label="Add endpoint profile"
+                  title="Add endpoint profile"
                   onClick={() => {
                     const id = crypto.randomUUID();
                     edit({ type: 'add-connection', id });
                     selectProfile(id);
                   }}
                 >
-                  <ControlIcon symbol="add" /> Add endpoint profile
+                  <ControlIcon symbol="add" />
                 </button>
               </div>
               {profile ? (

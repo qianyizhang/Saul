@@ -138,7 +138,18 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   await popup.getByRole('button', { name: 'Preferences', exact: true }).click();
   await popup.getByText('Deep dives', { exact: true }).click();
   const instruction = popup.getByRole('textbox', { name: 'Deep dive instruction' });
+  const instructionSettings = popup.getByRole('form', { name: 'Deep dive settings' });
+  const dataSharing = instructionSettings.getByText(
+    /sends this instruction and the article URL to ChatGPT/,
+  );
+  await expect(dataSharing).toBeVisible();
+  await popup.getByRole('checkbox', { name: 'Min Mode' }).uncheck();
+  await expect(dataSharing).toBeVisible();
+  await popup.getByRole('checkbox', { name: 'Min Mode' }).check();
+  await expect(dataSharing).toBeVisible();
+  await expect(instructionSettings.getByRole('status')).toHaveCount(0);
   await instruction.fill(customInstruction);
+  await expect(instructionSettings.getByRole('status')).toHaveText('Unsaved changes');
   await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toHaveCount(0);
   await expect(
     popup.getByRole('button', { name: 'Discard instruction draft', exact: true }),
@@ -151,13 +162,14 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   await popup.getByRole('button', { name: 'Discard settings draft…', exact: true }).click();
   await popup
     .getByRole('dialog', { name: 'Discard settings draft?' })
-    .getByRole('button', { name: 'Discard and reload', exact: true })
+    .getByRole('button', { name: 'Discard', exact: true })
     .click();
   await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toHaveCount(0);
   await expect(instruction).toHaveValue(customInstruction);
 
   await popup.getByRole('button', { name: 'Save instruction' }).click();
   await expect(popup.getByRole('button', { name: 'Save instruction' })).toBeDisabled();
+  await expect(instructionSettings.getByRole('status')).toHaveCount(0);
   if (reviewScreenshots)
     await popup.screenshot({ path: info.outputPath('deep-dive-settings.png'), fullPage: true });
   await popup.getByRole('button', { name: 'History', exact: true }).click();
@@ -191,7 +203,7 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   expect(sends[0]).toEqual(expect.stringContaining(`Article: ${articleUrl}`));
   expect(sends[0]).not.toContain('Gradient descent');
   await expect(chat).toHaveURL(new RegExp('/c/WEB:'));
-  const openChat = popup.getByRole('link', { name: 'Open ChatGPT chat' });
+  const openChat = popup.getByRole('link', { name: 'Open ChatGPT' });
   await expect(openChat).toHaveCount(0);
   await publish(chat, 'An unrelated user message');
   await expect(openChat).toHaveCount(0);
@@ -227,7 +239,7 @@ test('deep dive verifies the first message, reuses the article, and saves both l
     articleUrl,
   );
   const restored = restarted.context.waitForEvent('page');
-  await restarted.popup.getByRole('link', { name: 'Open ChatGPT chat' }).click();
+  await restarted.popup.getByRole('link', { name: 'Open ChatGPT' }).click();
   const reopened = await restored;
   await expect(reopened).toHaveURL(conversation);
   await expect(reopened.locator('[data-message-author-role="user"]')).toContainText(
@@ -236,16 +248,16 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   expect(resumedSends).toHaveLength(0);
 
   const dive = restarted.popup.getByRole('listitem').filter({
-    has: restarted.popup.getByRole('link', { name: 'Open ChatGPT chat' }),
+    has: restarted.popup.getByRole('link', { name: 'Open ChatGPT' }),
   });
   await dive.getByText('More', { exact: true }).click();
-  await dive.getByRole('button', { name: 'Remove saved deep dive' }).click();
+  await dive.getByRole('button', { name: 'Remove…' }).click();
   const remove = restarted.popup.getByRole('dialog', { name: 'Remove saved deep dive?' });
   await remove.getByRole('button', { name: 'Cancel' }).click();
   await expect(dive).toBeVisible();
   await dive.getByText('More', { exact: true }).click();
-  await dive.getByRole('button', { name: 'Remove saved deep dive' }).click();
-  await remove.getByRole('button', { name: 'Remove deep dive' }).click();
+  await dive.getByRole('button', { name: 'Remove…' }).click();
+  await remove.getByRole('button', { name: 'Remove' }).click();
   await expect(dive).toHaveCount(0);
 });
 
@@ -276,7 +288,7 @@ test('unconfirmed sign-in leaves a reopenable manual draft and links it after th
   await draft.getByRole('button', { name: 'Send message' }).click();
   await expect.poll(() => sends.length).toBe(1);
   await publish(draft);
-  await expect(popup.getByRole('link', { name: 'Open ChatGPT chat' })).toHaveAttribute(
+  await expect(popup.getByRole('link', { name: 'Open ChatGPT' })).toHaveAttribute(
     'href',
     conversation,
   );
@@ -302,6 +314,6 @@ test('closing ChatGPT after the send keeps the article and prevents an automatic
     article.url(),
   );
   await invokeMenu(worker, article);
-  await expect(popup.getByRole('link', { name: 'Open ChatGPT chat' })).toHaveCount(0);
+  await expect(popup.getByRole('link', { name: 'Open ChatGPT' })).toHaveCount(0);
   expect(sends).toHaveLength(1);
 });

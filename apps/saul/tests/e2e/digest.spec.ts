@@ -191,7 +191,7 @@ test('programmatic summary opens immediately, runs two streams, survives closure
     (globalThis as unknown as { digestFixture: { hold: boolean } }).digestFixture.hold = false;
   });
   await reopened.getByRole('button', { name: 'Retry unfinished' }).click();
-  await expect(reopened.getByRole('status')).toContainText('3 of 3 summarized');
+  await expect(reopened.getByRole('status')).toContainText('3 pages summarized');
   const batchTitle = 'Summary source 0 + 2 more';
   await expect(reopened.getByRole('heading', { name: batchTitle, exact: true })).toBeVisible();
   await expect(reopened.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);

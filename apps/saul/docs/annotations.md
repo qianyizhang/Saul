@@ -45,7 +45,7 @@ The sidebar preserves unfinished drafts across tab switches. **Save** applies th
 to the recorded comment and **Cancel** discards the draft.
 An older save in another editor cannot erase newer draft text for the same annotation.
 After a conflict in either editor, **Read latest** shows the latest saved comment
-above your draft. **Replace saved comment** applies your draft to that reviewed
+above your draft. **Replace comment** applies your draft to that reviewed
 revision. If the saved comment changes again, read the new version before
 deciding.
 If a save acknowledgment is lost, the editor checks the stored operation

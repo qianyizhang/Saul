@@ -90,7 +90,8 @@ test('summary side panel keeps the source active, survives tab switches and clos
           !document.querySelector('[aria-label="Captured page text"]')?.checkVisibility(),
         compare: Array.from(document.querySelectorAll('button')).some(
           (button) =>
-            button.textContent?.trim() === 'Compare with current page' && button.checkVisibility(),
+            button.getAttribute('aria-label') === 'Compare with current page' &&
+            button.checkVisibility(),
         ),
       })),
     ).toEqual({ captureClosed: true, compare: true });

@@ -180,11 +180,12 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
             <button
               type="button"
               className="reading-toast-action"
+              aria-label="Add API key"
               onClick={(event) => {
                 if (event.isTrusted) void openApiProfile(repairProfileId);
               }}
             >
-              Add API key
+              API key
             </button>
           )}
           {toast.error && (

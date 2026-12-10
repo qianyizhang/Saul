@@ -94,7 +94,7 @@ struct ContentView: View {
                 set: { if !$0 { pendingStop = nil } }
             ), presenting: pendingStop
         ) { intent in
-            Button("Stop and delete", role: .destructive) {
+            Button("Stop & delete", role: .destructive) {
                 guard lookup.runningAttempt?.entry.id == intent.attemptID else { return }
                 model.stopAndDeleteLookup(intent.row.recordID)
             }.disabled(
@@ -223,8 +223,8 @@ struct ContentView: View {
                             "Settings"
                         ).font(
                             AppStyle.control)
-                        if model.connecting || !model.minimumMode {
-                            Text(model.connecting ? "Connecting…" : "Connections, presets & actions")
+                        if model.connecting {
+                            Text("Connecting…")
                                 .font(AppStyle.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -258,21 +258,33 @@ struct ContentView: View {
         if allowsDownload || allowsCopy || allowsReuse || entry.capability == .write || allowsDelete {
             HStack(spacing: 12) {
                 if allowsDownload {
-                    Button("Download") { model.downloadImage(entry) }
+                    Button {
+                        model.downloadImage(entry)
+                    } label: {
+                        ControlLabel(symbol: .download, title: "Download image")
+                    }.help("Download image").accessibilityLabel("Download image")
                 }
                 if allowsCopy {
                     CopyButton(text: entry.citedResponse, title: "Copy answer")
                 }
-                if allowsReuse {
-                    Button("Reuse") { lookup.reuse(entry) }
-                        .help("Restore this request as an editable draft")
-                }
-                if entry.capability == .write {
-                    Button("Export…") { model.export(entry) }.help("Export this lookup as Markdown")
-                }
                 Spacer(minLength: 4)
-                if allowsDelete {
-                    deleteButton(HistoryRow(entry)).foregroundStyle(DesignTokens.danger)
+                if allowsReuse || entry.capability == .write || allowsDelete {
+                    Menu {
+                        if allowsReuse {
+                            Button("Reuse request") { lookup.reuse(entry) }
+                        }
+                        if entry.capability == .write {
+                            Button("Export Markdown…") { model.export(entry) }
+                        }
+                        if allowsDelete {
+                            if allowsReuse || entry.capability == .write { Divider() }
+                            deleteButton(HistoryRow(entry))
+                        }
+                    } label: {
+                        ControlLabel(symbol: .more)
+                    }
+                    .menuStyle(.borderlessButton).fixedSize()
+                    .help("Answer actions").accessibilityLabel("Answer actions")
                 }
             }
             .buttonStyle(.borderless).tint(.primary).font(AppStyle.control)
@@ -287,8 +299,10 @@ struct ContentView: View {
                 model.deleteLookup(entry.recordID, expectedRevision: entry.revision)
             }
         } label: {
-            ControlLabel(symbol: .trash, title: "Delete", iconOnly: false, showsIconWithTitle: true)
-        }.disabled(!model.canDeleteLookup(entry.recordID) && !model.canStopAndDeleteLookup(entry.recordID))
+            Text(model.canStopAndDeleteLookup(entry.recordID) ? "Stop & delete" : "Delete")
+        }
+        .help("Move to Recently deleted")
+        .disabled(!model.canDeleteLookup(entry.recordID) && !model.canStopAndDeleteLookup(entry.recordID))
     }
     private var composer: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -333,9 +347,7 @@ struct ContentView: View {
     private var composerHint: String {
         if let issue = lookup.connectionIssue { return issue }
         if let warning = lookup.currentConnectionWarning { return warning }
-        return lookup.requestIssue
-            ?? (model.minimumMode
-                ? "" : "\(model.shortcuts.binding(for: .send).display) to run")
+        return lookup.requestIssue ?? ""
     }
 
 }

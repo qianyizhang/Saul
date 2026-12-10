@@ -30,9 +30,13 @@ struct LookupAnswerText: View {
                         )
                         .accessibilityLabel("Generated image")
                     if data.starts(with: Array("GIF8".utf8)) {
-                        Button((playing ?? !reduceMotion) ? "Pause animation" : "Play animation") {
-                            playing = !(playing ?? !reduceMotion)
-                        }.buttonStyle(.borderless)
+                        let isPlaying = playing ?? !reduceMotion
+                        let label = isPlaying ? "Pause animation" : "Play animation"
+                        Button {
+                            playing = !isPlaying
+                        } label: {
+                            ControlLabel(symbol: isPlaying ? .pause : .run, title: label)
+                        }.buttonStyle(.borderless).help(label).accessibilityLabel(label)
                     }
                 } else if entry.status == "pending" {
                     Text("Drawing…").foregroundStyle(.secondary)

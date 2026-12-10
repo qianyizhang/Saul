@@ -180,22 +180,15 @@ struct SettingsView: View {
     private var preferencesBody: some View {
         VStack(alignment: .leading, spacing: 18) {
             SettingsPageHeader("Preferences")
-            Button("Show history file in Finder") { model.showHistoryFileInFinder() }
+            Button("History file") { model.showHistoryFileInFinder() }
+                .help("Show history file in Finder").accessibilityLabel("Show history file in Finder")
                 .disabled(model.historyFileForFinder == nil)
             if model.historyFileForFinder == nil {
                 Text("History file unavailable").font(AppStyle.caption).foregroundStyle(
                     AppStyle.secondaryText)
             }
             Toggle("Min Mode", isOn: $model.minimumMode).toggleStyle(.switch)
-            if !model.minimumMode {
-                Text(
-                    "Everyday controls for familiar users. Reveal guidance and uncommon actions when needed."
-                )
-                .font(AppStyle.caption).foregroundStyle(.secondary)
-            }
-            if !model.minimumMode {
-                Text("Saves immediately.").font(AppStyle.caption).foregroundStyle(.secondary)
-            }
+                .help("Hide secondary labels and descriptions.")
             DisclosureGroup("Integrations") {
                 VStack(alignment: .leading, spacing: 10) {
                     if !model.minimumMode {

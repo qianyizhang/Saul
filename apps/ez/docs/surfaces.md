@@ -21,9 +21,9 @@ and persistence; [design](design.md) owns presentation.
 - Both composers put Action and Preset above inputs. Edit/Hide keeps the draft;
   Reuse opens saved text without sending. Keep editing while an attached image
   loads. Run becomes available after image recovery and the other request checks.
-- The main reader shows available Copy or Download, Reuse, Export and Delete in
-  one row in both modes. Delete appears for history records at the far edge and
-  confirms shared deletion. Answer contains the reading view and eligible follow-up.
+- The main reader shows Copy or Download beside the answer. **More** holds
+  **Reuse request**, **Export Markdown…** and **Delete** when available.
+  Answer contains the reading view and eligible follow-up.
   Use the [shared History reader](../../../contracts/presentation.md#history-reader) tabs to inspect the selected attempt.
   Quick Lookup hides inputs while reading in Min Mode and keeps its utilities
   menu and workspace handoff. New/Stop remain reachable.
@@ -72,7 +72,7 @@ forms and answers scroll independently of actions.
 
 ## Connections and actions
 
-In **Settings → Connections**, choose **Sign in again** on a saved connection
+In **Settings → Connections**, choose **Sign in** on a saved connection
 or **Add connection → ChatGPT plan** to use another account. Follow the shared
 [sign-in and app naming steps](../../saul/docs/chatgpt-plan.md#setup).
 Account eligibility and rollout govern access. **More → Usage**
@@ -88,7 +88,7 @@ Run and preset guidance use the connection saved on that preset. Check forces
 discovery for its connection; a successful plan Check clears only that
 account's pause and leaves Retry to the user. A sign-out warning about remote
 revocation stays beside the locally signed-out account.
-Preferences offers **Show history file in Finder**. Open **History** to read saved answers.
+**History file** in Preferences reveals the file in Finder. Open **History** to read saved answers.
 Helper and app-binding controls live in Preferences → Integrations. See the
 [shared contract](../../../contracts/configuration.md#connections-and-presets) for identity,
 catalog and preset guarantees.
@@ -123,10 +123,10 @@ in the preview, and longer text ends with an ellipsis after two lines. In Min
 Mode, rows without a status center the preview vertically.
 The main-window history row also offers deletion through its context menu.
 Delete moves an idle record immediately to **Recently deleted** in both apps for 365 days.
-**Stop and delete** settles an active EZ lookup first. EZ asks the user to stop
+**Stop & delete** settles an active EZ lookup first. EZ asks the user to stop
 active Saul work in Saul. Deletion preserves the current draft.
 **Recently deleted** offers **Restore** and **Delete permanently** for selected
-records. **Move all history to Recently deleted…** asks for confirmation in the same sheet before a reversible move
+records. **Move all…** asks for confirmation in the same sheet before a reversible move
 of visible Saul passages and EZ lookups in the shared Library. See
 [shared deletion](../../../contracts/history.md#deletion-and-retention).
 [Persistence](architecture.md#persistence-contract) owns inference Retry, save failures

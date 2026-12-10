@@ -143,6 +143,8 @@ test('built-in summary reviews changed setup before starting and remembers its p
   await expect(reader.getByRole('status')).toContainText('The source or Call settings changed');
   await expect(reader.getByRole('link', { name: source.url() })).toBeVisible();
   const reviewedStart = reader.getByRole('button', { name: 'Save preset and summarize 1 page' });
+  await expect(reviewedStart).toHaveText('Summarize');
+  await expect(reader.getByRole('region', { name: 'Call setup' })).toContainText('Saves preset');
   await expect(reviewedStart).toHaveAccessibleDescription(`${home.name} · Home · ${home.model}`);
   if (reviewScreenshots)
     await reader.screenshot({ path: info.outputPath('call-setup-changed.png') });
@@ -188,6 +190,8 @@ test('changed window setup shows the route and run order before summarizing two 
   ).toHaveText([second.url(), first.url()]);
   expect(await generations(worker)).toEqual([]);
   const start = setup.getByRole('button', { name: 'Summarize 2 pages', exact: true });
+  await expect(start).toHaveText('Summarize');
+  await expect(setup).toContainText('Summarize · 2 pages');
   await expect(start).toHaveAccessibleDescription(`${work.name} · Work · ${work.model}`);
   await reader.setViewportSize({ width: 390, height: 850 });
   await reader.emulateMedia({ colorScheme: 'dark' });
@@ -197,7 +201,7 @@ test('changed window setup shows the route and run order before summarizing two 
   if (reviewScreenshots)
     await reader.screenshot({ path: info.outputPath('call-setup-changed-window.png') });
   await start.click();
-  await expect(reader.getByRole('status')).toContainText('2 of 2 summarized');
+  await expect(reader.getByRole('status')).toContainText('2 pages summarized');
   expect(await generations(worker)).toMatchObject([
     { accountId: 'spare', model: work.model },
     { accountId: 'spare', model: work.model },

@@ -49,6 +49,27 @@
     "native": "play.fill"
   },
   {
+    "id": "pause",
+    "label": "Pause",
+    "meaning": "Pause playback of the current media.",
+    "web": "Pause",
+    "native": "pause.fill"
+  },
+  {
+    "id": "download",
+    "label": "Download",
+    "meaning": "Save a local copy of the displayed file.",
+    "web": "Download",
+    "native": "arrow.down.to.line"
+  },
+  {
+    "id": "edit",
+    "label": "Edit",
+    "meaning": "Make the named item editable.",
+    "web": "Pencil",
+    "native": "pencil"
+  },
+  {
     "id": "stop",
     "label": "Stop",
     "meaning": "Stop active work; retained output remains available.",

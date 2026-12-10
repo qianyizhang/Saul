@@ -102,11 +102,8 @@ test('retrying a confirmed move after an invalid acknowledgement preserves concu
   await popup
     .getByRole('button', { name: 'Move all history to Recently deleted…', exact: true })
     .click();
-  await popup
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Move all history', exact: true })
-    .click();
-  const retry = popup.getByRole('button', { name: 'Retry this move', exact: true });
+  await popup.getByRole('dialog').getByRole('button', { name: 'Move all', exact: true }).click();
+  const retry = popup.getByRole('button', { name: 'Retry move', exact: true });
   await expect(retry).toBeVisible();
   const concurrentRestore = await popup.evaluate(async () => {
     function workspace(type: string, payload: unknown) {

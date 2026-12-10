@@ -68,10 +68,9 @@ struct ConnectionsView: View {
                                 editor.open(nil, kind: .customEndpoint, using: model)
                             }
                         } label: {
-                            ControlLabel(
-                                symbol: .add, title: "Add connection", iconOnly: false,
-                                showsIconWithTitle: true)
+                            ControlLabel(symbol: .add, title: "Add connection")
                         }
+                        .help("Add connection").accessibilityLabel("Add connection")
                         .disabled(
                             busy || editor.isSigningIn || model.configurationLocked
                                 || !model.sharedCredentialsConnected
@@ -91,10 +90,12 @@ struct ConnectionsView: View {
                 if !editorOpen {
                     ForEach(remoteSetups.filter { $0.origin == "saul" }) { reservation in
                         HStack {
-                            Text("Saul setup for \(connectionName(reservation.connectionKey))")
+                            Text(
+                                "\(reservation.active ? "Active in Saul" : "Saul setup") · \(connectionName(reservation.connectionKey))"
+                            )
                             Spacer()
                             if reservation.active {
-                                Button("Active in Saul · Check again") {
+                                Button("Check again") {
                                     Task { await refreshReservations() }
                                 }
                             } else {
@@ -107,8 +108,11 @@ struct ConnectionsView: View {
                         setupRecovery(pending)
                         ForEach(model.session.pendingSetups.filter { $0.id != pending.id }, id: \.id) {
                             record in
-                            Button("Review setup for \(record.definition.name)") {
-                                editor.review(record)
+                            HStack {
+                                Text(record.definition.name)
+                                Spacer()
+                                Button("Review setup") { editor.review(record) }
+                                    .accessibilityLabel("Review setup for \(record.definition.name)")
                             }
                         }
                     }
@@ -261,7 +265,7 @@ struct ConnectionsView: View {
                             .disabled(managementDisabled)
                     }
                     if canManageCredential {
-                        Button(connection.kind == .chatGPTPlan ? "Sign in again" : "Replace key") {
+                        Button(connection.kind == .chatGPTPlan ? "Sign in" : "Replace key") {
                             editor.open(connection, using: model)
                         }
                     }
@@ -320,7 +324,7 @@ struct ConnectionsView: View {
                 } else if !connected && canManageCredential {
                     Button(
                         connection.kind == .chatGPTPlan && connection.accountId != nil
-                            ? "Sign in again" : "Set up"
+                            ? "Sign in" : "Set up"
                     ) {
                         editor.open(connection, using: model)
                     }.disabled(busy)
@@ -441,7 +445,7 @@ struct ConnectionsView: View {
                 if target?.accountId == nil && planReady {
                     saveButton
                 } else if selectedProfile != nil || target?.accountId != nil {
-                    Button(needsPlanPermission ? "Enable plan use" : "Sign in again") {
+                    Button(needsPlanPermission ? "Enable plan" : "Sign in") {
                         editor.signIn(using: model)
                     }
                     .buttonStyle(.borderedProminent)
@@ -451,7 +455,7 @@ struct ConnectionsView: View {
             }
             if target?.accountId == nil && registration == nil {
                 Divider()
-                Button("Register a new app") {
+                Button("Register app") {
                     editor.prepareRegistration()
                 }.disabled(!model.allowsExternalServices)
             }

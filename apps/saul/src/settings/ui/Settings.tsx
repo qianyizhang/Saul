@@ -9,7 +9,7 @@ import { ConnectionSettings, ConnectionPresetWarnings } from './ConnectionSettin
 import { NativeBridge } from './NativeBridge';
 import { BrowserLocalConnections } from './BrowserLocalConnections';
 import { SharedCredentialSettings, SharedAPIKeyStatus } from './SharedCredentialSettings';
-import { ActionLabel } from '../../ui/ActionLabel';
+import { ControlIcon } from '../../ui/ControlIcon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSettingsEditor } from './useSettingsEditor';
 import { useProviderTest } from './useProviderTest';
@@ -153,21 +153,17 @@ export function Settings({
             disabled={draft.resettingInvalidSettings || draft.blocked}
             onClick={draft.resetInvalidSettings}
           >
-            {draft.resettingInvalidSettings ? (
-              'Resetting…'
-            ) : (
-              <ActionLabel short="Reset" full="Back up and reset settings" />
-            )}
+            {draft.resettingInvalidSettings ? 'Resetting…' : 'Reset'}
           </button>
         )}
         <button
-          className="btn"
+          className="btn icon"
           disabled={saving}
           onClick={draft.reload}
           aria-label="Reload saved settings"
           title="Reload saved settings"
         >
-          <ActionLabel short="Reload" full="Reload saved settings" symbol="reload" />
+          <ControlIcon symbol="reload" />
         </button>
       </div>
     ) : (
@@ -371,7 +367,7 @@ export function Settings({
           !connectionDirty && (
             <div className="row">
               <button type="button" className="btn" onClick={() => void returnToSelection()}>
-                Return to selection
+                Selection
               </button>
               {returnError && <span role="alert">{returnError}</span>}
             </div>

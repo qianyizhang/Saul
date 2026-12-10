@@ -7,13 +7,8 @@ export function PresentationSettings({
 }) {
   return (
     <section className="settings-section" aria-label="Appearance">
-      <label className="toggle">
-        <span>
-          <strong>Min Mode</strong>
-          <span className="small muted preference-description standard-only">
-            Everyday controls for familiar users. Reveal guidance and uncommon actions when needed.
-          </span>
-        </span>
+      <label className="toggle" title="Hide secondary labels and descriptions.">
+        <strong>Min Mode</strong>
         <input
           type="checkbox"
           aria-label="Min Mode"

@@ -382,7 +382,7 @@ export function CallSettings({
                   aria-label="Restore previous call"
                   title="Restore previous call"
                 >
-                  <ActionLabel short="Restore" full="Restore previous call" />
+                  Restore
                 </button>
               )}
               {(state?.selected || state?.canRecover) && (

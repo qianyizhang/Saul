@@ -155,7 +155,7 @@ test('preset inspection stays clean through an unrelated save and stale-save rev
   await popup.getByRole('button', { name: 'Review latest', exact: true }).click();
   await expect(popup.getByRole('group')).toHaveCount(1);
   await popup.getByRole('radio', { name: 'Mine', exact: true }).check();
-  await popup.getByRole('button', { name: 'Apply to draft', exact: true }).click();
+  await popup.getByRole('button', { name: 'Apply', exact: true }).click();
   await popup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
   await settingsSection(popup, 'Presets');
@@ -244,7 +244,7 @@ test('two Settings surfaces retain a stale draft until deliberate reload', async
     'Keep this draft: {{text}}',
   );
   await reload.click();
-  await discard.getByRole('button', { name: 'Discard and reload', exact: true }).click();
+  await discard.getByRole('button', { name: 'Discard', exact: true }).click();
   await other.getByText('Edit action', { exact: true }).click();
   await expect(other.getByLabel('Action name', { exact: true })).toHaveValue(
     'Saved in first surface',
@@ -296,7 +296,7 @@ test('an uncertain commit reply keeps the draft and never sends the commit again
   await expect(
     popup.getByText('Your edits already match the saved values.', { exact: true }),
   ).toBeVisible();
-  await popup.getByRole('button', { name: 'Apply to draft', exact: true }).click();
+  await popup.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(popup.getByRole('alert')).toHaveCount(0);
   await expect(popup.getByLabel('Action name', { exact: true })).toHaveValue(
     'Saved but acknowledgement lost',
@@ -360,7 +360,7 @@ test('review latest keeps edits through read failure and cancel, resolves fields
   const name = other.getByRole('group', { name: 'Action “My reading” · Name', exact: true });
   await expect(name.getByRole('radio', { name: 'Mine', exact: true })).not.toBeChecked();
   await expect(name.getByRole('radio', { name: 'Latest', exact: true })).not.toBeChecked();
-  await other.getByRole('button', { name: 'Apply to draft', exact: true }).click();
+  await other.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(heading).toBeVisible();
   await name.getByRole('radio', { name: 'Mine', exact: true }).check();
   await expect(
@@ -380,7 +380,7 @@ test('review latest keeps edits through read failure and cancel, resolves fields
         fullPage: true,
       });
   }
-  await other.getByRole('button', { name: 'Apply to draft', exact: true }).click();
+  await other.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(other.getByRole('button', { name: 'Save', exact: true })).toBeFocused();
   await expect(other.getByLabel('Action name', { exact: true })).toHaveValue('My reading');
   const readSaved = () =>

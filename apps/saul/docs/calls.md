@@ -16,8 +16,9 @@ the full reader because they lack that gesture; existing reader URLs still work.
 
 In **Settings → Calls**, select a Call preset and its runtime Write preset.
 **Summarize (default)** needs a saved Write preset for new runs and **Run again**.
-If none is set, choose a **Write preset** in the reader and select **Save and
-start**. An unavailable or incompatible saved preset stays visible for repair.
+If none is set, choose a **Write preset** in the reader and select **Start**.
+The reader identifies when starting also saves the preset. An unavailable or
+incompatible saved preset stays visible for repair.
 Custom Call presets display both their approved revision's name and runtime
 model preset. Switching to Summarize preserves the custom choices.
 
@@ -55,8 +56,8 @@ at most every 50 ms, with an immediate final flush on success, failure or Stop. 
 transcripts only when publishing or settling. This does not change the runner's
 500 ms custom-Call checkpoints or the requirement to save before reporting success.
 
-For one page, lead with its title, source link and plain progress; omit repeated
-titles and batch counts. For batches, distinguish successful and processed counts.
+For one page, lead with its title, source link and plain progress. A successful
+batch shows one total. Mixed results show the outcome counts that differ.
 Show the saved preset/model in reader and export. Built-in output gives English
 then equivalent Simplified Chinese, with one lead, two to four points and visible
 limitations; disclose deeper material and intermediate output on demand.
@@ -103,7 +104,7 @@ changed request fields and unavailable input. A lexical estimate says nothing
 about meaning or content outside the capture. Attachment URLs compare metadata
 only; no “Text unchanged” verdict. Comparing or reopening does not call a model.
 
-**Compare with current page** reads the source on demand and may download a
+**Compare** reads the current source on demand and may download a
 local PDF. Temporary current captures are discarded. Inspection shows coverage,
 prepared instructions, the exact assembled prompt and raw output. Open
 **Captured source** for stored fields and page text or the PDF attachment. Large blocks are displayed in bounded
@@ -112,8 +113,8 @@ and saved identity using the current choices. **Retry unfinished** keeps
 completed results and uses frozen choices and captured input. If the saved route
 is unavailable, Retry reports that failure. When launch settings, the chosen
 route, or any source tab changes after inspection, the reader shows the new
-route and ordered sources. The final button names the operation and the number
-of pages it will run on. No age or change threshold starts generation.
+route and ordered sources. The review shows the operation and page count beside
+the action. No age or change threshold starts generation.
 
 ## Runtime owners
 

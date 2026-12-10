@@ -79,7 +79,7 @@ struct RecentlyDeletedView: View {
                     HStack {
                         Button("Refresh") { Task { await reload() } }
                         if let retry {
-                            Button("Retry this move") { Task { await change(.move(retry)) } }
+                            Button("Retry move") { Task { await change(.move(retry)) } }
                                 .disabled(!model.canMaintainLibrary)
                         }
                     }.disabled(loading)
@@ -88,9 +88,12 @@ struct RecentlyDeletedView: View {
             if let status {
                 AppNotice(message: status, tone: .info)
             }
-            Button("Move all history to Recently deleted…", role: .destructive) {
+            Button("Move all…", role: .destructive) {
                 Task { await prepareMove() }
-            }.disabled(!model.canMaintainLibrary || loading || retry != nil)
+            }
+            .help("Move all history to Recently deleted")
+            .accessibilityLabel("Move all history to Recently deleted")
+            .disabled(!model.canMaintainLibrary || loading || retry != nil)
             HStack {
                 Spacer()
                 if let row = selectedRow {
@@ -139,7 +142,7 @@ struct RecentlyDeletedView: View {
         var action: String {
             switch self {
             case .purge: "Delete permanently"
-            case .move: "Move all history"
+            case .move: "Move all"
             }
         }
 

@@ -22,8 +22,7 @@ struct ActionsSettingsView: View {
                         selectAction(
                             Action(name: "New action", presetID: defaultPreset.id, template: "{{text}}"))
                     } label: {
-                        ControlLabel(
-                            symbol: .add, title: "Add action", iconOnly: false, showsIconWithTitle: true)
+                        ControlLabel(symbol: .add, title: "Add action")
                     }.help("Add action").accessibilityLabel("Add action").disabled(
                         model.configurationLocked || model.configuration.presets.isEmpty)
                 }

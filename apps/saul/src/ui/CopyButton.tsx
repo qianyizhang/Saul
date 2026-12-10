@@ -6,12 +6,10 @@ export function CopyButton({
   text,
   label = 'Copy',
   className,
-  iconOnly = true,
 }: {
   text: string;
   label?: string;
   className?: string;
-  iconOnly?: boolean;
 }) {
   const [feedback, setFeedback] = useState<{ text: string; success: boolean }>();
   const current = useRef(0);
@@ -46,7 +44,7 @@ export function CopyButton({
   return (
     <span className="copy-control">
       <button
-        className={className ?? (iconOnly ? 'btn icon' : 'btn')}
+        className={className ?? 'btn icon'}
         type="button"
         aria-label={label}
         title={shown?.success ? 'Copied' : label}
@@ -54,7 +52,6 @@ export function CopyButton({
         onClick={() => void copy()}
       >
         <ControlIcon symbol={shown?.success ? 'copied' : 'copy'} />
-        {!iconOnly && (shown?.success ? 'Copied' : label)}
       </button>
       <span role={shown?.success ? 'status' : undefined} aria-live="polite" className="sr-only">
         {shown?.success && 'Copied'}

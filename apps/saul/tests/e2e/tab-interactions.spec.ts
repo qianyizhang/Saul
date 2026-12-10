@@ -241,7 +241,7 @@ test('Tab board groups across windows, moves directly without deduplication, and
   const opening = context.waitForEvent('page');
   await ui.getByRole('button', { name: 'Summarize', exact: true }).click();
   const summary = await opening;
-  await expect(summary.getByRole('status')).toContainText('2 of 2 summarized');
+  await expect(summary.getByRole('status')).toContainText('2 pages summarized');
   await captureWorkspace(host, ui, info.outputPath('tab-board.png'));
   await host.setViewportSize({ width: 440, height: 850 });
   if (reviewScreenshots)

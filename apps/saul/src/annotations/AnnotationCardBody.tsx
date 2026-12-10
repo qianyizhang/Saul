@@ -118,11 +118,9 @@ export function AnnotationCardBody({
           id={fieldId}
           label={reviewingConflict ? 'Your draft' : 'Comment'}
           placeholder="Write a comment…"
-          action={reviewingConflict ? 'Replace saved comment' : action}
+          action={reviewingConflict ? 'Replace comment' : action}
           submitNote={
-            reviewingConflict
-              ? 'This replaces the latest saved comment with your draft.'
-              : undefined
+            reviewingConflict ? 'Your draft replaces the saved comment above.' : undefined
           }
           fieldRef={fieldRef}
         />

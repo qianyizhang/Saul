@@ -22,7 +22,7 @@ const send = <T extends DeepDiveRequest>(message: T): Promise<DeepDiveResults[T[
 const handoffText = {
   opening: 'Opening ChatGPT…',
   sending: 'Sending the prompt…',
-  draft: 'Send manually in ChatGPT. Sign in or copy the prompt if needed.',
+  draft: 'Send manually in ChatGPT.',
   uncertain: 'Send unconfirmed. Check ChatGPT before sending again.',
 } as const;
 
@@ -101,7 +101,7 @@ export function DeepDiveHistory() {
                   </a>
                   {handoff.phase === 'sent' && (
                     <a href={handoff.url} target="_blank" rel="noreferrer">
-                      Open ChatGPT chat
+                      Open ChatGPT
                     </a>
                   )}
                 </div>
@@ -118,9 +118,7 @@ export function DeepDiveHistory() {
                     >
                       {handoff.phase === 'uncertain' ? 'Check ChatGPT' : 'Open ChatGPT'}
                     </button>
-                    {handoff.phase === 'draft' && (
-                      <CopyButton text={prompt} label="Copy prompt" iconOnly={false} />
-                    )}
+                    {handoff.phase === 'draft' && <CopyButton text={prompt} label="Copy prompt" />}
                   </div>
                 )}
                 {handoff.phase === 'draft' && (
@@ -142,12 +140,12 @@ export function DeepDiveHistory() {
                         requestConfirmation({
                           title: 'Remove saved deep dive?',
                           message: 'This removes the saved entry from Saul.',
-                          action: 'Remove deep dive',
+                          action: 'Remove',
                           onConfirm: () => void handle(() => send({ action: 'remove', id })),
                         })
                       }
                     >
-                      Remove saved deep dive
+                      Remove…
                     </button>
                   </OverflowMenu>
                 )}
@@ -267,22 +265,22 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
           />
         </label>
         <p id="deep-dive-instruction-help" className="small muted">
-          Choose Save instruction to apply changes.
-          <span className="standard-only">
-            {' '}
-            {DEEP_DIVE_LABEL} sends this instruction and the article URL to ChatGPT in this Chrome
-            profile.
-          </span>
+          {DEEP_DIVE_LABEL} sends this instruction and the article URL to ChatGPT.
         </p>
         {error && (
           <p className="notice error" role="alert">
             {error}{' '}
             <button className="btn" type="button" disabled={saving} onClick={requestReload}>
-              Reload saved instruction
+              Reload instruction
             </button>
           </p>
         )}
         <div className="row wrap">
+          {changed && (
+            <span className="small muted" role="status">
+              Unsaved changes
+            </span>
+          )}
           <button type="submit" className="btn primary" disabled={!changed || saving}>
             {saving ? 'Saving…' : 'Save instruction'}
           </button>
@@ -290,12 +288,14 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
             type="button"
             className="btn"
             disabled={!changed || saving}
+            aria-label="Discard instruction draft"
+            title="Discard instruction draft"
             onClick={() => {
               if (saved !== null) setDraft(saved);
               setError('');
             }}
           >
-            Discard instruction draft
+            Discard
           </button>
         </div>
       </form>

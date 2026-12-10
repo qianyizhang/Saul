@@ -68,7 +68,7 @@ struct ImageInputFeedback: View {
         } else if let error = lookup.inputImageError {
             Text(error).font(AppStyle.caption).foregroundStyle(DesignTokens.warning).textSelection(.enabled)
             if lookup.canContinueWithoutSavedImage {
-                Button("Continue without image") { lookup.continueWithoutSavedImage() }
+                Button("Skip image") { lookup.continueWithoutSavedImage() }
             }
         }
     }

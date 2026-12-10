@@ -229,7 +229,7 @@ export function ExplanationCard({
                     aria-label="Run again with current input"
                     title="Run again with current input"
                   >
-                    {minimum ? 'Run again' : 'Run again with current input'}
+                    Run again
                   </button>
                 )}
               </aside>

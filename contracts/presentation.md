@@ -43,7 +43,7 @@ Inspect uses **Instructions**, **Prompt · user** and **Response · raw text**
 for those recorded blocks. In Saul reading, **Captured context** discloses the
 separate captured fields while leaving the literal prompt and response visible.
 Saul Calls retain recorded source coverage and PDF attachments in Inspect.
-**Compare with current page** captures the live page on demand.
+**Compare** captures the live page on demand.
 
 ## Status and recovery
 
@@ -72,7 +72,7 @@ dialog for in-app confirmations. Chrome supplies the prompt when the user
 closes or reloads a document with an unsaved Settings draft.
 
 **Delete** moves an idle History entry to **Recently deleted**. A running
-attempt can offer **Stop and delete** where its owner can stop and settle it.
+attempt can offer **Stop & delete** where its owner can stop and settle it.
 Bulk move confirms the whole shared Library. **Delete permanently…** acts on
 one selected record in Recently deleted. Use the [History contract](history.md#deletion-and-retention)
 for snapshots, uncertain acknowledgements, active work and retention.

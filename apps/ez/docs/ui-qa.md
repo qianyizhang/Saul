@@ -24,7 +24,7 @@ SwiftUI/AppKit controls.
 | Empty → type/clear; Two inputs → fill using Tab                                                              | Equal Action/Preset buttons above the full-width fields. Check stable labels, ordered field focus and a message near Run that updates as each required field is filled.                                                           |
 | Many inputs → Tab through all eight, then Shift-Tab                                                          | Focused input scrolls into view; Run remains outside the scrolling form.                                                                                                                      |
 | Two inputs → Show Quick Lookup → change preset → Details → main window → reopen → Esc                        | Draft/override survive; Details adds no duplicate selector. New resets draft/override.                                                                                                        |
-| [Answer → Details → Inspect → Answer](../../../contracts/presentation.md#history-reader); Retained draft → Edit → Hide → Reuse | Verify three sibling tabs and one copy of each recorded prompt and raw output. Choosing another history row returns to Answer. Edit opens the separate draft, and Reuse restores the saved request without sending. In Quick Lookup, open Inspect from Details and Reuse from the menu. |
+| [Answer → Details → Inspect → Answer](../../../contracts/presentation.md#history-reader); Retained draft → Edit → Hide → Reuse | Verify three sibling tabs and one copy of each recorded prompt and raw output. Choosing another history row returns to Answer. Edit opens the separate draft. Choose More → Reuse request to restore the saved request without sending. In Quick Lookup, open Inspect from Details. |
 | Answer → absent search → clear → Export/Cancel → Delete/Cancel                                               | Explicit no-results; clear restores rows; native save dialog; Cancel preserves history.                                                                                                       |
 | Settings → Presets → edit → switch item/Add → Keep → Actions/Connections/Shortcuts → return → Done/Keep → Save | Section changes preserve drafts; item changes/dismissal cannot discard silently. Save disables on success. Repeat for Actions; check invalid template/save failure when changing those paths. |
 | Settings → Shortcuts → record New → Esc                                                                      | Recording cancels; no lookup action or binding change.                                                                                                                                        |
@@ -162,7 +162,7 @@ Test the bulk move and permanent-deletion confirmations separately using
 the disposable preview database. Add a visible lookup, then cancel **Move all
 history to Recently deleted…** and check that History is unchanged. Confirm
 the move and check that the previous masks remain. Restore the moved record.
-For an active local lookup, use **Stop and delete** from its History row and
+For an active local lookup, use **Stop & delete** from its History row and
 check that the request settles before the row moves. Restore prepares no provider
 work. Check the sheet with Min Mode, dark appearance, keyboard selection and a
 long title.

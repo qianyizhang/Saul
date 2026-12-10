@@ -459,9 +459,13 @@ function renameWindow(head: HTMLElement, button: HTMLButtonElement, window: Boar
   input.setAttribute('aria-label', 'Window label');
   heading.replaceWith(input);
   button.textContent = 'Save';
+  button.setAttribute('aria-label', 'Save window name');
+  button.title = 'Save window name';
   const cancel = () => {
     input.replaceWith(heading);
-    button.textContent = 'Rename';
+    button.innerHTML = controlSymbols.edit.svg;
+    button.setAttribute('aria-label', `Rename window: ${window.title}`);
+    button.title = 'Rename window';
     button.onclick = () => renameWindow(head, button, window);
     button.focus({ preventScroll: true });
   };
@@ -750,9 +754,11 @@ function render() {
         element('h2', '', w.title || `Window ${w.id}`),
         element('span', '', quantity(w.tabIds.length, 'tab')),
       );
-      const rename = element('button', 'rename-window', 'Rename');
+      const rename = element('button', 'rename-window');
+      rename.innerHTML = controlSymbols.edit.svg;
       rename.disabled = !ready || busy || staging;
       rename.setAttribute('aria-label', `Rename window: ${w.title}`);
+      rename.title = 'Rename window';
       rename.onclick = () => renameWindow(head, rename, w);
       head.append(rename);
       const selectAll = element('input');
@@ -894,7 +900,7 @@ function render() {
   if (editable) {
     let newWindow = document.getElementById('new-window');
     if (!newWindow) {
-      newWindow = element('div', 'new-window', '+ New window');
+      newWindow = element('div', 'new-window', 'New window');
       newWindow.id = 'new-window';
       newWindow.append(element('span', 'guidance', 'Drop a tab here'));
       newWindow.dataset.dropWindow = 'new';

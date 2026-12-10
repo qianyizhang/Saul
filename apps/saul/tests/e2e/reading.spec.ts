@@ -209,10 +209,10 @@ test('queue limits, frozen configuration, repeated Explain, stop, and deletion d
     const row = popup.locator('.history-entry').filter({ hasText: 'Learning rate' });
     await row.locator('.history-title').click();
     await row.locator('.history-more > summary').click();
-    await row.getByRole('button', { name: 'Stop and delete', exact: true }).click();
+    await row.getByRole('button', { name: 'Stop & delete', exact: true }).click();
     await popup
       .getByRole('dialog')
-      .getByRole('button', { name: 'Stop and delete', exact: true })
+      .getByRole('button', { name: 'Stop & delete', exact: true })
       .click();
     await expect(row).toHaveCount(0);
     server.setGated(false);

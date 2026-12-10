@@ -84,9 +84,17 @@ Verify that a terminal save error is visible in Min Mode with the
 
 ## Controls
 
-Use sentence case and familiar symbols with accessible names and tooltips.
-Keep text where a consequential choice needs scope. Details belongs beside
-the answer and outside More. Use native sidebar controls on macOS. The
+Use a familiar icon when the layout identifies its target. Give icon controls
+a full accessible name, a tooltip and a visible focus cue. Prefer one word
+for a visible button label and use at most two words. Use **New** or the plus
+symbol beside the collection it affects. Put scope for consequential actions
+beside the control or in its confirmation.
+
+Remove labels the layout makes redundant. Put optional explanation in at most
+one prose tooltip per window. Short action names in tooltips identify controls.
+Keep facts people need to act, understand effects or recover visible.
+
+Details belongs beside the answer and outside More. Use native sidebar controls on macOS. The
 [generated symbol sheet](design/symbols.html) shows the available controls.
 
 ## Settings

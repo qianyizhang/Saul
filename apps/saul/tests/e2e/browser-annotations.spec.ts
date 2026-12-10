@@ -499,7 +499,7 @@ test('explicit edits preserve a concurrent comment and an older save cannot eras
       success: true,
       result: { outcomes: [{ record: { comment: 'Changed after review' } }] },
     });
-    await panel.click('Replace saved comment');
+    await panel.click('Replace comment');
     await expect
       .poll(() =>
         panel.evaluate(
@@ -536,8 +536,8 @@ test('explicit edits preserve a concurrent comment and an older save cannot eras
         savedFirst: true,
         draftLabel: 'Your draft',
         draft: 'Newest local draft',
-        choice: 'Replace saved comment',
-        consequence: 'This replaces the latest saved comment with your draft.',
+        choice: 'Replace comment',
+        consequence: 'Your draft replaces the saved comment above.',
       });
     if (reviewScreenshots) {
       await panel.evaluate(() =>
@@ -545,7 +545,7 @@ test('explicit edits preserve a concurrent comment and an older save cannot eras
       );
       await panel.screenshot(info.outputPath('sidebar-review.png'));
     }
-    await panel.click('Replace saved comment');
+    await panel.click('Replace comment');
     await expect.poll(async () => (await read()).comment).toBe('Newest local draft');
     await expect
       .poll(() =>
@@ -1296,17 +1296,15 @@ test('page index groups confirmed headings, preserves original IDs, and keeps un
     await clickCard('Read latest');
     await expect.poll(() => cardControl('Saved in another editor')).toBe(true);
     await expect.poll(() => cardControl('Your draft')).toBe(true);
-    await expect
-      .poll(() => cardControl('This replaces the latest saved comment with your draft.'))
-      .toBe(true);
+    await expect.poll(() => cardControl('Your draft replaces the saved comment above.')).toBe(true);
     if (reviewScreenshots)
       await source.screenshot({ path: info.outputPath('page-card-review.png') });
     await externalEdit('Saved after review');
-    await clickCard('Replace saved comment');
+    await clickCard('Replace comment');
     expect((await read()).comment).toBe('Saved after review');
     await clickCard('Read latest');
     await expect.poll(() => cardControl('Saved after review')).toBe(true);
-    await clickCard('Replace saved comment');
+    await clickCard('Replace comment');
     await expect.poll(async () => (await read()).comment).toBe('Page draft');
     await source.goto(base + '#/different');
     await expect(source.getByRole('button', { name: 'Annotations 1', exact: true })).toBeVisible();

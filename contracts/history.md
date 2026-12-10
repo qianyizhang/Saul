@@ -69,10 +69,10 @@ child masks. Masked items are excluded from automatic reuse. Restore never runs 
 - **Delete** masks a record or entry. Each collection owns its retention setting. Library, Call runs
   and annotations use **365 days from masking**. At expiry the item is no longer restorable and
   cleanup purges it. Both apps expose **Recently deleted** for shared Library records.
-- **Active work** must stop before deletion. The owning feature can offer **Stop and delete** and
+- **Active work** must stop before deletion. The owning feature can offer **Stop & delete** and
   wait for settlement. When the other app owns the work, identify it. Apply the guard atomically
   to the affected scope so a concurrent admission cannot invalidate the decision.
-- **Move all history to Recently deleted…** confirms the visible Saul and EZ
+- **Move all…** in Recently deleted confirms the visible Saul and EZ
   Library on this Mac, independent of the current search, filter or page. The
   app reads the visible snapshot before confirmation. The writer checks it
   again in the transaction and rejects changed history or active work. A bulk

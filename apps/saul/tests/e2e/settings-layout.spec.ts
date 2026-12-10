@@ -159,9 +159,9 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
     .getByRole('button', { name: 'Cancel', exact: true })
     .click();
   await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('draft-model');
-  await expect(popup.getByRole('button', { name: 'Add preset', exact: true })).toHaveText(
-    'Add preset',
-  );
+  const addPreset = popup.getByRole('button', { name: 'Add preset', exact: true });
+  await expect(addPreset).toHaveText('');
+  await expect(addPreset).toHaveAttribute('title', 'Add preset');
   await settingsSection(popup, 'Actions');
   await expect(popup.getByLabel('Response language', { exact: true })).toBeVisible();
   const actionList = popup.getByRole('list', { name: 'Reading actions', exact: true });

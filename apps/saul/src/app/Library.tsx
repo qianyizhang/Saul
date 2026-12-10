@@ -33,13 +33,13 @@ const historyConfirmations = {
     title: 'Move all history to Recently deleted?',
     message:
       'Move all visible Library records in Saul and EZ on this Mac. You can restore the moved records for 365 days.',
-    action: 'Move all history',
+    action: 'Move all',
   },
   stop: {
     title: 'Stop and delete this entry?',
     message:
       'Stop the active explanation and move this Library entry to Recently deleted in Saul and EZ.',
-    action: 'Stop and delete',
+    action: 'Stop & delete',
   },
   purge: {
     title: 'Delete this entry permanently?',
@@ -268,7 +268,7 @@ export function Library({
           </button>
           {retry && (
             <button className="btn" disabled={actionBusy} onClick={() => moveHistory(retry)}>
-              Retry this move
+              Retry move
             </button>
           )}
         </Notice>
@@ -387,11 +387,13 @@ export function Library({
             type="button"
             className="btn quiet library-management"
             aria-disabled={actionBusy || !!retry}
+            aria-label={`${moveHistoryLabel}…`}
+            title={moveHistoryLabel}
             onClick={() => {
               if (!retry) void prepareMove();
             }}
           >
-            {moveHistoryLabel}…
+            Move all…
           </button>
         </div>
       )}

@@ -9,6 +9,9 @@ enum ControlSymbol: String, CaseIterable {
     case reload
     case openWorkspace
     case run
+    case pause
+    case download
+    case edit
     case stop
     case regenerate
     case more
@@ -31,6 +34,9 @@ enum ControlSymbol: String, CaseIterable {
         case .reload: return "Reload"
         case .openWorkspace: return "Open main window"
         case .run: return "Run"
+        case .pause: return "Pause"
+        case .download: return "Download"
+        case .edit: return "Edit"
         case .stop: return "Stop"
         case .regenerate: return "Regenerate"
         case .more: return "More"
@@ -55,6 +61,9 @@ enum ControlSymbol: String, CaseIterable {
         case .reload: return "arrow.clockwise"
         case .openWorkspace: return "macwindow"
         case .run: return "play.fill"
+        case .pause: return "pause.fill"
+        case .download: return "arrow.down.to.line"
+        case .edit: return "pencil"
         case .stop: return "stop.fill"
         case .regenerate: return "sparkles"
         case .more: return "ellipsis"

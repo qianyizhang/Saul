@@ -19,8 +19,8 @@ import SaulNativeValues
         var title: String {
             switch self {
             case .replaceKey: "Repair key"
-            case .signIn: "Sign in again"
-            case .enablePlan: "Enable plan use"
+            case .signIn: "Sign in"
+            case .enablePlan: "Enable plan"
             }
         }
     }

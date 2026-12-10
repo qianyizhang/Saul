@@ -17,7 +17,7 @@ struct QuickLookupView: View {
         VStack(alignment: .leading, spacing: 10) {
             header
             if showsInputs {
-                if showsSeparateDraft { sectionHeading("New lookup draft") }
+                if showsSeparateDraft { sectionHeading("Draft") }
                 LookupChoices(model: model, lookup: model.lookup)
                 ActionInputs(
                     model: model, lookup: model.lookup, compact: true, presentation: controller.presentation,
@@ -81,7 +81,11 @@ struct QuickLookupView: View {
                     onReview: { controller.showMain() }
                 ) {
                     if entry.capability == .draw, model.imageData(for: entry) != nil {
-                        Button("Download") { model.downloadImage(entry) }.buttonStyle(.borderless)
+                        Button {
+                            model.downloadImage(entry)
+                        } label: {
+                            ControlLabel(symbol: .download, title: "Download image")
+                        }.buttonStyle(.borderless).help("Download image").accessibilityLabel("Download image")
                     } else if entry.capability == .write, !entry.response.isEmpty {
                         CopyButton(text: entry.citedResponse, title: "Copy answer")
                     }
@@ -95,9 +99,6 @@ struct QuickLookupView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            if !model.minimumMode {
-                Text("Quick Lookup").font(AppStyle.caption).foregroundStyle(.secondary)
-            }
             Spacer(minLength: 0)
             Button {
                 controller.showMain()
@@ -106,7 +107,7 @@ struct QuickLookupView: View {
             }.help("Open EZ & history").accessibilityLabel("Open EZ & history")
             Menu {
                 if let entry = lookup.selectedEntry, lookup.canReuse(entry) {
-                    Button("Reuse") { lookup.reuse(entry) }
+                    Button("Reuse request") { lookup.reuse(entry) }
                     Divider()
                 }
                 Toggle("Min Mode", isOn: $model.minimumMode)
@@ -131,10 +132,11 @@ struct QuickLookupView: View {
             Button {
                 controller.newQuery()
             } label: {
-                ControlLabel(symbol: .add, title: "New lookup", iconOnly: model.minimumMode)
+                ControlLabel(symbol: .add, title: "New lookup")
             }.buttonStyle(.borderless).help(
                 "New lookup · \(model.shortcuts.binding(for: .newLookup).display)"
             )
+            .accessibilityLabel("New lookup")
             .disabled(lookup.busy || lookup.launcherPending)
             if model.minimumMode && lookup.selectedEntry != nil && !lookup.busy && !lookup.launcherPending
                 && (showsComposer || lookup.hasRetainedDraft)

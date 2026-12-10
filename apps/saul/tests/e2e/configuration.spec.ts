@@ -129,7 +129,7 @@ test('a missing default preset is repairable from the selected text and does not
   await preset.selectOption('preset-current');
   await settings.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(settings.getByText('Saved', { exact: true })).toBeVisible();
-  await settings.getByRole('button', { name: 'Return to selection', exact: true }).click();
+  await settings.getByRole('button', { name: 'Selection', exact: true }).click();
   const run = article.getByRole('button', { name: 'Lookup & open', exact: true });
   await expect(run).toBeVisible();
   expect(fixtureServer.requests).toHaveLength(initialRequests);
@@ -195,7 +195,7 @@ test('named presets and recipes save, choose their models, and create a new atte
   expect(prompt.match(/Title: Calculus reading fixture/g)).toHaveLength(1);
   await settingsSection(popup, 'Actions');
   await popup.getByRole('button', { name: /^Lookup / }).click();
-  await popup.getByRole('button', { name: 'Set as default', exact: true }).click();
+  await popup.getByRole('button', { name: 'Make default', exact: true }).click();
   await popup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
   await popup.reload();

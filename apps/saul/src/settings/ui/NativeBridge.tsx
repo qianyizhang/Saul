@@ -199,13 +199,14 @@ export function NativeBridge() {
           <button
             type="button"
             className="btn"
+            aria-label="Set up tab helper"
             onClick={() => {
               if (!setup.current) return;
               setup.current.open = true;
               setup.current.querySelector('summary')?.focus();
             }}
           >
-            Set up tab helper
+            Tab helper
           </button>
         </div>
       )}
@@ -235,8 +236,13 @@ export function NativeBridge() {
           <CommandCopy command={install} label="Copy setup command" />
           {missingHelper && access?.enabled && (
             <div className="row">
-              <button type="button" className="btn" onClick={() => void reconnect()}>
-                Reconnect after setup
+              <button
+                type="button"
+                className="btn"
+                aria-label="Reconnect after setup"
+                onClick={() => void reconnect()}
+              >
+                Reconnect
               </button>
             </div>
           )}

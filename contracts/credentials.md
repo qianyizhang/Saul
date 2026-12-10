@@ -117,7 +117,7 @@ no approved name. Once the user confirms they used the copied name,
 under the credential lease. Account labels and connection status show the
 name only after confirmation. Older stored suggestions have no confirmation.
 Reauthorization preserves the name and selects the account only after identity
-validation. Only explicit **Enable plan use** for a signed-in account missing
+validation. Only explicit **Enable plan** for a signed-in account missing
 the grant requests `prompt=consent`.
 
 `connection-status` returns identity, endpoint, masked key suffix and availability.

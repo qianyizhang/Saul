@@ -44,8 +44,10 @@ function PlanSignInAction({
         href={chrome.runtime.getURL('library.html?section=connections#settings')}
         target="_blank"
         rel="noreferrer"
+        aria-label="Open Connections in a tab"
+        title="Open Connections in a tab"
       >
-        Open Connections in a tab
+        Open tab
       </a>
     );
   }
@@ -163,7 +165,7 @@ function ConnectionRow({
             disabled={!enabled || locked || dirty}
             onClick={setup}
           >
-            {connection.kind === 'chatgpt-plan' ? 'Sign in again' : 'Replace key'}
+            {connection.kind === 'chatgpt-plan' ? 'Sign in' : 'Replace key'}
           </button>
           {connection.kind === 'chatgpt-plan' && (
             <button
@@ -329,11 +331,13 @@ export function ConnectionSettings({
           <button
             ref={addButton}
             type="button"
-            className="btn"
+            className="btn icon"
+            aria-label="Add connection"
+            title="Add connection"
             disabled={disabled || dirty || busy || !enabled || settings.connections.length >= 32}
             onClick={() => setup.open()}
           >
-            <ControlIcon symbol="add" /> Add connection
+            <ControlIcon symbol="add" />
           </button>
         )}
       </div>
@@ -348,10 +352,12 @@ export function ConnectionSettings({
               ?.name ?? reservation.connectionKey;
           return (
             <div className="row between" key={reservation.token}>
-              <span>EZ setup for {name}</span>
+              <span>
+                {reservation.active ? 'Active in EZ' : 'EZ setup'} · {name}
+              </span>
               {reservation.active ? (
                 <button type="button" className="btn" onClick={() => void setup.refreshPending()}>
-                  Active in EZ · Check again
+                  Check again
                 </button>
               ) : (
                 <button
@@ -378,15 +384,18 @@ export function ConnectionSettings({
         setup.pendingSetups
           .filter((record) => record.id !== pending?.id)
           .map((record) => (
-            <button
-              type="button"
-              className="btn"
-              key={record.id}
-              disabled={busy}
-              onClick={() => setup.reviewSetup(record.id)}
-            >
-              Review setup for {record.definition.name}
-            </button>
+            <div className="row between" key={record.id}>
+              <span>{record.definition.name}</span>
+              <button
+                type="button"
+                className="btn"
+                aria-label={`Review setup for ${record.definition.name}`}
+                disabled={busy}
+                onClick={() => setup.reviewSetup(record.id)}
+              >
+                Review setup
+              </button>
+            </div>
           ))}
       {pending && !editing && (
         <fieldset className="stack settings-fields" disabled={busy || dirty || disabled}>
@@ -415,18 +424,17 @@ export function ConnectionSettings({
               <button
                 type="button"
                 className="btn"
+                aria-label="Check original account"
                 onClick={() => void setup.repairAccount(pending, 'check')}
               >
-                Check original account
+                Check
               </button>
             )}
             {pending.definition.kind === 'chatgpt-plan' &&
               recoveryIntent &&
               recoveryIntent !== 'check' && (
                 <PlanSignInAction
-                  label={
-                    recoveryIntent === 'enable' ? 'Enable plan use' : 'Sign in to original account'
-                  }
+                  label={recoveryIntent === 'enable' ? 'Enable plan' : 'Sign in'}
                   onClick={() => void setup.repairAccount(pending, recoveryIntent)}
                 />
               )}
@@ -511,16 +519,16 @@ export function ConnectionSettings({
                     onFocus={(e) => e.target.select()}
                   />
                 </label>
-                <p className="small">
-                  ChatGPT starts with Saul. Replace it with the copied name before you approve.
-                </p>
+                <p className="small">Paste this name in ChatGPT before approving.</p>
                 <div className="row">
                   <button
                     type="button"
                     className="btn primary"
+                    aria-label="Copy & open ChatGPT"
+                    title="Copy name and open ChatGPT"
                     onClick={() => void setup.copyAndSignIn()}
                   >
-                    <ControlIcon symbol="copy" /> Copy name and open ChatGPT
+                    Copy &amp; open
                   </button>
                   {error.startsWith('Could not copy the app name.') && (
                     <button
@@ -588,13 +596,13 @@ export function ConnectionSettings({
                 )}
                 {(boundPlan || (!planReady && selectedAccount)) && (
                   <PlanSignInAction
-                    label={needsPlanPermission ? 'Enable plan use' : 'Sign in again'}
+                    label={needsPlanPermission ? 'Enable plan' : 'Sign in'}
                     onClick={() => void setup.signIn()}
                     primary
                   />
                 )}
                 {!boundPlan && !registration && (
-                  <PlanSignInAction label="Register a new app" onClick={setup.register} />
+                  <PlanSignInAction label="Register app" onClick={setup.register} />
                 )}
               </>
             )

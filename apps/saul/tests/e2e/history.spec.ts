@@ -162,7 +162,7 @@ test('History moves shared records recoverably and preserves previous masks thro
   await popup.screenshot({
     path: info.outputPath('recently-deleted-bulk-confirmation-dark-narrow.png'),
   });
-  await dialog.getByRole('button', { name: 'Move all history', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Move all', exact: true }).click();
   await expect(popup.getByText('Library history moved to Recently deleted.')).toBeVisible();
   await popup.getByRole('textbox', { name: 'Search recently deleted' }).fill('');
   await expect(popup.locator('.history-entry')).toHaveCount(3);
@@ -248,18 +248,18 @@ test('Stop and delete settles active reading before moving it out of Passages', 
     await popup.getByRole('button', { name: 'Recently deleted', exact: true }).click();
     await popup.getByRole('button', { name: move }).click();
     const bulkDialog = popup.getByRole('dialog');
-    await bulkDialog.getByRole('button', { name: 'Move all history', exact: true }).click();
+    await bulkDialog.getByRole('button', { name: 'Move all', exact: true }).click();
     await expect(popup.getByRole('alert')).toContainText('Stop the running request in Saul');
     await expect(article.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await popup.getByRole('button', { name: 'Passages', exact: true }).click();
     await popup.locator('.history-title').click();
     await popup.locator('.history-more > summary').click();
-    await popup.getByRole('button', { name: 'Stop and delete', exact: true }).click();
+    await popup.getByRole('button', { name: 'Stop & delete', exact: true }).click();
     const stopDialog = popup.getByRole('dialog', { name: 'Stop and delete this entry?' });
     await stopDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(article.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
-    await popup.getByRole('button', { name: 'Stop and delete', exact: true }).click();
-    await stopDialog.getByRole('button', { name: 'Stop and delete', exact: true }).click();
+    await popup.getByRole('button', { name: 'Stop & delete', exact: true }).click();
+    await stopDialog.getByRole('button', { name: 'Stop & delete', exact: true }).click();
     await expect(popup.getByText(visibleHistory)).toBeVisible();
     await expect(article.getByRole('region', { name: 'Saul explanation' })).toHaveCount(0);
     await popup.getByRole('button', { name: 'Recently deleted', exact: true }).click();

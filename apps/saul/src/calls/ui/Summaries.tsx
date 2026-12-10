@@ -191,6 +191,13 @@ export function SummaryReader({
         ? `${tabIds.length} selected pages`
         : 'Summary';
   const custom = Boolean(batch?.action);
+  const completion = custom ? 'complete' : 'summarized';
+  const outcomes = (['skipped', 'failed', 'interrupted', 'cancelled'] as const).flatMap(
+    (status) => {
+      const count = batch?.items.filter((item) => item.status === status).length ?? 0;
+      return count ? [`${count} ${status}`] : [];
+    },
+  );
   const pickPreset = Boolean(
     setup?.reason === 'choose' || (setup?.reason === 'changed' && !setup.presetId),
   );
@@ -206,13 +213,17 @@ export function SummaryReader({
     ? setup?.presets.find((option) => option.id === preset)?.routeLabel
     : setup?.routeLabel;
   const routeDescription = useId();
-  const confirmLabel = changedSetup
+  const confirmTitle = changedSetup
     ? setup?.operationName
       ? `Run ${setup.operationName} on ${pageScope}`
       : showPicker
         ? `Save preset and summarize ${pageScope}`
         : `Summarize ${pageScope}`
     : 'Save and start';
+  const confirmLabel = !changedSetup ? 'Start' : setup?.operationName ? 'Run' : 'Summarize';
+  const reviewScope =
+    changedSetup && canConfirmSetup ? `${setup.operationName ?? 'Summarize'} · ${pageScope}` : '';
+  const savesPreset = showPicker && canConfirmSetup;
   const brokenPreset = setup?.reason === 'repair';
   const editPreset = brokenPreset && setup.presetName ? setup.presetId : undefined;
   const presetSettings = chrome.runtime.getURL(
@@ -238,7 +249,13 @@ export function SummaryReader({
   const requestConfirmation = useConfirmation();
   const statusLabel = singleItem
     ? attemptStatus(singleItem.status).label
-    : `${done} of ${batch?.items.length || 0} ${custom ? 'complete' : 'summarized'} · ${settled} processed${running ? ' · Working…' : ''}`;
+    : batch && done === batch.items.length
+      ? `${done} pages ${completion}`
+      : [
+          `${done} of ${batch?.items.length ?? 0} ${completion}`,
+          ...outcomes,
+          ...(running ? ['Working…'] : []),
+        ].join(' · ');
   const issue = [batch?.error, singleItem?.error].filter(
     (message) =>
       message && message.trim().replace(/[.!]$/, '').toLowerCase() !== statusLabel.toLowerCase(),
@@ -269,8 +286,15 @@ export function SummaryReader({
         <div>
           <h2>{title}</h2>
           {single && pageUrl && (!setup || sourceError) ? (
-            <a className="small" href={pageUrl} target="_blank" rel="noreferrer">
-              Open source · {new URL(pageUrl).hostname}
+            <a
+              className="small"
+              href={pageUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Open source · ${new URL(pageUrl).hostname}`}
+              title="Open source"
+            >
+              {new URL(pageUrl).hostname} <ControlIcon symbol="externalLink" />
             </a>
           ) : batch && !single ? (
             <p className="small muted">{new Date(batch.createdAt).toLocaleString()}</p>
@@ -352,9 +376,16 @@ export function SummaryReader({
                 </select>
               </label>
             )}
-            {reviewedRoute && (
-              <p className="small" id={routeDescription}>
-                {reviewedRoute}
+            {(reviewScope || reviewedRoute || savesPreset) && (
+              <p className="small">
+                {reviewScope}
+                {reviewedRoute && (
+                  <>
+                    {reviewScope && ' · '}
+                    <span id={routeDescription}>{reviewedRoute}</span>
+                  </>
+                )}
+                {savesPreset && (reviewScope || reviewedRoute ? ' · Saves preset' : 'Saves preset')}
               </p>
             )}
             <div className="row">
@@ -363,7 +394,9 @@ export function SummaryReader({
                   className="btn primary"
                   type="submit"
                   disabled={busy || (showPicker && !preset)}
+                  aria-label={confirmTitle}
                   aria-describedby={reviewedRoute ? routeDescription : undefined}
+                  title={confirmTitle}
                 >
                   {confirmLabel}
                 </button>
@@ -384,8 +417,10 @@ export function SummaryReader({
                   type="button"
                   disabled={busy}
                   onClick={() => void returnToSource()}
+                  aria-label="Return to source"
+                  title="Return to source"
                 >
-                  Return to source
+                  Source
                 </button>
               )}
             </div>

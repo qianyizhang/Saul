@@ -322,7 +322,7 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
     await expect(url).toHaveValue('https://api.openai.com/v1');
     await url.fill(server.origin + '/v1');
     await settings.getByRole('button', { name: 'Save', exact: true }).click();
-    await settings.getByRole('button', { name: 'Return to selection', exact: true }).click();
+    await settings.getByRole('button', { name: 'Selection', exact: true }).click();
     server.setEnding('done');
     await article.getByRole('button', { name: 'Explain & open', exact: true }).click();
     await expect.poll(() => server.pendingCount()).toBe(1);

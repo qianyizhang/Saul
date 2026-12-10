@@ -77,7 +77,7 @@ export function SettingsRecovery({
       )}
       <div className="row">
         <button type="submit" className="btn primary">
-          Apply to draft
+          Apply
         </button>
         <button type="button" className="btn" onClick={cancel}>
           Cancel review

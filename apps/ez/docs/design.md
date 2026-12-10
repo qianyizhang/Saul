@@ -20,7 +20,7 @@ The [native QA runbook](ui-qa.md#fixed-journey) records the repeatable journeys.
 ## Min Mode and Settings
 
 Both lookup surfaces share the local [Min Mode](../../../DESIGN.md#min-mode)
-preference. **Show history file in Finder** sits in **Settings → Preferences**. See
+preference. **History file** in **Settings → Preferences** opens Finder. See
 [surfaces](surfaces.md) for Settings and the reading journeys.
 
 ## Controls and metadata
@@ -39,8 +39,8 @@ preference. **Show history file in Finder** sits in **Settings → Preferences**
   first-text and total time.
 - Main composer information describes Next lookup. Quick Lookup shows Answer
   details when selected, with Next lookup collapsed in both modes.
-- Quick Lookup labels a distinct visible draft and the earlier saved answer
-  separately. Min Mode opens the retained draft with **Edit draft**.
+- Quick Lookup uses **Draft** and **Earlier answer** when both are visible.
+  Min Mode opens the retained draft with **Edit draft**.
 - Give every draft field a persistent name, including a single text input. Apply the
   [Notebook editor](../../../DESIGN.md#notebook) to the composer and follow-ups.
   Keep focused fields reachable in long forms and budget fewer lines in Quick Lookup.

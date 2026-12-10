@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { GeneratedImage } from '../../shared/model/image.ts';
 import { validateGeneratedImage } from '../../shared/model/image.ts';
 import { Notice } from './Notice';
+import { ControlIcon } from './ControlIcon';
 
 export function GeneratedImageView({
   runId,
@@ -71,26 +72,35 @@ export function GeneratedImageView({
       </Notice>
     );
   if (!image) return <p role="status">Loading image…</p>;
+  const animated = image.mediaType === 'image/gif';
+  const format = animated ? 'GIF' : 'PNG';
+  const playbackLabel = playing ? 'Pause animation' : 'Play animation';
   const url = `data:${image.mediaType};base64,${image.data}`;
   return (
     <div className="generated-image">
-      <img
-        src={image.mediaType === 'image/gif' && !playing ? still : url}
-        alt="Generated illustration"
-      />
+      <img src={animated && !playing ? still : url} alt="Generated illustration" />
       <div className="row">
-        {image.mediaType === 'image/gif' && (
-          <button className="btn" onClick={() => setPlaying((value) => !value)}>
-            {playing ? 'Pause animation' : 'Play animation'}
+        {animated && (
+          <button
+            type="button"
+            className="btn icon"
+            aria-label={playbackLabel}
+            title={playbackLabel}
+            onClick={() => setPlaying((value) => !value)}
+          >
+            <ControlIcon symbol={playing ? 'pause' : 'run'} />
           </button>
         )}
         <a
-          className="btn"
+          className="btn icon"
           href={url}
-          download={`Saul-${runId}.${image.mediaType === 'image/gif' ? 'gif' : 'png'}`}
+          download={`Saul-${runId}.${format.toLowerCase()}`}
+          aria-label={`Download ${format}`}
+          title={`Download ${format}`}
         >
-          Download {image.mediaType === 'image/gif' ? 'GIF' : 'PNG'}
+          <ControlIcon symbol="download" />
         </a>
+        <span className="small muted">{format}</span>
       </div>
     </div>
   );

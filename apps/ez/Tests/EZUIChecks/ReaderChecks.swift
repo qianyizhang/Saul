@@ -76,11 +76,12 @@ import SwiftUI
                 NSApp.activate(ignoringOtherApps: true)
                 window.makeKeyAndOrderFront(nil)
                 try await Task.sleep(for: .milliseconds(200))
-                // Delete on the displayed idle answer moves just that record, with no second click.
-                try await click(window, at: NSPoint(x: 880, y: 494))
+                // The answer menu moves just the displayed idle record, with no confirmation.
+                try await chooseMenuItem("Delete", in: window, at: NSPoint(x: 880, y: 494))
                 try await expectMasked(entry, in: store)
                 try expect(window.attachedSheet == nil, "Idle Delete opened a modal")
                 let firstMask = try store.get(entry.recordID, visibility: .masked)?.maskedAt
+                window.makeKeyAndOrderFront(nil)
                 try await click(window, at: NSPoint(x: 110, y: 81))
                 for _ in 0..<25 where window.attachedSheet == nil {
                     try await Task.sleep(for: .milliseconds(40))
@@ -93,7 +94,7 @@ import SwiftUI
                 librarySheet.makeKeyAndOrderFront(nil)
                 try await Task.sleep(for: .milliseconds(240))
                 try await click(librarySheet, at: NSPoint(x: 100, y: 68))
-                try await chooseAlertButton(accept ? "Move all history" : "Cancel")
+                try await chooseAlertButton(accept ? "Move all" : "Cancel")
                 if accept {
                     try await expectMasked(other, in: store)
                 } else {
@@ -145,6 +146,15 @@ import SwiftUI
         ]
     }
 
+    private static func chooseMenuItem(_ title: String, in window: NSWindow, at point: NSPoint) async throws {
+        let observer = MenuSelection(title: title)
+        NotificationCenter.default.addObserver(
+            observer, selector: #selector(MenuSelection.menuOpened),
+            name: NSMenu.didBeginTrackingNotification, object: nil)
+        defer { NotificationCenter.default.removeObserver(observer) }
+        try await click(window, at: point)
+    }
+
     private static func chooseAlertButton(_ title: String) async throws {
         func findButton(in view: NSView) -> NSButton? {
             if let button = view as? NSButton, button.title == title { return button }
@@ -192,6 +202,22 @@ import SwiftUI
             try await Task.sleep(for: .milliseconds(40))
         }
         try await Task.sleep(for: .milliseconds(180))
+    }
+}
+
+@MainActor private final class MenuSelection: NSObject {
+    let title: String
+
+    init(title: String) { self.title = title }
+
+    @objc func menuOpened(_ notification: Notification) {
+        guard let menu = notification.object as? NSMenu,
+            let index = menu.items.firstIndex(where: { $0.title == title })
+        else { return }
+        DispatchQueue.main.async {
+            menu.cancelTrackingWithoutAnimation()
+            menu.performActionForItem(at: index)
+        }
     }
 }
 

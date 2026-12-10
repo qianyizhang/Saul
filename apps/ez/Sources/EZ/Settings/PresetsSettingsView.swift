@@ -35,8 +35,7 @@ struct PresetsSettingsView: View {
                         }
                         selectPreset(draft)
                     } label: {
-                        ControlLabel(
-                            symbol: .add, title: "Add preset", iconOnly: false, showsIconWithTitle: true)
+                        ControlLabel(symbol: .add, title: "Add preset")
                     }.help("Add preset").accessibilityLabel("Add preset").disabled(model.configurationLocked)
                 }
                 HStack(alignment: .top, spacing: 18) {

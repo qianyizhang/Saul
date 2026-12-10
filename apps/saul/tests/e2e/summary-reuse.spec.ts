@@ -90,7 +90,7 @@ test('summary reuse compares input without inference; inspection searches large 
       minimum,
     );
     await expect(changed.locator(`[data-minimum="${minimum}"]`)).toBeVisible();
-    await expect(compare).toHaveText('Compare with current page');
+    await expect(compare).toHaveText('Compare');
   }
   await expect(inspector.getByRole('region', { name: 'Prompt · user', exact: true })).toBeVisible();
   await expect(saved).toBeHidden();

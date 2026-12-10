@@ -646,7 +646,7 @@ function AnnotationEditor({
             disabled={editing}
             onClick={() => (active ? setConfirm('stop') : act('delete'))}
           >
-            {active ? 'Stop and delete…' : 'Delete annotation'}
+            {active ? 'Stop & delete…' : 'Delete annotation'}
           </button>
         </footer>
       )}
@@ -662,7 +662,7 @@ function AnnotationEditor({
               ? 'Permanently delete this annotation and its replies and evidence.'
               : 'Stop the active request and move this annotation to Recently deleted.'
           }
-          action={confirm === 'purge' ? 'Delete permanently' : 'Stop and delete'}
+          action={confirm === 'purge' ? 'Delete permanently' : 'Stop & delete'}
           onResolve={(accepted) => {
             if (accepted) act(confirm === 'purge' ? 'purge' : 'delete');
             setConfirm(undefined);

@@ -50,13 +50,7 @@ struct ShortcutSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SettingsPageHeader("Shortcuts")
-                if !model.minimumMode {
-                    Text(
-                        "Work in the main window and Quick Lookup, including while typing. Click a shortcut to record a replacement; changes save immediately on this Mac."
-                    )
-                    .font(AppStyle.caption).foregroundStyle(.secondary)
-                }
-                Text("Switching actions clears the draft and restores the new action’s default preset.")
+                Text("Switching actions clears the draft and loads the new default preset.")
                     .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 VStack(spacing: 0) {
                     ForEach(LookupCommand.allCases, id: \.rawValue) { command in
@@ -107,7 +101,7 @@ struct ShortcutSettingsView: View {
                     }.font(AppStyle.caption)
                 }
                 HStack {
-                    Button(model.minimumMode ? "Chrome" : "Use Chrome navigation") { chromeNavigation() }
+                    Button("Chrome keys") { chromeNavigation() }
                         .help("Use Chrome navigation").accessibilityLabel("Use Chrome navigation")
                     Spacer()
                     Button(model.minimumMode ? "Reset" : "Restore defaults") {

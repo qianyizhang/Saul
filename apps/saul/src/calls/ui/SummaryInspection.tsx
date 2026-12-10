@@ -24,6 +24,7 @@ export function ComparisonNote({ comparison }: { comparison: DigestComparison })
           : comparison.text
             ? changeLabel(comparison.text)
             : comparison.notice || 'Source comparison unavailable'}
+        {comparison.text?.kind === 'changed' && ' · Token estimate'}
       </p>
       {comparison.fields.length > 0 && <p>Also changed: {comparison.fields.join(', ')}</p>}
     </div>
@@ -83,7 +84,7 @@ export function SummaryInspection({
         <Notice tone="danger">
           {error}{' '}
           <button type="button" className="btn" onClick={() => void load()}>
-            Read saved input again
+            Reload input
           </button>
         </Notice>
       )}
@@ -103,21 +104,21 @@ export function SummaryInspection({
       )}
       {tabId !== undefined && (
         <div className="row">
-          <button className="btn" type="button" disabled={busy} onClick={() => void load(true)}>
-            Compare with current page
+          <button
+            className="btn"
+            type="button"
+            disabled={busy}
+            aria-label="Compare with current page"
+            title="Compare with current page"
+            onClick={() => void load(true)}
+          >
+            Compare
           </button>
         </div>
       )}
       {value?.comparison && (
         <>
           <ComparisonNote comparison={value.comparison} />
-          {value.comparison.text && (
-            <p className="saul-inspection-note standard-only">
-              Token counts estimate additions/removals, not meaning or edit distance. Token
-              inventories do not quantify reordering. Changes outside the capture cannot be
-              measured.
-            </p>
-          )}
         </>
       )}
       {value?.current && (
@@ -148,7 +149,6 @@ export function SummaryInspection({
           <CopyButton
             text={capturedFields.map(([name, content]) => name + '\t' + content).join('\n')}
             label="Copy captured fields"
-            iconOnly={false}
           />
           {source.kind === 'pdf-url' ? (
             <>

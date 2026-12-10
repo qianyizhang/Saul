@@ -107,12 +107,12 @@ function LegacyAPIKey({ disabled }: { disabled: boolean }) {
                   title: 'Remove shared API key?',
                   message:
                     'This removes the shared OpenAI API key from Saul and EZ. ChatGPT sign-in stays connected.',
-                  action: 'Remove shared key',
+                  action: 'Remove key',
                   onConfirm: () => void remove(),
                 })
               }
             >
-              Remove shared key
+              Remove key
             </button>
           )}
         </div>

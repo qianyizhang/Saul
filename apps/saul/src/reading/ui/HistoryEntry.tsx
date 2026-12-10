@@ -117,7 +117,7 @@ export function HistoryEntry({
               <p>Stop the running request in EZ before deleting this entry.</p>
             ) : (
               <button className="btn danger" disabled={busy} onClick={() => onDelete(running)}>
-                <ControlIcon symbol="trash" /> {running ? 'Stop and delete' : 'Delete entry'}
+                {running ? 'Stop & delete' : 'Delete entry'}
               </button>
             )}
           </Disclosure>

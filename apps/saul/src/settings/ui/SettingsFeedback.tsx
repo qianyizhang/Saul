@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { ActionLabel } from '../../ui/ActionLabel';
+import { ControlIcon } from '../../ui/ControlIcon';
 import type { useSettingsEditor } from './useSettingsEditor';
 import type { useProviderTest } from './useProviderTest';
 import type { SettingsSection } from './settings-sections';
@@ -60,7 +60,7 @@ export function SettingsFeedback({
             aria-label="Stop test"
             title="Stop test"
           >
-            <ActionLabel short="Stop" full="Stop test" />
+            Stop
           </button>
         </div>
       )}
@@ -103,7 +103,7 @@ export function SettingsFeedback({
               </button>
             )}
             <button
-              className="btn"
+              className={dirty ? 'btn' : 'btn icon'}
               disabled={testing || saving || speechBusy}
               onClick={() => {
                 providerTest.clear();
@@ -112,11 +112,7 @@ export function SettingsFeedback({
               aria-label={reloadLabel}
               title={reloadLabel}
             >
-              {dirty ? (
-                reloadLabel
-              ) : (
-                <ActionLabel short="Reload" full={reloadLabel} symbol="reload" />
-              )}
+              {dirty ? 'Discard…' : <ControlIcon symbol="reload" />}
             </button>
             {showSave && !(readOnlySection && draft.blocked) && (
               <button

@@ -140,15 +140,16 @@ export function PresetSettings({
             p.name.toLocaleLowerCase().includes(presetSearch.toLocaleLowerCase()),
           ) && <p role="status">No matching presets.</p>}
           <button
-            className="btn"
+            className="btn icon"
             aria-label="Add preset"
+            title="Add preset"
             disabled={locked || presets.length >= 32}
             onClick={() => {
               edit({ type: 'add-preset', id: crypto.randomUUID() });
               setPresetSearch('');
             }}
           >
-            <ControlIcon symbol="add" /> Add preset
+            <ControlIcon symbol="add" />
           </button>
         </div>
         <div className="stack preset-editor">
@@ -172,12 +173,13 @@ export function PresetSettings({
               </select>
             </label>
             <button
-              className="btn"
+              className="btn icon"
               aria-label="Add preset"
+              title="Add preset"
               disabled={locked || presets.length >= 32}
               onClick={() => edit({ type: 'add-preset', id: crypto.randomUUID() })}
             >
-              <ControlIcon symbol="add" /> Add preset
+              <ControlIcon symbol="add" />
             </button>
           </div>
           {selectedPreset && (

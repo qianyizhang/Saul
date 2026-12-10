@@ -87,7 +87,7 @@ export function ActionSettings({
               className="btn"
               onClick={() => onEdit({ type: 'default-recipe', id: recipe.id })}
             >
-              Set as default
+              Make default
             </button>
           )}
         </div>

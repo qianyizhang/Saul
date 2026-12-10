@@ -389,7 +389,7 @@ import SaulTestSupport
                     "Fresh account status did not update choice")
                 try expectEqual(
                     session.repairChoice(for: setup.id)?.title,
-                    expected == .signIn ? "Sign in again" : "Enable plan use",
+                    expected == .signIn ? "Sign in" : "Enable plan",
                     "Displayed label did not match authorization intent")
                 try await fixture.save(.repair(setup.id, choice: expected), on: session)
                 try expectEqual(signedIn, ["exact-account"], "Repair selected another account")

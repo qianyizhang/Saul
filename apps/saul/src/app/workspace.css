@@ -349,10 +349,6 @@ input[type='checkbox'] {
 [data-minimum='true'] .empty {
   background: none;
 }
-.preference-description {
-  display: block;
-  margin-top: 2px;
-}
 .history-more {
   white-space: normal;
   margin-top: 14px;
