@@ -5,8 +5,8 @@
 }
 .saul-card {
   width: 384px;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 24px);
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
   color: var(--ink);
   background: var(--design-color-surface);
   border: 1px solid var(--border);
@@ -28,6 +28,43 @@
 }
 .reading-card-header-actions {
   flex-shrink: 0;
+}
+.reading-card-move {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--design-space-sm);
+  min-width: 0;
+  min-height: var(--design-space-control-row);
+  padding: 0 var(--design-space-xs);
+  border: 0;
+  border-radius: var(--design-radius-control);
+  color: inherit;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.reading-card-move::before {
+  content: '';
+  flex: 0 0 8px;
+  height: 12px;
+  color: var(--muted);
+  background-image: radial-gradient(circle, currentColor 1px, transparent 1.5px);
+  background-size: 4px 4px;
+}
+.reading-card-move:is(:hover, [aria-expanded='true']) {
+  background: var(--design-color-subtle);
+}
+.reading-card-move[data-dragging] {
+  cursor: grabbing;
+}
+.reading-card-move-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--design-space-xs);
+  padding: var(--design-space-sm) 12px;
 }
 .reading-card-pin[aria-pressed='true'] {
   background: var(--design-color-subtle);
@@ -67,6 +104,7 @@
   min-width: 0;
   flex: 1;
   resize: none;
+  color: inherit;
 }
 .reading-card-actions {
   padding: 4px 0;

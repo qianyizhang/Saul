@@ -19,9 +19,9 @@ export const browserSurfaces = [
   },
   {
     id: 'reading',
-    specs: ['ui-layout', 'browser-annotations', 'illustrate'],
+    specs: ['ui-layout', 'browser-annotations', 'illustrate', 'positioning'],
     images:
-      /^(02-|08-|09-|10-|11-|12-|13-|page-(index-)?card|anchored-note|annotation-typing|corner-dock-|illustrate-)/,
+      /^(02-|08-|09-|10-|11-|12-|13-|page-(index-)?card|anchored-note|annotation-typing|corner-dock-|illustrate-|explanation-card-moved)/,
   },
   {
     id: 'summaries',
@@ -68,6 +68,11 @@ const journeys: CaseRule[] = [
       [/^06-full-workspace$/, 'workspace', 'Open the full Library'],
       [/^07-library$/, 'library', 'Review the Library'],
       [/^08-overlay$/, 'overlay', 'Read on the source page'],
+      [
+        /^explanation-card-moved$/,
+        'repositioned',
+        'Move the explanation away from the source text',
+      ],
     ],
   ],
   [

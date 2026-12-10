@@ -42,6 +42,7 @@
   distinguishes prepared, completed and incomplete attempts. Missing older input
   is labelled unavailable. Inspection does not send another request.
 
+- The card opens beside its source text. Drag its title to move it, use the arrow keys with the title focused, or click the title to choose a corner. Choose **Return to text** or reopen the explanation to anchor it again.
 - Pin keeps the card open while interacting with the page.
 - Concept terms expose notes on hover, focus, or click.
 - **Simpler**, **Give an example**, and **Go deeper** retain the captured source context and include the previous explanation.

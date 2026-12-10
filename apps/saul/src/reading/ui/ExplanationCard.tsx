@@ -4,13 +4,21 @@ import { AttemptReader } from '../../ui/AttemptReader';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { CopyButton } from '../../ui/CopyButton';
 import { Notice } from '../../ui/Notice';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { Passage, RunResult } from '../../../shared/protocol/history-types.ts';
 import { TagStreamParser } from '../../../shared/model/tag-stream-parser.ts';
 import { AnnotatedTextView } from './AnnotatedTextView';
-import { useAnchoredPosition } from '../../ui/useAnchoredPosition';
+import { useExplanationPosition } from './useExplanationPosition';
 import type { InputComparison } from '../input-change';
 import { changeLabel } from '../../ui/text-change-label';
+
+const cardCorners = [
+  ['top-left', 'Top left'],
+  ['top-right', 'Top right'],
+  ['bottom-left', 'Bottom left'],
+  ['bottom-right', 'Bottom right'],
+] as const;
+
 interface Props {
   reuse?: InputComparison;
   onRunCurrent?: () => void;
@@ -45,12 +53,17 @@ export function ExplanationCard({
   reuse,
   onRunCurrent,
 }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
+  const position = useExplanationPosition(range);
+  const { ref } = position;
   const moreButton = useRef<HTMLButtonElement>(null);
-  const anchored = useAnchoredPosition(range, ref);
-  const style = range
-    ? anchored
-    : { position: 'fixed' as const, right: 12, bottom: 76, zIndex: 2147483647 };
+  const moveButton = useRef<HTMLButtonElement>(null);
+  const moveOptionsId = useId();
+  const subjectId = useId();
+  const [moveOptions, setMoveOptions] = useState(false);
+  function closeMoveOptions() {
+    setMoveOptions(false);
+    moveButton.current?.focus({ preventScroll: true });
+  }
   const [error, setError] = useState('');
   const [more, setMore] = useState(false);
   const [runs, setRuns] = useState<RunResult[] | null>(null);
@@ -81,8 +94,9 @@ export function ExplanationCard({
       ref={ref}
       role="region"
       aria-label="Saul explanation"
+      aria-describedby={subjectId}
       data-minimum={minimum}
-      style={style}
+      style={position.style}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(event) => {
         if (
@@ -104,6 +118,10 @@ export function ExplanationCard({
           event.stopPropagation();
           details.open = false;
           details.querySelector<HTMLElement>(':scope > summary')?.focus();
+        } else if (moveOptions) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeMoveOptions();
         } else if (minimum && more) {
           event.preventDefault();
           event.stopPropagation();
@@ -114,9 +132,22 @@ export function ExplanationCard({
       className="saul-card saul-elevated"
     >
       <header className="reading-card-header">
-        <span className="saul-subject truncate" title={passage.snapshot.text}>
-          {passage.snapshot.text}
-        </span>
+        <button
+          {...position.handle}
+          ref={moveButton}
+          type="button"
+          className="reading-card-move"
+          aria-label="Move explanation. Use arrow keys."
+          aria-expanded={moveOptions}
+          aria-controls={moveOptionsId}
+          data-dragging={position.dragging || undefined}
+          title="Drag to move, or click to choose a position"
+          onClick={() => setMoveOptions((open) => !open)}
+        >
+          <span id={subjectId} className="saul-subject truncate" title={passage.snapshot.text}>
+            {passage.snapshot.text}
+          </span>
+        </button>
         <div className="reading-card-header-actions">
           <button
             type="button"
@@ -133,6 +164,42 @@ export function ExplanationCard({
           </button>
         </div>
       </header>
+      <div
+        id={moveOptionsId}
+        role="group"
+        aria-label="Explanation positions"
+        className="reading-card-move-options"
+        hidden={!moveOptions}
+      >
+        {cardCorners.map(([corner, label]) => (
+          <button
+            key={corner}
+            type="button"
+            className="btn"
+            onClick={() => {
+              position.moveToCorner(corner);
+              closeMoveOptions();
+            }}
+          >
+            {label}
+          </button>
+        ))}
+        {position.moved && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              position.reset();
+              closeMoveOptions();
+            }}
+          >
+            {range ? 'Return to text' : 'Reset position'}
+          </button>
+        )}
+      </div>
+      <span className="sr-only" aria-live="polite">
+        {position.announcement}
+      </span>
       <div
         className="saul-activity-divider"
         data-activity={latest.status === 'running' ? activity : undefined}

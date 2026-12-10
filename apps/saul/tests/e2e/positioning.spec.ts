@@ -1,4 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
+import { reviewScreenshots } from './artifacts.ts';
+import { explainSelection, openFirstPageExplanation } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider } from './support.ts';
 
@@ -89,6 +91,82 @@ test('Explain follows text layout changes inside an unchanged container', async 
   });
   expect(await page.locator('#concept').boundingBox()).toEqual(before);
   await expectBelowSelection(page, trigger);
+});
+
+test('the explanation card can move away from the text and reopens at its anchor', async ({
+  sandbox,
+  fixtureServer,
+}, info) => {
+  const { context, popup } = await sandbox.launch();
+  await configureFixtureProvider(popup, fixtureServer.origin);
+  const page = await context.newPage();
+  await page.goto(fixtureServer.origin + '/article');
+  await page.addStyleTag({ content: 'body { min-height: 2400px }' });
+  await explainSelection(page);
+  const card = page.getByRole('region', { name: 'Saul explanation' });
+  const move = card.getByRole('button', { name: 'Move explanation. Use arrow keys.' });
+  const choices = card.getByRole('group', { name: 'Explanation positions' });
+  const draft = card.getByRole('textbox', { name: 'Ask a follow-up' });
+  await expect(card.getByRole('status')).toHaveText('Saved');
+  await draft.fill('Why does this work?');
+
+  const initial = (await card.boundingBox())!;
+  const handle = (await move.boundingBox())!;
+  const x = handle.x + 24;
+  const y = handle.y + handle.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 410, y + 80, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await card.boundingBox())?.x).toBeCloseTo(initial.x + 410, 0);
+  await expect.poll(async () => (await card.boundingBox())?.y).toBeCloseTo(initial.y + 80, 0);
+  await expect(choices).toBeHidden();
+  await expect(draft).toHaveValue('Why does this work?');
+  const dragged = (await card.boundingBox())!;
+  await page.mouse.move(15, 15);
+  await page.mouse.wheel(0, 150);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  await expect.poll(() => card.boundingBox()).toEqual(dragged);
+  await page.evaluate(() => scrollTo(0, 0));
+
+  await move.press('ArrowUp');
+  await expect.poll(async () => (await card.boundingBox())?.y).toBeCloseTo(dragged.y - 16, 0);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(draft).toHaveCSS('color', await card.evaluate((el) => getComputedStyle(el).color));
+    if (reviewScreenshots)
+      await page.screenshot({ path: info.outputPath(`explanation-card-moved-${colorScheme}.png`) });
+  }
+  await page.setViewportSize({ width: 440, height: 560 });
+  await expect
+    .poll(async () => {
+      const box = (await card.boundingBox())!;
+      return box.x >= 12 && box.x + box.width <= 428 && box.y + box.height <= 548;
+    })
+    .toBe(true);
+
+  await move.click();
+  await choices.getByRole('button', { name: 'Bottom right', exact: true }).click();
+  await expect(move).toBeFocused();
+  await expect
+    .poll(async () => {
+      const box = (await card.boundingBox())!;
+      return box.y + box.height;
+    })
+    .toBeCloseTo(548, 0);
+
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await move.press('Enter');
+  await choices.getByRole('button', { name: 'Return to text', exact: true }).click();
+  await expect.poll(async () => (await card.boundingBox())?.x).toBeCloseTo(initial.x, 0);
+  await expect.poll(async () => (await card.boundingBox())?.y).toBeCloseTo(initial.y, 0);
+
+  await move.press('ArrowRight');
+  await expect.poll(async () => (await card.boundingBox())?.x).toBeCloseTo(initial.x + 16, 0);
+  await card.getByRole('button', { name: 'Close explanation', exact: true }).click();
+  await openFirstPageExplanation(page);
+  await expect.poll(async () => (await card.boundingBox())?.x).toBeCloseTo(initial.x, 0);
+  await expect.poll(async () => (await card.boundingBox())?.y).toBeCloseTo(initial.y, 0);
 });
 
 test('captured highlight stays anchored when the host changes the browser selection', async ({
