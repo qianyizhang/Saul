@@ -119,9 +119,11 @@ export function ExplanationCard({
         </span>
         <div className="reading-card-header-actions">
           <button
-            className={iconClass}
-            aria-label={pinned ? 'Unpin explanation' : 'Pin explanation'}
+            type="button"
+            className={`${iconClass} reading-card-pin`}
+            aria-label="Keep explanation open"
             aria-pressed={pinned}
+            title="Keep open when clicking elsewhere on the page"
             onClick={onPin}
           >
             <ControlIcon symbol="pin" />

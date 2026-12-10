@@ -128,7 +128,7 @@
   {
     "id": "pin",
     "label": "Pinned",
-    "meaning": "Keep the identified browser tab pinned.",
+    "meaning": "Indicate a pinned browser tab or keep an explanation open during page interaction.",
     "web": "Pin",
     "native": "pin"
   },

@@ -222,16 +222,23 @@ test('keyboard explanation can pin, follow up, and bookmark', async ({
   await article.keyboard.press('Alt+Shift+E');
   await article.getByRole('button', { name: 'View', exact: true }).click();
   await expect(article.getByText('Saved', { exact: true })).toBeVisible();
-  await article.getByRole('button', { name: 'Pin explanation', exact: true }).click();
+  const card = article.getByRole('region', { name: 'Saul explanation' });
+  const pin = card.getByRole('button', { name: 'Keep explanation open', exact: true });
+  const icon = pin.locator('svg');
+  await expect(pin).toHaveAttribute('aria-pressed', 'false');
+  await expect(icon).toHaveCSS('fill', 'none');
+  await pin.click();
   await article.locator('h1').click();
-  await expect(article.getByRole('region', { name: 'Saul explanation' })).toBeVisible();
+  await expect(card).toBeVisible();
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await expect(icon).not.toHaveCSS('fill', 'none');
   await article.evaluate(() => {
     document.body.style.minHeight = '2500px';
   });
   await article.mouse.wheel(0, 600);
   await expect
     .poll(async () => {
-      const box = await article.getByRole('region', { name: 'Saul explanation' }).boundingBox();
+      const box = await card.boundingBox();
       return Boolean(box && box.y >= 0 && box.y + box.height <= 800);
     })
     .toBe(true);
@@ -242,6 +249,11 @@ test('keyboard explanation can pin, follow up, and bookmark', async ({
   await article.getByRole('button', { name: 'Bookmark', exact: true }).click();
   await expect(article.getByRole('button', { name: 'Remove bookmark', exact: true })).toBeVisible();
   expect((await getFirstHistory(popup)).bookmarked).toBe(true);
+  await pin.press('Space');
+  await expect(pin).toHaveAttribute('aria-pressed', 'false');
+  await expect(icon).toHaveCSS('fill', 'none');
+  await article.locator('h1').click();
+  await expect(card).toBeHidden();
 });
 
 test('stopping a slow explanation retains partial text without saving a completed run', async ({

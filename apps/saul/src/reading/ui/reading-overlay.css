@@ -29,6 +29,12 @@
 .reading-card-header-actions {
   flex-shrink: 0;
 }
+.reading-card-pin[aria-pressed='true'] {
+  background: var(--design-color-subtle);
+}
+.reading-card-pin[aria-pressed='true'] svg {
+  fill: currentColor;
+}
 .reading-card-content {
   padding: 12px 16px;
   overflow-y: auto;
