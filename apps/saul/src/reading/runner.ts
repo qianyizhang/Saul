@@ -1,4 +1,5 @@
-import type { GeneratedImage } from '../../shared/model/image.ts';
+import { isActiveReading } from '../../shared/model/reading.ts';
+import { IMAGE_CHUNK_LENGTH, type GeneratedImage } from '../../shared/model/image.ts';
 import type {
   DbCall,
   DbOperations,
@@ -19,7 +20,6 @@ import { answerText, parseTerms } from '../../shared/model/tag-stream-parser.ts'
 
 type ReadingQuery =
   | 'DB_HISTORY_PAGE'
-  | 'DB_GET_HISTORY'
   | 'DB_RUNS'
   | 'DB_PAGE'
   | 'DB_PASSAGE'
@@ -260,16 +260,16 @@ export class ReadingRunner {
     this.pump();
   }
   private async writeImage(runId: string, image: GeneratedImage, signal: AbortSignal) {
-    for (let offset = 0; offset < image.data.length; offset += 200_000) {
+    for (let offset = 0; offset < image.data.length; offset += IMAGE_CHUNK_LENGTH) {
       signal.throwIfAborted();
       await this.write({
         type: 'DB_IMAGE_CHUNK',
         payload: {
           runId,
           offset,
-          data: image.data.slice(offset, offset + 200_000),
+          data: image.data.slice(offset, offset + IMAGE_CHUNK_LENGTH),
           mediaType: image.mediaType,
-          last: offset + 200_000 >= image.data.length,
+          last: offset + IMAGE_CHUNK_LENGTH >= image.data.length,
         },
       });
     }
@@ -374,11 +374,6 @@ export class ReadingRunner {
               })),
             };
       }
-      case 'DB_GET_HISTORY':
-        return (await this.db(message)).map((item) => ({
-          ...item,
-          latest: this.projectAttempt(item.selectionId, item.latest),
-        }));
       case 'DB_RUNS':
         return (await this.db(message)).map((run) =>
           this.projectAttempt(message.payload.selectionId, run),
@@ -396,7 +391,7 @@ export class ReadingRunner {
   private projectAttempt(selectionId: string, run: RunResult): RunResult {
     const attempt = this.attempts.get(run.id);
     const failure = this.stranded.get(selectionId);
-    if (failure?.runId === run.id && ['queued', 'running', 'saving'].includes(run.status))
+    if (failure?.runId === run.id && isActiveReading(run.status))
       return { ...run, status: 'failed', error: failure.error, reason: 'save-failed' };
     if (attempt && run.status === 'running') return { ...run, activity: attempt.activity };
     return run;

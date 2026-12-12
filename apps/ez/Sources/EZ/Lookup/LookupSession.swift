@@ -303,8 +303,6 @@ import SaulNativeValues
         cancelRetryPreparation()
         draft.setFormat(format)
     }
-    var selectedModel: String { currentPreset?.model ?? "" }
-    var effort: String { currentPreset?.effort ?? "" }
     var fast: Bool { currentPreset?.fast ?? false }
     var requestIssue: String? {
         do {

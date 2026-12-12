@@ -229,9 +229,9 @@ it('rejects malformed requests and raw job writes from the workspace', () => {
   ).not.toThrow();
   expect(() => validateWorkspace({ type: 'DB_SUBMIT', payload: {} })).toThrow();
   expect(() =>
-    validateWorkspace({ type: 'DB_GET_HISTORY', payload: { limit: Infinity } }),
+    validateWorkspace({ type: 'DB_HISTORY_PAGE', payload: { limit: Infinity } }),
   ).toThrow();
   expect(() =>
-    validateWorkspace({ type: 'DB_GET_HISTORY', payload: { searchQuery: 'term' } }),
+    validateWorkspace({ type: 'DB_HISTORY_PAGE', payload: { searchQuery: 'term' } }),
   ).not.toThrow();
 });

@@ -35,10 +35,15 @@ import SaulTestSupport
     try storage.write(JSONDecoder().decode(AuthState.self, from: state))
   }
 
-  func run(_ value: [String: Any], version: Int = CredentialRequest.version) async throws
+  private(set) var lastEvents: [[String: Any]] = []
+
+  func run(
+    _ value: [String: Any], version: Int = CredentialRequest.version, caller: CredentialCaller = .ez
+  ) async throws
     -> [[String: Any]]
   {
     var events: [[String: Any]] = []
+    defer { lastEvents = events }
     let owner = CredentialOwner(
       storage: storage, http: ConnectionHTTP(session: http.session),
       connectionDefinitions: { self.connections }, emit: { events.append($0) }
@@ -46,7 +51,7 @@ import SaulTestSupport
     let data = try JSONSerialization.data(withJSONObject: [
       "version": version, "id": "catalog-fixture", "request": value,
     ])
-    try await owner.run(CredentialRequest.decode(data, caller: .ez))
+    try await owner.run(CredentialRequest.decode(data, caller: caller))
     return events
   }
 
@@ -72,6 +77,6 @@ import SaulTestSupport
       "systemPrompt": "", "userPrompt": "Fixture prompt",
     ]
     if let key { request["connectionKey"] = key }
-    return try await run(request)
+    return try await run(request, caller: .saul)
   }
 }

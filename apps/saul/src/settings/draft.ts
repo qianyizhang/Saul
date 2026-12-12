@@ -1,7 +1,13 @@
 import { inspectPreset } from '../configuration/inspect';
 import { validateConnections } from '../../shared/protocol/shared-presets-contract.mts';
 import { officialOpenAI } from '../../shared/protocol/credentials-contract.mts';
-import type { ModelPreset, ProviderType, Recipe } from '../../shared/model/presets.ts';
+import {
+  DEFAULT_IMAGE_OPTIONS,
+  DEFAULT_VOICE,
+  type ModelPreset,
+  type ProviderType,
+  type Recipe,
+} from '../../shared/model/presets.ts';
 import type { Configuration } from '../configuration/definition';
 import { DEFAULT_CONFIGURATION } from '../configuration/definition';
 import { validateSettingsConnections } from '../configuration/resolver';
@@ -225,14 +231,14 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
           model: edit.patch.model ?? '',
           effort: '',
           fast: false,
-          imageOptions: { size: '1024x1024', quality: 'low', outputFormat: 'png' },
+          imageOptions: { ...DEFAULT_IMAGE_OPTIONS },
         });
       if (edit.patch.capability === 'speak' && preset.capability !== 'speak')
         Object.assign(updated, {
           model: edit.patch.model ?? '',
           effort: '',
           fast: false,
-          speechOptions: { voice: 'marin' },
+          speechOptions: { voice: DEFAULT_VOICE },
         });
       const next = {
         ...settings,

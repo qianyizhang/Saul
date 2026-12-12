@@ -38,7 +38,7 @@ export async function readCallSources(tabIds: number[]): Promise<CallSources> {
   };
 }
 // Runs in the isolated page world. It must be self-contained for executeScript.
-export function extractPage(expectedUrl: string): DigestCapture {
+function extractPage(expectedUrl: string): DigestCapture {
   if (location.href !== expectedUrl)
     throw new Error('The tab navigated. Start a new summary for its current page.');
   // Chrome's top-level PDF wrapper exposes an embed, not the document text.

@@ -23,11 +23,11 @@ test('shows native records in Saul and applies bookmarks and deletion to the sha
     await expect(popup.getByRole('tabpanel', { name: 'Inspect' })).toContainText(
       'Frozen native prompt',
     );
-    const rows = await runDatabaseFixture<{ selectionId: string; bookmarked: boolean }[]>(popup, {
+    const rows = await runDatabaseFixture(popup, {
       action: 'db',
-      message: { type: 'DB_GET_HISTORY', payload: { bookmarksOnly: true } },
+      message: { type: 'DB_HISTORY_PAGE', payload: { bookmarksOnly: true } },
     });
-    expect(rows).toMatchObject([{ selectionId: 'ez:' + id, bookmarked: true }]);
+    expect(rows).toMatchObject({ items: [{ selectionId: 'ez:' + id, bookmarked: true }] });
     await popup.evaluate(() => chrome.storage.local.set({ saul_minimum_mode: true }));
     ({ popup } = await sandbox.launch());
     await popup.getByRole('button', { name: 'History', exact: true }).click();
@@ -37,9 +37,9 @@ test('shows native records in Saul and applies bookmarks and deletion to the sha
     expect(
       await runDatabaseFixture(popup, {
         action: 'db',
-        message: { type: 'DB_GET_HISTORY', payload: {} },
+        message: { type: 'DB_HISTORY_PAGE', payload: {} },
       }),
-    ).toEqual([]);
+    ).toEqual({ items: [] });
     failed = false;
   } finally {
     await sandbox.close(failed);

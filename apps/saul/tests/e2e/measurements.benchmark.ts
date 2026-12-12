@@ -9,28 +9,35 @@ interface MarkerMeasurement {
 
 test('record native SQLite history scale', async ({}, info) => {
   test.setTimeout(300_000);
-  const sandbox = await createSandbox({
-    databaseFixtures: true,
-    artifactsDir: info.outputPath('browser'),
-  });
-  try {
-    const { popup, worker, context } = await sandbox.launch();
-    await popup.goto(`chrome-extension://${new URL(worker.url()).host}/database-fixture.html`);
-    await worker.evaluate(async () => {
-      if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument();
+  const report = {
+    recordedAt: new Date().toISOString(),
+    browser: undefined as string | undefined,
+    cases: [] as unknown[],
+  };
+  // A purged identity cannot be reseeded. Each measurement owns a fresh database.
+  for (const runs of [50_000, 100_000]) {
+    const sandbox = await createSandbox({
+      databaseFixtures: true,
+      artifactsDir: info.outputPath('browser-' + runs),
     });
-    const report = {
-      recordedAt: new Date().toISOString(),
-      browser: context.browser()?.version(),
-      cases: [] as unknown[],
-    };
-    for (const runs of [50_000, 100_000])
-      report.cases.push(await runDatabaseFixture(popup, { action: 'scale', runs }));
-    await writeFile(info.outputPath('reading-scale.json'), JSON.stringify(report, null, 2) + '\n');
-    expect(report.cases).toHaveLength(2);
-  } finally {
-    await sandbox.close(info.status !== info.expectedStatus);
+    try {
+      const { popup, worker, context } = await sandbox.launch();
+      report.browser = context.browser()?.version();
+      await popup.goto(new URL('/database-fixture.html', popup.url()).href);
+      await worker.evaluate(async () => {
+        if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument();
+      });
+      const result = await runDatabaseFixture(popup, { action: 'scale', runs });
+      expect(result).toMatchObject({
+        rows: [{ selections: 10_000, runs }],
+        historyOffsetSql: { samplesMs: expect.any(Array) },
+      });
+      report.cases.push(result);
+    } finally {
+      await sandbox.close(info.status !== info.expectedStatus);
+    }
   }
+  await writeFile(info.outputPath('reading-scale.json'), JSON.stringify(report, null, 2) + '\n');
 });
 
 test('record populated-page annotation performance', async ({}, info) => {

@@ -77,3 +77,33 @@ struct SettingsReloadButton: View {
         .accessibilityLabel("Reload saved settings")
     }
 }
+
+struct SettingsEditButtons: View {
+    let item: String
+    let minimum: Bool
+    let dirty: Bool
+    let saved: Bool
+    let save: () -> Void
+    let remove: () -> Void
+    @State private var confirmsRemoval = false
+
+    var body: some View {
+        HStack {
+            Button(minimum ? "Save" : "Save \(item)", action: save)
+                .help("Save \(item)").accessibilityLabel("Save \(item)")
+                .buttonStyle(.borderedProminent).disabled(!dirty)
+            Spacer()
+            if saved {
+                Button(minimum ? "Remove" : "Remove \(item)", role: .destructive) {
+                    confirmsRemoval = true
+                }.help("Remove \(item)").accessibilityLabel("Remove \(item)")
+            }
+        }
+        .alert("Remove \(item)?", isPresented: $confirmsRemoval) {
+            Button("Remove", role: .destructive, action: remove)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Remove this \(item) from saved settings? Earlier answers keep their original request.")
+        }
+    }
+}

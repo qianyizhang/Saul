@@ -7,9 +7,9 @@ import { DEFAULT_CONFIGURATION } from './definition';
 import { validateSettingsConnections } from './resolver';
 
 export const SETTINGS_STORAGE_KEY = 'saul_user_settings';
-export const RECOVERY_BACKUP_KEY = 'saul_user_settings_recovery_backup';
+const RECOVERY_BACKUP_KEY = 'saul_user_settings_recovery_backup';
 
-export interface SharedConfigurationAccess {
+interface SharedConfigurationAccess {
   load(settings: Configuration): Promise<Configuration>;
   save(settings: Configuration, fence?: SetupFence): Promise<Configuration>;
 }

@@ -103,7 +103,7 @@ export interface ReadingOperations {
     result: EmptyResult;
   };
 }
-export type ReadingAction = keyof ReadingOperations;
+type ReadingAction = keyof ReadingOperations;
 export type ReadingRequest<K extends ReadingAction = ReadingAction> =
   ReadingOperations[K]['request'];
 export type ReadingResult<K extends ReadingAction = ReadingAction> = ReadingOperations[K]['result'];

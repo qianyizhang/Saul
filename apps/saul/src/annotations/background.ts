@@ -25,7 +25,7 @@ import { designColors } from '../design/tokens';
 
 import { annotationVersionKey } from './routing';
 import { panelViewKey } from '../platform/chrome/panel-view';
-export async function operateAnnotations(
+async function operateAnnotations(
   request: AnnotationRequest,
   external?: true,
 ): Promise<AnnotationResult> {

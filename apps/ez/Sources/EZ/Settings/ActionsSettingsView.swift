@@ -10,8 +10,6 @@ struct ActionsSettingsView: View {
         nonmutating set { edits.action = newValue }
     }
 
-    @State private var confirmsRemoval = false
-
     var body: some View {
         SettingsCard {
             VStack(alignment: .leading, spacing: 14) {
@@ -57,12 +55,6 @@ struct ActionsSettingsView: View {
                     AppNotice(message: message, tone: edits.actionMessageTone)
                 }
             }
-        }
-        .alert("Remove action?", isPresented: $confirmsRemoval) {
-            Button("Remove", role: .destructive) { edits.removeAction(model: model) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Remove this action from saved settings? Earlier answers keep their original request.")
         }
     }
 
@@ -138,19 +130,10 @@ struct ActionsSettingsView: View {
             } else {
                 AppNotice(message: templateError, tone: .warning)
             }
-            HStack {
-                Button(model.minimumMode ? "Save" : "Save action") { edits.saveAction(model: model) }.help(
-                    "Save action"
-                )
-                .accessibilityLabel("Save action").buttonStyle(.borderedProminent).disabled(
-                    !edits.actionIsDirty)
-                Spacer()
-                if model.configuration.actions.contains(where: { $0.id == action?.id }) {
-                    Button(model.minimumMode ? "Remove" : "Remove action", role: .destructive) {
-                        confirmsRemoval = true
-                    }.help("Remove action").accessibilityLabel("Remove action")
-                }
-            }
+            SettingsEditButtons(
+                item: "action", minimum: model.minimumMode, dirty: edits.actionIsDirty,
+                saved: model.configuration.actions.contains { $0.id == action?.id },
+                save: { edits.saveAction(model: model) }, remove: { edits.removeAction(model: model) })
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 

@@ -11,7 +11,7 @@ These files are retained measurement evidence, not product guarantees.
 
 Generate reading/rendering candidate measurements with `pnpm benchmark` from `apps/saul`.
 The [current scale case](../../tests/e2e/measurements.benchmark.ts) uses an isolated
-native SQLite fixture. Record the storage runtime when comparing candidates to the baseline.
+native SQLite fixture. History and search measure cursor reads. `historyOffsetSql` measures the storage query at offset 9,000 directly and excludes protocol overhead. Keep it separate from the historical `historyOffset` measurement.
 The CI-speed trial has its own reproduction commands. The reading/rendering command expands to:
 
 ```sh

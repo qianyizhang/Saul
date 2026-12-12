@@ -110,7 +110,6 @@ const queuedRun = z.strictObject({ id, selectionId: id, pageUrl: id, input: save
 
 export const READING_HISTORY_OPERATIONS = {
   DB_SUBMIT: {
-    policy: 'repeatable-write',
     input: z.strictObject({
       submissionId: id,
       snapshot: readingSnapshot,
@@ -123,22 +122,18 @@ export const READING_HISTORY_OPERATIONS = {
       .refine(({ passageId, run }) => !run || run.selectionId === passageId),
   },
   DB_CLAIM: {
-    policy: 'repeatable-write',
     input: z.strictObject(runId),
     result: z.boolean(),
   },
   DB_SAVING: {
-    policy: 'repeatable-write',
     input: z.strictObject(runId),
     result: z.boolean(),
   },
   DB_CHECKPOINT: {
-    policy: 'repeatable-write',
     input: z.strictObject({ ...runId, raw: z.string() }),
     result: z.undefined(),
   },
   DB_FINISH: {
-    policy: 'repeatable-write',
     input: z.strictObject({
       ...runId,
       raw: optionalText,

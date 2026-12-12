@@ -98,7 +98,6 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, reply) => {
               DbOperations[typeof request.type]['result']
             >;
           case 'DB_HISTORY_PAGE':
-          case 'DB_GET_HISTORY':
           case 'DB_RUNS':
           case 'DB_PAGE':
           case 'DB_PASSAGE':

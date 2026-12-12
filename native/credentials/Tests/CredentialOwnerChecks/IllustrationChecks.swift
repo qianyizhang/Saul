@@ -45,18 +45,8 @@ import SaulTestSupport
         try expectEqual(
           request.value(forHTTPHeaderField: "Authorization"), "Bearer sk-offline-fixture",
           "Wrong credential owner")
-        var data = request.httpBody ?? Data()
-        if data.isEmpty, let stream = request.httpBodyStream {
-          stream.open()
-          defer { stream.close() }
-          var buffer = [UInt8](repeating: 0, count: 4096)
-          while stream.hasBytesAvailable {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            guard count > 0 else { break }
-            data.append(contentsOf: buffer.prefix(count))
-          }
-        }
-        guard let body = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        guard
+          let body = try JSONSerialization.jsonObject(with: requestData(request)) as? [String: Any]
         else { throw CheckFailure("Missing image request body") }
         try expectEqual(body["prompt"] as? String, input.prompt, "Prompt changed")
         try expectEqual(body["model"] as? String, input.model, "Model changed")
@@ -86,18 +76,9 @@ import SaulTestSupport
         .appendingPathComponent("../../../../contracts/fixtures/animation.gif")
       let gif = try Data(contentsOf: url)
       let fixture = HTTPFixture { request in
-        var data = request.httpBody ?? Data()
-        if data.isEmpty, let stream = request.httpBodyStream {
-          stream.open()
-          defer { stream.close() }
-          var buffer = [UInt8](repeating: 0, count: 4096)
-          while stream.hasBytesAvailable {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            guard count > 0 else { break }
-            data.append(contentsOf: buffer.prefix(count))
-          }
-        }
-        guard let body = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard
+          let body = try JSONSerialization.jsonObject(with: requestData(request)) as? [String: Any]
+        else {
           throw CheckFailure("Missing GIF request body")
         }
         try expectEqual(body["model"] as? String, "gpt-image-2.6-flare", "Wrong default model")

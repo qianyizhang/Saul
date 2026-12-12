@@ -24,8 +24,8 @@ export async function sendDb<K extends DbType>(
   }, message);
 }
 
-export function getHistory(page: Page): Promise<HistoryItem[]> {
-  return sendDb(page, { type: 'DB_GET_HISTORY', payload: {} });
+export async function getHistory(page: Page): Promise<HistoryItem[]> {
+  return (await sendDb(page, { type: 'DB_HISTORY_PAGE', payload: {} })).items;
 }
 
 export async function getFirstHistory(page: Page): Promise<HistoryItem> {

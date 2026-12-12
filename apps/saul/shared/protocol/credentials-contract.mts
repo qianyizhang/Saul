@@ -1,3 +1,4 @@
+import { MAX_IMAGE_BASE64_LENGTH } from '../model/image.ts';
 import {
   validConnectionGeneration,
   validConnectionKey,
@@ -361,7 +362,8 @@ export function validateCredentialEvent(value: unknown): asserts value is Creden
       throw new Error('Saul returned an unexpected credential result.');
     if (
       value.imageBase64 !== undefined &&
-      (!text(value.imageBase64, 28_000_000) || !/^[A-Za-z0-9+/]+={0,2}$/.test(value.imageBase64))
+      (!text(value.imageBase64, MAX_IMAGE_BASE64_LENGTH) ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(value.imageBase64))
     )
       throw new Error('Invalid image result.');
     if (

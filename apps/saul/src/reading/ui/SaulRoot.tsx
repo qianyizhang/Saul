@@ -1,3 +1,4 @@
+import { DEFAULT_IMAGE_OPTIONS } from '../../../shared/model/presets.ts';
 import { useSyncExternalStore } from 'react';
 import {
   annotateRange,
@@ -71,7 +72,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
           outputFormat={
             outputFormat ??
             recipes.find((r) => r.id === (recipeChoice || defaultRecipeId))?.outputFormat ??
-            'png'
+            DEFAULT_IMAGE_OPTIONS.outputFormat
           }
           onOutputFormat={setOutputFormat}
         />

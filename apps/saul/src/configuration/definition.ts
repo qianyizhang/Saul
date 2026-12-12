@@ -1,6 +1,11 @@
 import { activeConnections } from './connections.ts';
 import { EXPLAIN_RECIPE_ID } from '../../shared/model/action-ids.ts';
-import type { ModelPreset, Recipe, ProviderType } from '../../shared/model/presets.ts';
+import {
+  DEFAULT_IMAGE_OPTIONS,
+  type ModelPreset,
+  type Recipe,
+  type ProviderType,
+} from '../../shared/model/presets.ts';
 import type { ContextPolicy } from '../../shared/model/reading.ts';
 import type { ConnectionDefinition } from '../../shared/protocol/shared-presets-contract.mts';
 /** Explicit defaults used when creating a new Preset or switching its provider. */
@@ -207,7 +212,7 @@ export function illustrationPreset(settings: Configuration): ModelPreset {
         ?.localProfileId ??
       settings.activeProfileId ??
       'default',
-    imageOptions: { size: '1024x1024', quality: 'low', outputFormat: 'png' },
+    imageOptions: { ...DEFAULT_IMAGE_OPTIONS },
   };
 }
 export function illustrationRecipe(): Recipe {

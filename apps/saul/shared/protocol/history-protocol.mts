@@ -1,3 +1,4 @@
+import { MAX_IMAGE_BASE64_LENGTH, IMAGE_CHUNK_LENGTH } from '../model/image.ts';
 import {
   historySearch,
   historyRead,
@@ -36,7 +37,7 @@ const integer = z.number().int().nonnegative();
 const text = z.string();
 const empty = z.undefined();
 const mediaType = z.enum(['image/png', 'image/gif']);
-const image = z.strictObject({ data: z.base64().min(4).max(28_000_000), mediaType });
+const image = z.strictObject({ data: z.base64().min(4).max(MAX_IMAGE_BASE64_LENGTH), mediaType });
 const selection = { selectionId: id };
 const run = { ...selection, runId: id.optional() };
 const filters = {
@@ -184,6 +185,14 @@ const commit = <T,>(
   policy: Exclude<HistoryOperationPolicy, 'read'> = 'repeatable-write',
 ) => operation('commit', name, input, result, targets, policy);
 
+function readingWrite<T>(
+  name: string,
+  schema: { input: z.ZodType<T>; result: z.ZodType },
+  targets: TargetResolver<NoInfer<T>>,
+) {
+  return commit(name, schema.input, schema.result, targets);
+}
+
 const noTargets = () => [];
 const singleTarget =
   <K extends string>(collection: RecordTarget['collection'], field: K) =>
@@ -312,7 +321,7 @@ const OPERATIONS = {
     z.strictObject({
       runId: id,
       offset: integer,
-      data: text.max(200_000).regex(/^[A-Za-z0-9+/]*={0,2}$/),
+      data: text.max(IMAGE_CHUNK_LENGTH).regex(/^[A-Za-z0-9+/]*={0,2}$/),
       mediaType,
       last: z.boolean(),
     }),
@@ -364,13 +373,6 @@ const OPERATIONS = {
   ),
   DB_TOOL_HISTORY_READ: read('get', 'library.tool-read', historyRead, historyReadResult, noTargets),
   DB_UNREAD: read('list', 'library.unread', empty, integer, noTargets),
-  DB_GET_HISTORY: read(
-    'list',
-    'library.legacy-list',
-    z.strictObject({ ...filters, offset: integer.optional() }),
-    libraryItem.array(),
-    noTargets,
-  ),
   DB_HISTORY_PAGE: read(
     'list',
     'library.records',
@@ -428,44 +430,22 @@ const OPERATIONS = {
     callsTarget,
   ),
   DB_DIGEST_RECOVER: commit('calls.recover', empty, empty, noTargets),
-  DB_SUBMIT: commit(
+  DB_SUBMIT: readingWrite(
     'reading.submit',
-    READING_HISTORY_OPERATIONS.DB_SUBMIT.input,
-    READING_HISTORY_OPERATIONS.DB_SUBMIT.result,
+    READING_HISTORY_OPERATIONS.DB_SUBMIT,
     (_payload, value) =>
       isRecord(value) && typeof value.passageId === 'string'
         ? [{ collection: 'library', id: value.passageId }]
         : [],
-    READING_HISTORY_OPERATIONS.DB_SUBMIT.policy,
   ),
-  DB_CLAIM: commit(
-    'reading.claim',
-    READING_HISTORY_OPERATIONS.DB_CLAIM.input,
-    READING_HISTORY_OPERATIONS.DB_CLAIM.result,
-    runTarget,
-    READING_HISTORY_OPERATIONS.DB_CLAIM.policy,
-  ),
-  DB_SAVING: commit(
-    'reading.saving',
-    READING_HISTORY_OPERATIONS.DB_SAVING.input,
-    READING_HISTORY_OPERATIONS.DB_SAVING.result,
-    runTarget,
-    READING_HISTORY_OPERATIONS.DB_SAVING.policy,
-  ),
-  DB_CHECKPOINT: commit(
+  DB_CLAIM: readingWrite('reading.claim', READING_HISTORY_OPERATIONS.DB_CLAIM, runTarget),
+  DB_SAVING: readingWrite('reading.saving', READING_HISTORY_OPERATIONS.DB_SAVING, runTarget),
+  DB_CHECKPOINT: readingWrite(
     'reading.checkpoint',
-    READING_HISTORY_OPERATIONS.DB_CHECKPOINT.input,
-    READING_HISTORY_OPERATIONS.DB_CHECKPOINT.result,
+    READING_HISTORY_OPERATIONS.DB_CHECKPOINT,
     runTarget,
-    READING_HISTORY_OPERATIONS.DB_CHECKPOINT.policy,
   ),
-  DB_FINISH: commit(
-    'reading.finish',
-    READING_HISTORY_OPERATIONS.DB_FINISH.input,
-    READING_HISTORY_OPERATIONS.DB_FINISH.result,
-    runTarget,
-    READING_HISTORY_OPERATIONS.DB_FINISH.policy,
-  ),
+  DB_FINISH: readingWrite('reading.finish', READING_HISTORY_OPERATIONS.DB_FINISH, runTarget),
 } satisfies {
   [K in Exclude<DbType, LifecycleType>]: Operation<DbOperations[K]['payload']>;
 };

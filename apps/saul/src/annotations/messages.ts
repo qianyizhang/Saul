@@ -16,7 +16,7 @@ import type { ActionChoice } from '../../shared/model/custom-action.ts';
 import type { AnnotationDraftMutation } from './draft';
 
 type WorkspaceOperation<Q, R> = { input: Q; result: R };
-export type AnnotationOperations = {
+type AnnotationOperations = {
   'page-index': WorkspaceOperation<
     { url: string; tabId: number; filter: 'open' | 'all' | 'deleted' | 'done' },
     AnnotationResult

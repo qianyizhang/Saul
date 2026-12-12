@@ -1,3 +1,6 @@
+export const MAX_IMAGE_BASE64_LENGTH = 28_000_000;
+export const IMAGE_CHUNK_LENGTH = 200_000;
+
 export interface GeneratedImage {
   data: string;
   mediaType: 'image/png' | 'image/gif';
@@ -7,7 +10,7 @@ export function validateGeneratedImage(image: GeneratedImage): void {
     !['image/png', 'image/gif'].includes(image.mediaType) ||
     typeof image.data !== 'string' ||
     !image.data ||
-    image.data.length > 28_000_000 ||
+    image.data.length > MAX_IMAGE_BASE64_LENGTH ||
     image.data.length % 4 ||
     !/^[A-Za-z0-9+/]+={0,2}$/.test(image.data)
   )

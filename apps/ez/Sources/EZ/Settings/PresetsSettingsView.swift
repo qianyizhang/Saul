@@ -9,7 +9,6 @@ struct PresetsSettingsView: View {
         get { edits.preset }
         nonmutating set { edits.preset = newValue }
     }
-    @State private var confirmsRemoval = false
 
     private func selectPreset(_ item: ModelPreset) { edits.request(.preset(item), model: model) }
 
@@ -64,12 +63,6 @@ struct PresetsSettingsView: View {
                     AppNotice(message: message, tone: edits.presetMessageTone)
                 }
             }
-        }
-        .alert("Remove preset?", isPresented: $confirmsRemoval) {
-            Button("Remove", role: .destructive) { edits.removePreset(model: model) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Remove this preset from saved settings? Earlier answers keep their original request.")
         }
     }
 
@@ -191,19 +184,10 @@ struct PresetsSettingsView: View {
             {
                 AppNotice(message: issue, tone: .warning)
             }
-            HStack {
-                Button(model.minimumMode ? "Save" : "Save preset") { edits.savePreset(model: model) }.help(
-                    "Save preset"
-                )
-                .accessibilityLabel("Save preset").buttonStyle(.borderedProminent).disabled(
-                    !edits.presetIsDirty)
-                Spacer()
-                if model.configuration.presets.contains(where: { $0.id == preset?.id }) {
-                    Button(model.minimumMode ? "Remove" : "Remove preset", role: .destructive) {
-                        confirmsRemoval = true
-                    }.help("Remove preset").accessibilityLabel("Remove preset")
-                }
-            }
+            SettingsEditButtons(
+                item: "preset", minimum: model.minimumMode, dirty: edits.presetIsDirty,
+                saved: model.configuration.presets.contains { $0.id == preset?.id },
+                save: { edits.savePreset(model: model) }, remove: { edits.removePreset(model: model) })
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 

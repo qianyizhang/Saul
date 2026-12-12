@@ -1,3 +1,4 @@
+import { isActiveReading } from '../../../shared/model/reading.ts';
 import type { HistoryItem, RunResult } from '../../../shared/protocol/history-types.ts';
 import { answerText, parseTerms } from '../../../shared/model/tag-stream-parser.ts';
 import { AttemptReader } from '../../ui/AttemptReader';
@@ -29,7 +30,7 @@ export function HistoryEntry({
   onDelete: (active: boolean) => void;
   onOpenSource: () => void;
 }) {
-  const running = ['queued', 'running', 'saving'].includes(item.latest.status);
+  const running = isActiveReading(item.latest.status);
   const activeInEZ = running && item.selectionId.startsWith('ez:');
   const answer = item.completed ?? item.latest;
   const previousAnswer = answer.id !== item.latest.id;

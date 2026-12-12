@@ -1,3 +1,5 @@
+import { isActiveReading } from '../../shared/model/reading.ts';
+import { DEFAULT_IMAGE_OPTIONS } from '../../shared/model/presets.ts';
 import type { RunnerDbCall } from '../platform/chrome/runner';
 import { configurationFor, type Configuration } from '../configuration/definition';
 import type { ReadingRequest } from './contract';
@@ -66,8 +68,7 @@ export function createReadingAdmission(
         if (prepared.input.preset?.capability !== 'draw')
           throw new Error('Output format requires a Draw action.');
         prepared.input.preset.imageOptions = {
-          size: '1024x1024',
-          quality: 'low',
+          ...DEFAULT_IMAGE_OPTIONS,
           ...prepared.input.preset.imageOptions,
           outputFormat,
         };
@@ -93,7 +94,7 @@ export function createReadingAdmission(
       let source = savedSource(passage, passage.latest.id);
       const prepare = async () => {
         if (instruction !== undefined) {
-          if (['queued', 'running', 'saving'].includes(passage.latest.status))
+          if (isActiveReading(passage.latest.status))
             throw new Error('Wait for this explanation to finish before asking a follow-up.');
           const answer = passage.completed;
           if (!answer || (request.runId && request.runId !== answer.id))

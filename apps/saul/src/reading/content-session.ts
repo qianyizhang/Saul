@@ -1,3 +1,5 @@
+import { canStopReading } from '../../shared/model/reading.ts';
+import { DEFAULT_IMAGE_OPTIONS } from '../../shared/model/presets.ts';
 import {
   explainSelectionShortcuts,
   togglePageExplanationsShortcut,
@@ -22,10 +24,10 @@ type Captured = NonNullable<ReturnType<typeof captureSelection>>;
 export function useReadingSession(isContextValid: () => boolean) {
   const [passages, setPassages] = useState<Passage[]>([]),
     [captured, setCaptured] = useState<Captured | null>(null);
-  const [card, setCard] = useState<{ id: string; key: number } | null>(null),
-    [pinned, setPinned] = useState(false),
+  const [card, setCard] = useState<{ id: string; key: number; pinned: boolean } | null>(null),
     [list, setList] = useState(false);
   const activeId = card?.id ?? null;
+  const pinned = card?.pinned ?? false;
   const [busy, setBusy] = useState(false),
     [toast, setToast] = useState<{
       text: string;
@@ -74,13 +76,22 @@ export function useReadingSession(isContextValid: () => boolean) {
   const refreshRef = useRef<() => Promise<void>>(async () => {}),
     openRef = useRef<(id: string, scroll?: boolean) => void>(() => {});
   const active = passages.find((p) => p.snapshot.id === activeId);
-  function open(id: string, scroll = false) {
-    setReuse(undefined);
+  function selectCard(id: string | null) {
     activeRef.current = id;
-    setCard((previous) => ({ id, key: (previous?.key ?? 0) + 1 }));
+    setCard((previous) =>
+      id === null ? null : { id, key: (previous?.key ?? 0) + 1, pinned: false },
+    );
+    setReuse(undefined);
+  }
+  function dismiss() {
+    selectCard(null);
     setCaptured(null);
     setList(false);
-    setPinned(false);
+  }
+  function open(id: string, scroll = false) {
+    selectCard(id);
+    setCaptured(null);
+    setList(false);
     setToast(null);
     const attachment = markers.current?.attachments.get(id);
     if (scroll && attachment?.state === 'attached') {
@@ -225,16 +236,12 @@ export function useReadingSession(isContextValid: () => boolean) {
       routeGeneration.current++;
       command.current = undefined;
       setBusy(false);
-      setReuse(undefined);
-      activeRef.current = null;
-      setPinned(false);
+      dismiss();
       announced.clear();
       clearTimeout(readyTimer);
       current.current = [];
       markers.current?.set([]);
       setPassages([]);
-      setCard(null);
-      setCaptured(null);
       setToast(null);
       const previous = port;
       port = undefined;
@@ -408,7 +415,8 @@ export function useReadingSession(isContextValid: () => boolean) {
         recipeId,
         ...(latestRecipe?.capability === 'draw'
           ? {
-              outputFormat: outputFormat ?? latestRecipe.outputFormat ?? 'png',
+              outputFormat:
+                outputFormat ?? latestRecipe.outputFormat ?? DEFAULT_IMAGE_OPTIONS.outputFormat,
             }
           : {}),
         ...(regenerate ? { regenerate: true } : {}),
@@ -436,10 +444,16 @@ export function useReadingSession(isContextValid: () => boolean) {
   }
   const explainRef = useRef(explain);
   explainRef.current = explain;
-  const stopRef = useRef<() => void>(() => {});
+  const stopRef = useRef<() => boolean>(() => false);
   stopRef.current = () => {
-    if (active && ['queued', 'running'].includes(active.latest.status))
-      void action({ action: 'stop', selectionId: active.snapshot.id });
+    if (
+      !active ||
+      active.snapshot.id !== activeRef.current ||
+      !canStopReading(active.latest.status)
+    )
+      return false;
+    void action({ action: 'stop', selectionId: active.snapshot.id });
+    return true;
   };
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -471,11 +485,7 @@ export function useReadingSession(isContextValid: () => boolean) {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.repeat) return;
       if (e.key === 'Escape') {
-        setCaptured(null);
-        activeRef.current = null;
-        setCard(null);
-        setList(false);
-        setPinned(false);
+        dismiss();
         return;
       }
       if (editing(e)) return;
@@ -484,15 +494,9 @@ export function useReadingSession(isContextValid: () => boolean) {
         !e.altKey &&
         !e.shiftKey &&
         e.key === '.' &&
-        current.current.some(
-          (passage) =>
-            passage.snapshot.id === activeRef.current &&
-            ['queued', 'running'].includes(passage.latest.status),
-        )
-      ) {
+        stopRef.current()
+      )
         e.preventDefault();
-        stopRef.current();
-      }
       if (
         explainSelectionShortcuts.some(
           (shortcut) => shortcut.matches(e) && (!shortcut.outsideSaul || !inside(e)),
@@ -511,12 +515,7 @@ export function useReadingSession(isContextValid: () => boolean) {
       }
     };
     const outside = (e: MouseEvent) => {
-      if (!inside(e) && !pinned) {
-        activeRef.current = null;
-        setCard(null);
-        setCaptured(null);
-        setList(false);
-      }
+      if (!inside(e) && !pinned) dismiss();
     };
     document.addEventListener('mouseup', capture);
     document.addEventListener('keydown', key);
@@ -553,12 +552,8 @@ export function useReadingSession(isContextValid: () => boolean) {
     pinned,
     minimum,
     reuse,
-    togglePinned: () => setPinned((v) => !v),
-    close() {
-      activeRef.current = null;
-      setCard(null);
-      setPinned(false);
-    },
+    togglePinned: () => setCard((value) => value && { ...value, pinned: !value.pinned }),
+    close: () => selectCard(null),
     action,
     followUpDrafts,
     setFollowUpDrafts,

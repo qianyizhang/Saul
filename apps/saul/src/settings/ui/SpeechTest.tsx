@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE } from '../../../shared/model/presets.ts';
 import { useEffect, useRef, useState } from 'react';
 import { requestSpeech } from '../../speech/client';
 import type { ModelPreset } from '../../../shared/model/presets.ts';
@@ -52,7 +53,7 @@ export function SpeechTest({
           presetId: preset.id,
           connectionKey: preset.connectionKey ?? '',
           model: preset.model,
-          voice: preset.speechOptions?.voice ?? 'marin',
+          voice: preset.speechOptions?.voice ?? DEFAULT_VOICE,
           input,
         },
         operation.signal,

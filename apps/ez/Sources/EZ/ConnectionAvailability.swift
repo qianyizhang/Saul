@@ -8,6 +8,21 @@ extension AppModel {
         section == .preferences ? "Open Integrations" : "Open \(section.title)"
     }
 
+    var lookupGuidance: LookupSession.ConnectionGuidance? {
+        let preset = lookup.currentPreset
+        if let issue = lookup.connectionGuidance(for: preset) { return issue }
+        if let key = preset?.connectionKey, let warning = connectionError(key) {
+            return .init(message: warning, section: .connections)
+        }
+        guard lookup.currentAction != nil else { return nil }
+        if let configurationError { return .init(message: configurationError, section: .configuration) }
+        guard let preset else {
+            return .init(message: "Choose a preset in Settings → Presets.", section: .configuration)
+        }
+        guard let issue = presetIssue(preset) else { return nil }
+        return .init(message: issue, section: .configuration, editPreset: true)
+    }
+
     func refreshActiveConnection(preferred: ConnectionDefinition? = nil) {
         guard !quitting, sharedCredentialsConnected else { return }
         let historyConnection = lookup.selectedEntry.flatMap { entry in
@@ -63,6 +78,7 @@ extension LookupSession {
     struct ConnectionGuidance {
         let message: String
         let section: SettingsSection?
+        var editPreset = false
     }
 
     func modelsForPreset(_ preset: ModelPreset) -> [ConnectionModel] {
@@ -149,16 +165,5 @@ extension LookupSession {
             }
         }
         return setup("Set up ‘\(connection.name)’ in Connections.")
-    }
-    var currentConnectionWarning: String? {
-        guard let key = currentPreset?.connectionKey, connectionStatus(key)?.connected == true else {
-            return nil
-        }
-        return connectionError(key)
-    }
-
-    var currentConnectionSetupSection: SettingsSection? {
-        if let guidance = connectionGuidance(for: currentPreset) { return guidance.section }
-        return currentConnectionWarning == nil ? nil : .connections
     }
 }

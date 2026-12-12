@@ -1,3 +1,4 @@
+import { canStopReading, isActiveReading } from '../../../shared/model/reading.ts';
 import { runLabel } from '../../ui/status';
 import { PastAttemptContent, PassageImage } from './PastAttemptContent';
 import { AttemptReader } from '../../ui/AttemptReader';
@@ -69,7 +70,7 @@ export function ExplanationCard({
   const [runs, setRuns] = useState<RunResult[] | null>(null);
   const latest = passage.latest,
     answer = passage.completed || latest;
-  const active = ['queued', 'running', 'saving'].includes(latest.status);
+  const active = isActiveReading(latest.status);
   const earlierRuns = runs?.filter((run) => run.id !== answer.id && run.id !== latest.id);
   const segments = parseTerms(answer.responseRaw);
   const activity = latest.activity || (latest.responseRaw ? 'generating' : 'waiting');
@@ -422,7 +423,7 @@ export function ExplanationCard({
       </AttemptReader>
       <footer className={regenerate ? 'sr-only' : 'reading-card-footer'}>
         <span role="status">{statusLabel}</span>
-        {active && latest.status !== 'saving' && (
+        {canStopReading(latest.status) && (
           <button
             className="btn"
             type="button"

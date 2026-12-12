@@ -15,7 +15,7 @@ export function sourceUrl(url: string): string | undefined {
   }
 }
 /** Report the frozen call and model in both the reader and its export. */
-export function callResultLabel(batch: DigestBatch): string {
+function callResultLabel(batch: DigestBatch): string {
   const input = batch.action ? batch.action.input : batch.summaryInput;
   const model = input
     ? input.provider === 'chatgpt-plan'

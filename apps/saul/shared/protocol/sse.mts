@@ -1,4 +1,3 @@
-// Shared by browser Chat Completions and native Responses transports.
 export class IncompleteGeneration extends Error {
   reason: string;
   constructor(reason: string, message: string) {

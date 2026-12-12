@@ -205,28 +205,20 @@ export function initReadingHost(db: RunnerDbCall, currentSettings: () => Promise
       return;
     }
     port.onDisconnect.addListener(() => subscribers.delete(port));
-    const revision = notificationRevision;
-    void getErrorNotificationsMuted().then(
-      (muted) => {
-        if (subscribers.has(port) && revision === notificationRevision)
+    const notifications = notificationRevision;
+    void getErrorNotificationsMuted()
+      .catch(() => false)
+      .then((muted) => {
+        if (subscribers.has(port) && notifications === notificationRevision)
           notifyPreference(port, { type: 'notifications', muted });
-      },
-      () => {
-        if (subscribers.has(port) && revision === notificationRevision)
-          notifyPreference(port, { type: 'notifications', muted: false });
-      },
-    );
-    const appearanceRevision = presentationRevision;
-    void getMinimumMode().then(
-      (minimum) => {
-        if (subscribers.has(port) && appearanceRevision === presentationRevision)
+      });
+    const appearance = presentationRevision;
+    void getMinimumMode()
+      .catch(() => true)
+      .then((minimum) => {
+        if (subscribers.has(port) && appearance === presentationRevision)
           notifyPreference(port, { type: 'presentation', minimum });
-      },
-      () => {
-        if (subscribers.has(port) && appearanceRevision === presentationRevision)
-          notifyPreference(port, { type: 'presentation', minimum: true });
-      },
-    );
+      });
   });
   chrome.tabs.onRemoved.addListener((tabId) => {
     void chrome.storage.session.remove(sourceKey(tabId));

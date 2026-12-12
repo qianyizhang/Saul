@@ -41,7 +41,7 @@ function path(el: Element): string {
   }
   return parts.join(' > ');
 }
-export function targetFor(
+function targetFor(
   el: Element,
   kind: AnnotationTarget['kind'],
   rect: DOMRect | { x: number; y: number; width: number; height: number },
@@ -94,7 +94,7 @@ function review(
     locate: () => locate(a),
   });
 }
-export async function captureAnnotation(target: AnnotationTarget) {
+async function captureAnnotation(target: AnnotationTarget) {
   if (capturing) return;
   const capture = {
     id: crypto.randomUUID(),

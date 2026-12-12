@@ -1,7 +1,11 @@
+import {
+  DEFAULT_IMAGE_OPTIONS,
+  DEFAULT_VOICE,
+  type ModelPreset,
+} from '../../../shared/model/presets.ts';
 import { formatOption } from '../../ui/format';
 import { IMAGE_OPTIONS, SPEECH_VOICES } from '../../../shared/protocol/shared-presets-contract.mts';
 import type { ConnectionModel } from '../../../shared/protocol/connections-contract.mts';
-import type { ModelPreset } from '../../../shared/model/presets.ts';
 import type { Configuration } from '../../configuration/definition';
 import type { SettingsEdit } from '../draft';
 import { ActionLabel } from '../../ui/ActionLabel';
@@ -14,38 +18,61 @@ interface ModelFields {
   editPreset: PresetEdit;
   modelField?: (field: HTMLInputElement | HTMLSelectElement | null) => void;
 }
-export function DrawPresetFields({
+function modelChoices(modelOptions: ConnectionModel[]) {
+  return modelOptions.map((m) => (
+    <option key={m.id} value={m.id}>
+      {m.name}
+      {!m.capabilities.length ? ' · capability unverified' : ''}
+    </option>
+  ));
+}
+function ModelPicker({
   selectedPreset,
   modelOptions,
   editPreset,
   modelField,
+  label,
+  caption = 'Model',
   locked,
   loading,
-}: ModelFields & { locked: boolean; loading: boolean }) {
+  onSelect,
+}: ModelFields & {
+  label: string;
+  caption?: string;
+  locked?: boolean;
+  loading?: boolean;
+  onSelect?: (model: string) => void;
+}) {
+  const model = selectedPreset.model;
+  return (
+    <label className="field">
+      {caption}
+      <select
+        ref={modelField}
+        aria-label={label}
+        value={model}
+        disabled={locked}
+        onChange={(e) =>
+          onSelect
+            ? onSelect(e.target.value)
+            : editPreset({ type: 'preset', patch: { model: e.target.value } })
+        }
+      >
+        {!modelOptions.some((m) => m.id === model) && (
+          <option value={model}>
+            {model || 'Choose a model'} · {loading ? 'loading' : 'unavailable'}
+          </option>
+        )}
+        {modelChoices(modelOptions)}
+      </select>
+    </label>
+  );
+}
+export function DrawPresetFields(props: ModelFields & { locked: boolean; loading: boolean }) {
+  const { locked, selectedPreset, editPreset } = props;
   return (
     <div className="stack">
-      <label className="field">
-        Image model
-        <select
-          ref={modelField}
-          aria-label="Image model"
-          value={selectedPreset.model}
-          disabled={locked}
-          onChange={(e) => editPreset({ type: 'preset', patch: { model: e.target.value } })}
-        >
-          {!modelOptions.some((m) => m.id === selectedPreset.model) && (
-            <option value={selectedPreset.model}>
-              {selectedPreset.model || 'Choose a model'} · {loading ? 'loading' : 'unavailable'}
-            </option>
-          )}
-          {modelOptions.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-              {!m.capabilities.length ? ' · capability unverified' : ''}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ModelPicker caption="Image model" label="Image model" {...props} />
       <details>
         <summary>Image settings</summary>
         <div className="stack settings-disclosure">
@@ -61,17 +88,13 @@ export function DrawPresetFields({
                   }[key]
                 }
                 disabled={locked}
-                value={
-                  selectedPreset.imageOptions?.[key] ??
-                  { size: '1024x1024', quality: 'low', outputFormat: 'png' }[key]
-                }
+                value={selectedPreset.imageOptions?.[key] ?? DEFAULT_IMAGE_OPTIONS[key]}
                 onChange={(e) =>
                   editPreset({
                     type: 'preset',
                     patch: {
                       imageOptions: {
-                        size: '1024x1024',
-                        quality: 'low',
+                        ...DEFAULT_IMAGE_OPTIONS,
                         ...selectedPreset.imageOptions,
                         [key]: e.target.value,
                       },
@@ -97,53 +120,26 @@ export function DrawPresetFields({
     </div>
   );
 }
-export function SpeakPresetFields({
-  selectedPreset,
-  modelOptions,
-  editPreset,
-  modelField,
-  locked,
-  visible,
-  saved,
-  previewDisabled,
-  onBusyChange,
-}: ModelFields & {
-  locked: boolean;
-  visible: boolean;
-  saved: boolean;
-  previewDisabled: boolean;
-  onBusyChange: (busy: boolean) => void;
-}) {
+export function SpeakPresetFields(
+  props: ModelFields & {
+    locked: boolean;
+    visible: boolean;
+    saved: boolean;
+    previewDisabled: boolean;
+    onBusyChange: (busy: boolean) => void;
+  },
+) {
+  const { locked, selectedPreset, editPreset, visible, saved, previewDisabled, onBusyChange } =
+    props;
   return (
     <>
-      <label className="field">
-        Model
-        <select
-          ref={modelField}
-          aria-label="Speech model"
-          disabled={locked}
-          value={selectedPreset.model}
-          onChange={(e) => editPreset({ type: 'preset', patch: { model: e.target.value } })}
-        >
-          {!modelOptions.some((m) => m.id === selectedPreset.model) && (
-            <option value={selectedPreset.model}>
-              {selectedPreset.model || 'Choose a model'} · unavailable
-            </option>
-          )}
-          {modelOptions.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-              {!m.capabilities.length ? ' · capability unverified' : ''}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ModelPicker label="Speech model" {...props} />
       <label className="field">
         Voice
         <select
           aria-label="Speech voice"
           disabled={locked}
-          value={selectedPreset.speechOptions?.voice ?? 'marin'}
+          value={selectedPreset.speechOptions?.voice ?? DEFAULT_VOICE}
           onChange={(e) =>
             editPreset({
               type: 'preset',
@@ -170,48 +166,29 @@ export function SpeakPresetFields({
     </>
   );
 }
-export function ManagedPlanPresetFields({
-  selectedPreset,
-  modelOptions,
-  editPreset,
-  modelField,
-}: ModelFields) {
+export function ManagedPlanPresetFields(props: ModelFields) {
+  const { selectedPreset, modelOptions, editPreset } = props;
+  const current = modelOptions.find((m) => m.id === selectedPreset.model);
   return (
     <div className="stack">
-      <label className="field">
-        Model
-        <select
-          ref={modelField}
-          aria-label="ChatGPT model"
-          value={selectedPreset.model}
-          onChange={(event) => {
-            const choice = modelOptions.find((m) => m.id === event.target.value);
-            editPreset({
-              type: 'preset',
-              patch: {
-                model: event.target.value,
-                effort:
-                  choice?.efforts.find((e) => ['none', 'minimal', 'low'].includes(e)) ??
-                  choice?.defaultEffort ??
-                  '',
-                fast: false,
-              },
-            });
-          }}
-        >
-          {!modelOptions.some((m) => m.id === selectedPreset.model) && (
-            <option value={selectedPreset.model}>
-              {selectedPreset.model || 'Choose a model'} · unavailable
-            </option>
-          )}
-          {modelOptions.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-              {!m.capabilities.length ? ' · capability unverified' : ''}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ModelPicker
+        label="ChatGPT model"
+        {...props}
+        onSelect={(model) => {
+          const choice = modelOptions.find((m) => m.id === model);
+          editPreset({
+            type: 'preset',
+            patch: {
+              model,
+              effort:
+                choice?.efforts.find((e) => ['none', 'minimal', 'low'].includes(e)) ??
+                choice?.defaultEffort ??
+                '',
+              fast: false,
+            },
+          });
+        }}
+      />
       <details>
         <summary>Options</summary>
         <div className="stack settings-disclosure">
@@ -222,21 +199,16 @@ export function ManagedPlanPresetFields({
               onChange={(e) => editPreset({ type: 'preset', patch: { effort: e.target.value } })}
             >
               <option value="">Default</option>
-              {selectedPreset.effort &&
-                !modelOptions
-                  .find((m) => m.id === selectedPreset.model)
-                  ?.efforts.includes(selectedPreset.effort) && (
-                  <option value={selectedPreset.effort}>
-                    {formatOption(selectedPreset.effort, 'effort')} · unavailable
-                  </option>
-                )}
-              {modelOptions
-                .find((m) => m.id === selectedPreset.model)
-                ?.efforts.map((e) => (
-                  <option key={e} value={e}>
-                    {formatOption(e, 'effort')}
-                  </option>
-                ))}
+              {selectedPreset.effort && !current?.efforts.includes(selectedPreset.effort) && (
+                <option value={selectedPreset.effort}>
+                  {formatOption(selectedPreset.effort, 'effort')} · unavailable
+                </option>
+              )}
+              {current?.efforts.map((e) => (
+                <option key={e} value={e}>
+                  {formatOption(e, 'effort')}
+                </option>
+              ))}
             </select>
           </label>
           <label className="field">
@@ -251,10 +223,7 @@ export function ManagedPlanPresetFields({
               }
             >
               <option value="false">Standard</option>
-              <option
-                value="true"
-                disabled={!modelOptions.find((m) => m.id === selectedPreset.model)?.fastTier}
-              >
+              <option value="true" disabled={!current?.fastTier}>
                 Fast
               </option>
             </select>
@@ -315,14 +284,7 @@ export function ApiPresetFields({
           value={selectedPreset.model}
           onChange={(e) => editPreset({ type: 'preset', patch: { model: e.target.value } })}
         />
-        <datalist id="connection-model-options">
-          {modelOptions.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-              {!m.capabilities.length ? ' · capability unverified' : ''}
-            </option>
-          ))}
-        </datalist>
+        <datalist id="connection-model-options">{modelChoices(modelOptions)}</datalist>
       </label>
       <details>
         <summary aria-label="Model options and tests">

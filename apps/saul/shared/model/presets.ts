@@ -3,6 +3,13 @@ import type {
   SharedImageOptions,
   SharedSpeechOptions,
 } from '../protocol/shared-presets-contract.mts';
+export const DEFAULT_IMAGE_OPTIONS = {
+  size: '1024x1024',
+  quality: 'low',
+  outputFormat: 'png',
+} as const satisfies SharedImageOptions;
+export const DEFAULT_VOICE = 'marin';
+
 export type ProviderType = 'openai-compatible' | 'chrome-ai' | 'chatgpt-plan';
 
 export interface ModelPreset {

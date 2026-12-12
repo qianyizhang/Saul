@@ -74,7 +74,7 @@ it('saves exact GIF bytes once, reopens each attempt, and deletes owned output',
         (await db({ type: 'DB_PASSAGE', payload: { selectionId: 'selection' } }))?.latest.status,
       ).toBe('completed'),
     );
-    const history = await db({ type: 'DB_GET_HISTORY', payload: {} });
+    const { items: history } = await db({ type: 'DB_HISTORY_PAGE', payload: {} });
     expect(history[0].hasImage).toBe(true);
     expect(history[0].latest.capability).toBe('draw');
     expect(

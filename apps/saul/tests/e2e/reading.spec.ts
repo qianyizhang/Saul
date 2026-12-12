@@ -359,7 +359,7 @@ test('content capabilities reject global history, direct runner access and anoth
     return evaluated.result.value;
   };
   expect(
-    (await message({ target: 'saul-workspace', message: { type: 'DB_GET_HISTORY', payload: {} } }))
+    (await message({ target: 'saul-workspace', message: { type: 'DB_HISTORY_PAGE', payload: {} } }))
       .success,
   ).toBe(false);
   expect(

@@ -1,3 +1,4 @@
+import { isActiveReading } from '../../shared/model/reading.ts';
 import { LibraryStore } from './library-store.ts';
 import { browserMask, runMask, type HistoryVisibility } from './visibility.ts';
 import {
@@ -9,7 +10,12 @@ import {
   annotationImage,
   annotationStatus,
 } from './annotations.mts';
-import { validateGeneratedImage, type GeneratedImage } from '../../shared/model/image.ts';
+import {
+  MAX_IMAGE_BASE64_LENGTH,
+  IMAGE_CHUNK_LENGTH,
+  validateGeneratedImage,
+  type GeneratedImage,
+} from '../../shared/model/image.ts';
 import { digestStore } from './call-batches.ts';
 import type { SqlDatabase, SqlValue, Row } from './sql.ts';
 import { nanoid } from 'nanoid';
@@ -155,12 +161,7 @@ export class SaulDatabase {
         : undefined;
       const differentRecipe =
         !!input.recipe && input.recipe.id !== (priorInput?.recipe?.id || EXPLAIN_RECIPE_ID);
-      if (
-        known &&
-        differentRecipe &&
-        prior &&
-        ['queued', 'running', 'saving'].includes(String(prior.status))
-      )
+      if (known && differentRecipe && prior && isActiveReading(prior.status))
         throw new Error(
           'This passage already has an active request. Stop it before choosing another action.',
         );
@@ -321,8 +322,8 @@ export class SaulDatabase {
           p.offset < 0 ||
           typeof p.data !== 'string' ||
           !p.data.length ||
-          p.data.length > 200_000 ||
-          p.offset + p.data.length > 28_000_000 ||
+          p.data.length > IMAGE_CHUNK_LENGTH ||
+          p.offset + p.data.length > MAX_IMAGE_BASE64_LENGTH ||
           !['image/png', 'image/gif'].includes(p.mediaType) ||
           typeof p.last !== 'boolean' ||
           !/^[A-Za-z0-9+/]+={0,2}$/.test(p.data)

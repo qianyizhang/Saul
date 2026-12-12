@@ -8,7 +8,6 @@ export const localToolAccess = z.object({
   pages: accessLevel,
   annotations: accessLevel,
 });
-export type LocalToolAccess = z.infer<typeof localToolAccess>;
 
 export const localAccessSettingsPath =
   'Saul → Settings → Preferences → Integrations → Local tool access';

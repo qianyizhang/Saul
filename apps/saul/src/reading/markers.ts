@@ -1,3 +1,4 @@
+import { isActiveReading } from '../../shared/model/reading.ts';
 import { buildTextMap, resolveAnchor, type Attachment } from './anchors';
 import type { Passage } from '../../shared/protocol/history-types.ts';
 import { designColors } from '../design/tokens';
@@ -96,12 +97,7 @@ export class PassageMarkers {
     for (const p of this.passages) {
       const attachment = this.attachments.get(p.snapshot.id);
       if (attachment?.state !== 'attached') continue;
-      const state =
-        p.latest.status === 'completed'
-          ? 0
-          : ['queued', 'running', 'saving'].includes(p.latest.status)
-            ? 1
-            : 2;
+      const state = p.latest.status === 'completed' ? 0 : isActiveReading(p.latest.status) ? 1 : 2;
       this.highlights[state]!.add(attachment.range);
       this.rangeIds.set(attachment.range, p.snapshot.id);
     }

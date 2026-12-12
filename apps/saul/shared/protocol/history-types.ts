@@ -104,10 +104,6 @@ export interface DbOperations
   DB_RUNS: { payload: { selectionId: string }; result: RunResult[] };
   DB_VIEW: { payload: { selectionId: string; runId: string }; result: void };
   DB_UNREAD: { payload: undefined; result: number };
-  DB_GET_HISTORY: {
-    payload: { limit?: number; offset?: number; searchQuery?: string; bookmarksOnly?: boolean };
-    result: HistoryItem[];
-  };
   DB_HISTORY_PAGE: {
     payload: {
       limit?: number;

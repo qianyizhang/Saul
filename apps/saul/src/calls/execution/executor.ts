@@ -23,7 +23,7 @@ export type FrozenCall =
     }
   | { kind: 'script'; revision: string; input?: FrozenModel };
 
-export interface CapturedPageContext {
+interface CapturedPageContext {
   title: string;
   url: string;
   source: DigestSource;

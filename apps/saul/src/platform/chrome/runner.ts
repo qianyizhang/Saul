@@ -41,7 +41,6 @@ const runnerDbTypes = [
   'DB_VIEW',
   'DB_SET_BOOKMARK',
   'DB_HISTORY_PAGE',
-  'DB_GET_HISTORY',
   'DB_RUNS',
   'DB_PAGE',
   'DB_PASSAGE',
@@ -53,7 +52,7 @@ const runnerDbTypes = [
   'DB_LIBRARY_MASK_SNAPSHOT',
   'DB_MASK_LIBRARY',
 ] as const satisfies readonly (keyof DbOperations)[];
-export type RunnerDbType = (typeof runnerDbTypes)[number];
+type RunnerDbType = (typeof runnerDbTypes)[number];
 const runnerDbRoutes = new Set<string>(runnerDbTypes);
 export type RunnerDbCall = DbCall<RunnerDbType>;
 

@@ -1,3 +1,10 @@
+export function canStopReading(status: unknown) {
+  return status === 'queued' || status === 'running';
+}
+export function isActiveReading(status: unknown) {
+  return canStopReading(status) || status === 'saving';
+}
+
 export interface SelectionSnapshot {
   id: string;
   text: string;

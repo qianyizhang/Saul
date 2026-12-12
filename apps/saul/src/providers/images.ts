@@ -1,3 +1,4 @@
+import { DEFAULT_IMAGE_OPTIONS } from '../../shared/model/presets.ts';
 import { validateGeneratedImage, type GeneratedImage } from '../../shared/model/image.ts';
 import { credentialCall } from '../native/credentials';
 import { validateCredentialRequest } from '../../shared/protocol/credentials-contract.mts';
@@ -18,9 +19,9 @@ export async function generateImage(
     ...(route.binding.kind === 'connection' ? { connectionKey: route.binding.key } : {}),
     model: route.model,
     prompt: [input.systemPrompt, input.userPrompt].filter(Boolean).join('\n\n'),
-    size: options?.size ?? '1024x1024',
-    quality: options?.quality ?? 'low',
-    outputFormat: options?.outputFormat ?? 'png',
+    size: options?.size ?? DEFAULT_IMAGE_OPTIONS.size,
+    quality: options?.quality ?? DEFAULT_IMAGE_OPTIONS.quality,
+    outputFormat: options?.outputFormat ?? DEFAULT_IMAGE_OPTIONS.outputFormat,
   } as const;
   validateCredentialRequest(request);
   signal = signal

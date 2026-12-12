@@ -182,11 +182,9 @@ struct QuickLookupView: View {
 
     private var notices: [String] {
         var messages: [String] = []
-        let presetIssue = lookup.currentPreset.flatMap { model.presetIssue($0) }
         for message in [
-            controller.shortcutError, controller.launcherError, model.storageWarning, lookup.connectionIssue,
-            lookup.currentConnectionWarning, model.configurationError, model.error,
-            lookup.connectionIssue == nil ? presetIssue : nil,
+            controller.shortcutError, controller.launcherError, model.storageWarning,
+            model.lookupGuidance?.message, model.configurationError, model.error,
         ].compactMap({ $0 }) {
             if !messages.contains(message), message != lookup.selectedEntry?.error {
                 messages.append(message)
@@ -194,21 +192,9 @@ struct QuickLookupView: View {
         }
         return messages
     }
-    private var setupSection: SettingsSection? {
-        if lookup.connectionIssue != nil || lookup.currentConnectionWarning != nil {
-            return lookup.currentConnectionSetupSection
-        }
-        if lookup.currentAction != nil,
-            lookup.currentPreset == nil || lookup.currentPreset.flatMap({ model.presetIssue($0) }) != nil
-                || model.configurationError != nil
-        {
-            return .configuration
-        }
-        return nil
-    }
+    private var setupSection: SettingsSection? { model.lookupGuidance?.section }
     private var runIssue: String? {
-        guard showsInputs, !lookup.busy, !lookup.launcherPending,
-            setupSection == nil, lookup.connectionIssue == nil
+        guard showsInputs, !lookup.busy, !lookup.launcherPending, model.lookupGuidance == nil
         else { return nil }
         return lookup.requestIssue
     }

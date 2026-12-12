@@ -2,7 +2,7 @@ import { eventData } from '../../shared/protocol/sse.mts';
 import { isRecord } from '../../shared/model/value.mts';
 import { IncompleteGeneration, type ModelEvent } from '../../shared/model/model-events.ts';
 import { credentialEvents } from '../native/credentials';
-export interface OpenAICompatibleConfig {
+interface OpenAICompatibleConfig {
   baseUrl: string;
   apiKey: string;
   credentialOwner?: 'saul';

@@ -148,7 +148,7 @@ struct ContentView: View {
                 }
             }.foregroundStyle(.secondary).padding(.horizontal, 18)
             List(selection: $lookup.selection) {
-                ForEach(model.filteredEntries) { entry in
+                ForEach(model.entries) { entry in
                     let status =
                         entry.status == "completed"
                         ? nil : (Presentation.saveState(entry.status) ?? Presentation.status(entry.status))
@@ -187,9 +187,9 @@ struct ContentView: View {
                 }
             }.listStyle(.sidebar)
                 .overlay {
-                    if model.filteredEntries.isEmpty && model.historyLoading {
+                    if model.entries.isEmpty && model.historyLoading {
                         ProgressView("Loading history…")
-                    } else if model.filteredEntries.isEmpty {
+                    } else if model.entries.isEmpty {
                         VStack(spacing: 8) {
                             Text(model.search.isEmpty ? "No history yet" : "No matching entries")
                                 .font(AppStyle.caption).foregroundStyle(.secondary)
@@ -324,30 +324,18 @@ struct ContentView: View {
                     NextLookupDetailsButton(model: model, lookup: lookup)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                if !composerHint.isEmpty {
-                    Text(composerHint).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                let guidance = model.lookupGuidance
+                if let message = guidance?.message ?? lookup.requestIssue {
+                    Text(message).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if let section = lookup.currentConnectionSetupSection {
-                    Button(AppModel.setupLabel(for: section)) {
+                if let guidance, let section = guidance.section {
+                    Button(guidance.editPreset ? "Edit preset" : AppModel.setupLabel(for: section)) {
                         if section == .configuration { model.settingsPresetID = lookup.currentPreset?.id }
                         model.openSettings(section)
-                    }
-                } else if lookup.connectionIssue == nil, let preset = lookup.currentPreset,
-                    model.presetIssue(preset) != nil
-                {
-                    Button("Edit preset") {
-                        model.settingsPresetID = preset.id
-                        model.openSettings(.configuration)
-                    }.disabled(lookup.busy)
+                    }.disabled(guidance.editPreset && lookup.busy)
                 }
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
-    private var composerHint: String {
-        if let issue = lookup.connectionIssue { return issue }
-        if let warning = lookup.currentConnectionWarning { return warning }
-        return lookup.requestIssue ?? ""
-    }
-
 }

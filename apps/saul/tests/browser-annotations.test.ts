@@ -21,7 +21,6 @@ import { mutateAnnotationDraft } from '../src/annotations/draft';
 import { annotationDraftKey } from '../src/annotations/routing';
 import type { SqlDatabase } from '../native/storage/sql.ts';
 import type { DbCall, RunInput, DbRequest } from '../shared/protocol/history-types.ts';
-import { responsesBody } from '../shared/protocol/responses.mts';
 import { validatePlanRequest } from '../shared/protocol/credential-plan.mts';
 import { validateCall } from '../shared/protocol/protocol.mts';
 const files: string[] = [];
@@ -580,7 +579,7 @@ it('rejects empty scope, malformed captures, and mixed batch failures without lo
   expect(result.outcomes![0]!.record!.state).toBe('done');
   expect(result.outcomes![1]!.error).toMatch(/unavailable/);
 });
-it('sends separately labeled images through Responses and rejects invalid image payloads', () => {
+it('accepts captured image data and rejects remote image URLs', () => {
   const p = {
     action: 'generate' as const,
     accountId: 'account',
@@ -590,10 +589,6 @@ it('sends separately labeled images through Responses and rejects invalid image 
     images: [capture.image!],
   };
   validatePlanRequest(p);
-  expect(responsesBody(p).input[0]!.content).toEqual([
-    { type: 'input_text', text: 'Evidence' },
-    { type: 'input_image', image_url: capture.image, detail: 'auto' },
-  ]);
   expect(() => validatePlanRequest({ ...p, images: ['https://evil.test/image'] })).toThrow();
 });
 it('requires an explicit new reply after a terminal write fails and preserves a committed reply on lost acknowledgement', async () => {

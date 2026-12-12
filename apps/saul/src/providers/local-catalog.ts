@@ -2,7 +2,7 @@ import { officialOpenAI } from '../../shared/protocol/credentials-contract.mts';
 import type { ConnectionCatalog } from '../../shared/protocol/connections-contract.mts';
 
 // Family policy describes the app's supported protocols, not a provider allowlist.
-export function modelCapabilities(
+function modelCapabilities(
   endpoint: string,
   id: string,
 ): ConnectionCatalog['models'][number]['capabilities'] {

@@ -139,7 +139,7 @@ it.each(historyContract.cases)('shared History contract: $name', async (fixture)
   } else throw new Error('Unknown History contract case');
   const reopened = new SharedHistory(store.directory);
   open.push(reopened);
-  const rows = await executeHistory(reopened, { type: 'DB_GET_HISTORY', payload: {} });
+  const { items: rows } = await executeHistory(reopened, { type: 'DB_HISTORY_PAGE', payload: {} });
   expect(rows).toHaveLength(fixture.entries!);
   if (rows.length) {
     expect(rows[0]!.responseRaw).toBe(historyContract.response);
@@ -151,8 +151,8 @@ it('shares browser history across connections with exact frozen prompts, full-te
   const run = await complete(first);
   const second = new SharedHistory(first.directory);
   open.push(second);
-  const rows = await executeHistory(second, {
-    type: 'DB_GET_HISTORY',
+  const { items: rows } = await executeHistory(second, {
+    type: 'DB_HISTORY_PAGE',
     payload: { searchQuery: 'Slope' },
   });
   expect(rows).toHaveLength(1);
@@ -162,7 +162,9 @@ it('shares browser history across connections with exact frozen prompts, full-te
     type: 'DB_DELETE_SELECTION',
     payload: { selectionId: 'selection' },
   });
-  expect(await executeHistory(first, { type: 'DB_GET_HISTORY', payload: {} })).toEqual([]);
+  expect(await executeHistory(first, { type: 'DB_HISTORY_PAGE', payload: {} })).toEqual({
+    items: [],
+  });
 });
 it('returns one history snapshot when another connection deletes a listed passage', async () => {
   const reading = history();
@@ -182,13 +184,13 @@ it('returns one history snapshot when another connection deletes a listed passag
       }
       return rows;
     });
-  const request = { type: 'DB_GET_HISTORY', payload: {} } as const;
+  const request = { type: 'DB_HISTORY_PAGE', payload: {} } as const;
   try {
-    expect((await executeHistory(reading, request)).map((row) => row.selectionId)).toEqual([
+    expect((await executeHistory(reading, request)).items.map((row) => row.selectionId)).toEqual([
       'selection',
     ]);
     expect(deleted).toBe(true);
-    expect(await executeHistory(reading, request)).toEqual([]);
+    expect(await executeHistory(reading, request)).toEqual({ items: [] });
   } finally {
     interleave.mockRestore();
   }
@@ -270,9 +272,9 @@ it('projects native entries into the same ordered/searchable library, including 
   });
   expect(
     await executeHistory(store, {
-      type: 'DB_GET_HISTORY',
+      type: 'DB_HISTORY_PAGE',
       payload: { bookmarksOnly: true, searchQuery: '你好' },
-    }),
+    }).then((page) => page.items),
   ).toHaveLength(1);
   await executeHistory(store, {
     type: 'DB_DELETE_SELECTION',
@@ -281,10 +283,10 @@ it('projects native entries into the same ordered/searchable library, including 
   expect(store.connection.selectValue('SELECT count(*) FROM ez_entry')).toBe(1);
   expect(
     await executeHistory(store, {
-      type: 'DB_GET_HISTORY',
+      type: 'DB_HISTORY_PAGE',
       payload: { searchQuery: 'Native prompt' },
     }),
-  ).toEqual([]);
+  ).toEqual({ items: [] });
 });
 it('labels partial EZ answers in the shared Markdown export', async () => {
   const store = history();
@@ -320,7 +322,11 @@ it('scopes recovery by profile and requires even the owner to settle an active p
   await call(owner, { type: 'DB_RECOVER', payload: undefined });
   expect(state()).toBe('interrupted');
   const search = () =>
-    call(owner, { type: 'DB_GET_HISTORY', payload: { searchQuery: 'checkpoint' } });
+    executeHistory(
+      store,
+      { type: 'DB_HISTORY_PAGE', payload: { searchQuery: 'checkpoint' } },
+      owner,
+    ).then((page) => page.items);
   expect(await search()).toHaveLength(1);
   // Older helpers left interrupted text unindexed. Only the owning profile repairs it.
   store.connection.exec('DELETE FROM explanation_fts');
@@ -329,7 +335,7 @@ it('scopes recovery by profile and requires even the owner to settle an active p
   await call(owner, { type: 'DB_RECOVER', payload: undefined });
   expect(await search()).toHaveLength(1);
   await call(owner, { type: 'DB_DELETE_SELECTION', payload: { selectionId: 'selection' } });
-  expect(await call(owner, { type: 'DB_GET_HISTORY', payload: {} })).toEqual([]);
+  expect(await call(owner, { type: 'DB_HISTORY_PAGE', payload: {} })).toEqual({ items: [] });
   expect(await search()).toEqual([]);
   expect(store.connection.selectValue('SELECT count(*) FROM selection')).toBe(1);
 });
@@ -507,8 +513,13 @@ it('converts the shared v4 fixture atomically and preserves its bookmark and fro
   const call = (command: Parameters<typeof createHistoryRequest>[2]) =>
     valueOf(store, createHistoryRequest(owner, randomUUID(), command));
   expect(
-    await call({ type: 'DB_GET_HISTORY', payload: { searchQuery: 'Legacy', bookmarksOnly: true } }),
-  ).toMatchObject([{ selectionId: 'shared-selection', responseRaw: 'Legacy answer 🌱' }]);
+    await call({
+      type: 'DB_HISTORY_PAGE',
+      payload: { searchQuery: 'Legacy', bookmarksOnly: true },
+    }),
+  ).toMatchObject({
+    items: [{ selectionId: 'shared-selection', responseRaw: 'Legacy answer 🌱' }],
+  });
   expect(
     await call({
       type: 'DB_INPUT',

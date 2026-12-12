@@ -238,6 +238,50 @@ private let planUsageLimit = """
       try expectEqual(cancelled.requests.count, 1, "Cancelled Check cleared the usage pause")
       try expectEqual(changed.requests.count, 1, "Retargeted Check cleared the usage pause")
     },
+    CheckCase("Saul: plan request fields, split refusal text and terminal status") { directory in
+      let completed = #"{"type":"response.completed","response":{"status":"completed"}}"#
+      var terminal = "data: \(completed)\n\n"
+      let http = HTTPFixture { request in
+        if request.httpMethod == "GET" { return HTTPReply(planModels) }
+        let body = try JSONSerialization.jsonObject(with: requestData(request)) as? NSDictionary
+        let expected: NSDictionary = [
+          "model": "preferred", "instructions": "", "store": false, "stream": true,
+          "input": [["role": "user", "content": "Fixture prompt"]], "service_tier": "default",
+        ]
+        try expectEqual(body, expected, "Unexpected plan request")
+        let stream =
+          [
+            #"{"type":"response.output_item.added","item":{"type":"reasoning","content":"private"}}"#,
+            #"{"type":"response.refusal.delta","delta":"研究"}"#,
+          ].map { "data: \($0)\r\n\r\n" }.joined() + terminal
+        var reply = HTTPReply("", finish: !terminal.contains(completed))
+        reply.chunks = stream.utf8.map { Data([$0]) }
+        return reply
+      }
+      defer { http.close() }
+      let fixture = try PlanCatalogFixture(directory, http: http)
+      _ = try await fixture.catalog("plan-a", intent: "check")
+      let events = try await fixture.generate("a")
+      try expectEqual(
+        events as NSArray,
+        [
+          ["type": "activity", "phase": "thinking"], ["type": "delta", "text": "研究"],
+          ["type": "complete"],
+        ] as NSArray, "Unexpected reasoning, refusal or completion")
+      for ending in ["", "data: [DONE]\n\n", "data: {"] {
+        terminal = ending
+        try await expectAsyncThrows(CredentialStorageError.self) {
+          _ = try await fixture.generate("a")
+        }
+      }
+      for response in ["", #","response":{}"#, #","response":{"status":"failed"}"#] {
+        terminal = #"data: {"type":"response.completed"\#(response)}"# + "\n\n"
+        try await expectAsyncThrows(CredentialResponseError.self) {
+          _ = try await fixture.generate("a")
+        }
+        try expectEqual(fixture.lastEvents.last?["text"] as? String, "研究", "Partial response lost")
+      }
+    },
     CheckCase(
       "connections: plan stream errors preserve their safe cause and distinguish incomplete output"
     ) {

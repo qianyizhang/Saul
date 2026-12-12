@@ -10,7 +10,6 @@ export type HistoryWorkspaceMessage<K extends WorkspaceDbType = WorkspaceDbType>
 export type HistoryWorkspaceReply<K extends WorkspaceDbType> = DbOperations[K]['result'];
 export type WorkspaceDbType =
   | 'DB_HISTORY_PAGE'
-  | 'DB_GET_HISTORY'
   | 'DB_DELETE_SELECTION'
   | 'DB_RESTORE_SELECTION'
   | 'DB_PURGE_SELECTION'
@@ -35,15 +34,6 @@ export function validateWorkspace(v: unknown): asserts v is DbRequest<WorkspaceD
         (p.cursor === undefined || isBoundedText(p.cursor, 4096)) &&
         (p.searchQuery === undefined || isBoundedText(p.searchQuery, 1000)) &&
         (p.visibility === undefined || p.visibility === 'visible' || p.visibility === 'masked') &&
-        (p.bookmarksOnly === undefined || typeof p.bookmarksOnly === 'boolean');
-      break;
-    case 'DB_GET_HISTORY':
-      valid =
-        isRecord(p) &&
-        ['limit', 'offset'].every(
-          (k) => p[k] === undefined || (Number.isSafeInteger(p[k]) && (p[k] as number) >= 0),
-        ) &&
-        (p.searchQuery === undefined || isBoundedText(p.searchQuery, 1000)) &&
         (p.bookmarksOnly === undefined || typeof p.bookmarksOnly === 'boolean');
       break;
     case 'DB_DELETE_SELECTION':

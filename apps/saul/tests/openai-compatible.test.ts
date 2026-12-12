@@ -59,6 +59,23 @@ describe('shared compatible chat contract', () => {
   });
 });
 
+it('bounds whole SSE records across lines and chunks, not batches of complete records', async () => {
+  const { eventData } = await import('../shared/protocol/sse.mts');
+  const body = new ReadableStream({
+    start(c) {
+      for (let i = 0; i < 8; i++) c.enqueue(encoder.encode('data: abcdef\n'));
+      c.close();
+    },
+  });
+  await expect(eventData(body, 40).next()).rejects.toMatchObject({
+    reason: 'event-too-large',
+  });
+  const batch = new Response('data: ok\n\n'.repeat(20));
+  const events = [];
+  for await (const event of eventData(batch.body!, 40)) events.push(event);
+  expect(events).toEqual(Array(20).fill('ok'));
+});
+
 describe('OpenAI-compatible streams', () => {
   it('preserves UTF-8 and multiline SSE events across byte boundaries and line endings', async () => {
     const text =

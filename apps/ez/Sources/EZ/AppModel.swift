@@ -243,7 +243,6 @@ enum SettingsSection: String, CaseIterable {
     var configurationLocked: Bool {
         lookup.busy || lookup.launcherPending || credentialBusy || !configurationLoaded
     }
-    var filteredEntries: [HistoryRow] { entries }
     @discardableResult func loadMoreHistory() -> Task<Void, Never>? {
         guard !quitting else { return nil }
         return historyCollection.more { [weak self] result in

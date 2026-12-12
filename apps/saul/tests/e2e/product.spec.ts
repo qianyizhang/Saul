@@ -279,7 +279,7 @@ test('stopping a slow explanation retains partial text without saving a complete
     server.releaseAll();
     await article.getByRole('button', { name: 'Retry explanation', exact: true }).click();
     await expect(article.getByText('Saved', { exact: true })).toBeVisible();
-    expect(await sendDb(popup, { type: 'DB_GET_HISTORY', payload: {} })).toHaveLength(1);
+    expect((await sendDb(popup, { type: 'DB_HISTORY_PAGE', payload: {} })).items).toHaveLength(1);
   } finally {
     await server.close();
   }

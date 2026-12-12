@@ -1,3 +1,4 @@
+import { isActiveReading } from '../../shared/model/reading.ts';
 import type {
   DbRequest,
   HistoryVisibility,
@@ -47,8 +48,7 @@ export const deleteHistorySelection = (
   { selectionId, revision, latest }: HistoryItem,
   { stop = false }: { stop?: boolean } = {},
 ) => {
-  const stopRunId =
-    stop && ['queued', 'running', 'saving'].includes(latest.status) ? latest.id : undefined;
+  const stopRunId = stop && isActiveReading(latest.status) ? latest.id : undefined;
   return sendDbMessage({
     type: 'DB_DELETE_SELECTION',
     payload: { selectionId, expectedRevision: revision, stopRunId },

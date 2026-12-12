@@ -1,3 +1,4 @@
+import { LibraryStore } from '../native/storage/library-store.ts';
 import { executeHistory } from './helpers/history-db';
 import type { SqlDatabase } from '../native/storage/sql.ts';
 type FixtureStore = {
@@ -73,10 +74,12 @@ async function measure(repository: FixtureStore) {
     sqlite: db.selectValue('SELECT sqlite_version()'),
   };
   report.history = await times(() =>
-    executeHistory(repository, { type: 'DB_GET_HISTORY', payload: { limit: 50 } }),
+    executeHistory(repository, { type: 'DB_HISTORY_PAGE', payload: { limit: 50 } }),
   );
-  report.historyOffset = await times(() =>
-    executeHistory(repository, { type: 'DB_GET_HISTORY', payload: { limit: 50, offset: 9000 } }),
+  // Keep the deep offset baseline local to SQLite. The app pages by cursor.
+  const library = new LibraryStore(db, 'benchmark');
+  report.historyOffsetSql = await times(() =>
+    db.transaction(() => library.list({ limit: 50, offset: 9000 }), 'deferred'),
   );
   report.page = await times(() =>
     executeHistory(repository, { type: 'DB_PAGE', payload: { url: 'https://scale.test/page-0' } }),
@@ -84,7 +87,7 @@ async function measure(repository: FixtureStore) {
   report.search = await times(
     () =>
       executeHistory(repository, {
-        type: 'DB_GET_HISTORY',
+        type: 'DB_HISTORY_PAGE',
         payload: { searchQuery: 'gradient', limit: 50 },
       }),
     3,
@@ -109,7 +112,8 @@ async function measure(repository: FixtureStore) {
 async function scale(repository: FixtureStore, runs: number) {
   const db = repository.connection;
   db.transaction(() => {
-    db.exec('DELETE FROM page; DELETE FROM submission;');
+    if (db.selectValue('SELECT 1 FROM page LIMIT 1'))
+      throw new Error('History scale requires a fresh fixture database.');
     for (let page = 0; page < 100; page++)
       db.exec({
         sql: 'INSERT INTO page(id,url,title,first_seen_at,last_seen_at) VALUES (?,?,?,1,1)',

@@ -61,7 +61,7 @@ export function speechCredential(
   return resolved.choices.remote.credentialOwner === 'saul' ? undefined : resolved.credential;
 }
 
-export function encodeAudio(bytes: Uint8Array): string {
+function encodeAudio(bytes: Uint8Array): string {
   let text = '';
   for (let i = 0; i < bytes.length; i += 8192)
     text += String.fromCharCode(...bytes.subarray(i, i + 8192));

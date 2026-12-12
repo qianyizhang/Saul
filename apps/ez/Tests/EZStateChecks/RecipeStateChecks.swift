@@ -187,9 +187,13 @@ import SaulTestSupport
             try expect(model.modelsForPreset(preset).isEmpty, "Missing catalog synthesized a model")
             await release.signal()
             await refresh.value
-            try expect(model.presetIssue(preset) == nil, "Loaded preset remained unavailable")
+            try expect(model.lookupGuidance == nil, "Loaded preset still offered a repair")
             try expectEqual(
                 model.modelsForPreset(preset).map(\.id), ["fixture"], "Ready catalog model changed")
+            fixtures.planConnected = false
+            await model.refreshConnection(connection, intent: .check)
+            try expectEqual(
+                model.lookupGuidance?.section, .connections, "Signed-out preset needs connection repair")
         },
         stateCase("offline model refuses sending despite ready account and valid draft") { f in
             f.model.lookup.chooseAction(f.single.id)

@@ -71,7 +71,6 @@ type LibraryOperation =
   | 'DB_RUNS'
   | 'DB_VIEW'
   | 'DB_UNREAD'
-  | 'DB_GET_HISTORY'
   | 'DB_SET_BOOKMARK'
   | 'DB_EXPORT_MARKDOWN';
 export class LibraryStore {
@@ -243,8 +242,6 @@ export class LibraryStore {
             `SELECT count(*) FROM selection s JOIN llm_run c ON c.rowid=${success('visible')} WHERE c.viewed_at IS NULL AND ${browserMask('s.id')} IS NULL`,
           ),
         );
-      case 'DB_GET_HISTORY':
-        return this.db.transaction(() => this.list(message.payload), 'deferred');
       case 'DB_SET_BOOKMARK':
         if (message.payload.selectionId.startsWith('ez:')) {
           this.write(
@@ -343,7 +340,7 @@ export class LibraryStore {
       offset = 0,
       searchQuery = '',
       bookmarksOnly = false,
-    }: DbOperations['DB_GET_HISTORY']['payload'],
+    }: DbOperations['DB_HISTORY_PAGE']['payload'] & { offset?: number },
     before?: { createdAt: number; id: string; app: string },
   ): HistoryItem[] {
     const bind: SqlValue[] = [],

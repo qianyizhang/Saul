@@ -20,7 +20,7 @@ import type { holdConnection } from './credential-hold';
 import type { SettingsState } from '../settings/contract';
 
 export const legacyConnectionSetupKey = 'saul_pending_connection_setup';
-export const connectionSetupKey = 'saul_pending_connection_setups';
+const connectionSetupKey = 'saul_pending_connection_setups';
 export const connectionSetupLock = (key: string) => connectionSetupKey + ':' + key;
 /** Public data only. The key supplied to save never enters a recovery record. */
 export interface ConnectionSetup {

@@ -7,7 +7,7 @@ import { handleLocalToolCall } from './local-tool-call';
 
 export const STATUS_KEY = 'saul_native_status';
 const RETRY_ALARM = 'saul-native-retry';
-export type NativeBridgeState = 'disabled' | 'connecting' | 'connected' | 'disconnected';
+type NativeBridgeState = 'disabled' | 'connecting' | 'connected' | 'disconnected';
 export interface NativeBridgeStatus {
   state: NativeBridgeState;
   error?: string;

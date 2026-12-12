@@ -11,7 +11,7 @@ import { decodeConfiguration } from '../configuration/codec';
 
 type Tree = Record<string, unknown>;
 export type RecoveryChoice = 'mine' | 'latest';
-export interface SettingsChange {
+interface SettingsChange {
   id: string;
   label: string;
   original: string;

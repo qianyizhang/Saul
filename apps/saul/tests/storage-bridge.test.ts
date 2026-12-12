@@ -8,7 +8,7 @@ const historyRead = {
     operation: 'history',
     operationId: '33333333-3333-4333-8333-333333333333',
     owner: '11111111-1111-4111-8111-111111111111',
-    command: { kind: 'list', view: 'library.legacy-list', query: {} },
+    command: { kind: 'list', view: 'library.records', query: {} },
   },
 };
 function harness() {
@@ -146,7 +146,7 @@ it('cancels a storage request after caller disconnection and ignores late result
   expect(packet.request).toEqual(historyRead);
   runner.disconnect();
   expect(h.native.postMessage).toHaveBeenLastCalledWith({ id: packet.id, cancel: true });
-  h.emit({ id: packet.id, event: { type: 'result', value: [] } });
+  h.emit({ id: packet.id, event: { type: 'result', value: { items: [] } } });
   expect(runner.port.postMessage).not.toHaveBeenCalled();
 });
 
@@ -164,9 +164,9 @@ it('allows trusted history operations and rejects invalid operation identities',
   expect(h.connectNative).toHaveBeenCalledTimes(1);
   const packet = h.native.postMessage.mock.calls[0]![0];
   expect(packet.request.action).toBe('history');
-  h.emit({ id: packet.id, event: { type: 'result', value: [] } });
+  h.emit({ id: packet.id, event: { type: 'result', value: { items: [] } } });
   await vi.advanceTimersByTimeAsync(0);
-  expect(runner.port.postMessage).toHaveBeenCalledWith({ type: 'result', value: [] });
+  expect(runner.port.postMessage).toHaveBeenCalledWith({ type: 'result', value: { items: [] } });
 });
 
 it('rejects nested unknown History write fields before opening the native port', () => {
@@ -215,6 +215,6 @@ it('settles a timed-out request even when its native connection cannot receive c
     type: 'error',
     message: 'Saul storage request timed out.',
   });
-  h.emit({ id, event: { type: 'result', value: [] } });
+  h.emit({ id, event: { type: 'result', value: { items: [] } } });
   expect(runner.port.postMessage).toHaveBeenCalledTimes(1);
 });
