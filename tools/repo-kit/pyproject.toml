@@ -1,0 +1,8 @@
+[project]
+name = "repository-checks"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["repo-kit==0.1.0"]
+
+[tool.uv.sources]
+repo-kit = { path = "../vendor/repo_kit-0.1.0-py3-none-any.whl" }

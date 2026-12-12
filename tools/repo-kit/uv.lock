@@ -1,0 +1,22 @@
+version = 1
+revision = 3
+requires-python = ">=3.12"
+
+[[package]]
+name = "repo-kit"
+version = "0.1.0"
+source = { path = "../vendor/repo_kit-0.1.0-py3-none-any.whl" }
+wheels = [
+    { filename = "repo_kit-0.1.0-py3-none-any.whl", hash = "sha256:dcadc3b488ada3bc5c056e4b5d5d56398e9d3cca6a4151be08e89559a144fbbe" },
+]
+
+[[package]]
+name = "repository-checks"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "repo-kit" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "repo-kit", path = "../vendor/repo_kit-0.1.0-py3-none-any.whl" }]

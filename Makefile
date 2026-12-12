@@ -6,7 +6,7 @@ SURFACE ?= all
 export APP SURFACE PROMOTE EXTENSION_ID EXTENSION_DIR UPDATE DRY_RUN
 
 help:
-	@printf '%s\n' 'make install [APP=all|saul|ez] [DRY_RUN=1]' '  Saul update: EXTENSION_DIR=… EXTENSION_ID=… UPDATE=1' 'make ss [APP=all|saul|ez] [SURFACE=…] [PROMOTE=1]' '  List surfaces: make ss SURFACE=list' '  Open UI Review: make ss SURFACE=view'
+	@printf '%s\n' 'make size-check [BASE=main]  Advisory file growth (uv, Python 3.12+)' 'make install [APP=all|saul|ez] [DRY_RUN=1]' '  Saul update: EXTENSION_DIR=… EXTENSION_ID=… UPDATE=1' 'make ss [APP=all|saul|ez] [SURFACE=…] [PROMOTE=1]' '  List surfaces: make ss SURFACE=list' '  Open UI Review: make ss SURFACE=view'
 
 # Keep the recursive recipe separate so make -n never runs the Node installer.
 ifeq ($(APP)$(filter 1,$(DRY_RUN)),ez)
@@ -32,3 +32,7 @@ endif
 
 ss:
 	@node scripts/screenshot-review.mts "$$APP" "$$SURFACE"
+
+.PHONY: size-check
+size-check:
+	uv run --offline --locked --project tools/repo-kit repo-kit check sizes --base "$(or $(BASE),HEAD)"

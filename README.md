@@ -31,3 +31,7 @@
 | Regenerate shared design outputs on macOS            | `pnpm design:generate`                                                     |
 
 - Gate membership and tool pins. [Workspace scripts](package.json), [hooks](.pre-commit-config.yaml), [EZ tool setup](apps/ez/CONTRIBUTING.md#development-setup-and-gates)
+
+## Optional size check
+
+Run `make size-check` for tracked edits or `make size-check BASE=main` for branch changes. With uv and Python 3.12+, the [tool lock](tools/repo-kit/uv.lock) selects a local wheel of repo-kit 0.1.0 from `qianyizhang/repo-kit@54cb94f`. This advisory command is independent of the app builds and installation.
