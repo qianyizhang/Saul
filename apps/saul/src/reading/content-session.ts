@@ -22,9 +22,10 @@ type Captured = NonNullable<ReturnType<typeof captureSelection>>;
 export function useReadingSession(isContextValid: () => boolean) {
   const [passages, setPassages] = useState<Passage[]>([]),
     [captured, setCaptured] = useState<Captured | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null),
+  const [card, setCard] = useState<{ id: string; key: number } | null>(null),
     [pinned, setPinned] = useState(false),
     [list, setList] = useState(false);
+  const activeId = card?.id ?? null;
   const [busy, setBusy] = useState(false),
     [toast, setToast] = useState<{
       text: string;
@@ -76,7 +77,7 @@ export function useReadingSession(isContextValid: () => boolean) {
   function open(id: string, scroll = false) {
     setReuse(undefined);
     activeRef.current = id;
-    setActiveId(id);
+    setCard((previous) => ({ id, key: (previous?.key ?? 0) + 1 }));
     setCaptured(null);
     setList(false);
     setPinned(false);
@@ -232,7 +233,7 @@ export function useReadingSession(isContextValid: () => boolean) {
       current.current = [];
       markers.current?.set([]);
       setPassages([]);
-      setActiveId(null);
+      setCard(null);
       setCaptured(null);
       setToast(null);
       const previous = port;
@@ -405,10 +406,9 @@ export function useReadingSession(isContextValid: () => boolean) {
         snapshot: selection.snapshot,
         context,
         recipeId,
-        ...(recipes.find((r) => r.id === recipeId)?.capability === 'draw'
+        ...(latestRecipe?.capability === 'draw'
           ? {
-              outputFormat:
-                outputFormat ?? recipes.find((r) => r.id === recipeId)?.outputFormat ?? 'png',
+              outputFormat: outputFormat ?? latestRecipe.outputFormat ?? 'png',
             }
           : {}),
         ...(regenerate ? { regenerate: true } : {}),
@@ -473,7 +473,7 @@ export function useReadingSession(isContextValid: () => boolean) {
       if (e.key === 'Escape') {
         setCaptured(null);
         activeRef.current = null;
-        setActiveId(null);
+        setCard(null);
         setList(false);
         setPinned(false);
         return;
@@ -513,7 +513,7 @@ export function useReadingSession(isContextValid: () => boolean) {
     const outside = (e: MouseEvent) => {
       if (!inside(e) && !pinned) {
         activeRef.current = null;
-        setActiveId(null);
+        setCard(null);
         setCaptured(null);
         setList(false);
       }
@@ -533,6 +533,7 @@ export function useReadingSession(isContextValid: () => boolean) {
 
   return {
     active,
+    cardKey: card?.key,
     attachment,
     captured,
     dismissSelection: () => setCaptured(null),
@@ -555,7 +556,7 @@ export function useReadingSession(isContextValid: () => boolean) {
     togglePinned: () => setPinned((v) => !v),
     close() {
       activeRef.current = null;
-      setActiveId(null);
+      setCard(null);
       setPinned(false);
     },
     action,

@@ -13,6 +13,7 @@ export function useAnchoredPosition(
   anchor: Range | HTMLElement | null,
   ref: RefObject<HTMLElement | null>,
   placement: Placement = 'bottom-start',
+  bottomPadding = 12,
 ) {
   const [position, setPosition] = useState({ x: 0, y: 0, ready: false });
   useEffect(() => {
@@ -38,7 +39,10 @@ export function useAnchoredPosition(
           isRange && inline(),
           offset(8),
           flip(),
-          shift({ padding: 12, crossAxis: true }),
+          shift({
+            padding: { top: 12, right: 12, bottom: bottomPadding, left: 12 },
+            crossAxis: true,
+          }),
         ],
       }).then(({ x, y }) => {
         if (active) setPosition({ x, y, ready: true });
@@ -52,7 +56,7 @@ export function useAnchoredPosition(
       active = false;
       cleanup();
     };
-  }, [anchor, ref, placement]);
+  }, [anchor, ref, placement, bottomPadding]);
   return {
     position: 'fixed' as const,
     left: position.x,

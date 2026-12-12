@@ -1,16 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { TagStreamParser } from '../shared/model/tag-stream-parser.ts';
+import { parseTerms } from '../shared/model/tag-stream-parser.ts';
 
-describe('TagStreamParser', () => {
+describe('parseTerms', () => {
   it('handles mid-stream incomplete term tag without crashing', () => {
-    const parser = new TagStreamParser();
-
-    // Chunk 1: plain text
-    let segments = parser.feed('Model uses ');
+    let raw = 'Model uses ';
+    let segments = parseTerms(raw);
     expect(segments).toMatchObject([{ type: 'text', text: 'Model uses ' }]);
 
-    // Chunk 2: incomplete opening tag
-    segments = parser.feed('<term note="A neural net');
+    raw += '<term note="A neural net';
+    segments = parseTerms(raw);
     expect(segments).toHaveLength(2);
     const seg1 = segments[1];
     if (seg1 && seg1.type === 'term') {
@@ -20,8 +18,8 @@ describe('TagStreamParser', () => {
       throw new Error('Expected term segment');
     }
 
-    // Chunk 3: opening tag finished, term content streaming
-    segments = parser.feed('work layer">trans');
+    raw += 'work layer">trans';
+    segments = parseTerms(raw);
     expect(segments).toHaveLength(2);
     const seg2 = segments[1];
     if (seg2 && seg2.type === 'term') {
@@ -31,8 +29,8 @@ describe('TagStreamParser', () => {
       throw new Error('Expected term segment');
     }
 
-    // Chunk 4: term content finished and closed
-    segments = parser.feed('former</term> architecture.');
+    raw += 'former</term> architecture.';
+    segments = parseTerms(raw);
     expect(segments).toHaveLength(3);
     expect(segments[1]).toMatchObject({
       type: 'term',
@@ -46,9 +44,21 @@ describe('TagStreamParser', () => {
     });
   });
 
+  it('keeps literal tags and respects the note delimiter', () => {
+    const segments = parseTerms(
+      `Use <terminal> and <term note="Newton's x > y">A</term> or <term note='say "hi"'>B</term>.`,
+    );
+    expect(segments).toMatchObject([
+      { text: 'Use <terminal> and ' },
+      { term: 'A', note: "Newton's x > y" },
+      { text: ' or ' },
+      { term: 'B', note: 'say "hi"' },
+      { text: '.' },
+    ]);
+  });
+
   it('handles multiple terms seamlessly', () => {
-    const parser = new TagStreamParser();
-    const segments = parser.feed(
+    const segments = parseTerms(
       'Use <term note="Key 1">A</term> and <term note="Key 2">B</term> together.',
     );
     expect(segments).toMatchObject([

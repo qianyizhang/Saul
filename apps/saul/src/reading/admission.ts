@@ -109,6 +109,8 @@ export function createReadingAdmission(
             instruction,
           );
         }
+        if (request.runId && request.runId !== source.runId)
+          throw new Error('The latest attempt changed. Review it before retrying.');
         if (!recipeId) return retry(selectionId, source.runId);
         const context = await db({
           type: 'DB_CONTEXT',

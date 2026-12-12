@@ -1,128 +1,32 @@
 import type { TagSegment } from './reading.ts';
 
-/**
- * Token-by-token streaming state machine parser for `<term note="...">content</term>`
- */
-export class TagStreamParser {
-  private buffer = '';
-  private segments: TagSegment[] = [];
-
-  /**
-   * Feed an incremental text chunk and return current parsed segments
-   */
-  public feed(chunk: string): TagSegment[] {
-    this.buffer += chunk;
-    this.segments = this.parse(this.buffer);
-    return this.segments;
+/** Parse a snapshot of the response, which may end halfway through a term. */
+export function parseTerms(input: string): TagSegment[] {
+  const result: TagSegment[] = [];
+  const opening = /<term\s+note\s*=\s*(?:"([^"]*)(?:"\s*>|"?$)|'([^']*)(?:'\s*>|'?$))/g;
+  const text = (value: string) => {
+    if (value) result.push({ id: `seg-${result.length}`, type: 'text', text: value });
+  };
+  let cursor = 0;
+  for (let match; (match = opening.exec(input));) {
+    text(input.slice(cursor, match.index));
+    const start = opening.lastIndex;
+    const end = input.indexOf('</term>', start);
+    result.push({
+      id: `seg-${result.length}`,
+      type: 'term',
+      note: match[1] ?? match[2] ?? '',
+      term: input.slice(start, end < 0 ? undefined : end),
+      complete: end >= 0,
+    });
+    if (end < 0) return result;
+    cursor = end + '</term>'.length;
+    opening.lastIndex = cursor;
   }
+  text(input.slice(cursor));
+  return result;
+}
 
-  /**
-   * Reset parser state
-   */
-  public reset(): void {
-    this.buffer = '';
-    this.segments = [];
-  }
-
-  /**
-   * Get the accumulated raw text
-   */
-  public getRaw(): string {
-    return this.buffer;
-  }
-
-  /**
-   * Get current parsed segments
-   */
-  public getSegments(): TagSegment[] {
-    return this.segments;
-  }
-
-  /**
-   * Parse the complete buffer into TagSegments
-   */
-  private parse(input: string): TagSegment[] {
-    const result: TagSegment[] = [];
-    let cursor = 0;
-
-    while (cursor < input.length) {
-      const openTagStart = input.indexOf('<term', cursor);
-
-      if (openTagStart === -1) {
-        // No more term tags, remainder is plain text
-        const text = input.slice(cursor);
-        if (text) {
-          result.push({
-            id: `seg-${result.length}`,
-            type: 'text',
-            text,
-          });
-        }
-        break;
-      }
-
-      // There is plain text before the <term> tag
-      if (openTagStart > cursor) {
-        const text = input.slice(cursor, openTagStart);
-        if (text) {
-          result.push({
-            id: `seg-${result.length}`,
-            type: 'text',
-            text,
-          });
-        }
-      }
-
-      // Find the end of opening tag '>'
-      const openTagEnd = input.indexOf('>', openTagStart);
-      if (openTagEnd === -1) {
-        // Opening tag is incomplete mid-stream (e.g. `<term note="some...`)
-        const incompleteTag = input.slice(openTagStart);
-        const noteMatch = incompleteTag.match(/note=["']([^"']*)/i);
-        const note = noteMatch ? noteMatch[1] : '';
-
-        result.push({
-          id: `seg-${result.length}`,
-          type: 'term',
-          term: '',
-          note: note || '',
-          complete: false,
-        });
-        break;
-      }
-
-      const openTagStr = input.slice(openTagStart, openTagEnd + 1);
-      const noteMatch = openTagStr.match(/note=["']([^"']*)["']/i);
-      const note = noteMatch ? noteMatch[1] : '';
-
-      const contentStart = openTagEnd + 1;
-      const closeTagStart = input.indexOf('</term>', contentStart);
-
-      if (closeTagStart === -1) {
-        // Tag is open and content is still streaming
-        const termContent = input.slice(contentStart);
-        result.push({
-          id: `seg-${result.length}`,
-          type: 'term',
-          term: termContent,
-          note: note || '',
-          complete: false,
-        });
-        break;
-      } else {
-        // Tag is fully closed
-        const termContent = input.slice(contentStart, closeTagStart);
-        result.push({
-          id: `seg-${result.length}`,
-          type: 'term',
-          term: termContent,
-          note: note || '',
-          complete: true,
-        });
-        cursor = closeTagStart + '</term>'.length;
-      }
-    }
-
-    return result;
-  }
+export function answerText(segments: TagSegment[]): string {
+  return segments.map((s) => (s.type === 'text' ? s.text : s.term)).join('');
 }

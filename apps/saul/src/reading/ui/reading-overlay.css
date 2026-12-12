@@ -6,7 +6,6 @@
 .saul-card {
   width: 384px;
   max-width: calc(100% - 24px);
-  max-height: calc(100% - 24px);
   color: var(--ink);
   background: var(--design-color-surface);
   border: 1px solid var(--border);

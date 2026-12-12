@@ -15,7 +15,7 @@ import {
   type ModelEvent,
   IncompleteGeneration,
 } from '../../shared/model/model-events.ts';
-import { TagStreamParser } from '../../shared/model/tag-stream-parser.ts';
+import { answerText, parseTerms } from '../../shared/model/tag-stream-parser.ts';
 
 type ReadingQuery =
   | 'DB_HISTORY_PAGE'
@@ -190,10 +190,7 @@ export class ReadingRunner {
           'unexpected-eof',
           'Generation ended without a completion signal.',
         );
-      if (
-        !image &&
-        !new TagStreamParser().feed(raw).some((s) => (s.type === 'text' ? s.text : s.term).trim())
-      )
+      if (!image && !answerText(parseTerms(raw)).trim())
         throw new Error('The model returned no explanation. Check the model and endpoint.');
       task.phase = 'saving';
       if (!(await this.write({ type: 'DB_SAVING', payload: { runId: task.id } }))) return;

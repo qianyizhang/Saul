@@ -7,17 +7,17 @@
 
 ## Reading
 
-| Goal                             | Outcome                                                                                                                                                                  |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Open an answer for selected text | The run button names the selected action and opens its card after acceptance, including saved reuse. Use the chevron to choose another action.                           |
-| Repair an action on the page     | **Choose preset** opens the affected action in Settings. Save a compatible preset and use **Return to selection** to continue. Choose another action to run immediately. |
-| Repair a missing API key         | **Add API key** opens the endpoint profile used by the failed request. Save the repair and use **Return to selection** to retry.                                         |
-| Submit quietly                   | **Alt+Shift+E** or **Command/Ctrl+Enter** queues the selected or default action. Repeated keyboard requests stay quiet.                                                  |
-| Return to a request              | Use the persistent marker, **View** from a completion notification, or **Alt+Shift+L** for the page list.                                                                |
-| Keep reading while work runs     | Card closure, refresh, navigation and tab closure leave work active while the extension runtime remains available. Completion never reopens the card.                    |
-| Stop or continue                 | **Stop** cancels queued or running work and retains partial text. **Regenerate** and follow-ups create new attempts. Later failures preserve the last successful answer. |
-| Clear unread state               | Open the completed answer. Dismissing the notification leaves it unread.                                                                                                 |
-| Mute errors                      | Mute error notifications in Settings or from a notification. Success notifications and inline errors stay visible.                                                       |
+| Goal                             | Outcome                                                                                                                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open an answer for selected text | The run button names the selected action and opens its card after acceptance, including saved reuse. Use the chevron to choose another action.                              |
+| Repair an action on the page     | **Choose preset** opens the affected action in Settings. Save a compatible preset and choose **Selection** to return to the page. Choose another action to run immediately. |
+| Repair a missing API key         | **Add API key** opens the endpoint profile used by the failed request. Save the repair and choose **Selection** to return to the page and retry.                            |
+| Submit quietly                   | **Alt+Shift+E** or **Command/Ctrl+Enter** queues the selected or default action. Repeated keyboard requests stay quiet.                                                     |
+| Return to a request              | Use the persistent marker, **View** from a completion notification, or **Alt+Shift+L** for the page list.                                                                   |
+| Keep reading while work runs     | Card closure, refresh, navigation and tab closure leave work active while the extension runtime remains available. Completion never reopens the card.                       |
+| Stop or continue                 | **Stop** cancels queued or running work and retains partial text. **Regenerate** and follow-ups create new attempts. Later failures preserve the last successful answer.    |
+| Clear unread state               | Open the completed answer. Dismissing the notification leaves it unread.                                                                                                    |
+| Mute errors                      | Mute error notifications in Settings or from a notification. Success notifications and inline errors stay visible.                                                          |
 
 ### Illustrate and reading activity
 

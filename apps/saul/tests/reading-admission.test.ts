@@ -106,8 +106,12 @@ it.each([
         action: 'regenerate',
         selectionId: seeded.passageId,
         submissionId: 'derived-attempt',
-        ...(kind === 'follow-up' ? { runId, instruction: 'Explain the second step' } : {}),
+        runId,
+        ...(kind === 'follow-up' ? { instruction: 'Explain the second step' } : {}),
       };
+      await expect(admission.regenerate({ ...request, runId: 'stale' }, passage!)).rejects.toThrow(
+        /changed/,
+      );
       const derived = await admission.regenerate(request, passage!);
       if (derived.kind !== 'ready') throw new Error('Expected prepared saved input');
       expect(derived.submission.source).toEqual({

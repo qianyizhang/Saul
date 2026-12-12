@@ -152,7 +152,7 @@ const journeys: CaseRule[] = [
     'Reading',
     'Resume a ChatGPT deep dive',
     [
-      [/^deep-dive-settings$/, 'setup', 'Choose a deep-dive connection'],
+      [/^deep-dive-settings$/, 'setup', 'Edit the deep dive instruction'],
       [/^deep-dives-narrow$/, 'saved', 'Reopen the linked chat'],
       [/^deep-dive-manual-draft$/, 'draft', 'Recover the manual draft'],
     ],

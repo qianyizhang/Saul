@@ -286,6 +286,17 @@ it('projects native entries into the same ordered/searchable library, including 
     }),
   ).toEqual([]);
 });
+it('labels partial EZ answers in the shared Markdown export', async () => {
+  const store = history();
+  const entry = { query: 'Question', response: 'Partial', model: 'fixture', status: 'cancelled' };
+  store.connection.exec({
+    sql: 'INSERT INTO ez_entry(id,created_at,data) VALUES (?,?,?)',
+    bind: [randomUUID(), 1, JSON.stringify(entry)],
+  });
+  const text = await executeHistory(store, { type: 'DB_EXPORT_MARKDOWN', payload: undefined });
+  expect(text).toContain('Incomplete (cancelled) · Model: fixture\nPartial');
+});
+
 it('scopes recovery by profile and requires even the owner to settle an active passage before masking', async () => {
   const store = history();
   const owner = randomUUID();
@@ -303,10 +314,23 @@ it('scopes recovery by profile and requires even the owner to settle an active p
     await expect(
       call(who, { type: 'DB_DELETE_SELECTION', payload: { selectionId: 'selection' } }),
     ).rejects.toThrow(/stop|active/i);
+  const runId = queued.run.id;
+  await call(owner, { type: 'DB_CLAIM', payload: { runId } });
+  await call(owner, { type: 'DB_CHECKPOINT', payload: { runId, raw: 'Unique checkpoint' } });
   await call(owner, { type: 'DB_RECOVER', payload: undefined });
   expect(state()).toBe('interrupted');
+  const search = () =>
+    call(owner, { type: 'DB_GET_HISTORY', payload: { searchQuery: 'checkpoint' } });
+  expect(await search()).toHaveLength(1);
+  // Older helpers left interrupted text unindexed. Only the owning profile repairs it.
+  store.connection.exec('DELETE FROM explanation_fts');
+  await call(other, { type: 'DB_RECOVER', payload: undefined });
+  expect(await search()).toEqual([]);
+  await call(owner, { type: 'DB_RECOVER', payload: undefined });
+  expect(await search()).toHaveLength(1);
   await call(owner, { type: 'DB_DELETE_SELECTION', payload: { selectionId: 'selection' } });
   expect(await call(owner, { type: 'DB_GET_HISTORY', payload: {} })).toEqual([]);
+  expect(await search()).toEqual([]);
   expect(store.connection.selectValue('SELECT count(*) FROM selection')).toBe(1);
 });
 

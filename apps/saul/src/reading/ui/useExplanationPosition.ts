@@ -5,6 +5,7 @@ import { useAnchoredPosition } from '../../ui/useAnchoredPosition';
 type Point = { x: number; y: number };
 type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 const viewportPadding = 12;
+const dockClearance = 76;
 const arrowStep = 16;
 const arrowMoves: Readonly<Record<string, Point | undefined>> = {
   ArrowLeft: { x: -arrowStep, y: 0 },
@@ -16,7 +17,7 @@ const arrowMoves: Readonly<Record<string, Point | undefined>> = {
 function clampToViewport(card: HTMLElement, { x, y }: Point): Point {
   const viewport = document.compatMode === 'BackCompat' ? document.body : document.documentElement;
   const maxX = viewport.clientWidth - card.offsetWidth - viewportPadding;
-  const maxY = viewport.clientHeight - card.offsetHeight - viewportPadding;
+  const maxY = viewport.clientHeight - card.offsetHeight - dockClearance;
   return {
     x: Math.max(viewportPadding, Math.min(x, maxX)),
     y: Math.max(viewportPadding, Math.min(y, maxY)),
@@ -32,7 +33,12 @@ export function useExplanationPosition(range: Range | null) {
     undefined,
   );
   const suppressClick = useRef(false);
-  const anchored = useAnchoredPosition(range, ref);
+  const anchored = useAnchoredPosition(
+    position === undefined ? range : null,
+    ref,
+    'bottom-start',
+    dockClearance,
+  );
   const freePosition = typeof position === 'object';
 
   useEffect(() => {
@@ -131,12 +137,14 @@ export function useExplanationPosition(range: Range | null) {
   }
 
   const fixed = { position: 'fixed' as const, zIndex: anchored.zIndex };
-  let style: CSSProperties = range ? anchored : { ...fixed, right: viewportPadding, bottom: 76 };
+  let style: CSSProperties = range
+    ? anchored
+    : { ...fixed, right: viewportPadding, bottom: dockClearance };
   if (typeof position === 'string') {
     style = {
       ...fixed,
       [position.endsWith('right') ? 'right' : 'left']: viewportPadding,
-      [position.startsWith('bottom') ? 'bottom' : 'top']: viewportPadding,
+      ...(position.startsWith('bottom') ? { bottom: dockClearance } : { top: viewportPadding }),
     };
   } else if (position) {
     style = { ...fixed, left: position.x, top: position.y };
@@ -144,7 +152,7 @@ export function useExplanationPosition(range: Range | null) {
 
   return {
     ref,
-    style,
+    style: { ...style, maxHeight: `calc(100% - ${viewportPadding + dockClearance}px)` },
     moved: position !== undefined,
     dragging,
     announcement,

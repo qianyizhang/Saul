@@ -1,38 +1,16 @@
 import { useConfirmation } from '../../ui/ConfirmationProvider';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createSettingsEditor } from '../editor';
 import { requestSettings } from '../../configuration/client';
 
-export function useSettingsEditor(onDirty?: (dirty: boolean) => void) {
+export function useSettingsEditor() {
   const requestConfirmation = useConfirmation();
   const [editor] = useState(() => createSettingsEditor(requestSettings));
   const state = useSyncExternalStore(editor.subscribe, editor.getSnapshot);
-  const notifyDirty = useRef(onDirty);
-  notifyDirty.current = onDirty;
   useEffect(() => {
-    let previous = editor.getSnapshot().dirty;
-    const unsubscribe = editor.subscribe(() => {
-      const dirty = editor.getSnapshot().dirty;
-      if (dirty !== previous) {
-        previous = dirty;
-        notifyDirty.current?.(dirty);
-      }
-    });
     void editor.open();
-    return () => {
-      unsubscribe();
-      editor.close();
-    };
+    return () => editor.close();
   }, [editor]);
-  useEffect(() => {
-    if (!state.dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [state.dirty]);
   return {
     ...state,
     edit: editor.edit,

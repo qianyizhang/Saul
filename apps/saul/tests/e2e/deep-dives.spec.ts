@@ -148,7 +148,10 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   await popup.getByRole('checkbox', { name: 'Min Mode' }).check();
   await expect(dataSharing).toBeVisible();
   await expect(instructionSettings.getByRole('status')).toHaveCount(0);
+  const canUnload = () =>
+    popup.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
   await instruction.fill(customInstruction);
+  expect(await canUnload()).toBe(false);
   await expect(instructionSettings.getByRole('status')).toHaveText('Unsaved changes');
   await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toHaveCount(0);
   await expect(
@@ -167,9 +170,11 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toHaveCount(0);
   await expect(instruction).toHaveValue(customInstruction);
 
+  expect(await canUnload()).toBe(false);
   await popup.getByRole('button', { name: 'Save instruction' }).click();
   await expect(popup.getByRole('button', { name: 'Save instruction' })).toBeDisabled();
   await expect(instructionSettings.getByRole('status')).toHaveCount(0);
+  expect(await canUnload()).toBe(true);
   if (reviewScreenshots)
     await popup.screenshot({ path: info.outputPath('deep-dive-settings.png'), fullPage: true });
   await popup.getByRole('button', { name: 'History', exact: true }).click();

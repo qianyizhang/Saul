@@ -15,6 +15,7 @@ import { ControlIcon } from '../../ui/ControlIcon';
 export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) {
   const {
     active,
+    cardKey,
     attachment,
     captured,
     dismissSelection,
@@ -77,7 +78,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
       )}
       {active && (
         <ExplanationCard
-          key={active.snapshot.id}
+          key={cardKey}
           range={attachment?.state === 'attached' ? attachment.range : null}
           passage={active}
           pinned={pinned}
@@ -113,7 +114,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
               submissionId: crypto.randomUUID(),
               selectionId: active.snapshot.id,
               instruction,
-              runId: (active.completed || active.latest).id,
+              runId: instruction === undefined ? active.latest.id : active.completed?.id,
             });
             return !!result && 'reused' in result && !result.reused;
           }}
@@ -121,7 +122,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
         />
       )}
       {(hasExplanations || hasAnnotations) && (
-        <div className="reading-dock" style={{ zIndex: 2147483646 }}>
+        <div className="reading-dock" style={{ zIndex: list ? 2147483647 : 2147483646 }}>
           {list && (
             <section aria-label="Page explanations" className="reading-dock-list saul-elevated">
               <h2 className="reading-dock-title">On this page</h2>

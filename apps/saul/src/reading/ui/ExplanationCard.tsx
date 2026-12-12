@@ -6,7 +6,7 @@ import { CopyButton } from '../../ui/CopyButton';
 import { Notice } from '../../ui/Notice';
 import { useId, useRef, useState } from 'react';
 import type { Passage, RunResult } from '../../../shared/protocol/history-types.ts';
-import { TagStreamParser } from '../../../shared/model/tag-stream-parser.ts';
+import { answerText, parseTerms } from '../../../shared/model/tag-stream-parser.ts';
 import { AnnotatedTextView } from './AnnotatedTextView';
 import { useExplanationPosition } from './useExplanationPosition';
 import type { InputComparison } from '../input-change';
@@ -71,7 +71,7 @@ export function ExplanationCard({
     answer = passage.completed || latest;
   const active = ['queued', 'running', 'saving'].includes(latest.status);
   const earlierRuns = runs?.filter((run) => run.id !== answer.id && run.id !== latest.id);
-  const segments = new TagStreamParser().feed(answer.responseRaw);
+  const segments = parseTerms(answer.responseRaw);
   const activity = latest.activity || (latest.responseRaw ? 'generating' : 'waiting');
   const activityLabel = {
     connecting: 'Connecting…',
@@ -84,10 +84,7 @@ export function ExplanationCard({
   const retryLabel = regenerate ? 'Regenerate' : 'Retry explanation';
   const iconClass = 'btn icon';
   const copyButton = !active && !answer.hasImage && segments.length > 0 && (
-    <CopyButton
-      label="Copy explanation"
-      text={segments.map((part) => (part.type === 'text' ? part.text : part.term)).join('')}
-    />
+    <CopyButton label="Copy explanation" text={answerText(segments)} />
   );
   return (
     <div

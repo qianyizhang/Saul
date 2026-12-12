@@ -6,7 +6,7 @@ import { renderRecipePrompt } from './prompts';
 import { preparePreset, prepareFrozenPreset } from '../configuration/resolver';
 import { validateModelPrompts } from '../../shared/model/execution-route.ts';
 import { readingContext, frozenReadingRecipe } from '../../shared/protocol/reading-history.mts';
-import { TagStreamParser } from '../../shared/model/tag-stream-parser.ts';
+import { answerText, parseTerms } from '../../shared/model/tag-stream-parser.ts';
 
 const FOLLOW_UP_INSTRUCTION =
   'Answer the latest follow-up question directly. Use the original passage and earlier exchanges as context.';
@@ -62,10 +62,7 @@ export function prepareFollowUpRun(
     throw new Error('Select the passage and Illustrate to create another image.');
   if (!question.trim() || question.length > 2000)
     throw new Error('Enter a follow-up question of up to 2,000 characters.');
-  const previousAnswer = new TagStreamParser()
-    .feed(answer)
-    .map((segment) => (segment.type === 'text' ? segment.text : segment.term))
-    .join('');
+  const previousAnswer = answerText(parseTerms(answer));
   if (!previousAnswer.trim())
     throw new Error('Wait for a completed answer before asking a follow-up.');
   const prepared = prepareFrozenRun(settings, original);

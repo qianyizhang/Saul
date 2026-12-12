@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { RunResult } from '../../../shared/protocol/history-types.ts';
-import { TagStreamParser } from '../../../shared/model/tag-stream-parser.ts';
+import { answerText, parseTerms } from '../../../shared/model/tag-stream-parser.ts';
 import { AnnotatedTextView } from './AnnotatedTextView';
 import { GeneratedImageView } from '../../ui/GeneratedImageView';
 import { AttemptReader } from '../../ui/AttemptReader';
@@ -40,19 +40,14 @@ export function PastAttemptContent({
   workspace?: boolean;
   showError?: boolean;
 }) {
-  const segments = new TagStreamParser().feed(run.responseRaw);
+  const segments = parseTerms(run.responseRaw);
   return (
     <AttemptReader
       run={run}
       notices={showError && run.error && <Notice tone="danger">{run.error}</Notice>}
       answerActions={
         !run.hasImage &&
-        segments.length > 0 && (
-          <CopyButton
-            label="Copy explanation"
-            text={segments.map((part) => (part.type === 'text' ? part.text : part.term)).join('')}
-          />
-        )
+        segments.length > 0 && <CopyButton label="Copy explanation" text={answerText(segments)} />
       }
     >
       {run.inspection?.followUpQuestion && (

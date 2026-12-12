@@ -180,7 +180,9 @@ export async function importCaptures(
       entry = { ...reviewCase, pages: [] };
       manifest.cases.push(entry);
     }
-    if (!entry.pages.some(({ id }) => id === page.id)) entry.pages.push(page);
+    const existing = entry.pages.find(({ id }) => id === page.id);
+    if (existing) existing.title = page.title;
+    else entry.pages.push(page);
     entry.pages.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id, 'en'));
     manifest.variants[id] = variant;
     manifest.images[image] = { path: `images/${image}.webp`, bytes, width, height };

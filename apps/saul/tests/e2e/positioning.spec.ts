@@ -138,10 +138,12 @@ test('the explanation card can move away from the text and reopens at its anchor
       await page.screenshot({ path: info.outputPath(`explanation-card-moved-${colorScheme}.png`) });
   }
   await page.setViewportSize({ width: 440, height: 560 });
+  const dock = page.getByRole('group', { name: 'Corner dock' });
+  const dockTop = (await dock.boundingBox())!.y;
   await expect
     .poll(async () => {
       const box = (await card.boundingBox())!;
-      return box.x >= 12 && box.x + box.width <= 428 && box.y + box.height <= 548;
+      return box.x >= 12 && box.x + box.width <= 428 && box.y + box.height < dockTop;
     })
     .toBe(true);
 
@@ -153,7 +155,13 @@ test('the explanation card can move away from the text and reopens at its anchor
       const box = (await card.boundingBox())!;
       return box.y + box.height;
     })
-    .toBeCloseTo(548, 0);
+    .toBeCloseTo(484, 0);
+  await openFirstPageExplanation(page);
+  await expect(draft).toHaveValue('Why does this work?');
+  await move.click();
+  await expect(choices.getByRole('button', { name: 'Return to text' })).toHaveCount(0);
+  await move.press('Escape');
+  await move.press('ArrowRight');
 
   await page.setViewportSize({ width: 1000, height: 800 });
   await move.press('Enter');
@@ -167,6 +175,12 @@ test('the explanation card can move away from the text and reopens at its anchor
   await openFirstPageExplanation(page);
   await expect.poll(async () => (await card.boundingBox())?.x).toBeCloseTo(initial.x, 0);
   await expect.poll(async () => (await card.boundingBox())?.y).toBeCloseTo(initial.y, 0);
+
+  await page.setViewportSize({ width: 390, height: 340 });
+  await page.locator('#concept').evaluate((el) => el.remove());
+  await expect(card.getByText('Source location unavailable.')).toBeVisible();
+  await expect(move).toBeInViewport({ ratio: 1 });
+  await card.getByRole('button', { name: 'Close explanation' }).click();
 });
 
 test('captured highlight stays anchored when the host changes the browser selection', async ({

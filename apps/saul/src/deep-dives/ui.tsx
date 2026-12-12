@@ -1,5 +1,5 @@
 import { useConfirmation } from '../ui/ConfirmationProvider';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { request } from '../platform/chrome/messages';
 import { Disclosure } from '../ui/Disclosure';
 import { CopyButton } from '../ui/CopyButton';
@@ -181,7 +181,7 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
       current = false;
     };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     onDirty(changed);
   }, [onDirty, changed]);
 

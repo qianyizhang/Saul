@@ -1,5 +1,5 @@
 import { ConfirmationProvider, useConfirmation } from '../ui/ConfirmationProvider';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { ControlIcon } from '../ui/ControlIcon';
 import { Library } from './Library';
 import { Settings } from '../settings/ui/Settings';
@@ -43,14 +43,18 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
   const presentation = useMinimumMode();
   const [route, setRoute] = useState(location.hash);
   const [view, setView] = useState<View>(viewFromHash);
-  const settingsDirty = useRef(false);
-  const deepDiveSettingsDirty = useRef(false);
-  const markSettingsDirty = useCallback((dirty: boolean) => {
-    settingsDirty.current = dirty;
-  }, []);
-  const markDeepDiveSettingsDirty = useCallback((dirty: boolean) => {
-    deepDiveSettingsDirty.current = dirty;
-  }, []);
+  const [settingsDirty, markSettingsDirty] = useState(false);
+  const [deepDiveSettingsDirty, markDeepDiveSettingsDirty] = useState(false);
+  const unsaved = settingsDirty || deepDiveSettingsDirty;
+  useLayoutEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
   const [settingsLink] = useState(() => new URLSearchParams(location.search));
   const [settingsSection, setSettingsSection] = useState<SettingsSection>(() => {
     const linkedSection = settingsLink.get('section');
@@ -82,14 +86,14 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
         return;
       }
       const apply = () => {
-        settingsDirty.current = false;
-        deepDiveSettingsDirty.current = false;
+        markSettingsDirty(false);
+        markDeepDiveSettingsDirty(false);
         setView(next);
         setRoute(nextRoute);
         if (location.hash !== nextRoute) location.hash = nextRoute;
         window.scrollTo(0, 0);
       };
-      if (settingsDirty.current || deepDiveSettingsDirty.current) {
+      if (unsaved) {
         if (location.hash !== route)
           history.replaceState(null, '', route || location.pathname + location.search);
         requestConfirmation({
@@ -102,7 +106,7 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
       }
       apply();
     },
-    [requestConfirmation, route, view],
+    [requestConfirmation, route, view, unsaved],
   );
   useEffect(() => {
     const onHashChange = () => {

@@ -40,6 +40,12 @@ export class SaulDatabase {
   private write(sql: string, bind: SqlValue[] = []) {
     this.db.exec({ sql, bind });
   }
+  private indexResponse(runId: string, raw: string) {
+    this.write(
+      'INSERT OR REPLACE INTO explanation_fts(rowid,body) SELECT rowid,? FROM llm_run WHERE id=?',
+      [searchableResponse(raw), runId],
+    );
+  }
   private anchorKey(s: SelectionSnapshot): string {
     return JSON.stringify([
       s.anchor.exact,
@@ -281,6 +287,14 @@ export class SaulDatabase {
           "UPDATE llm_run SET response_structured=NULL, status='interrupted', reason='runner-lost', error_message='Generation was interrupted. Retry to send a new request.' WHERE status IN ('queued','running','saving') AND (owner=? OR owner='')",
           [this.owner],
         );
+        // Include checkpoints interrupted by older helpers that skipped indexing.
+        for (const row of this.rows(
+          `SELECT id,response_raw FROM llm_run r WHERE status='interrupted' AND reason='runner-lost'
+           AND (owner=? OR owner='') AND response_raw!=''
+           AND NOT EXISTS (SELECT 1 FROM explanation_fts WHERE rowid=r.rowid)`,
+          [this.owner],
+        ))
+          this.indexResponse(String(row.id), String(row.response_raw));
         return;
       case 'DB_CLAIM':
         this.write(
@@ -372,10 +386,7 @@ export class SaulDatabase {
               String(
                 this.db.selectValue('SELECT response_raw FROM llm_run WHERE id=?', [p.runId]) ?? '',
               );
-            this.write(
-              'INSERT OR REPLACE INTO explanation_fts(rowid,body) SELECT rowid,? FROM llm_run WHERE id=?',
-              [searchableResponse(raw), p.runId],
-            );
+            this.indexResponse(p.runId, raw);
           }
         });
         return changed;

@@ -1,4 +1,4 @@
-import { TagStreamParser } from '../../shared/model/tag-stream-parser.ts';
+import { answerText, parseTerms } from '../../shared/model/tag-stream-parser.ts';
 import type { HistoryItem, RunResult } from '../../shared/protocol/history-types.ts';
 
 export function exportHistoryMarkdown(
@@ -17,13 +17,9 @@ export function exportHistoryMarkdown(
         `Captured: ${new Date(item.createdAt).toISOString()}`,
         item.bookmarked ? 'Bookmarked' : '',
       );
-      if (item.selectionId.startsWith('ez:')) {
-        lines.push(item.responseRaw);
-        if (item.hasImage) lines.push('[Saved image in shared history]');
-        continue;
-      }
-      for (const run of attempts(item.selectionId)) {
-        const segments = new TagStreamParser().feed(run.responseRaw);
+      const native = item.selectionId.startsWith('ez:');
+      for (const run of native ? [item.latest] : attempts(item.selectionId)) {
+        const segments = native ? [] : parseTerms(run.responseRaw);
         lines.push(
           `\n${run.status === 'completed' ? 'Completed' : 'Incomplete (' + run.status + ')'} · Model: ${run.model}`,
           ...(run.recipe
@@ -32,7 +28,8 @@ export function exportHistoryMarkdown(
           ...(run.inspection?.followUpQuestion
             ? [`Follow-up: ${run.inspection.followUpQuestion}`]
             : []),
-          segments.map((s) => (s.type === 'text' ? s.text : s.term)).join(''),
+          native ? run.responseRaw : answerText(segments),
+          ...(run.hasImage ? ['[Saved image in shared history]'] : []),
         );
         for (const s of segments)
           if (s.type === 'term' && s.note) lines.push(`- **${s.term}:** ${s.note}`);

@@ -1,5 +1,5 @@
 import type { HistoryItem, RunResult } from '../../../shared/protocol/history-types.ts';
-import { TagStreamParser } from '../../../shared/model/tag-stream-parser.ts';
+import { answerText, parseTerms } from '../../../shared/model/tag-stream-parser.ts';
 import { AttemptReader } from '../../ui/AttemptReader';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { CopyButton } from '../../ui/CopyButton';
@@ -34,10 +34,8 @@ export function HistoryEntry({
   const answer = item.completed ?? item.latest;
   const previousAnswer = answer.id !== item.latest.id;
   const earlierRuns = runs.filter((run) => run.id !== answer.id);
-  const segments = new TagStreamParser().feed(item.responseRaw);
-  const answerText = segments
-    .map((part) => (part.type === 'text' ? part.text : part.term))
-    .join('');
+  const segments = parseTerms(item.responseRaw);
+  const readable = answerText(segments);
   return (
     <article className="history-entry">
       <div className="row between" style={{ alignItems: 'flex-start' }}>
@@ -89,8 +87,8 @@ export function HistoryEntry({
               </>
             }
             answerActions={
-              !item.hasImage && answerText && (!running || previousAnswer) ? (
-                <CopyButton text={answerText} />
+              !item.hasImage && readable && (!running || previousAnswer) ? (
+                <CopyButton text={readable} />
               ) : undefined
             }
           >

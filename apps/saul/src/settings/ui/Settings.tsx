@@ -10,7 +10,7 @@ import { NativeBridge } from './NativeBridge';
 import { BrowserLocalConnections } from './BrowserLocalConnections';
 import { SharedCredentialSettings, SharedAPIKeyStatus } from './SharedCredentialSettings';
 import { ControlIcon } from '../../ui/ControlIcon';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSettingsEditor } from './useSettingsEditor';
 import { useProviderTest } from './useProviderTest';
 import { configurationFor, recipePreset } from '../../configuration/definition';
@@ -38,7 +38,7 @@ export function Settings({
   const [connectionDirty, setConnectionDirty] = useState(false);
   const [repairProfile, setRepairProfile] = useState(initialProfileId);
   const [returnError, setReturnError] = useState('');
-  const draft = useSettingsEditor((value) => onDirty?.(value || connectionDirty));
+  const draft = useSettingsEditor();
   const { configuration: settings, inspection, loaded, dirty, saved, saving, save } = draft;
   const integrations = useRef<HTMLDetailsElement>(null);
   function openIntegrations() {
@@ -126,10 +126,9 @@ export function Settings({
   const test = (mode: 'endpoint' | 'generation') =>
     providerTest.test(mode, draft.configurationForProviderTest(), selectedPreset?.id);
   const locked = testing || speechBusy;
-  const connectionEdited = (value: boolean) => {
-    setConnectionDirty(value);
-    onDirty?.(value || dirty);
-  };
+  useLayoutEffect(() => {
+    onDirty?.(dirty || connectionDirty);
+  }, [onDirty, dirty, connectionDirty]);
   async function returnToSelection() {
     try {
       const tab = await chrome.tabs.getCurrent();
@@ -213,7 +212,7 @@ export function Settings({
             disabled={locked}
             managementDisabled={locked || dirty || draft.blocked}
             manageConnection={draft.manageConnection}
-            onDirty={connectionEdited}
+            onDirty={setConnectionDirty}
             visible={section === 'connections'}
             integrations={openIntegrations}
           />
@@ -227,7 +226,7 @@ export function Settings({
             manageConnection={draft.manageConnection}
             focusConnection={connectionTarget?.key}
             onConnectionFocused={connectionFocused}
-            onDirty={connectionEdited}
+            onDirty={setConnectionDirty}
             integrations={openIntegrations}
           />
         )}
