@@ -356,9 +356,6 @@ h2 {
   box-shadow: 0 8px 28px color-mix(in srgb, var(--ink) 14%, transparent);
   will-change: transform;
 }
-.drag-ghost .tab-detail {
-  display: none;
-}
 .drag-destination {
   grid-column: 1 / -1;
   color: var(--accent);
@@ -568,6 +565,8 @@ h2 {
   display: none;
 }
 .manual-feedback {
+  justify-content: flex-start;
+  flex-wrap: wrap;
   font-size: 12px;
   gap: 8px;
 }

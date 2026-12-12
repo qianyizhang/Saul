@@ -269,7 +269,7 @@ export function SummaryReader({
           aria-label="← Saved summaries"
           title="← Saved summaries"
         >
-          <ActionLabel short="History" full="← Saved summaries" />
+          <ActionLabel short="← Summaries" full="← Saved summaries" />
         </a>
         {onClose && (
           <button

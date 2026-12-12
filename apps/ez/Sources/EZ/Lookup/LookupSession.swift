@@ -80,6 +80,7 @@ import SaulNativeValues
     func preset(in configuration: Configuration) -> ModelPreset? { draft.preset(in: configuration) }
 
     func beginShutdown() {
+        clearedDraft = nil
         launcherWork?.cancel()
         launcherWork = nil
         cancelPreviousAnswer()
@@ -91,11 +92,22 @@ import SaulNativeValues
     func waitForPersistence() async { await attemptExecution?.waitForSettlement() }
 
     func historyDeleted(_ id: UUID) {
+        if clearedDraft?.draft.reusedEntry?.id == id { clearedDraft = nil }
         followUpDrafts[id] = nil
         if selection == id { selection = nil }
         if retryPreparingID == id { cancelRetryPreparation() }
     }
-    @Published private var draft = LookupDraft()
+    private struct ClearedDraft {
+        let draft: LookupDraft
+        let imageError: String?
+        let needsRecovery: Bool
+    }
+    @Published private var clearedDraft: ClearedDraft?
+    @Published private var draft = LookupDraft() {
+        didSet {
+            if clearedDraft != nil { clearedDraft = nil }
+        }
+    }
     var selectedActionID: UUID? { draft.selectedActionID }
     var overridePresetID: UUID? { draft.presetOverride }
     var inputValues: [String: String] { draft.values }
@@ -601,8 +613,34 @@ import SaulNativeValues
 
     func newQuery() {
         guard !busy, !launcherPending else { return }
+        let previous =
+            hasRetainedDraft
+            ? ClearedDraft(
+                draft: draft, imageError: inputImageError,
+                needsRecovery: restoringSavedImage || needsSavedImageRecovery)
+            : clearedDraft
         let action = configuration.actions.first { $0.id == selectedActionID } ?? configuration.actions.first
         resetDraft(actionID: action?.id)
+        clearedDraft = previous
+    }
+
+    var canUndoNewQuery: Bool {
+        clearedDraft != nil && !busy && !launcherPending && !quitting && !credentialBusy
+    }
+
+    func undoNewQuery() {
+        guard canUndoNewQuery, let previous = clearedDraft else { return }
+        cancelRetryPreparation()
+        cancelSavedImageRestore()
+        selection = nil
+        draft.restore(previous.draft)
+        if previous.needsRecovery {
+            savedImageRestore = .needsRecovery
+            inputImageError = previous.imageError ?? missingSavedImageMessage
+        } else {
+            inputImageError = previous.imageError
+        }
+        refreshActiveConnection(preferred: currentConnection)
     }
     private func resetDraft(actionID: UUID?) {
         cancelRetryPreparation()
@@ -689,17 +727,18 @@ import SaulNativeValues
         return task
     }
 
+    private var missingSavedImageMessage: String {
+        currentAction?.imageInput != nil
+            ? "The saved input image is unavailable. Attach it again."
+            : "The saved input image is unavailable."
+    }
+
     private func cancelSavedImageRestore(needsRecovery: Bool = false) {
         switch savedImageRestore {
         case .restoring(let task):
             task.cancel()
             savedImageRestore = needsRecovery ? .needsRecovery : .idle
-            if needsRecovery {
-                inputImageError =
-                    currentAction?.imageInput != nil
-                    ? "The saved input image is unavailable. Attach it again."
-                    : "The saved input image is unavailable."
-            }
+            if needsRecovery { inputImageError = missingSavedImageMessage }
         case .needsRecovery where !needsRecovery:
             savedImageRestore = .idle
         case .idle, .needsRecovery:

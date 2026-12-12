@@ -331,6 +331,17 @@ private struct SurfacePreviewControls: View {
                     QuickLookupView(model: model, lookup: model.lookup, controller: controller),
                     surface: "quick-lookup", name: "retained-draft-minimum-narrow",
                     size: NSSize(width: 420, height: 500), root: root)
+                let retained = model.lookup.inputValues
+                controller.newQuery()
+                guard model.lookup.canUndoNewQuery, !retained.isEmpty, model.lookup.inputValues.isEmpty
+                else { throw EZError("New did not offer recovery for the retained draft.") }
+                try await capture(
+                    QuickLookupView(model: model, lookup: model.lookup, controller: controller),
+                    surface: "quick-lookup", name: "undo-new-minimum-narrow",
+                    size: NSSize(width: 420, height: 500), root: root)
+                model.lookup.undoNewQuery()
+                guard model.lookup.inputValues == retained, !model.lookup.canUndoNewQuery
+                else { throw EZError("Undo New did not restore the retained draft once.") }
                 if syntheticAttempt { try await captureCurrentResults(root: root) }
             }
             if surface == "all" || surface == "notebook" {

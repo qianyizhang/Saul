@@ -58,7 +58,7 @@ struct ShortcutSettingsView: View {
                             VStack(alignment: .leading) {
                                 Text(command.title)
                                 if let name = actionName(command) {
-                                    Text(name).font(AppStyle.caption).foregroundStyle(.secondary)
+                                    Text(name).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                                 }
                             }
                             Spacer()
@@ -78,17 +78,17 @@ struct ShortcutSettingsView: View {
                     Text(
                         "Action numbers follow Settings → Actions. Next and Previous wrap. Action changes and New lookup are unavailable during generation."
                     )
-                    .font(AppStyle.caption).foregroundStyle(.secondary)
+                    .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 }
                 VStack(spacing: 8) {
                     MetadataRow("Quick Lookup", value: QuickLookupController.shortcutDisplay)
                     MetadataRow("Settings", value: "⌘,")
                     MetadataRow("Hide panel", value: "Esc / ⌘W")
-                }.font(AppStyle.caption).foregroundStyle(.secondary)
+                }.font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Selection autofill").font(AppStyle.heading)
                     Text("Accessibility access fills the first Quick Lookup input with selected text.")
-                        .font(AppStyle.caption).foregroundStyle(.secondary)
+                        .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                     HStack {
                         Text(
                             selectionAllowed

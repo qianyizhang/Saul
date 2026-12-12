@@ -609,6 +609,54 @@ test('compact board keeps tab controls discoverable and cancels rename and move 
   await captureWorkspace(host, ui, info.outputPath('board-mobile.png'));
 });
 
+test('multi-tab preview, folded selection and nearby Undo describe the same move @smoke', async ({
+  sandbox,
+  fixtureServer,
+}, info) => {
+  const { ui, host, popup, call, article, reader } = await openWorkspace(sandbox, fixtureServer);
+  await host.setViewportSize({ width: 1100, height: 850 });
+  const destination = await popup.evaluate(
+    async (origin) =>
+      (await chrome.windows.create({ url: origin + '/article#destination', focused: false }))!.id!,
+    fixtureServer.origin,
+  );
+  await matchWorkspaceWindow(host);
+  await ui.locator('#refresh').click();
+  const target = ui.locator(`.window[data-window-id="${destination}"]`);
+  await target.getByRole('button', { name: 'Fold window: Window 2' }).click();
+  const snapshot = async () => (await call('saul_tabs_list')) as TabSnapshot;
+  const before = await snapshot();
+  const tabs = before.tabs.filter((tab) => [article.url(), reader.url()].includes(tab.url));
+  expect(tabs).toHaveLength(2);
+  const rows = tabs.map((tab) => ui.locator(`[data-tab-id="${tab.id}"]`));
+  for (const row of rows) await row.getByRole('checkbox').check();
+  await expect(ui.getByRole('combobox', { name: 'Move to' })).toBeEnabled();
+  const from = (await rows[0]!.boundingBox())!;
+  const to = (await target.locator('h2').boundingBox())!;
+  await host.mouse.move(from.x + 70, from.y + 18);
+  await host.mouse.down();
+  await host.mouse.move(to.x + 25, to.y + 12, { steps: 10 });
+  await expect(ui.locator('.drag-ghost .tab-title')).toHaveText('2 tabs');
+  await expect(ui.locator('.drag-destination')).toHaveText('Window 2 · at the end');
+  if (reviewScreenshots) await host.screenshot({ path: info.outputPath('selected-drag.png') });
+  await host.mouse.up();
+  await expect(target.locator('.tabs')).toBeHidden();
+  await expect(target.locator('.window-head')).toContainText('2 of 3 selected');
+  const moved = (await snapshot()).tabs.filter((tab) => tab.windowId === destination);
+  expect(moved.slice(-2).map((tab) => tab.id)).toEqual(tabs.map((tab) => tab.id));
+  const result = ui.locator('#manual-notice');
+  const undo = ui.getByRole('button', { name: 'Undo', exact: true });
+  await expect(result).toHaveText('2 tabs moved.');
+  const notice = (await result.boundingBox())!;
+  const button = (await undo.boundingBox())!;
+  expect(Math.abs(button.x - notice.x - notice.width)).toBeLessThanOrEqual(16);
+  if (reviewScreenshots) await host.screenshot({ path: info.outputPath('folded-selection.png') });
+  await undo.click();
+  await expect(rows[0]!).toBeVisible();
+  await expect(target.locator('.window-head')).not.toContainText('selected');
+  expect(revision(await snapshot())).toBe(revision(before));
+});
+
 test('window cards fold, reorder locally and accept direct drops while folded', async ({
   sandbox,
   fixtureServer,

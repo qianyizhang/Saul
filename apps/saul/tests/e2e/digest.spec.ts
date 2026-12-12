@@ -225,11 +225,11 @@ test('programmatic summary opens immediately, runs two streams, survives closure
     await reopened.screenshot({ path: info.outputPath('summary-reader.png'), fullPage: true });
   await reopened.setViewportSize({ width: 420, height: 760 });
   await reopened.emulateMedia({ colorScheme: 'dark' });
-  if (reviewScreenshots)
-    await reopened.screenshot({
-      path: info.outputPath('summary-reader-dark-narrow.png'),
-      fullPage: true,
-    });
+  if (reviewScreenshots) {
+    // The restored reader can repeat the viewport in a full-page capture.
+    await reopened.bringToFront();
+    await reopened.screenshot({ path: info.outputPath('summary-reader-dark-narrow.png') });
+  }
   expect(await reopened.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
     true,
   );

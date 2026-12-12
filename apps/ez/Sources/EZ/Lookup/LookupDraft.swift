@@ -46,6 +46,14 @@ struct LookupDraft {
         revision += 1
     }
 
+    mutating func restore(_ previous: LookupDraft) {
+        // Restoring the values must not revive a pending import or selection capture.
+        let next = revision + 1
+        self = previous
+        revision = next
+        _ = beginImageImport()
+    }
+
     mutating func reuse(_ entry: HistoryEntry) {
         source = .reused(entry)
         presetOverride = nil

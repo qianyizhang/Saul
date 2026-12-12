@@ -18,6 +18,11 @@ and persistence; [design](design.md) owns presentation.
   After a run, Edit draft shows the canvas again; Hide draft returns to the answer.
 - Selecting another action or New restores its default preset. Unavailable choices
   block; never substitute account, model, billing or tier.
+- **Undo** restores the last cleared draft in either surface without sending.
+  EZ keeps one copy in memory, including overrides and image or Sketch edits.
+  Editing or replacing the draft, applying new configuration, or quitting releases it.
+  Selection autofill counts as a replacement. An interrupted saved image load
+  requires recovery before Run. [Draft tests](../Tests/EZStateChecks/QuickLookupStateChecks.swift)
 - Both composers put Action and Preset above inputs. Edit/Hide keeps the draft;
   Reuse opens saved text without sending. Keep editing while an attached image
   loads. Run becomes available after image recovery and the other request checks.

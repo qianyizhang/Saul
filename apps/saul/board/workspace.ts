@@ -122,6 +122,7 @@ const board = createBoardSession({
 });
 const drag = createBoardDrag({
   layout,
+  movingIds,
   canEdit: board.canEdit,
   canReorder: () => !board.state.busy && !board.state.staging,
   onWindowStart: () => closeActions(),
@@ -197,6 +198,15 @@ async function manual(...args: BoardManualCommand) {
     $('group-form').hidden = true;
   }
 }
+function movingIds(tabId: number, sourceGroupId?: number) {
+  if (sourceGroupId !== undefined)
+    return (
+      board.state.data?.snapshot?.tabs
+        .filter((t) => t.groupId === sourceGroupId)
+        .map((t) => t.id) ?? []
+    );
+  return selection.has(tabId) ? selectedIds() : [tabId];
+}
 async function moveTab(
   tabId: number,
   destination: string | number,
@@ -208,12 +218,7 @@ async function moveTab(
   if (!board.canEdit() || !data?.snapshot) return;
   const tab = data.snapshot.tabs.find((t) => t.id === tabId);
   if (!tab || tab.pinned) return;
-  const ids =
-    sourceGroupId !== undefined
-      ? data.snapshot.tabs.filter((t) => t.groupId === sourceGroupId).map((t) => t.id)
-      : selection.has(tabId)
-        ? selectedIds()
-        : [tabId];
+  const ids = movingIds(tabId, sourceGroupId);
   if (
     (beforeId !== undefined && ids.includes(beforeId)) ||
     (sourceGroupId !== undefined && groupId === sourceGroupId)
@@ -721,9 +726,12 @@ function render() {
         .map((t) => ({ ...t, label: tabLabel(t.title, t.url) }))
         .filter((t) => `${t.label} ${t.title} ${t.url}`.toLowerCase().includes(filter));
       if (!tabs.length && filter) return null;
+      const folded = foldedWindows.has(String(w.id));
+      const hiddenSelection = folded ? w.tabIds.filter((id) => selection.has(id)).length : 0;
       const signature = JSON.stringify([
         w.title,
-        foldedWindows.has(String(w.id)),
+        folded,
+        hiddenSelection,
         source.windows,
         w.tabIds,
         tabs,
@@ -743,16 +751,22 @@ function render() {
       const identity = windowIdentity(source, w.id, windows);
       card.style.setProperty('--window-color', identity.color);
       const fold = element('button', 'fold-window', String(identity.index));
-      fold.title = foldedWindows.has(String(w.id)) ? 'Expand window' : 'Fold window';
+      fold.title = folded ? 'Expand window' : 'Fold window';
       fold.setAttribute('aria-label', `${fold.title}: ${w.title}`);
-      fold.setAttribute('aria-expanded', String(!foldedWindows.has(String(w.id))));
+      fold.setAttribute('aria-expanded', String(!folded));
       fold.onclick = () => {
         toggleFold(w.id);
       };
       head.append(
         fold,
         element('h2', '', w.title || `Window ${w.id}`),
-        element('span', '', quantity(w.tabIds.length, 'tab')),
+        element(
+          'span',
+          '',
+          hiddenSelection
+            ? `${hiddenSelection} of ${w.tabIds.length} selected`
+            : quantity(w.tabIds.length, 'tab'),
+        ),
       );
       const rename = element('button', 'rename-window');
       rename.innerHTML = controlSymbols.edit.svg;
@@ -783,7 +797,7 @@ function render() {
       };
       const list = element('ol', 'tabs');
       list.dataset.windowId = String(w.id);
-      list.hidden = foldedWindows.has(String(w.id));
+      list.hidden = folded;
       let previousGroup;
       for (const tab of tabs) {
         const changed =
@@ -879,7 +893,7 @@ function render() {
         list.append(item);
       }
       const end = element('div', 'window-end', 'Drop at end');
-      end.hidden = !editable || foldedWindows.has(String(w.id));
+      end.hidden = !editable || folded;
       card.append(head, list, end);
       return card;
     })

@@ -6,7 +6,7 @@ import type { Configuration } from '../../src/configuration/definition';
 import type { Locator } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-test('compact workspace supports reading, tab controls and reachable settings', async ({
+test('compact workspace supports reading, tab controls and reachable settings @smoke', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -42,6 +42,11 @@ test('compact workspace supports reading, tab controls and reachable settings', 
   if (reviewScreenshots)
     await popup.screenshot({ path: info.outputPath('03-history.png'), fullPage: true });
   const search = popup.getByRole('textbox', { name: 'Search history' });
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await popup.emulateMedia({ colorScheme });
+    await expect(search).toHaveAttribute('placeholder', 'Search history');
+    expect(await textContrast(search, '::placeholder'), colorScheme).toBeGreaterThanOrEqual(4.5);
+  }
   await search.fill('no matching records');
   await expect(popup.getByText('No matching history.')).toBeVisible();
   const [download] = await Promise.all([popup.waitForEvent('download'), exportLibrary.click()]);
@@ -171,8 +176,8 @@ test('compact workspace supports reading, tab controls and reachable settings', 
   }
 });
 
-function textContrast(target: Locator) {
-  return target.evaluate((element) => {
+function textContrast(target: Locator, pseudo: '::placeholder' | null = null) {
+  return target.evaluate((element, pseudo) => {
     const context = Object.assign(document.createElement('canvas'), {
       width: 1,
       height: 1,
@@ -197,10 +202,12 @@ function textContrast(target: Locator) {
     paint('white');
     layers.forEach(paint);
     const background = luminance();
-    paint(getComputedStyle(element).color);
+    const text = getComputedStyle(element, pseudo);
+    context.globalAlpha = Number(text.opacity);
+    paint(text.color);
     const foreground = luminance();
     return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
-  });
+  }, pseudo);
 }
 
 test('shared appearance supports concept notes, page lists, errors and reduced-motion streaming', async ({

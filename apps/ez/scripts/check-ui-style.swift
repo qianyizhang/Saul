@@ -10,7 +10,12 @@ let source = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "So
 let palette =
     "accentColor|black|blue|brown|cyan|gray|green|indigo|mint|orange|pink|purple|red|teal|white|yellow"
 let colorModifiers = "background|fill|foregroundColor|foregroundStyle|stroke|strokeBorder|tint"
+let textFont = #"\.font\(\s*AppStyle\.(?:control|caption|body)\s*\)"#
+let secondary = #"\.foreground(?:Style|Color)\(\s*\.secondary\s*\)"#
 let rules = [
+    Rule(
+        pattern: #"\#(textFont)\s*\#(secondary)|\#(secondary)\s*\#(textFont)"#,
+        except: nil, message: "Use AppStyle.secondaryText for readable text in both appearances."),
     Rule(
         pattern:
             #"\bColor\.(?:\#(palette))\b|\.(?:\#(colorModifiers))\(\s*(?:[\w.]+,\s*)*\.(?:\#(palette))\b"#,

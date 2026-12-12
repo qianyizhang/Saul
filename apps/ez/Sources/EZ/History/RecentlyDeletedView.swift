@@ -58,7 +58,7 @@ struct RecentlyDeletedView: View {
                         Text(row.displayQuery).font(AppStyle.control).lineLimit(2).help(row.displayQuery)
                         if let date = row.maskedAt {
                             Text("Deleted \(date.formatted(date: .abbreviated, time: .omitted))")
-                                .font(AppStyle.caption).foregroundStyle(.secondary)
+                                .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                         }
                     }.tag(row.id)
                 }

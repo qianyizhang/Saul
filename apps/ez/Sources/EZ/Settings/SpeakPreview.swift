@@ -33,7 +33,8 @@ struct SpeakPreview: View {
         VStack(alignment: .leading, spacing: 10) {
             SettingsTextEditor(label: "Speech text", text: $text, height: 80)
                 .disabled(phase.isGenerating)
-            Text("AI-generated audio · OpenAI API billing").font(AppStyle.caption).foregroundStyle(.secondary)
+            Text("AI-generated audio · OpenAI API billing").font(AppStyle.caption).foregroundStyle(
+                AppStyle.secondaryText)
             if !saved { Text("Save changes before generating speech.").font(AppStyle.caption) }
             HStack {
                 if phase.isGenerating {

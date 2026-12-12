@@ -28,7 +28,7 @@ struct ImageInputView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     if !model.minimumMode {
-                        Text("Drop an image").font(AppStyle.caption).foregroundStyle(.secondary)
+                        Text("Drop an image").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                     }
                     Spacer(minLength: 0)
                 }

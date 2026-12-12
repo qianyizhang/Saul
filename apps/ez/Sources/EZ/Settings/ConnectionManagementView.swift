@@ -135,7 +135,7 @@ struct ConnectionManagementView: View {
             Text(
                 "Moved presets use the destination’s billing. Their models and options stay saved and may need review."
             )
-            .font(AppStyle.caption).foregroundStyle(.secondary)
+            .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
         }
     }
     private func save(_ change: ConnectionChange) {

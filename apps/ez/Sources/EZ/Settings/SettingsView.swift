@@ -144,7 +144,7 @@ struct SettingsView: View {
     private var overviewBody: some View {
         VStack(alignment: .leading, spacing: 22) {
             SettingsPageHeader("Overview")
-            Text(versionLabel).font(AppStyle.caption).foregroundStyle(.secondary)
+            Text(versionLabel).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 .textSelection(.enabled)
                 .accessibilityLabel(versionLabel)
                 .accessibilityIdentifier("ez-version")

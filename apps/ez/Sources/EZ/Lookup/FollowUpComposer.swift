@@ -13,7 +13,7 @@ struct FollowUpComposer: View {
             && !entry.response.isEmpty
         {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Ask a follow-up").font(AppStyle.control).foregroundStyle(.secondary)
+                Text("Ask a follow-up").font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField(
                         "",

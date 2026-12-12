@@ -14,7 +14,6 @@ struct ActionsSettingsView: View {
         SettingsCard {
             VStack(alignment: .leading, spacing: 14) {
                 SettingsPageHeader(title: "Actions") {
-                    SettingsReloadButton { edits.request(.reload, model: model) }
                     Button {
                         guard let defaultPreset = model.configuration.presets.first else { return }
                         selectAction(
@@ -23,6 +22,8 @@ struct ActionsSettingsView: View {
                         ControlLabel(symbol: .add, title: "Add action")
                     }.help("Add action").accessibilityLabel("Add action").disabled(
                         model.configurationLocked || model.configuration.presets.isEmpty)
+                    Spacer(minLength: 8)
+                    SettingsReloadButton { edits.request(.reload, model: model) }
                 }
                 HStack(alignment: .top, spacing: 18) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -89,7 +90,7 @@ struct ActionsSettingsView: View {
                 Toggle("Search the web", isOn: actionBinding(\.webSearch))
                 if action?.webSearch == true {
                     Text("Requires an API Write preset. Each Run searches and adds search charges.")
-                        .font(AppStyle.caption).foregroundStyle(.secondary)
+                        .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 }
             }
             if action?.capability == .draw {

@@ -40,7 +40,9 @@ preference. **History file** in **Settings → Preferences** opens Finder. See
 - Main composer information describes Next lookup. Quick Lookup shows Answer
   details when selected, with Next lookup collapsed in both modes.
 - Quick Lookup uses **Draft** and **Earlier answer** when both are visible.
-  Min Mode opens the retained draft with **Edit draft**.
+  Min Mode opens the retained draft with **Edit draft**. Keep **New** in the
+  header, separate from Edit, and show **Undo** beside it when available.
+  [Recovery and lifetime](surfaces.md#shared-workspace)
 - Give every draft field a persistent name, including a single text input. Apply the
   [Notebook editor](../../../DESIGN.md#notebook) to the composer and follow-ups.
   Keep focused fields reachable in long forms and budget fewer lines in Quick Lookup.

@@ -14,6 +14,12 @@ Circle().stroke(.blue)
 Circle().strokeBorder(.white, lineWidth: 1)
 Circle().fill(DesignTokens.primary)
 Text("Example").foregroundStyle(.secondary)
+Text("Label").font(AppStyle.control)
+    .foregroundStyle(.secondary)
+Text("Label").font(AppStyle.control).foregroundColor(.secondary)
+Text("Label").font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
+Text("Caption").foregroundStyle(.secondary).font(AppStyle.caption)
+Text("Body").font(AppStyle.body).foregroundStyle(.secondary)
 SWIFT
 cat > "$fixture/DesignTokens.swift" <<'SWIFT'
 let exempt = Color.blue
@@ -25,5 +31,8 @@ status=0
 for line in {1..8}; do
     grep -q "/View.swift:$line: error: Use a semantic color role" "$fixture/diagnostics"
 done
-[[ "$(wc -l < "$fixture/diagnostics" | tr -d '[:space:]')" == 8 ]]
+for line in 11 13 15 16; do
+    grep -q "/View.swift:$line: error: Use AppStyle.secondaryText" "$fixture/diagnostics"
+done
+[[ "$(wc -l < "$fixture/diagnostics" | tr -d '[:space:]')" == 12 ]]
 printf '%s\n' 'Verified EZ UI style rule diagnostics.'

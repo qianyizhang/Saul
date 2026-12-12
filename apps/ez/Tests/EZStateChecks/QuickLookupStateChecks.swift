@@ -7,6 +7,31 @@ import SaulTestSupport
 
 @MainActor func quickLookupStateChecks() -> [CheckCase] {
     [
+        stateCase("Undo New restores the last draft once without sending or reviving stale input") { f in
+            let lookup = f.model.lookup
+            lookup.chooseAction(f.single.id)
+            lookup.query = "An unsent question"
+            lookup.chooseLookupPreset(f.alternate.id)
+            lookup.performLookupCommand(.newLookup)
+            let resetRevision = lookup.draftRevision
+            try expect(lookup.canUndoNewQuery && !lookup.hasRetainedDraft, "No recovery for New")
+            lookup.undoNewQuery()
+            try expect(
+                lookup.draftRevision > resetRevision && !lookup.canUndoNewQuery, "Stale draft identity")
+            try expectEqual(lookup.currentPreset, f.alternate, "Preset override lost")
+            try expectEqual(lookup.query, "An unsent question", "Draft text lost")
+            try expect(!lookup.busy && f.model.entries.isEmpty, "Undo submitted a request")
+            lookup.newQuery()
+            lookup.query = "Newer edit"
+            lookup.query = ""
+            lookup.undoNewQuery()
+            try expect(!lookup.canUndoNewQuery && lookup.query.isEmpty, "Undo overwrote later editing")
+            lookup.query = "Before selection"
+            lookup.newQuery()
+            lookup.fillQuickLookupSelection("New selection")
+            lookup.undoNewQuery()
+            try expectEqual(lookup.query, "New selection", "Undo overwrote autofill")
+        },
         stateCase("fresh invocation clears previous context and keeps history and action") { f in
             let entry = try f.selectLookup()
             f.model.lookup.chooseLookupPreset(f.alternate.id)

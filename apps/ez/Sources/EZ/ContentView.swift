@@ -67,7 +67,9 @@ struct ContentView: View {
                     } else if lookup.hasRetainedDraft && !lookup.launcherPending {
                         Divider()
                         HStack {
-                            if !model.minimumMode { Text("Retained draft").foregroundStyle(.secondary) }
+                            if !model.minimumMode {
+                                Text("Retained draft").foregroundStyle(AppStyle.secondaryText)
+                            }
                             Spacer()
                             Button(model.minimumMode ? "Edit draft" : "Edit") {
                                 lookup.showsMainComposer = true
@@ -133,12 +135,17 @@ struct ContentView: View {
                 .accessibilityLabel("New lookup")
                 .accessibilityAddTraits(lookup.selection == nil ? .isSelected : [])
                 .disabled(lookup.busy || lookup.launcherPending)
+                UndoNewLookupButton(lookup: lookup)
+                    .buttonStyle(.borderless).padding(.horizontal, 8)
                 HStack(spacing: 8) {
                     NativeSymbol.search.image.foregroundStyle(AppStyle.secondaryText).accessibilityHidden(
                         true)
-                    TextField("Search history", text: $model.search).textFieldStyle(.plain)
+                    TextField(
+                        "Search history", text: $model.search,
+                        prompt: Text("Search history").foregroundColor(AppStyle.secondaryText)
+                    ).textFieldStyle(.plain)
                         .accessibilityLabel("Search history")
-                }.padding(.horizontal, 8).frame(minHeight: AppStyle.rowHeight).foregroundStyle(.secondary)
+                }.padding(.horizontal, 8).frame(minHeight: AppStyle.rowHeight)
             }.font(AppStyle.control).padding(.horizontal, 10).padding(.bottom, 8)
             HStack {
                 Text("History").font(AppStyle.control)
@@ -146,7 +153,7 @@ struct ContentView: View {
                 if !model.minimumMode {
                     Text("\(model.historyTotal)").font(AppStyle.caption.monospacedDigit())
                 }
-            }.foregroundStyle(.secondary).padding(.horizontal, 18)
+            }.foregroundStyle(AppStyle.secondaryText).padding(.horizontal, 18)
             List(selection: $lookup.selection) {
                 ForEach(model.entries) { entry in
                     let status =
@@ -167,7 +174,7 @@ struct ContentView: View {
                                 if let status {
                                     Text(status.label).foregroundStyle(status.tone.foreground)
                                 }
-                            }.font(AppStyle.caption).foregroundStyle(.secondary)
+                            }.font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                         }
                     }
                     // Keep the row height by distributing the unused metadata gap above and below the title.
@@ -192,7 +199,7 @@ struct ContentView: View {
                     } else if model.entries.isEmpty {
                         VStack(spacing: 8) {
                             Text(model.search.isEmpty ? "No history yet" : "No matching entries")
-                                .font(AppStyle.caption).foregroundStyle(.secondary)
+                                .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                             if !model.search.isEmpty {
                                 Button(model.minimumMode ? "Clear" : "Clear search") { model.search = "" }
                                     .help("Clear search").accessibilityLabel("Clear search").buttonStyle(
@@ -225,7 +232,7 @@ struct ContentView: View {
                             AppStyle.control)
                         if model.connecting {
                             Text("Connecting…")
-                                .font(AppStyle.caption).foregroundStyle(.secondary)
+                                .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                         }
                     }
                     Spacer()
@@ -239,7 +246,8 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("New lookup").font(AppStyle.subject)
             if lookup.currentAction == nil && !model.minimumMode {
-                Text("Add an action to start your next run.").font(AppStyle.body).foregroundStyle(.secondary)
+                Text("Add an action to start your next run.").font(AppStyle.body).foregroundStyle(
+                    AppStyle.secondaryText)
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -309,7 +317,7 @@ struct ContentView: View {
             if lookup.selectedEntry != nil {
                 HStack {
                     if !model.minimumMode {
-                        Text("Draft").font(AppStyle.caption).foregroundStyle(.secondary)
+                        Text("Draft").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                     }
                     Spacer()
                     Button(model.minimumMode ? "Hide draft" : "Hide") { lookup.showsMainComposer = false }

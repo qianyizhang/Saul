@@ -20,7 +20,7 @@ struct InputOutputInspector: View {
                 Text(
                     "Legacy instructions were not saved with this lookup. The exact instruction text is unavailable."
                 )
-                .font(AppStyle.caption).foregroundStyle(.secondary)
+                .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
             }
             if let image = entry.inputImage {
                 MetadataRow("Input image", value: "\(image.name) · \(image.mediaType)")
@@ -62,7 +62,7 @@ private struct InspectionTextBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(label).font(AppStyle.control).foregroundStyle(.secondary)
+                Text(label).font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
                 Spacer()
                 if usesFindBar {
                     Button("Find…") { findRequest += 1 }.buttonStyle(.borderless)
@@ -71,7 +71,7 @@ private struct InspectionTextBlock: View {
                 CopyButton(text: text, title: "Copy \(label)")
             }
             if text.isEmpty {
-                Text("No text recorded.").font(AppStyle.caption).foregroundStyle(.secondary)
+                Text("No text recorded.").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
             } else if usesFindBar {
                 SearchableInspectionText(text: text, label: label, findRequest: findRequest).frame(
                     height: 200)

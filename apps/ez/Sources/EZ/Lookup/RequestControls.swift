@@ -2,6 +2,18 @@ import EZCore
 import SaulNativeValues
 import SwiftUI
 
+struct UndoNewLookupButton: View {
+    @ObservedObject var lookup: LookupSession
+
+    var body: some View {
+        if lookup.canUndoNewQuery {
+            Button("Undo") { lookup.undoNewQuery() }
+                .help("Restore the cleared lookup draft")
+                .accessibilityLabel("Undo New lookup")
+        }
+    }
+}
+
 struct LookupChoices: View {
     @ObservedObject var model: AppModel
     @ObservedObject var lookup: LookupSession
@@ -73,7 +85,7 @@ struct LookupBillingLabel: View {
     var body: some View {
         if let connection = lookup.currentConnection {
             Text(connection.lookupBillingLabel(search: lookup.currentAction?.webSearch == true))
-                .font(AppStyle.caption).foregroundStyle(.secondary)
+                .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -172,15 +184,15 @@ struct RequestDetails: View {
                     MetadataRow("Requested speed", value: preset.fast ? "Fast" : "Standard")
                 }
             } else {
-                Text("No preset selected").font(AppStyle.caption).foregroundStyle(.secondary)
+                Text("No preset selected").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
             }
             if !model.minimumMode {
                 Text("A preset override lasts until New lookup or an action change.")
-                    .font(AppStyle.caption).foregroundStyle(.secondary)
+                    .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
             }
             if lookup.fast {
                 Text("Fast requests priority service and may use more plan allowance.")
-                    .font(AppStyle.caption).foregroundStyle(.secondary)
+                    .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
             }
         }.textSelection(.enabled)
     }
@@ -231,7 +243,7 @@ struct ActionInputs: View {
                             ForEach(lookup.inputFields, id: \.self) { field in
                                 let label = lookup.currentAction?.inputLabel(field) ?? field
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(label).font(AppStyle.control).foregroundStyle(.secondary)
+                                    Text(label).font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
                                     TextField(
                                         "",
                                         text: Binding(
@@ -300,7 +312,7 @@ struct LookupComposerFooter<Details: View>: View {
         HStack(spacing: 8) {
             details()
             if lookup.launcherPending {
-                Text("Preparing…").font(AppStyle.caption).foregroundStyle(.secondary)
+                Text("Preparing…").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
             } else if lookup.busy {
                 AttemptControls(model: model, lookup: lookup)
             } else if showsRun {

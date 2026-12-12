@@ -3,7 +3,7 @@ import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { installDigestProvider } from './digest-fixture.ts';
 
-test('full reader links remain compatible and keep single-page reading clear', async ({
+test('full reader links remain compatible and keep single-page reading clear @smoke', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -80,7 +80,11 @@ test('full reader links remain compatible and keep single-page reading clear', a
   expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
     true,
   );
-  await reader.getByRole('link', { name: 'Saved summaries' }).click();
+  const back = reader.getByRole('link', { name: 'Saved summaries' });
+  // Accessible names alone missed the duplicate "History" label in Min Mode.
+  await expect(back).toHaveText('← Summaries', { useInnerText: true });
+  await expect(back).toHaveAttribute('href', '#summaries');
+  await back.click();
   await expect(
     reader.getByRole('region', { name: 'Saved summaries' }).getByRole('button'),
   ).toHaveCount(1);

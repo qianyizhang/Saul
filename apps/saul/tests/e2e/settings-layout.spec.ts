@@ -112,7 +112,7 @@ test('permission effects follow access levels in both modes and helper setup rep
   await expect(localTools.getByRole('alert')).toHaveCount(0);
 });
 
-test('focused settings preserves drafts across sections and keeps Min Mode concise', async ({
+test('focused settings preserves drafts across sections and keeps Min Mode concise @smoke', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -207,6 +207,15 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
     await settingsSection(popup, section);
     for (const width of [390, 640, 1100]) {
       await popup.setViewportSize({ width, height: 720 });
+      if (section === 'Presets') {
+        const heading = popup.getByRole('heading', { name: 'Presets', exact: true });
+        await expect(heading).toHaveCount(1);
+        const picker = popup.getByRole('combobox', { name: 'Settings section', exact: true });
+        const compact = await picker.isVisible();
+        expect(compact).toBe(width === 390);
+        expect((await heading.boundingBox())!.height > 1).toBe(!compact);
+        await expect(popup.getByLabel('Preset name', { exact: true })).toBeVisible();
+      }
       for (const colorScheme of ['light', 'dark'] as const) {
         await popup.emulateMedia({ colorScheme });
         expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(

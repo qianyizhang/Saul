@@ -29,12 +29,20 @@ struct AttemptReaderView<Actions: View>: View {
                 }
                 HStack(spacing: 4) {
                     ForEach(AttemptReaderPage.allCases, id: \.self) { item in
+                        let selected = page.wrappedValue == item
                         FullRowButton {
                             page.wrappedValue = item
                         } label: {
-                            Text(item.rawValue).notebookRow(selected: page.wrappedValue == item)
+                            Text(item.rawValue).notebookRow(selected: selected)
+                                .overlay(alignment: .bottom) {
+                                    if selected {
+                                        Rectangle().fill(DesignTokens.ink).frame(height: 2)
+                                            .padding(.horizontal, 10).padding(.bottom, 3)
+                                            .allowsHitTesting(false)
+                                    }
+                                }
                         }
-                        .accessibilityAddTraits(page.wrappedValue == item ? .isSelected : [])
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
                 Divider()

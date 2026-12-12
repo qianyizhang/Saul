@@ -7,11 +7,11 @@ struct AttemptControls: View {
 
     var body: some View {
         if lookup.preparingAttempt {
-            Text("Saving request…").font(AppStyle.caption).foregroundStyle(.secondary)
+            Text("Saving request…").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
         } else if lookup.savingAttempt {
-            Text("Saving…").font(AppStyle.caption).foregroundStyle(.secondary)
+            Text("Saving…").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
         } else if lookup.discardingAttempt {
-            Text("Finishing…").font(AppStyle.caption).foregroundStyle(.secondary)
+            Text("Finishing…").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
         }
         if lookup.canStop {
             Button {

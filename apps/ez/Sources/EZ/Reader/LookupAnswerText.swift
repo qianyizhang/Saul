@@ -21,7 +21,7 @@ struct LookupAnswerText: View {
                     DisclosureGroup("Context") {
                         Text(entry.displayQuery).font(AppStyle.body).lineSpacing(5)
                             .textSelection(.enabled).padding(.top, 8)
-                    }.font(AppStyle.caption).foregroundStyle(.secondary)
+                    }.font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 }
                 if let data = imageData, let image = NSImage(data: data) {
                     AnimatedOutputImage(image: image, playing: playing ?? !reduceMotion)
@@ -55,7 +55,7 @@ struct LookupAnswerText: View {
                         DisclosureGroup("Original text") {
                             Text(entry.displayQuery).font(AppStyle.body).lineSpacing(5)
                                 .textSelection(.enabled).padding(.top, 8)
-                        }.font(AppStyle.caption).foregroundStyle(.secondary)
+                        }.font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                     } else {
                         Text(entry.displayQuery)
                             .font(compact ? .system(size: 18, weight: .medium) : AppStyle.subject)
@@ -135,7 +135,8 @@ private struct SpellingComparisonView: View {
                 }
             }
             if !comparison.highlightsAvailable {
-                Text("Long passage · highlighting omitted").font(AppStyle.caption).foregroundStyle(.secondary)
+                Text("Long passage · highlighting omitted").font(AppStyle.caption).foregroundStyle(
+                    AppStyle.secondaryText)
             }
             if !comparison.notes.isEmpty {
                 DisclosureGroup("Why these changes") {

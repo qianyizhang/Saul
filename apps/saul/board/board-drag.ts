@@ -35,6 +35,7 @@ interface WindowDrag {
 }
 
 interface DragOptions {
+  movingIds(tabId: number, sourceGroupId?: number): number[];
   layout(): { source: TabSnapshot | null | undefined; windows: ProjectedWindow[] };
   canEdit(): boolean;
   canReorder(): boolean;
@@ -56,7 +57,7 @@ interface DragOptions {
 // stay with the board; ending a gesture releases deferred board updates.
 export function createBoardDrag(options: DragOptions) {
   let pointerDrag: PointerDrag | undefined;
-  let draggedTab: number | undefined;
+  let draggedTabs = new Set<number>();
   let windowDrag: WindowDrag | undefined;
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string) {
     const node = document.createElement(tag);
@@ -70,7 +71,7 @@ export function createBoardDrag(options: DragOptions) {
       pointerDrag.indicator?.remove();
     }
     document.body.classList.remove('is-dragging');
-    draggedTab = undefined;
+    draggedTabs.clear();
     pointerDrag = undefined;
     document.querySelectorAll('.dragging, .drop-target').forEach((node) => {
       node.classList.remove('dragging', 'drop-target');
@@ -86,7 +87,7 @@ export function createBoardDrag(options: DragOptions) {
     const window = windows.find((w) => String(w.id) === card.dataset.dropWindow);
     if (!window || !source) return;
     const ids = window.tabIds.filter(
-      (id) => id !== draggedTab && !source.tabs.find((t) => t.id === id)!.pinned,
+      (id) => !draggedTabs.has(id) && !source.tabs.find((t) => t.id === id)!.pinned,
     );
     const groupHead = hit.closest<HTMLElement>('[data-group-id]');
     if (groupHead)
@@ -99,7 +100,7 @@ export function createBoardDrag(options: DragOptions) {
     const list = card.querySelector<HTMLOListElement>('.tabs');
     if (!list) return;
     const rows = [...list.querySelectorAll<HTMLLIElement>('.tab[data-movable="true"]')].filter(
-      (row) => Number(row.dataset.tabId) !== draggedTab,
+      (row) => !draggedTabs.has(Number(row.dataset.tabId)),
     );
     const bounds = list.getBoundingClientRect();
     let beforeId: number | undefined,
@@ -164,18 +165,20 @@ export function createBoardDrag(options: DragOptions) {
       });
     }
   }
-  function startDrag(item: HTMLLIElement, tabId: number) {
-    draggedTab = tabId;
+  function startDrag(item: HTMLLIElement, tabId: number, sourceGroupId?: number) {
+    draggedTabs = new Set(options.movingIds(tabId, sourceGroupId));
     item.classList.add('dragging');
     document.body.classList.add('is-dragging');
     if (!pointerDrag) return;
-    const ghost = item.cloneNode(true) as HTMLLIElement;
-    ghost.className = 'tab drag-ghost';
-    ghost.removeAttribute('data-tab-id');
-    ghost.removeAttribute('data-focus-key');
-    ghost.removeAttribute('title');
+    const ghost = element('li', 'tab drag-ghost');
+    const title = element('div', 'tab-title');
+    const label = item.querySelector('.tab-title')?.textContent ?? item.textContent;
+    title.textContent =
+      draggedTabs.size > 1
+        ? `${draggedTabs.size} tabs${sourceGroupId === undefined ? '' : ' · ' + label}`
+        : label;
+    ghost.append(title);
     ghost.setAttribute('aria-hidden', 'true');
-    ghost.querySelectorAll('button').forEach((button) => button.remove());
     ghost.style.width = `${Math.min(320, item.getBoundingClientRect().width)}px`;
     const badge = element('div', 'drag-destination');
     ghost.append(badge);
@@ -217,7 +220,7 @@ export function createBoardDrag(options: DragOptions) {
         (event.target instanceof Element && event.target.closest('button, input, select'))
       )
         return;
-      // Touch scrolling stays native; number buttons expose tap-based moves.
+      // Touch scrolling stays native. Checkboxes and Move to support tap-based moves.
       if (event.pointerType === 'touch') return;
       event.preventDefault();
       pointerDrag = {
@@ -236,8 +239,8 @@ export function createBoardDrag(options: DragOptions) {
       if (!drag || drag.id !== event.pointerId) return;
       drag.x = event.clientX;
       drag.y = event.clientY;
-      if (draggedTab === undefined && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) >= 6)
-        startDrag(item, tabId);
+      if (!draggedTabs.size && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) >= 6)
+        startDrag(item, tabId, sourceGroupId);
     });
     item.addEventListener('pointerup', (event) => {
       if (pointerDrag?.id !== event.pointerId) return;
@@ -245,7 +248,7 @@ export function createBoardDrag(options: DragOptions) {
       pointerDrag.y = event.clientY;
       updateDrag();
       const target = pointerDrag.target;
-      const moved = draggedTab !== undefined;
+      const moved = draggedTabs.size > 0;
       endDrag();
       if (moved && target)
         options.onMove(tabId, target.destination, target.beforeId, target.groupId, sourceGroupId);

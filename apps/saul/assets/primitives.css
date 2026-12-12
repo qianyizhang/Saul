@@ -226,6 +226,8 @@ a:hover {
   outline: 0;
   box-shadow: 0 2px var(--design-color-primary);
 }
+input::placeholder,
+textarea::placeholder,
 .saul-draft::placeholder {
   color: var(--design-color-muted);
   opacity: 1;

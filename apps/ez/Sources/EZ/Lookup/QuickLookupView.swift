@@ -99,6 +99,11 @@ struct QuickLookupView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
+            Button("New") { controller.newQuery() }
+                .help("New lookup · \(model.shortcuts.binding(for: .newLookup).display)")
+                .accessibilityLabel("New lookup")
+                .disabled(!lookup.commandEnabled(.newLookup))
+            UndoNewLookupButton(lookup: lookup)
             Spacer(minLength: 0)
             Button {
                 controller.showMain()
@@ -129,15 +134,6 @@ struct QuickLookupView: View {
 
     private var actions: some View {
         HStack {
-            Button {
-                controller.newQuery()
-            } label: {
-                ControlLabel(symbol: .add, title: "New lookup")
-            }.buttonStyle(.borderless).help(
-                "New lookup · \(model.shortcuts.binding(for: .newLookup).display)"
-            )
-            .accessibilityLabel("New lookup")
-            .disabled(lookup.busy || lookup.launcherPending)
             if model.minimumMode && lookup.selectedEntry != nil && !lookup.busy && !lookup.launcherPending
                 && (showsComposer || lookup.hasRetainedDraft)
             {

@@ -254,7 +254,7 @@ struct ConnectionsView: View {
                 Text(connection.name).font(AppStyle.heading)
                 if !model.minimumMode {
                     Text(presetCount == 1 ? "1 preset" : "\(presetCount) presets")
-                        .font(AppStyle.caption).foregroundStyle(.secondary)
+                        .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 }
                 Spacer()
                 Menu {
@@ -293,7 +293,7 @@ struct ConnectionsView: View {
                 ForEach(connection.capabilities, id: \.self) { capability in
                     Text(capability.name)
                         .font(AppStyle.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppStyle.secondaryText)
                         .padding(.horizontal, 5).padding(.vertical, 2)
                         .background(DesignTokens.subtle, in: RoundedRectangle(cornerRadius: 4))
                 }
@@ -385,7 +385,7 @@ struct ConnectionsView: View {
                         ? "OpenAI API billing is separate from your ChatGPT plan."
                         : "Uses this endpoint's billing. Keys stay bound to this endpoint."
                 )
-                .font(AppStyle.caption).foregroundStyle(.secondary)
+                .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 HStack {
                     saveButton
                     Button("Cancel") { editor.close() }
@@ -466,7 +466,8 @@ struct ConnectionsView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Register with ChatGPT").font(AppStyle.heading)
             VStack(alignment: .leading, spacing: 8) {
-                Text("Name to paste in ChatGPT").font(AppStyle.caption).foregroundStyle(.secondary)
+                Text("Name to paste in ChatGPT").font(AppStyle.caption).foregroundStyle(
+                    AppStyle.secondaryText)
                 Text(name).font(.body.monospaced()).textSelection(.enabled)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

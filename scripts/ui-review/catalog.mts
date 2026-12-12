@@ -31,7 +31,8 @@ export const browserSurfaces = [
   {
     id: 'tab-board',
     specs: ['mcp-app', 'tab-interactions'],
-    images: /^(board-|tab-board|duplicate-|workspace-(preview|applied)|composer-)/,
+    images:
+      /^(board-|tab-board|duplicate-|workspace-(preview|applied)|composer-|selected-drag|folded-selection)/,
   },
 ] as const;
 export const nativeSurfaces = [
@@ -233,7 +234,11 @@ const journeys: CaseRule[] = [
     'organize-tabs',
     'Tabs',
     'Organize a crowded window',
-    [[/^board(?:-mobile)?$/, 'board', 'Read the tab board']],
+    [
+      [/^board(?:-mobile)?$/, 'board', 'Read the tab board'],
+      [/^selected-drag$/, 'drag', 'Check how many tabs will move'],
+      [/^folded-selection$/, 'moved', 'Check the folded window and undo the move'],
+    ],
   ],
   [
     'popup|workspace',
@@ -285,6 +290,7 @@ const journeys: CaseRule[] = [
       [/^two-inputs$/, 'inputs', 'Fill multiple inputs'],
       [/^answer$/, 'answer', 'Read the saved answer'],
       [/^retained-draft-(?:minimum|standard)-narrow$/, 'draft', 'Return to a retained draft'],
+      [/^undo-new-minimum-narrow$/, 'undo-new', 'Restore a cleared draft'],
       [/^current-streaming-standard-narrow$/, 'streaming', 'Read a streaming result'],
       [/^current-unsaved-standard-narrow$/, 'unsaved', 'Recover an unsaved result'],
     ],
@@ -346,7 +352,7 @@ const dimensions = (width: number, height: number): Dimensions => ({ width, heig
 function nativeViewport(surface: string, stem: string) {
   if (surface === 'settings') return dimensions(900, 750);
   if (surface === 'quick-lookup') {
-    if (stem === 'retained-draft-minimum-narrow') return dimensions(420, 500);
+    if (/^(retained-draft|undo-new)-minimum-narrow$/.test(stem)) return dimensions(420, 500);
     if (/^(retained-draft|current-)/.test(stem)) return dimensions(420, 650);
     return dimensions(440, 600);
   }
@@ -372,6 +378,7 @@ function browserViewport(surface: string, stem: string): Dimensions | null {
   if (/^(?:duplicate|board)-mobile$|^composer-error-narrow$/.test(stem))
     return dimensions(390, 850);
   if (/^board$|^duplicate$/.test(stem)) return dimensions(1100, 900);
+  if (/^(selected-drag|folded-selection)$/.test(stem)) return dimensions(1100, 850);
   if (stem === 'tab-board-narrow') return dimensions(440, 850);
   if (stem === 'integrations-min-narrow') return dimensions(390, 720);
   const width = Number(stem.match(/-(\d+)$/)?.[1]);

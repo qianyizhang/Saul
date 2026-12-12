@@ -109,6 +109,17 @@ import SaulTestSupport
             await sketch?.value
             try expectEqual(model.lookup.sketch.scene, scene, "Old restore replaced new sketch")
 
+            let cancelled = model.lookup.reuse(saved)
+            try await delay.entered.wait()
+            model.lookup.newQuery()
+            model.lookup.undoNewQuery()
+            delay.release()
+            await cancelled?.value
+            try expect(
+                !model.lookup.canSend && model.lookup.inputImage == nil
+                    && model.lookup.inputImageError != nil,
+                "Undo New revived cancelled image work or allowed sending without the saved input")
+
             let historySelection = model.lookup.reuse(saved)
             try await delay.entered.wait()
             let other = HistoryEntry(
@@ -215,6 +226,15 @@ import SaulTestSupport
             try expect(
                 !model.lookup.hasImageInput && model.lookup.hasRetainedDraft,
                 "A redo-only sketch lost its edit affordance")
+            let staleImport = model.lookup.beginImageImport()
+            model.lookup.newQuery()
+            model.lookup.undoNewQuery()
+            model.lookup.finishImageImport(staleImport) {
+                model.lookup.attachImage(data: fixturePNG, name: "stale.png")
+            }
+            try expect(
+                model.lookup.sketch.canRedo && !model.lookup.hasImageInput,
+                "Undo New lost sketch history or accepted a stale import")
             for (field, text) in instructions { model.lookup.setInput(text, for: field) }
             try expect(!model.lookup.canSend, "Undo left a runnable blank sketch")
             model.lookup.redoSketch()

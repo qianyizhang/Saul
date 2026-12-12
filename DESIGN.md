@@ -15,8 +15,11 @@ to change those inputs and verify the outputs.
 Reserve green for the primary action, keyboard focus, links and meaningful activity.
 Use neutral text and a subtle fill for everyday navigation, hover and selection. Pair light
 roles with their `-dark` values. Dark neutrals stay achromatic. Use text with
-warning and danger cues; check normal text at 4.5:1 and meaningful control/focus
-cues at 3:1 against adjacent colors.
+warning and danger cues. Check normal text, including field names and placeholders,
+at 4.5:1 and meaningful control/focus cues at 3:1 against adjacent colors.
+Use the muted text role for secondary text. Check rendered controls as well as
+the palette ([Saul contrast tests](apps/saul/tests/e2e/ui-layout.spec.ts),
+[EZ style lint](apps/ez/scripts/check-ui-style.swift)).
 
 Use one system sans family. Give subjects weight and space, set writing and answers
 in the same body role, and use the control role for navigation, pickers and tabs.
@@ -53,8 +56,9 @@ route beside Send. Settings fields still need visible boundaries where many
 editable values appear together.
 
 Use the shared control-row height, spacing and radius for ordinary desktop
-controls. Make the entire row clickable. Use the same neutral selection treatment
-for a sidebar item and a reader tab. Keep compact controls in narrow overlays
+controls. Make the entire row clickable. Use a neutral fill for selected sidebar
+items and reader tabs. Underline the active reader tab in both apps so the fill
+is not the only visual cue. Keep compact controls in narrow overlays
 and dense boards, and preserve larger touch targets.
 
 Show one level of inspection at a time. Place literal input fields, prompt and
@@ -90,6 +94,11 @@ for a visible button label and use at most two words. Use **New** or the plus
 symbol beside the collection it affects. Put scope for consequential actions
 beside the control or in its confirmation.
 
+Name return links by destination when a broader navigation control is nearby.
+Keep recovery actions beside their results. A drag preview identifies what will
+move, including the count for multiple items, and where it will land.
+Keep a direct alternative to dragging across windows or opening folded targets.
+
 Remove labels the layout makes redundant. Put optional explanation in at most
 one prose tooltip per window. Short action names in tooltips identify controls.
 Keep facts people need to act, understand effects or recover visible.
@@ -99,7 +108,9 @@ Details belongs beside the answer and outside More. Use native sidebar controls 
 
 ## Settings
 
-Show one focused editor at a time with a nearby selection. Put advanced
+Show one focused editor at a time with a nearby selection. Place Add beside the
+collection heading, list or picker. In narrow layouts, keep a standalone section
+heading accessible without repeating the visible section picker. Put advanced
 options in named disclosures. Keep the Version and Build visible when
 available. Connection rows show name, capability and account or endpoint,
 then status and Check. Keep masked credential summaries and billing effects

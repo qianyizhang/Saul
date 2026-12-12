@@ -7,10 +7,9 @@ struct SettingsPageHeader<Trailing: View>: View {
     var body: some View {
         HStack {
             Text(title).font(AppStyle.heading).accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
             trailing()
         }
-        .frame(minHeight: AppStyle.rowHeight)
+        .frame(maxWidth: .infinity, minHeight: AppStyle.rowHeight, alignment: .leading)
     }
 }
 
