@@ -14,17 +14,17 @@ const checkedProjects = [
   'apps/saul/tsconfig.tests.json',
   'apps/saul/tests/e2e/tsconfig.json',
 ];
-const generatedOutput =
-  /(?:^|\/)(?:\.artifacts|\.build|\.cache|\.local|\.output|\.pnpm-store|\.swiftpm|\.wxt|coverage|node_modules)\//;
-const packagedApp = /^(?:apps\/(?:saul|ez)\/)?dist\//;
 const javascript = /\.[cm]?jsx?$/;
 const typescript = /\.[cm]?tsx?$/;
 const toolConfigs = new Set(['eslint.config.mjs', 'apps/saul/eslint.config.mjs']);
 
-export function trackedPathErrors(paths: readonly string[]): string[] {
+export function trackedPathErrors(paths: readonly string[], ignored = new Set<string>()): string[] {
+  const tracked = new Set(paths);
   return paths.flatMap((path) => {
-    if (generatedOutput.test(path) || packagedApp.test(path))
-      return [`${path}: remove generated output from the Git index.`];
+    if (ignored.has(path)) return [`${path}: remove repository-ignored files from the Git index.`];
+    const source = path.replace(/\.d\.([cm]?ts)$/, '.$1');
+    if (source !== path && (tracked.has(source) || tracked.has(source + 'x')))
+      return [`${path}: keep types with the TypeScript implementation.`];
     if (javascript.test(path) && !toolConfigs.has(path))
       return [
         `${path}: author maintained JavaScript-family source in a checked TypeScript project.`,
@@ -81,10 +81,14 @@ if (import.meta.main) {
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], {
     encoding: 'utf8',
   }).trimEnd();
-  const paths = execFileSync('git', ['ls-files', '--cached', '-z'], { cwd: root, encoding: 'utf8' })
-    .split('\0')
-    .filter(Boolean);
-  const errors = trackedPathErrors(paths);
+  const tracked = (...args: string[]) =>
+    execFileSync('git', ['ls-files', '--cached', '-z', ...args], { cwd: root, encoding: 'utf8' })
+      .split('\0')
+      .filter(Boolean);
+  const paths = tracked();
+  // Exclude personal Git ignore settings so CI and local hooks agree.
+  const ignored = new Set(tracked('--ignored', '--exclude-per-directory=.gitignore'));
+  const errors = trackedPathErrors(paths, ignored);
   if (!pathsOnly && !errors.length) errors.push(...(await typeCoverageErrors(root, paths)));
   if (errors.length) {
     console.error(errors.join('\n'));

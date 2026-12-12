@@ -20,8 +20,11 @@ web-ext.config.ts
 
 # Local SQLite databases / scratch
 *.sqlite
+*.sqlite-*
 *.sqlite3
+*.sqlite3-*
 *.db
+*.db-*
 
 # Environment and Secrets
 .env
@@ -41,7 +44,9 @@ web-ext.config.ts
 *.sw?
 
 # Disposable diagnostics (see docs/artifacts.md)
-/.artifacts/
+.artifacts/
+playwright-report/
+test-results/
 
 # User action revisions when running an emitted helper from this checkout
 /apps/saul/actions/

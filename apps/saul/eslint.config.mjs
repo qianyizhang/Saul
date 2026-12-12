@@ -28,8 +28,13 @@ const nodeImports = {
   regex: `^(?:node:|(?:${builtinModules.join('|')})$)`,
   message: 'Use the native helper for Node operations.',
 };
+const testImports = {
+  regex: '(?:^|/)tests/',
+  message: 'Keep test fixtures out of delivered code.',
+};
 const extensionImports = [
   nodeImports,
+  testImports,
   {
     regex: '(?:^|/)(?:native/(?:.*\\.[cm]ts$|storage/)|board/)',
     message: 'Use an extension-side adapter to reach native helpers or the Tab board.',
@@ -39,6 +44,7 @@ const extensionFiles = ['src/**/*.{ts,tsx,mts,cts}', 'entrypoints/**/*.{ts,tsx,m
 const browserFiles = ['board/**/*.{ts,tsx,mts,cts}', 'browser/**/*.{ts,tsx,mts,cts}'];
 const browserImports = [
   nodeImports,
+  testImports,
   {
     regex: '(?:^|/)(?:src|entrypoints|native)/',
     message: 'Use a browser presentation helper or shared protocol.',
@@ -148,8 +154,8 @@ export default ts.config(
   ),
   {
     files: [
-      'src/settings/{draft,recovery}.ts',
-      'src/configuration/{codec,definition,inspect,resolver}.ts',
+      'src/settings/{connection-management,draft,draft-storage,recovery}.ts',
+      'src/configuration/{codec,connections,definition,inspect,resolver,scoped}.ts',
     ],
     rules: {
       'no-restricted-globals': [
@@ -160,7 +166,7 @@ export default ts.config(
         ...extensionImports,
         {
           regex:
-            '^(?:\\.\\./(?:storage|native)/|(?:\\./|\\.\\./configuration/)(?:store|chrome-storage|client)(?:\\.[cm]?tsx?)?$)|(?:^|/)reading/',
+            '(?:^|/)(?:storage|native|reading)/|(?:^|/)(?:store|chrome-storage|client|credentials|shared|editor)(?:\\.[cm]?tsx?)?$',
           message:
             'Keep configuration logic pure. Call storage and network adapters from its caller.',
         },
@@ -175,10 +181,16 @@ export default ts.config(
     files: ['native/**/*.{mts,ts}'],
     rules: {
       'no-restricted-globals': ['error', 'chrome', 'window', 'document'],
-      'no-restricted-imports': [
-        'error',
-        { patterns: ['**/src/**', '**/entrypoints/**', '**/board/**', '**/browser/**'] },
-      ],
+      ...restrictImports(
+        [
+          testImports,
+          {
+            regex: '(?:^|/)(?:src|entrypoints|board|browser)/',
+            message: 'Native helpers cannot depend on browser code.',
+          },
+        ],
+        [],
+      ),
     },
   },
   {
@@ -198,6 +210,7 @@ export default ts.config(
         'error',
         {
           patterns: [
+            '**/tests/**',
             'node:*',
             ...builtinModules,
             '**/src/**',

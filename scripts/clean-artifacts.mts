@@ -7,12 +7,13 @@ import { readManifest } from './ui-review/store.mts';
 
 const browserRunsPath = path.join('.artifacts', 'saul', 'e2e');
 
-async function selectBrowserRuns(root: string, names: readonly string[]) {
-  const review = path.join(root, '.artifacts', 'shared', 'screenshots');
-  const lock = await lstat(path.join(review, '.capture')).catch((error) => {
+async function inspect(entry: string) {
+  return lstat(entry).catch((error) => {
     if (error.code !== 'ENOENT') throw error;
   });
-  if (lock) throw new Error('Recover or finish the UI Review capture before cleaning.');
+}
+
+async function selectBrowserRuns(root: string, review: string, names: readonly string[]) {
   const manifest = await readManifest(review);
   const sources = [
     ...Object.values(manifest.frames).map(({ source }) => source),
@@ -24,17 +25,18 @@ async function selectBrowserRuns(root: string, names: readonly string[]) {
     if (!(await lstat(path.join(root, directory))).isDirectory())
       throw new Error(`Refusing cleanup: ${directory} must be a real directory.`);
   }
-  const entries = [...new Set(names)];
-  for (const name of entries) {
+  // A case-insensitive lookup could otherwise bypass the manifest's exact paths.
+  const runs = await readdir(path.join(root, browserRunsPath), { withFileTypes: true });
+  return [...new Set(names)].map((name) => {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name))
       throw new Error(`Invalid browser run name: ${name}.`);
     const entry = path.join(browserRunsPath, name);
     if (sources.some((source) => source === entry || source.startsWith(entry + path.sep)))
       throw new Error(`Refusing cleanup: UI Review references ${entry}.`);
-    if (!(await lstat(path.join(root, entry))).isDirectory())
-      throw new Error(`Refusing cleanup: ${entry} must be a real directory.`);
-  }
-  return entries.map((name) => path.join(browserRunsPath, name));
+    if (!runs.some((run) => run.name === name && run.isDirectory()))
+      throw new Error(`Refusing cleanup: use the exact name of a real directory for ${entry}.`);
+    return entry;
+  });
 }
 
 // Only diagnostics belong here. Build/install trees are deliberately outside this boundary.
@@ -51,14 +53,12 @@ export async function cleanArtifacts(
   } = {},
 ) {
   const directory = path.join(root, '.artifacts');
-  const stat = await lstat(directory).catch((error) => {
-    if (error.code !== 'ENOENT') throw error;
-  });
+  const stat = await inspect(directory);
   if (!stat) {
     log('No .artifacts directory to clean.');
     return;
   }
-  if (!stat.isDirectory() || stat.isSymbolicLink()) {
+  if (!stat.isDirectory()) {
     throw new Error('Refusing cleanup: .artifacts must be a real directory.');
   }
   const tracked = execFileSync('git', ['ls-files', '-z', '--', '.artifacts'], {
@@ -66,6 +66,15 @@ export async function cleanArtifacts(
     encoding: 'utf8',
   });
   if (tracked) throw new Error('Refusing cleanup: .artifacts contains tracked files.');
+
+  const shared = path.join(directory, 'shared');
+  const review = path.join(shared, 'screenshots');
+  for (const entry of [shared, review]) {
+    if ((await inspect(entry))?.isSymbolicLink())
+      throw new Error(`Refusing cleanup: ${entry} must be a real directory.`);
+  }
+  if (await inspect(path.join(review, '.capture')))
+    throw new Error('Recover or finish the UI Review capture before cleaning.');
 
   let files = 0;
   let bytes = 0;
@@ -79,7 +88,7 @@ export async function cleanArtifacts(
     }
   }
   const entries = browserRuns.length
-    ? await selectBrowserRuns(root, browserRuns)
+    ? await selectBrowserRuns(root, review, browserRuns)
     : (await readdir(directory)).map((entry) => path.join('.artifacts', entry));
   for (const entry of entries) {
     await measure(path.join(root, entry));

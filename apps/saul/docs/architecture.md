@@ -15,20 +15,13 @@ describe what users can do.
 
 ### Source and build ownership
 
-[Shared protocols](../shared/protocol) and [pure models](../shared/model) run
-without Chrome or Node globals. The [Node storage owner](../native/storage)
-implements SQLite history, annotations, Call persistence, settings and presets.
-The [entrypoints](../native/hosts) bind those services to native messaging.
-The [Tab board](../board) runs in a browser, with its own compiler project.
-[Browser presentation helpers](../browser) can be used by both the extension and
-board. Shared modules cannot import either browser implementation or use
-host-only globals, including through `globalThis`. Shared imports are static so
-lint can enforce their ownership. Each environment also has a separate TypeScript
-check; shared code retains DOM typings for portable Web APIs such as `URL` and
-`TextEncoder`, while lint rejects browser-only globals.
-The [runtime lint rules](../eslint.config.mjs) also check static and literal
-dynamic imports in the extension and board. Pure settings and configuration
-modules leave storage and network effects to their callers.
+[Protocols](../shared/protocol) and [models](../shared/model) use portable Web APIs.
+The extension and [Tab board](../board) share [browser helpers](../browser).
+[Native hosts](../native/hosts) expose [Node storage](../native/storage) for
+History, annotations, Calls, settings and presets. Settings models leave I/O
+to adapters. The [runtime lint rules](../eslint.config.mjs) and
+[boundary tests](../tests/runtime-boundaries.test.mts) enforce these divisions
+and keep test fixtures out of production imports.
 
 Background settings and offscreen history use the same
 [framing and request correlation](../src/native/storage-connection.ts). Settings

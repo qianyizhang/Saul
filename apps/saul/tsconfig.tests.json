@@ -7,7 +7,7 @@
     "strict": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
-    "types": ["node", "chrome"],
+    "types": ["node", "chrome", "wxt/vite-builder-env"],
     "skipLibCheck": true,
     "noEmit": true,
     "jsx": "react-jsx"
@@ -17,7 +17,6 @@
     "tests/*.ts",
     "tests/helpers/**/*.ts",
     "vitest.config.ts",
-    "wxt.config.ts",
-    "src/types/assets.d.ts"
+    "wxt.config.ts"
   ]
 }

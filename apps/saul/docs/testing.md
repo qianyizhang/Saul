@@ -3,23 +3,18 @@
 - **Default evidence** — Built extension, disposable Chromium, isolated native storage and local article/model fixtures.
 - **Live evidence** — Explicit opt-in. Record the installed revision, account eligibility, model discovery and inference separately.
 
-## macOS browser execution
-
-- Follow `$CODEX_HOME/practices/macos-browser-testing.md` before launching Chrome. Default location `~/.codex/practices`.
-- Keep browser crash notifications and the startup probe enabled. The first launch failure stops relaunches.
-
 ## Routine local browser checks
 
-From `apps/saul`, run `pnpm test:user --smoke` for a quick check. It starts one
-headless Chrome for Testing session and checks selection, Explain, and saved
-History with offline fixtures. Each browser launch can briefly register with
-the macOS Dock, including launches in headless mode.
+From `apps/saul`, use `pnpm test:user --smoke` for selection → Explain → saved
+History, or `pnpm test:user` for hands-on review. Close the disposable browser
+or press Ctrl+C to finish. Use focused Playwright specs for restart or platform
+coverage. [CI](../../../docs/ci.md#main-and-manual-runs) runs the full suite.
 
-For hands-on debugging, run `pnpm test:user` and leave that disposable session
-open while you inspect the same build and fixture state. Close the browser or
-press Ctrl+C when finished. Run focused Playwright tests locally when a change
-needs restart or macOS-specific coverage. The [full browser suite](../../../docs/ci.md#main-and-manual-runs)
-runs in CI.
+On macOS read `$CODEX_HOME/practices/macos-browser-testing.md` (default
+`~/.codex/practices`) before launch. Even headless Chrome can appear in the Dock.
+Keep crash notifications and the [startup probe](../tests/e2e/browser-preflight.ts)
+enabled. On launch failure, inspect `results/browser-preflight/startup-error.log`
+before retrying Playwright.
 
 ## Commands
 
@@ -30,22 +25,23 @@ runs in CI.
 | Rebuild and run browser checks                  | `pnpm test:e2e` or `pnpm test:e2e:headed`                       |
 | Reproduce Chromium PR smoke                     | `pnpm test:e2e --grep @smoke`. [PR gate](../../../docs/ci.md)   |
 | Run a fixture-only change against a known build | `pnpm test:e2e:reuse tests/e2e/<spec>`                          |
-| Routine smoke or hands-on review                | `pnpm test:user --smoke` or `pnpm test:user`                    |
-| Check fixture types                             | `pnpm exec tsc --noEmit -p tests/e2e/tsconfig.json`             |
 | Run optional live GitHub fixture                | `SAUL_LIVE_GITHUB=1 pnpm exec playwright test -g 'live GitHub'` |
 | Reproduce performance evidence                  | `pnpm benchmark`. [Benchmarks](benchmarks/README.md)            |
 
 - **Build provenance** — Rebuild when built sources changed or the revision is uncertain. Both E2E paths accept Playwright filters and run the startup probe.
 - **Browser cache** — Reuse Playwright’s default cache. If overridden, use the same absolute `PLAYWRIGHT_BROWSERS_PATH` for install, check and test.
-- **Concurrent work** — Set distinct `SAUL_TEST_RUN` values using letters, digits, underscores or hyphens. Playwright clears each run’s prior results. Keep other tasks’ snapshots intact.
+- **Concurrent work** — Use distinct `SAUL_TEST_RUN` names. Playwright replaces prior results for the same name. See [run naming and reports](../tests/e2e/artifacts.ts).
 
 ## PDF summaries
 
-| Route                                                 | Outcomes                                                                                                                                                                                                                                                                                                                                                                   |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [URL attachment](../tests/e2e/pdf-attachment.spec.ts) | Original URL survives restart/Retry. No browser download or fallback. Inspect metadata in narrow light/dark views. [Browser validation](../tests/chatgpt-plan.test.mts), [signed owner PDF input](../../../native/credentials/Tests/CredentialOwnerChecks/Main.swift), [Responses stream](../../../native/credentials/Tests/CredentialOwnerChecks/PlanCatalogChecks.swift) |
-| [Local PDF.js](../tests/e2e/pdf-summary.spec.ts)      | Packaged extraction, coverage, extensionless/query URLs and scanned/mixed pages. Fail safely on malformed, denied, locked, bounded or interrupted capture. Preserve frozen source for Retry. [Transport limits](../tests/pdf.test.ts)                                                                                                                                      |
-| Supplied Herzlinger example                           | `pnpm exec playwright test tests/e2e/pdf-summary.spec.ts -g Herzlinger`. Use `SAUL_PDF_EXAMPLE` for the supplied file under `.artifacts/saul/pdf-capture/` or `SAUL_PDF_EXAMPLE_URL` for the public URL. Expect 49 pages and exact extracted input. Cookie-authenticated access is outside this check.                                                                     |
+Choose [URL attachment](../tests/e2e/pdf-attachment.spec.ts) for provider-side
+delivery or [PDF.js extraction](../tests/e2e/pdf-summary.spec.ts) for local
+coverage and [download limits](../tests/pdf.test.ts).
+
+For the supplied 49-page example, set `SAUL_PDF_EXAMPLE` to the file under
+`.artifacts/saul/pdf-capture/` or `SAUL_PDF_EXAMPLE_URL` to the public URL.
+Run `pnpm exec playwright test tests/e2e/pdf-summary.spec.ts -g Herzlinger`.
+This checks the extracted request text. Cookie-authenticated access needs separate verification.
 
 ## Test layers
 
@@ -55,13 +51,9 @@ runs in CI.
 | Playwright     | Real extension contexts and isolated SQLite, browser behavior, restart, migrations, tabs and settings. [Harness](../tests/e2e/support.ts), [fixtures](../tests/e2e/fixtures.ts)              |
 | Manual sandbox | Layout, reading flow, keyboard behavior and interaction quality                                                                                                                              |
 
-The [deep dive browser fixture](../tests/e2e/deep-dives.spec.ts) intercepts
-ChatGPT in a disposable profile. It exercises the context-menu handler,
-single send, matching message and stable URL, restarting and reopening,
-manual send, and uncertainty after the ChatGPT tab closes. Live ChatGPT markup,
-account sign-in and background submission require separate acceptance.
+The [deep dive fixture](../tests/e2e/deep-dives.spec.ts) intercepts ChatGPT.
+Verify live markup, account sign-in and background submission separately.
 
-- **Isolation** — Snapshot the build once and reuse one disposable profile across relaunch. Test-only adapters stay out of production bundles.
 - **MCP pointer fidelity** — The host loads delivered HTML under CSP in an opaque frame. Use `matchWorkspaceWindow(host)` after creating tabs/windows to align native bounds with pointer coordinates.
 
 ## Artifacts and debugging
@@ -89,16 +81,11 @@ pnpm exec playwright show-trace ../../.artifacts/saul/e2e/latest/results/<case>/
 
 ## Hands-on checks
 
-| Journey                                                             | Outcome                                                                                                                                                                                                                                               |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Reading](product.md#reading)                                       | Click and keyboard submission, quiet close, restored marker, note/pin/follow-up, Stop, unread and source navigation. Editing shortcuts stay usable.                                                                                                   |
-| [Explanation card positioning](../tests/e2e/positioning.spec.ts)    | Open beside the text, drag by the title, scroll, resize, move by keyboard and click-to-position, then return to the text or reopen.                                                                                                                   |
-| [History reader](../../../contracts/presentation.md#history-reader) | Open a passage on Answer. Open Details and Inspect directly, return to Answer, then open another row. Check popup/workspace, Min/Standard, keyboard, and calling no provider during navigation. [Browser regression](../tests/e2e/inspection.spec.ts) |
-| Appearance and notices                                              | Min Mode and notices persist across views and restart. Invalid provider settings leave errors, unsaved work and Details reachable.                                                                                                                    |
-| Settings conflict                                                   | Cancel keeps the draft. Review requires a choice. Apply updates the draft. Save uses the new revision. An already delivered write needs no second commit.                                                                                             |
-| Tab edits or proposals                                              | [Apply, retry and expiry](mcp-app.md#proposal-and-approval-lifetime)                                                                                                                                                                                  |
-
-- Record the built revision, completed journeys and gaps.
+Record the build, journeys and gaps. Review [reading](product.md#reading) and
+[card positioning](../tests/e2e/positioning.spec.ts) with pointer and keyboard.
+Check [History navigation](../tests/e2e/inspection.spec.ts) in both modes,
+settings conflicts and unsaved drafts, notices across restart and
+[tab proposal recovery](mcp-app.md#proposal-and-approval-lifetime).
 
 ## Evidence limits
 
@@ -134,17 +121,16 @@ The helper logs the stage and macOS status code locally. Code `-67034` means the
 running program differs from the code on disk, which can occur when Chrome is
 updated while open. The browser’s generic exit message also covers other causes.
 
-Exercise [Settings recovery and sign-in](../tests/e2e/connections.spec.ts) in
-disposable Chromium. Cases include abrupt tab closure during sign-in, completed
-credential work after view closure, and explicit release from the other app.
-The [setup coordinator tests](../tests/connection-setup.test.ts) also consume
-the [shared recovery fixture](../../../contracts/fixtures/connection-setup.json).
+Use [sign-in recovery](../tests/e2e/connections.spec.ts) for browser closure
+and [coordinator tests](../tests/connection-setup.test.ts) for the
+[shared recovery cases](../../../contracts/fixtures/connection-setup.json).
 
 ## Browser annotation checks
 
-- **Contract** — [Store and runner cases](../tests/browser-annotations.test.ts) cover revisions, scope, idempotency, retention, image requests and atomic reply completion.
-- **Browser** — [Journeys](../tests/e2e/browser-annotations.spec.ts) cover the anchored card, confirmed heading groups, exact-URL isolation, repeated quotes, text and area evidence, navigation/zoom/scroll races, restart, conflicts, delete/restore, cancellation, scoped batch failure and exact request inspection.
-- **UI** — Check keyboard picking/Escape/focus and narrow/wide light/dark editor states.
+Use [store and runner tests](../tests/browser-annotations.test.ts) for revisions,
+retention and atomic replies. Use [browser journeys](../tests/e2e/browser-annotations.spec.ts)
+for capture, navigation and restart. Review keyboard picking, Escape, focus
+and narrow and wide editor states in both themes.
 
 ## Dated evidence
 

@@ -35,6 +35,12 @@ it('unlinks nested symlinks without traversing their targets', async () => {
   expect(await readFile(path.join(root, '.output', 'installed'), 'utf8')).toBe('keep');
 });
 
+it('never follows a symlink when checking the UI Review lock', async () => {
+  await symlink(path.join(root, '.output'), path.join(artifacts, 'shared'));
+  await expect(cleanArtifacts(root, { apply: true, log })).rejects.toThrow('real directory');
+  expect(await readFile(path.join(artifacts, 'run', 'trace.zip'), 'utf8')).toBe('diagnostics');
+});
+
 it('refuses a symlink at the cleanup root', async () => {
   await rm(artifacts, { recursive: true });
   await symlink(path.join(root, '.output'), artifacts);
@@ -71,6 +77,9 @@ it('selects only named browser runs and protects historical UI Review sources', 
   await expect(
     cleanArtifacts(root, { log, apply: true, browserRuns: ['spent', 'retained'] }),
   ).rejects.toThrow('UI Review references');
+  await expect(
+    cleanArtifacts(root, { log, apply: true, browserRuns: ['RETAINED'] }),
+  ).rejects.toThrow('exact name');
   expect(await readdir(runs)).toContain('spent');
   await cleanArtifacts(root, { log, apply: true, browserRuns: ['spent'] });
   expect(await readdir(runs)).toEqual(['retained']);
@@ -86,6 +95,10 @@ it('refuses selected cleanup during capture or through a symlink', async () => {
   await writeFile(path.join(review, '.capture'), 'capture lock');
   const clean = (name: string) => cleanArtifacts(root, { log, apply: true, browserRuns: [name] });
   await expect(clean('alias')).rejects.toThrow('finish the UI Review capture');
+  await expect(cleanArtifacts(root, { log, apply: true })).rejects.toThrow(
+    'finish the UI Review capture',
+  );
+  expect(await readFile(path.join(artifacts, 'run', 'trace.zip'), 'utf8')).toBe('diagnostics');
   await rm(path.join(review, '.capture'));
   await expect(clean('alias')).rejects.toThrow('real directory');
   await expect(clean('../')).rejects.toThrow('Invalid browser run name');

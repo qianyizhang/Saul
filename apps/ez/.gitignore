@@ -1,6 +1,0 @@
-.build/
-.cache/
-dist/
-.DS_Store
-.swiftpm/
-.local/

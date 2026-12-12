@@ -64,14 +64,17 @@ it.each(['board/boundary-probe.ts', 'browser/boundary-probe.ts'])(
   },
 );
 
-it('keeps Node storage from importing browser presentation', async () => {
-  const [result] = await lint.lintText("export { tabLabel } from '../../browser/tab-label';", {
-    filePath: 'native/storage/boundary-probe.ts',
-  });
-  expect(result!.messages.some((message) => message.ruleId === 'no-restricted-imports')).toBe(true);
-});
-
 it.each([
+  ['native/storage/probe.ts', "export { tabLabel } from '../../browser/tab-label';"],
+  ['native/storage/probe.ts', "void import('../../browser/tab-label');"],
+  ['native/hosts/probe.mts', "void import('../../tests/fixtures.mts');"],
+  ['shared/model/probe.ts', "import '../../tests/fixtures.mts';"],
+  ['board/probe.ts', "import '../tests/e2e/driver';"],
+  ['src/reading/probe.ts', "void import('../../tests/e2e/fixtures');"],
+  ['entrypoints/probe.ts', "import '../tests/fixtures.mts';"],
+  ['src/configuration/connections.ts', "import './shared';"],
+  ['src/settings/draft-storage.ts', "import '../configuration/credentials';"],
+  ['src/settings/connection-management.ts', "import './editor';"],
   ['src/calls/execution/probe.ts', "import '../../reading/input-change';"],
   ['src/calls/probe.ts', "export const load = () => import('../annotations/routing');"],
   ['src/annotations/probe.ts', "export { editCall } from '../calls/client';"],
@@ -80,26 +83,53 @@ it.each([
   ['src/configuration/definition.ts', "import '../reading/prompts';"],
   ['src/configuration/codec.ts', "import './store';"],
   ['src/configuration/resolver.ts', "import '../reading/prompts';"],
-])('enforces one-way feature dependencies from %s', async (filePath, source) => {
+  ['src/ui/probe.tsx', "import '../reading/client';"],
+  ['src/ui/probe.tsx', "export const load = () => import('../settings/client');"],
+  ['src/reading/ui/probe.tsx', "import { Copy } from 'lucide-react'; export { Copy };"],
+  ['src/calls/ui/probe.tsx', "export const ask = () => window.confirm('Move all?');"],
+  ['board/probe.ts', "export const copy = () => navigator.clipboard.writeText('example');"],
+])('rejects forbidden imports and UI calls in %s: %s', async (filePath, source) => {
   const [result] = await lint.lintText(source, { filePath });
   expect(
-    result!.messages.some((message) =>
+    result.messages.some((message) =>
       ['no-restricted-imports', 'no-restricted-syntax'].includes(message.ruleId ?? ''),
     ),
   ).toBe(true);
 });
 
 it.each([
-  ['src/ui/probe.tsx', "import '../reading/client';"],
-  ['src/ui/probe.tsx', "export const load = () => import('../settings/client');"],
-  ['src/reading/ui/probe.tsx', "import { Copy } from 'lucide-react'; export { Copy };"],
-  ['src/calls/ui/probe.tsx', "export const ask = () => window.confirm('Move all?');"],
-  ['board/probe.ts', "export const copy = () => navigator.clipboard.writeText('example');"],
-])('keeps presentation primitives within their owner from %s', async (filePath, source) => {
+  ['src/reading/probe.ts', "import 'fs/promises';", 'Use the native helper'],
+  ['src/reading/probe.ts', "void import('node:sqlite');", 'Use the native helper'],
+  [
+    'entrypoints/probe.mts',
+    "void import('../native/hosts/storage.mts');",
+    'extension-side adapter',
+  ],
+  ['board/probe.ts', 'void import(`../src/reading/runner.ts`);', 'browser presentation helper'],
+  ['src/reading/probe.ts', "void import('../calls/contract');", 'Use a shared capability'],
+  [
+    'src/configuration/resolver.ts',
+    "void import('./chrome-storage');",
+    'Keep configuration logic pure',
+  ],
+  ['src/configuration/resolver.ts', 'void globalThis.fetch;', "Unexpected use of 'fetch'"],
+  ['src/configuration/resolver.ts', 'void globalThis.chrome;', "Unexpected use of 'chrome'"],
+])('rejects %s with %s', async (filePath, source, expected) => {
   const [result] = await lint.lintText(source, { filePath });
-  expect(
-    result!.messages.some((message) =>
-      ['no-restricted-imports', 'no-restricted-syntax'].includes(message.ruleId ?? ''),
-    ),
-  ).toBe(true);
+  expect(result.messages).toEqual([
+    expect.objectContaining({ message: expect.stringContaining(expected) }),
+  ]);
+});
+
+it.each([
+  ['tests/e2e/probe.ts', "import './fixtures';"],
+  ['src/calls/capture/pdf.ts', "void import('pdfjs-dist');"],
+  ['src/reading/probe.ts', "import '../native/storage-client';"],
+  ['src/configuration/resolver.ts', 'export const parse = (input: string) => new URL(input);'],
+  ['browser/clipboard.ts', 'export const copy = () => navigator.clipboard.writeText("text");'],
+  ['board/probe.ts', "import '../browser/tab-label';"],
+  ['native/hosts/storage.mts', "import 'node:sqlite';"],
+])('allows %s with %s', async (filePath, source) => {
+  const [result] = await lint.lintText(source, { filePath });
+  expect(result.messages).toEqual([]);
 });

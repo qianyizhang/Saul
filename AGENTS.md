@@ -19,20 +19,15 @@ For UI changes, read [DESIGN.md](DESIGN.md) and complete the
 [design/tokens.md](design/tokens.md) for token values; regenerate with
 `pnpm design:generate`. Run `pnpm design:check` to verify outputs.
 
-Author maintained JavaScript-family logic in strict TypeScript, including helpers,
-the board, tooling and tests. Keep JavaScript only for small tool-required config
-files or generated output; do not maintain declaration twins or parallel JS sources.
-Compiler boundaries and emission rationale live in the
-[TypeScript decision](docs/architecture.md#typescript-maintenance).
+Use strict TypeScript for maintained JavaScript-family logic. The
+[source check](scripts/check-tracked-files.mts) and [runtime boundaries](docs/architecture.md#typescript-maintenance)
+cover project membership, tool configs and helper delivery.
 
-Use Node 24 and the packageManager pinned in package.json for JavaScript tooling.
-`pnpm check` runs shared, browser and native gates on macOS. CI separates Linux
-browser checks from native checks. For browser tests, read the
-[testing runbook](apps/saul/docs/testing.md).
-
-Write disposable diagnostics, screenshots and review exports under root `.artifacts/`.
-Follow the [artifact policy](docs/artifacts.md) for retention and cleanup; never put
-source, credentials or durable evidence there.
+Follow [workspace setup and gates](README.md#develop) with Node 24 and pinned pnpm.
+Run `pnpm check` on macOS. Use the [Saul runbook](apps/saul/docs/testing.md)
+for browser tests. Keep disposable diagnostics under root `.artifacts/` and
+follow the [retention policy](docs/artifacts.md). Keep credentials, user data
+and sole copies of durable evidence outside it.
 
 Installed extension identity, bundle/signing identity and credential-store IDs are migration contracts,
 not branding strings. See [setup](docs/setup.md) before changing installed paths.
