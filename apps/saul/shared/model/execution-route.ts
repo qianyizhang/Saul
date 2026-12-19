@@ -1,3 +1,4 @@
+import { configurationNameLimit } from './presets.ts';
 import { officialOpenAI } from '../protocol/credentials-contract.mts';
 import {
   validActionCapability,
@@ -166,7 +167,8 @@ export function executionModel(value: unknown): ExecutionModel {
           'preset',
         );
   if (preset && preset.provider !== provider) throw invalid('preset provider');
-  if (preset && (!text(preset.id, 128) || !text(preset.name, 80))) throw invalid('preset identity');
+  if (preset && (!text(preset.id, 128) || !text(preset.name, configurationNameLimit)))
+    throw invalid('preset identity');
   const capability = preset?.capability === undefined ? 'write' : preset.capability;
   if (!validActionCapability(capability)) throw invalid('preset capability');
   const key = preset?.connectionKey === undefined ? undefined : connectionKey(preset.connectionKey);

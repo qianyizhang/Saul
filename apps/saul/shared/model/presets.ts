@@ -3,6 +3,11 @@ import type {
   SharedImageOptions,
   SharedSpeechOptions,
 } from '../protocol/shared-presets-contract.mts';
+export const presetLimit = 128;
+export const connectionLimit = 32;
+export const configurationNameLimit = 80;
+export const speechPreviewLimit = 512;
+
 export const DEFAULT_IMAGE_OPTIONS = {
   size: '1024x1024',
   quality: 'low',

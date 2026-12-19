@@ -1,3 +1,4 @@
+import { configurationNameLimit, presetLimit } from '../../../shared/model/presets.ts';
 import { useRef } from 'react';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { connectionCapabilities } from '../../../shared/protocol/shared-presets-contract.mts';
@@ -143,7 +144,7 @@ export function PresetSettings({
             className="btn icon"
             aria-label="Add preset"
             title="Add preset"
-            disabled={locked || presets.length >= 32}
+            disabled={locked || presets.length >= presetLimit}
             onClick={() => {
               edit({ type: 'add-preset', id: crypto.randomUUID() });
               setPresetSearch('');
@@ -176,7 +177,7 @@ export function PresetSettings({
               className="btn icon"
               aria-label="Add preset"
               title="Add preset"
-              disabled={locked || presets.length >= 32}
+              disabled={locked || presets.length >= presetLimit}
               onClick={() => edit({ type: 'add-preset', id: crypto.randomUUID() })}
             >
               <ControlIcon symbol="add" />
@@ -187,7 +188,7 @@ export function PresetSettings({
               <label className="field">
                 Preset name
                 <input
-                  maxLength={80}
+                  maxLength={configurationNameLimit}
                   value={selectedPreset.name}
                   disabled={locked}
                   onChange={(e) => edit({ type: 'preset-name', name: e.target.value })}

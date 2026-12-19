@@ -1,4 +1,4 @@
-import { DEFAULT_VOICE } from '../../../shared/model/presets.ts';
+import { DEFAULT_VOICE, speechPreviewLimit } from '../../../shared/model/presets.ts';
 import { useEffect, useRef, useState } from 'react';
 import { requestSpeech } from '../../speech/client';
 import type { ModelPreset } from '../../../shared/model/presets.ts';
@@ -81,7 +81,7 @@ export function SpeechTest({
         Speech text
         <textarea
           rows={3}
-          maxLength={512}
+          maxLength={speechPreviewLimit}
           value={input}
           disabled={busy}
           onChange={(e) => setInput(e.target.value)}

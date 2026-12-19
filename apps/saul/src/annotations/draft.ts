@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { annotationIdSchema } from '../../shared/protocol/annotations.ts';
+import { annotationIdSchema, annotationTextLimit } from '../../shared/protocol/annotations.ts';
 import { annotationDraftKey } from './routing';
 
 const mutationSchema = z.discriminatedUnion('action', [
@@ -8,7 +8,7 @@ const mutationSchema = z.discriminatedUnion('action', [
       action: z.literal('write'),
       id: annotationIdSchema,
       token: z.uuid(),
-      text: z.string().max(16000),
+      text: z.string().max(annotationTextLimit),
       revision: z.number().int().positive().optional(),
     })
     .strict(),

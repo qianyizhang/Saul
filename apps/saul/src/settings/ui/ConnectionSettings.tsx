@@ -1,3 +1,4 @@
+import { connectionLimit } from '../../../shared/model/presets.ts';
 import { ConnectionForm } from './ConnectionForm';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { OverflowMenu } from '../../ui/OverflowMenu';
@@ -334,7 +335,13 @@ export function ConnectionSettings({
             className="btn icon"
             aria-label="Add connection"
             title="Add connection"
-            disabled={disabled || dirty || busy || !enabled || settings.connections.length >= 32}
+            disabled={
+              disabled ||
+              dirty ||
+              busy ||
+              !enabled ||
+              settings.connections.length >= connectionLimit
+            }
             onClick={() => setup.open()}
           >
             <ControlIcon symbol="add" />

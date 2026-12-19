@@ -20,7 +20,8 @@ test('summary reuse compares input without inference; inspection searches large 
   await source.evaluate(() => {
     const block = document.createElement('p');
     block.textContent =
-      'Evidence and reasoning, with a long readable paragraph. '.repeat(1600) + '\nEND-OF-CAPTURE';
+      'Evidence and reasoning, with a long readable paragraph. '.repeat(1600) +
+      '\nİ [Literal.+] END-OF-CAPTURE';
     (document.querySelector('article') || document.body).append(block);
   });
   const tabId = await worker.evaluate(
@@ -118,7 +119,12 @@ test('summary reuse compares input without inference; inspection searches large 
   await prompt.getByRole('button', { name: 'Copy Prompt · user', exact: true }).click();
   await expect.poll(clipboard).toContain('END-OF-CAPTURE');
   expect((await saved.locator('pre').textContent())!.length).toBeLessThanOrEqual(6000);
-  await saved.getByLabel('Search Captured page text').fill('END-OF-CAPTURE');
+  const search = saved.getByLabel('Search Captured page text');
+  await search.fill('not-in-the-capture');
+  await expect(saved.locator('pre')).toHaveText('No matching text.');
+  await search.fill('[literal.+]');
+  await expect(saved.locator('mark')).toHaveText('[Literal.+]');
+  await search.fill('END-OF-CAPTURE');
   await expect(saved.locator('mark')).toHaveText('END-OF-CAPTURE');
   expect(await captures()).toBe(0);
   await compare.click();

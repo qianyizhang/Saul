@@ -37,7 +37,7 @@ export const FloatingTrigger: React.FC<FloatingTriggerProps> = ({
       ref={triggerRef}
       role="group"
       aria-label="Selection actions"
-      style={{ ...style, maxWidth: 'min(calc(100vw - 24px), 24rem)' }}
+      style={style}
       className="selection-trigger saul-elevated"
     >
       <button type="button" onClick={onAnnotate} className="selection-annotate">

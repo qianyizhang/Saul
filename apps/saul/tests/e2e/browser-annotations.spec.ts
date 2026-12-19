@@ -1538,6 +1538,20 @@ test('corner dock groups explanations and annotations without overlap', async ({
     await page.emulateMedia({ colorScheme: 'light' });
   }
 
+  await dock.evaluate((el) => {
+    el.style.minHeight = '5lh';
+  });
+  const notice = page.locator('saul-annotation-notice .saul-notice');
+  await expect(notice).toBeVisible();
+  await expect
+    .poll(async () => {
+      const box = (await notice.boundingBox())!;
+      return box.y + box.height <= (await dock.boundingBox())!.y;
+    })
+    .toBe(true);
+  await dock.evaluate((el) => {
+    el.style.removeProperty('min-height');
+  });
   await explanations.click();
   await expect(page.getByRole('region', { name: 'Page explanations' })).toBeVisible();
 

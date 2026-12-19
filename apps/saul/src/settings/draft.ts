@@ -2,16 +2,19 @@ import { inspectPreset } from '../configuration/inspect';
 import { validateConnections } from '../../shared/protocol/shared-presets-contract.mts';
 import { officialOpenAI } from '../../shared/protocol/credentials-contract.mts';
 import {
+  presetLimit,
   DEFAULT_IMAGE_OPTIONS,
   DEFAULT_VOICE,
   type ModelPreset,
   type ProviderType,
   type Recipe,
 } from '../../shared/model/presets.ts';
-import type { Configuration } from '../configuration/definition';
+import type { Configuration, ReadingConfiguration } from '../configuration/definition';
 import { DEFAULT_CONFIGURATION } from '../configuration/definition';
 import { validateSettingsConnections } from '../configuration/resolver';
 import {
+  endpointProfileLimit,
+  readingActionLimit,
   configurationFor,
   illustrationPreset,
   illustrationRecipe,
@@ -128,14 +131,22 @@ export function inspectDraftPreset(draft: SettingsDraft) {
   return inspectPreset(settings, preset);
 }
 
+/** A saved Draw preset can be reused even when the preset list is full. */
+export function canAddIllustrate({ recipes, presets }: ReadingConfiguration) {
+  return (
+    recipes.length < readingActionLimit &&
+    (presets.length < presetLimit || presets.some((preset) => preset.capability === 'draw'))
+  );
+}
+
 /** Views supply edits; presets and connections retain separate owners. */
 export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): SettingsDraft {
   const settings = draft.values;
   const configuration = settings.configuration;
   switch (edit.type) {
     case 'add-connection': {
-      if ((settings.profiles?.length ?? 0) >= 32)
-        throw new Error('Keep at most 32 API connections.');
+      if ((settings.profiles?.length ?? 0) >= endpointProfileLimit)
+        throw new Error(`Keep at most ${endpointProfileLimit} API connections.`);
       return {
         ...draft,
         values: {
@@ -337,7 +348,8 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
       };
     }
     case 'add-preset':
-      if (configuration.presets.length >= 32) throw new Error('Keep at most 32 presets.');
+      if (configuration.presets.length >= presetLimit)
+        throw new Error(`Keep at most ${presetLimit} presets.`);
       return {
         ...draft,
         presetId: edit.id,
@@ -393,9 +405,9 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
       return { ...draft, recipeId: edit.id };
     case 'add-illustrate': {
       if (configuration.recipes.some((r) => r.id === 'recipe-illustrate')) return draft;
-      if (configuration.recipes.length >= 32 || configuration.presets.length >= 128)
-        throw new Error('Remove an action or preset before adding Illustrate.');
       const draw = configuration.presets.find((p) => p.capability === 'draw');
+      if (!canAddIllustrate(configuration))
+        throw new Error('Remove an action or preset before adding Illustrate.');
       const preset = draw ?? illustrationPreset(draftInspectionSettings(draft));
       return {
         ...draft,
@@ -428,7 +440,8 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
           (p) => p.id === draft.presetId && (!p.capability || p.capability === 'write'),
         ) ?? configuration.presets.find((p) => !p.capability || p.capability === 'write');
       if (!writing) throw new Error('Add a Write preset before adding a reading action.');
-      if (configuration.recipes.length >= 32) throw new Error('Keep at most 32 actions.');
+      if (configuration.recipes.length >= readingActionLimit)
+        throw new Error(`Keep at most ${readingActionLimit} actions.`);
       return {
         ...draft,
         recipeId: edit.id,

@@ -1,3 +1,4 @@
+import { configurationNameLimit } from '../../../shared/model/presets.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Configuration } from '../../configuration/definition';
 import type { ConnectionDefinition } from '../../../shared/protocol/shared-presets-contract.mts';
@@ -107,7 +108,7 @@ export function ConnectionManagement({
             <input
               name="name"
               required
-              maxLength={80}
+              maxLength={configurationNameLimit}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />

@@ -1,4 +1,9 @@
-import { canStopReading, isActiveReading } from '../../../shared/model/reading.ts';
+import {
+  canStopReading,
+  isActiveReading,
+  followUpQuestionLimit,
+  validFollowUpQuestion,
+} from '../../../shared/model/reading.ts';
 import { runLabel } from '../../ui/status';
 import { PastAttemptContent, PassageImage } from './PastAttemptContent';
 import { AttemptReader } from '../../ui/AttemptReader';
@@ -21,6 +26,7 @@ const cardCorners = [
 ] as const;
 
 interface Props {
+  dockClearance?: number;
   reuse?: InputComparison;
   onRunCurrent?: () => void;
   range: Range | null;
@@ -38,6 +44,7 @@ interface Props {
   loadRuns: () => Promise<RunResult[]>;
 }
 export function ExplanationCard({
+  dockClearance,
   range,
   passage,
   pinned,
@@ -54,7 +61,7 @@ export function ExplanationCard({
   reuse,
   onRunCurrent,
 }: Props) {
-  const position = useExplanationPosition(range);
+  const position = useExplanationPosition(range, dockClearance);
   const { ref } = position;
   const moreButton = useRef<HTMLButtonElement>(null);
   const moveButton = useRef<HTMLButtonElement>(null);
@@ -84,8 +91,12 @@ export function ExplanationCard({
   const regenerate = latest.status === 'completed';
   const retryLabel = regenerate ? 'Regenerate' : 'Retry explanation';
   const iconClass = 'btn icon';
+  const readableAnswer = answerText(segments);
+  const supportsFollowUp =
+    !!passage.completed && answer.capability !== 'draw' && !!readableAnswer.trim();
+  const canSend = !active && !busy && validFollowUpQuestion(followUpDraft);
   const copyButton = !active && !answer.hasImage && segments.length > 0 && (
-    <CopyButton label="Copy explanation" text={answerText(segments)} />
+    <CopyButton label="Copy explanation" text={readableAnswer} />
   );
   return (
     <div
@@ -299,7 +310,7 @@ export function ExplanationCard({
             )}
             {(!minimum || more) && (
               <div className="saul-more">
-                {!active && passage.completed && answer.capability !== 'draw' && (
+                {!active && supportsFollowUp && (
                   <div className="row reading-suggestions" aria-label="Follow-up explanations">
                     {['Simpler', 'Give an example', 'Go deeper'].map((label) => (
                       <button
@@ -356,14 +367,13 @@ export function ExplanationCard({
           </>
         }
         answerFooter={
-          passage.completed &&
-          answer.capability !== 'draw' && (
+          supportsFollowUp && (
             <form
               className="reading-composer"
               aria-label="Ask a follow-up"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (active || busy || !followUpDraft.trim()) return;
+                if (!canSend) return;
                 void onRetry(followUpDraft).then((sent) => {
                   if (sent) {
                     onFollowUpDraft('');
@@ -377,7 +387,7 @@ export function ExplanationCard({
                 aria-label="Ask a follow-up"
                 placeholder="Follow up…"
                 rows={2}
-                maxLength={2000}
+                maxLength={followUpQuestionLimit}
                 value={followUpDraft}
                 onChange={(event) => onFollowUpDraft(event.target.value)}
                 disabled={active || busy}
@@ -400,7 +410,7 @@ export function ExplanationCard({
                 type="submit"
                 aria-label="Send follow-up"
                 title="Send follow-up"
-                disabled={active || busy || !followUpDraft.trim()}
+                disabled={!canSend}
               >
                 <ControlIcon symbol="send" />
               </button>

@@ -277,6 +277,37 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await expect(popup.getByLabel(/^Model preset for ReadingWithoutAUsefulBreak/)).toHaveValue('');
 });
 
+test('short workspace keeps the settings navigation reachable and both editors can add preset 33', async ({
+  sandbox,
+  fixtureServer,
+}) => {
+  const { popup, context } = await sandbox.launch();
+  const workspace = await context.newPage();
+  await workspace.goto(popup.url().replace('popup.html', 'library.html'));
+  await configureFixtureProvider(workspace, fixtureServer.origin);
+  await workspace.setViewportSize({ width: 1000, height: 180 });
+  await workspace.getByRole('button', { name: 'Settings', exact: true }).click();
+  const nav = workspace.getByRole('navigation', { name: 'Settings sections' });
+  const last = nav.getByRole('button').last();
+  await last.focus();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  expect(await nav.evaluate((el) => el.clientHeight <= innerHeight)).toBe(true);
+  await workspace.setViewportSize({ width: 1000, height: 720 });
+  await settingsSection(workspace, 'Presets');
+  const add = workspace.getByRole('button', { name: 'Add preset', exact: true });
+  const options = workspace.locator('.compact-preset select option');
+  const initial = await options.count();
+  for (let count = initial; count < 32; count++) await add.click();
+  await expect(options).toHaveCount(32);
+  await expect(add).toBeEnabled();
+  await workspace.setViewportSize({ width: 390, height: 640 });
+  await add.click();
+  await expect(options).toHaveCount(33);
+  await workspace.setViewportSize({ width: 1000, height: 720 });
+  await add.click();
+  await expect(options).toHaveCount(34);
+});
+
 test('long saved passages remain scannable until opened', async ({
   sandbox,
   fixtureServer,

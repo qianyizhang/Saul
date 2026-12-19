@@ -1,6 +1,11 @@
 /* Shared control and reader roles. Include generated tokens before this sheet. */
 :root,
 :host {
+  /* Browser page overlays share the top of the host page's stacking range.
+     Leave the levels just below dialogs for persistent controls and markers. */
+  --saul-layer-overlay: 2147483647;
+  --saul-layer-dock: calc(var(--saul-layer-overlay) - 1);
+  --saul-layer-marker: calc(var(--saul-layer-dock) - 1);
   --accent: var(--design-color-primary);
   --ink: var(--design-color-ink);
   --muted: var(--design-color-muted);
@@ -195,7 +200,10 @@ a:hover {
   font-family: var(--design-font-body);
   font-size: var(--design-size-body);
   line-height: var(--design-leading-body);
-  max-width: min(320px, calc(100vw - 24px));
+  max-width: min(320px, calc(100% - 2 * var(--design-space-md)));
+  max-height: calc(100% - 2 * var(--design-space-md));
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 12px;
   color: var(--ink);
   background: var(--design-color-surface);

@@ -1,3 +1,4 @@
+import { overlaySpacing } from '../../browser/viewport.ts';
 import { useEffect, useState, type RefObject } from 'react';
 import {
   autoUpdate,
@@ -13,12 +14,14 @@ export function useAnchoredPosition(
   anchor: Range | HTMLElement | null,
   ref: RefObject<HTMLElement | null>,
   placement: Placement = 'bottom-start',
-  bottomPadding = 12,
+  bottomPadding?: number,
 ) {
   const [position, setPosition] = useState({ x: 0, y: 0, ready: false });
   useEffect(() => {
     const floating = ref.current;
     if (!anchor || !floating) return;
+    const { margin, gap } = overlaySpacing(floating);
+    const padding = { top: margin, left: margin, right: margin, bottom: bottomPadding ?? margin };
     let active = true;
     const isRange = anchor instanceof Range;
     const element = isRange
@@ -37,12 +40,9 @@ export function useAnchoredPosition(
         placement,
         middleware: [
           isRange && inline(),
-          offset(8),
-          flip(),
-          shift({
-            padding: { top: 12, right: 12, bottom: bottomPadding, left: 12 },
-            crossAxis: true,
-          }),
+          offset(gap),
+          flip({ padding }),
+          shift({ padding, crossAxis: true }),
         ],
       }).then(({ x, y }) => {
         if (active) setPosition({ x, y, ready: true });
@@ -62,6 +62,6 @@ export function useAnchoredPosition(
     left: position.x,
     top: position.y,
     visibility: position.ready ? ('visible' as const) : ('hidden' as const),
-    zIndex: 2147483647,
+    zIndex: 'var(--saul-layer-overlay)',
   };
 }

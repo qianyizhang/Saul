@@ -1,3 +1,5 @@
+import { configurationNameLimit } from '../../../shared/model/presets.ts';
+import { endpointProfileLimit } from '../../configuration/definition';
 import { ConnectionForm } from './ConnectionForm';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { useEffect, useState } from 'react';
@@ -152,7 +154,7 @@ export function BrowserLocalConnections({
                 <input
                   aria-label="Library connection name"
                   value={connection.name}
-                  maxLength={80}
+                  maxLength={configurationNameLimit}
                   disabled={disabled}
                   onChange={(e) => edit({ type: 'connection-name', key, name: e.target.value })}
                 />
@@ -195,6 +197,7 @@ export function BrowserLocalConnections({
                   className="btn icon"
                   aria-label="Add endpoint profile"
                   title="Add endpoint profile"
+                  disabled={(settings.profiles?.length ?? 0) >= endpointProfileLimit}
                   onClick={() => {
                     const id = crypto.randomUUID();
                     edit({ type: 'add-connection', id });

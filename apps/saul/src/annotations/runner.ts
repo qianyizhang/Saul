@@ -5,6 +5,7 @@ import {
   type AnnotationStatusRequest,
 } from '../../shared/protocol/annotation-attempts.ts';
 import {
+  annotationTextLimit,
   evidence,
   type Annotation,
   type AnnotationRequest,
@@ -357,7 +358,7 @@ export class AnnotationRunner {
           )) {
             generationSignal.throwIfAborted();
             if (event.type === 'delta') {
-              if (transcript.raw.length + event.text.length > 16000)
+              if (transcript.raw.length + event.text.length > annotationTextLimit)
                 throw new Error('Reply exceeds the 16,000 character annotation limit.');
               transcript.raw += event.text;
               a.raw = transcript.raw;
@@ -417,7 +418,7 @@ export class AnnotationRunner {
               generate(request.instructions, request.input, hostSignal),
           },
         ).finally(() => callbacks.abort());
-        if (!result.text?.trim() || result.text.length > 16000)
+        if (!result.text?.trim() || result.text.length > annotationTextLimit)
           throw new Error('Call must return a nonempty reply of at most 16,000 characters.');
         a.raw = result.text;
       } else a.raw = await generate(instructions);

@@ -1,5 +1,9 @@
 import { isRecord } from '../../shared/model/value.mts';
-import { targetSchema } from '../../shared/protocol/annotations.ts';
+import {
+  targetSchema,
+  annotationLabelLimit,
+  annotationTextLimit,
+} from '../../shared/protocol/annotations.ts';
 import type { AnnotationTabReply } from './messages';
 import { annotationLabels } from './labels';
 import { openAnnotationCard, dismissAnnotationCard } from './page-card';
@@ -54,7 +58,7 @@ function targetFor(
         ? 'Selected browser region'
         : (el.getAttribute('aria-label') || text || el.textContent || el.localName)
             .trim()
-            .slice(0, 500),
+            .slice(0, annotationLabelLimit),
     ...(kind !== 'area'
       ? {
           selector: path(el),
@@ -63,7 +67,7 @@ function targetFor(
           nearbyText: (el.parentElement?.textContent ?? '').trim().slice(0, 2000),
         }
       : {}),
-    ...(text ? { text: text.slice(0, 16000) } : {}),
+    ...(text ? { text: text.slice(0, annotationTextLimit) } : {}),
     frame: 'top document',
     rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
     viewport: viewport(),
@@ -153,9 +157,19 @@ export function annotateRange(range: Range) {
   };
   void captureAnnotation(target);
 }
+// Annotation notifications live in their own shadow root, outside the reading UI.
+let dockClearance: number | undefined;
+export function setAnnotationDockClearance(value: number | undefined) {
+  dockClearance = value;
+  const host = document.querySelector<HTMLElement>('saul-annotation-notice');
+  host?.style.setProperty('--saul-dock-clearance', value === undefined ? '' : `${value}px`);
+}
+
 function showNotice(text: string, id?: string) {
   document.querySelector('saul-annotation-notice')?.remove();
   const host = document.createElement('saul-annotation-notice');
+  if (dockClearance !== undefined)
+    host.style.setProperty('--saul-dock-clearance', `${dockClearance}px`);
   const root = host.attachShadow({ mode: 'open' });
   attachOverlayStyles(root);
   const box = document.createElement('div');
@@ -268,8 +282,9 @@ export function resolveTarget(a: Pick<Annotation, 'url' | 'target'>): DOMRect | 
       return;
     }
     if (
-      (el.getAttribute('aria-label') || el.textContent || el.localName).trim().slice(0, 500) !==
-      a.target.label
+      (el.getAttribute('aria-label') || el.textContent || el.localName)
+        .trim()
+        .slice(0, annotationLabelLimit) !== a.target.label
     )
       return;
     return el.getBoundingClientRect();

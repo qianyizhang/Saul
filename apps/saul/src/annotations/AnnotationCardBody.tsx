@@ -1,3 +1,4 @@
+import { annotationTextLimit } from '../../shared/protocol/annotations.ts';
 import { useId, type ReactNode, type Ref } from 'react';
 import { Notice } from '../ui/Notice';
 
@@ -51,7 +52,7 @@ export function AnnotationTextForm({
         rows={rows}
         value={draft.text}
         readOnly={draft.busy && draft.readOnlyWhileBusy !== false}
-        maxLength={16000}
+        maxLength={annotationTextLimit}
         placeholder={placeholder}
         onChange={(event) => draft.change(event.target.value)}
         onKeyDown={(event) => {

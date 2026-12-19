@@ -1,15 +1,18 @@
 import { CopyButton } from './CopyButton';
 import { useMemo, useState } from 'react';
 
+const inspectionPageSize = 6_000;
+const searchLimit = 256;
+
 // Keep only one bounded page of source text in the DOM, even for very large prompts.
 export function textPages(text: string): string[] {
   const pages: string[] = [];
   let offset = 0;
   while (offset < text.length) {
-    let end = Math.min(offset + 6000, text.length);
+    let end = Math.min(offset + inspectionPageSize, text.length);
     if (end < text.length) {
       const newline = text.lastIndexOf('\n', end - 1);
-      if (newline > offset + 3000) end = newline + 1;
+      if (newline > offset + inspectionPageSize / 2) end = newline + 1;
       else if (/^[\uDC00-\uDFFF]$/.test(text[end]!)) end--;
     }
     pages.push(text.slice(offset, end));
@@ -21,42 +24,40 @@ export function InspectionText({ label, text }: { label: string; text: string })
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const pages = useMemo(() => textPages(text), [text]);
-  const results = useMemo(() => {
-    const lower = query.toLocaleLowerCase();
-    // Include neighbouring pages in search so a match across a boundary is found.
-    return pages.flatMap((part, index) =>
-      !lower ||
-      (part + (pages[index + 1] || '').slice(0, Math.max(0, lower.length - 1)))
-        .toLocaleLowerCase()
-        .includes(lower)
-        ? [index]
-        : [],
-    );
-  }, [pages, query]);
+  const search = useMemo(
+    () => (query ? new RegExp(query.replace(/[.*+?^${()|[\]\\]/g, '\\$&'), 'iu') : null),
+    [query],
+  );
+  const results = useMemo(
+    () =>
+      pages.flatMap((part, index) => {
+        if (!search || search.test(part)) return [index];
+        // Only matches beginning on this page belong here.
+        const next = pages[index + 1];
+        return next && search.test(part + next.slice(0, query.length - 1)) ? [index] : [];
+      }),
+    [pages, search, query],
+  );
   const current = Math.min(page, Math.max(0, results.length - 1));
-  const section = pages[results[current] ?? -1] || '';
+  const index = results[current];
+  const section = index === undefined ? '' : pages[index]!;
   const part =
-    query && !section.toLocaleLowerCase().includes(query.toLocaleLowerCase())
-      ? section.slice(-256) + (pages[(results[current] ?? -2) + 1] || '').slice(0, 256)
+    index !== undefined && search && !search.test(section)
+      ? section.slice(-searchLimit).replace(/^[\uDC00-\uDFFF]/, '') +
+        (pages[index + 1] ?? '').slice(0, searchLimit).replace(/[\uD800-\uDBFF]$/, '')
       : section;
   const marked = useMemo(() => {
-    if (!query) return part;
+    if (!search) return part;
     const pieces: React.ReactNode[] = [];
-    const lower = part.toLocaleLowerCase(),
-      needle = query.toLocaleLowerCase();
-    let offset = 0,
-      next = lower.indexOf(needle);
-    while (next !== -1) {
-      pieces.push(
-        part.slice(offset, next),
-        <mark key={next}>{part.slice(next, next + query.length)}</mark>,
-      );
-      offset = next + query.length;
-      next = lower.indexOf(needle, offset);
+    let offset = 0;
+    // Match the original string. Lowercasing can change the length before a match.
+    for (const match of part.matchAll(new RegExp(search.source, 'giu'))) {
+      pieces.push(part.slice(offset, match.index), <mark key={match.index}>{match[0]}</mark>);
+      offset = match.index + match[0].length;
     }
     pieces.push(part.slice(offset));
     return pieces;
-  }, [part, query]);
+  }, [part, search]);
   return (
     <section className="saul-inspection-block" aria-label={label}>
       <div className="saul-inspection-heading">
@@ -73,7 +74,7 @@ export function InspectionText({ label, text }: { label: string; text: string })
             <input
               type="search"
               value={query}
-              maxLength={256}
+              maxLength={searchLimit}
               onChange={(event) => {
                 setQuery(event.target.value);
                 setPage(0);
@@ -101,7 +102,7 @@ export function InspectionText({ label, text }: { label: string; text: string })
       )}
       {text ? (
         <pre tabIndex={0} aria-label={`${label} text`}>
-          {marked || (query ? 'No matching text.' : '')}
+          {index === undefined ? 'No matching text.' : marked}
         </pre>
       ) : (
         <p className="saul-inspection-note">No text recorded.</p>

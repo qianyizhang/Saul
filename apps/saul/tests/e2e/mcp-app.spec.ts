@@ -694,7 +694,36 @@ test('window cards fold, reorder locally and accept direct drops while folded', 
   await expect(row).toBeVisible();
   await target.locator('.window-head').focus();
   await host.keyboard.press('Shift+F10');
-  await expect(ui.getByRole('menu', { name: 'Actions' })).toBeVisible();
+  const menu = ui.getByRole('menu', { name: 'Actions' });
+  await expect(menu).toBeVisible();
+  // The host can resize an open panel without a second pointer or keyboard event.
+  const frame = host.locator('iframe');
+  const originalFrame = await frame.evaluate((el) => ({
+    width: el.style.width,
+    height: el.style.height,
+  }));
+  await frame.evaluate((el) => {
+    el.style.width = '320px';
+    el.style.height = '240px';
+  });
+  await expect
+    .poll(() =>
+      menu.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return (
+          rect.top >= 0 &&
+          rect.left >= 0 &&
+          rect.right <= document.documentElement.clientWidth &&
+          rect.bottom <= document.documentElement.clientHeight
+        );
+      }),
+    )
+    .toBe(true);
+  if (reviewScreenshots)
+    await frame.screenshot({ path: info.outputPath('board-menu-resized.png') });
+  await frame.evaluate((el, original) => {
+    Object.assign(el.style, original);
+  }, originalFrame);
   await host.keyboard.press('Escape');
   await expect(target.locator('.window-head')).toBeFocused();
   expect(messages).toHaveLength(0);

@@ -15,6 +15,7 @@ import {
 } from '../../shared/protocol/annotation-attempts.ts';
 import type { SqlDatabase } from './sql.ts';
 import {
+  annotationPreviewLimit,
   requestSchema,
   captureSchema,
   retentionMs,
@@ -165,7 +166,7 @@ function applyAnnotationOperation(
         >;
         return {
           ...item,
-          comment: item.comment.slice(0, 500),
+          comment: item.comment.slice(0, annotationPreviewLimit),
           hasImage: Boolean(row.has_image),
           replyCount: Number(row.reply_count),
         };

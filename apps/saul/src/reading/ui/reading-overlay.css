@@ -5,7 +5,9 @@
 }
 .saul-card {
   width: 384px;
-  max-width: calc(100% - 24px);
+  max-width: calc(100% - 2 * var(--design-space-md));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   color: var(--ink);
   background: var(--design-color-surface);
   border: 1px solid var(--border);
@@ -74,7 +76,9 @@
 .reading-card-content {
   padding: 12px 16px;
   overflow-y: auto;
-  min-height: 48px;
+  /* Keep at least two lines readable. On very short screens the outer
+     card can scroll to reach the move options and follow-up controls. */
+  min-height: calc(2lh + 2 * var(--design-space-md));
   overscroll-behavior: contain;
 }
 .reading-card-caption {
@@ -122,6 +126,7 @@
   margin-inline-start: 8px;
 }
 .selection-trigger {
+  max-width: min(calc(100% - 2 * var(--design-space-md)), 24rem);
   display: flex;
   align-items: stretch;
   border: 1px solid var(--accent);
@@ -213,17 +218,25 @@
     min-height: 44px;
   }
 }
+.reading-dock:has(.reading-dock-list) {
+  z-index: var(--saul-layer-overlay);
+}
 .reading-dock {
-  display: grid;
-  justify-items: end;
-  gap: 8px;
+  z-index: var(--saul-layer-dock);
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: var(--design-space-sm);
   position: fixed;
-  inset: auto 12px 12px auto;
+  inset: auto var(--design-space-md) var(--design-space-md) auto;
+  max-height: calc(100% - 2 * var(--design-space-md));
+  max-width: calc(100% - 2 * var(--design-space-md));
   color: var(--muted);
   font: var(--design-size-caption)/var(--design-leading-control) var(--design-font-control);
 }
 .reading-dock-list {
-  max-width: calc(100vw - 24px);
+  max-width: 100%;
+  overscroll-behavior: contain;
   background: var(--design-color-surface);
   border: 1px solid var(--border);
   width: 288px;
@@ -257,7 +270,8 @@
 .reading-dock-group {
   display: inline-flex;
   align-items: center;
-  max-width: calc(100vw - 24px);
+  flex: none;
+  max-width: 100%;
   background: var(--design-color-surface);
   border: 1px solid var(--border);
   border-radius: var(--design-radius-pill);
@@ -302,9 +316,13 @@
 }
 .notice.reading-toast {
   position: fixed;
-  z-index: 2147483647;
-  inset: auto 12px 56px auto;
-  max-width: min(320px, calc(100vw - 24px));
+  z-index: var(--saul-layer-overlay);
+  inset: auto var(--design-space-md) var(--saul-dock-clearance, var(--design-space-md)) auto;
+  max-width: min(320px, calc(100% - 2 * var(--design-space-md)));
+  max-height: calc(
+    100% - var(--design-space-md) - var(--saul-dock-clearance, var(--design-space-md))
+  );
+  overflow: auto;
   padding-inline-end: 44px;
   font: var(--design-size-control)/var(--design-leading-control) var(--design-font-control);
 }

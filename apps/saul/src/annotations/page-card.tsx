@@ -1,11 +1,13 @@
+import { fitOverlay, overlaySpacing, viewportSize } from '../../browser/viewport.ts';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useRef, useState } from 'react';
 import { annotationMessage } from './client';
 import { annotationMutationSession } from './mutation-session';
-import type {
-  Annotation,
-  AnnotationCapture,
-  AnnotationChange,
+import {
+  annotationPreviewLimit,
+  type Annotation,
+  type AnnotationCapture,
+  type AnnotationChange,
 } from '../../shared/protocol/annotations.ts';
 import tokens from '../../assets/design-tokens.css?inline';
 import primitives from '../../assets/primitives.css?inline';
@@ -166,11 +168,20 @@ function CommentCard({
       if (!el) return;
       const r = card.rect();
       setMissing(!r);
-      const left = r ? r.left : innerWidth - el.offsetWidth - 12;
-      const below = r ? r.bottom + 8 : 12;
-      const top = r && below + el.offsetHeight > innerHeight ? r.top - el.offsetHeight - 8 : below;
-      el.style.left = Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, left)) + 'px';
-      el.style.top = Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, top)) + 'px';
+      const { gap } = overlaySpacing(el);
+      const { width, height } = viewportSize();
+      const below = r ? r.bottom + gap : gap;
+      const above = r && below + el.offsetHeight > height - gap && r.top > height - r.bottom;
+      const point = fitOverlay(
+        el,
+        {
+          x: r?.left ?? width - el.offsetWidth - gap,
+          y: r && above ? r.top - el.offsetHeight - gap : below,
+        },
+        gap,
+      );
+      el.style.left = `${point.x}px`;
+      el.style.top = `${point.y}px`;
     };
     position();
     const observer = new ResizeObserver(position);
@@ -205,7 +216,7 @@ function CommentCard({
         if (!result.records?.length) throw new Error('Could not confirm the saved comment.');
         const saved = result.records[0]!;
         const savedText =
-          text.length > 500
+          text.length > annotationPreviewLimit
             ? (await annotationMessage({ action: 'card-read', url: capture.url, id: saved.id }))
                 .record?.comment
             : saved.comment;

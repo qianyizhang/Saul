@@ -139,23 +139,35 @@ test('the explanation card can move away from the text and reopens at its anchor
   }
   await page.setViewportSize({ width: 440, height: 560 });
   const dock = page.getByRole('group', { name: 'Corner dock' });
+  const viewport = page.viewportSize()!;
   const dockTop = (await dock.boundingBox())!.y;
   await expect
     .poll(async () => {
       const box = (await card.boundingBox())!;
-      return box.x >= 12 && box.x + box.width <= 428 && box.y + box.height < dockTop;
+      return box.x > 0 && box.x + box.width < viewport.width && box.y + box.height < dockTop;
     })
     .toBe(true);
 
   await move.click();
   await choices.getByRole('button', { name: 'Bottom right', exact: true }).click();
   await expect(move).toBeFocused();
-  await expect
-    .poll(async () => {
-      const box = (await card.boundingBox())!;
-      return box.y + box.height;
-    })
-    .toBeCloseTo(484, 0);
+  const gapAboveDock = async () => {
+    const box = (await card.boundingBox())!;
+    return (await dock.boundingBox())!.y - (box.y + box.height);
+  };
+  await expect.poll(gapAboveDock).toBeGreaterThan(0);
+  const originalGap = await gapAboveDock();
+  // Simulate wrapped or enlarged dock controls without resizing the viewport.
+  await dock.evaluate((el) => {
+    el.style.minHeight = '5lh';
+  });
+  await expect.poll(gapAboveDock).toBeCloseTo(originalGap, 0);
+  if (reviewScreenshots) await page.screenshot({ path: info.outputPath('dock-expanded.png') });
+  await expect(draft).toHaveValue('Why does this work?');
+  await dock.evaluate((el) => {
+    el.style.removeProperty('min-height');
+  });
+  await expect.poll(gapAboveDock).toBeCloseTo(originalGap, 0);
   await openFirstPageExplanation(page);
   await expect(draft).toHaveValue('Why does this work?');
   await move.click();

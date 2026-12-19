@@ -506,12 +506,12 @@
 .annotation-page-card {
   all: initial;
   position: fixed;
-  z-index: 2147483647;
+  z-index: var(--saul-layer-overlay);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  width: min(360px, calc(100vw - 16px));
-  max-height: calc(100vh - 16px);
+  width: min(360px, calc(100% - 2 * var(--design-space-sm)));
+  max-height: calc(100% - 2 * var(--design-space-sm));
   background: var(--design-color-surface);
   color: var(--design-color-ink);
   border: 1px solid var(--design-color-line);
@@ -624,7 +624,7 @@
 
 .saul-marker {
   position: fixed;
-  z-index: 2147483645;
+  z-index: var(--saul-layer-marker);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -651,13 +651,17 @@
 
 .saul-notice {
   position: fixed;
-  right: 12px;
-  bottom: 56px;
-  z-index: 2147483647;
+  right: var(--design-space-md);
+  bottom: var(--saul-dock-clearance, var(--design-space-md));
+  max-height: calc(
+    100% - var(--design-space-md) - var(--saul-dock-clearance, var(--design-space-md))
+  );
+  overflow: auto;
+  z-index: var(--saul-layer-overlay);
   display: grid;
   gap: 10px;
   box-sizing: border-box;
-  max-width: min(340px, calc(100vw - 24px));
+  max-width: min(340px, calc(100% - 2 * var(--design-space-md)));
   padding: 12px 14px;
   background: var(--design-color-surface);
   color: var(--design-color-ink);
@@ -681,7 +685,7 @@
 .saul-overlay {
   position: fixed;
   inset: 0;
-  z-index: 2147483646;
+  z-index: var(--saul-layer-dock);
   cursor: crosshair;
   outline: none;
 }
@@ -691,7 +695,7 @@
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: min(560px, calc(100vw - 24px));
+  max-width: min(560px, calc(100% - 2 * var(--design-space-md)));
   padding: 8px 14px;
   background: var(--design-color-surface);
   color: var(--design-color-ink);

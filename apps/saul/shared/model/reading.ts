@@ -1,3 +1,10 @@
+// String.length and textarea.maxLength both count UTF-16 code units.
+export const followUpQuestionLimit = 2_000;
+export const conversationLimit = 120_000;
+export function validFollowUpQuestion(question: string) {
+  return question.length <= followUpQuestionLimit && !!question.trim();
+}
+
 export function canStopReading(status: unknown) {
   return status === 'queued' || status === 'running';
 }

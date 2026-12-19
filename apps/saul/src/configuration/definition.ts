@@ -1,6 +1,8 @@
 import { activeConnections } from './connections.ts';
 import { EXPLAIN_RECIPE_ID } from '../../shared/model/action-ids.ts';
 import {
+  configurationNameLimit,
+  presetLimit,
   DEFAULT_IMAGE_OPTIONS,
   type ModelPreset,
   type Recipe,
@@ -22,6 +24,9 @@ export interface APIProfile {
   name: string;
   config: Configuration['openaiCompatible'];
 }
+
+export const readingActionLimit = 32;
+export const endpointProfileLimit = 32;
 
 export interface ReadingConfiguration {
   schemaVersion: 1;
@@ -301,7 +306,7 @@ export function normalizeConfiguration(
         throw new Error('Invalid speech preset options.');
       return {
         id: string(preset.id, 'Preset ID', 128),
-        name: string(preset.name, 'Preset name', 80),
+        name: string(preset.name, 'Preset name', configurationNameLimit),
         provider: preset.provider,
         model: string(preset.model, 'Preset model', 256),
         profileId: optionalText(preset.profileId, 'Preset profile'),
@@ -331,7 +336,7 @@ export function normalizeConfiguration(
       return {
         ...(recipe.capability === undefined ? {} : { capability: recipe.capability }),
         id: string(recipe.id, 'Action ID', 128),
-        name: string(recipe.name, 'Action name', 80),
+        name: string(recipe.name, 'Action name', configurationNameLimit),
         presetId: string(recipe.presetId, 'Default preset ID', 128),
         template: string(recipe.template, 'Prompt template'),
         systemPrompt: string(recipe.systemPrompt, 'System prompt'),
@@ -344,15 +349,13 @@ export function normalizeConfiguration(
 
 export function validateConfiguration(configuration: ReadingConfiguration, shared = false): void {
   if (configuration.schemaVersion !== 1) throw new Error('Unsupported configuration version.');
-  for (const [label, items] of [
-    ['presets', configuration.presets],
-    ['recipes', configuration.recipes],
+  for (const [label, items, limit] of [
+    ['presets', configuration.presets, presetLimit],
+    ['recipes', configuration.recipes, readingActionLimit],
   ] as const) {
-    if (
-      (!items.length && !(shared && label === 'presets')) ||
-      items.length > (label === 'presets' ? 128 : 32)
-    )
-      throw new Error(`Keep between 1 and ${label === 'presets' ? 128 : 32} ${label}.`);
+    const minimum = shared && label === 'presets' ? 0 : 1;
+    if (items.length < minimum || items.length > limit)
+      throw new Error(`Keep between ${minimum} and ${limit} ${label}.`);
     const names = items.map((item) => item.name.trim().toLocaleLowerCase());
     const identities = items.map(
       (item) => `${'provider' in item ? item.provider : ''}:${item.name.trim().toLowerCase()}`,

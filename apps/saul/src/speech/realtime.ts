@@ -1,3 +1,4 @@
+import { speechPreviewLimit } from '../../shared/model/presets.ts';
 import { validSpeechOptions } from '../../shared/protocol/shared-presets-contract.mts';
 import type { Configuration } from '../configuration/definition';
 import { configurationFor } from '../configuration/definition';
@@ -34,10 +35,10 @@ export function validateSpeechRequest(value: unknown): asserts value is SpeechRe
     String(v.model).length > 256 ||
     !validSpeechOptions({ voice: v.voice }) ||
     !String(v.input).trim() ||
-    String(v.input).length > 512
+    String(v.input).length > speechPreviewLimit
   )
     throw new Error(
-      'Speech needs a saved Realtime preset, a supported voice and 1–512 characters.',
+      `Speech needs a saved Realtime preset, a supported voice and 1–${speechPreviewLimit} characters.`,
     );
 }
 

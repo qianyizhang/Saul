@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 export const retentionMs = 365 * 24 * 60 * 60 * 1000;
 export const annotationIdSchema = z.string().min(1).max(100);
+export const annotationTextLimit = 16_000;
+export const annotationPreviewLimit = 500;
+export const annotationLabelLimit = 500;
 export const MAX_ANNOTATION_BATCH = 20;
 const key = annotationIdSchema;
 export const pageUrl = z
@@ -27,8 +30,8 @@ const finite = z.number().finite();
 export const targetSchema = z
   .object({
     kind: z.enum(['text', 'element', 'area']),
-    label: z.string().max(500),
-    text: z.string().max(16000).optional(),
+    label: z.string().max(annotationLabelLimit),
+    text: z.string().max(annotationTextLimit).optional(),
     selector: z.string().max(4096).optional(),
     quoteContext: z
       .object({ before: z.string().max(80), after: z.string().max(80) })
@@ -103,7 +106,7 @@ export const captureSchema = z
       .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/)
       .optional(),
     imageError: z.string().max(2000).optional(),
-    comment: z.string().max(16000).default(''),
+    comment: z.string().max(annotationTextLimit).default(''),
   })
   .strict();
 export type AnnotationCapture = z.infer<typeof captureSchema>;
@@ -122,7 +125,7 @@ export const changeSchema = z
       'purge',
       'remove-image',
     ]),
-    text: z.string().max(16000).optional(),
+    text: z.string().max(annotationTextLimit).optional(),
   })
   .strict()
   .refine(
@@ -172,13 +175,13 @@ export interface AnnotationResult {
 }
 export const annotationReplySchema = z.strictObject({
   id: key,
-  text: z.string().max(16000),
+  text: z.string().max(annotationTextLimit),
   author: authorSchema,
   createdAt: finite,
   maskedAt: finite.optional(),
 });
 export const annotationRecordSchema = captureSchema.extend({
-  comment: z.string().max(16000),
+  comment: z.string().max(annotationTextLimit),
   number: z.number().int().positive(),
   revision: z.number().int().positive(),
   createdAt: finite,
@@ -276,7 +279,7 @@ export function summary(a: Annotation): AnnotationSummary {
   void operations;
   return {
     ...rest,
-    comment: rest.comment.slice(0, 500),
+    comment: rest.comment.slice(0, annotationPreviewLimit),
     hasImage: !!image,
     replyCount: replies.length,
   };

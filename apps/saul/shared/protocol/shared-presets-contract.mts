@@ -1,3 +1,4 @@
+import { configurationNameLimit, connectionLimit, presetLimit } from '../model/presets.ts';
 import { z } from 'zod';
 import { isRecord } from '../model/value.mts';
 const actionCapabilities = ['write', 'draw', 'speak'] as const;
@@ -65,7 +66,7 @@ const connectionDefinition = z
     key: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/),
     kind: z.enum(['chatgpt-plan', 'openai-api']),
     // These limits count UTF-16 units in both runtimes.
-    name: z.string().refine((name) => !!name.trim() && name.length <= 80),
+    name: z.string().refine((name) => !!name.trim() && name.length <= configurationNameLimit),
     // Missing account means setup has not yet bound one. Missing URL means the official API.
     accountId: z
       .string()
@@ -131,7 +132,11 @@ export function validateConnectionChanges(
   }
 }
 export function validateConnections(value: unknown): asserts value is ConnectionDefinition[] {
-  if (!Array.isArray(value) || value.length > 32 || !connections.safeParse(value).success)
+  if (
+    !Array.isArray(value) ||
+    value.length > connectionLimit ||
+    !connections.safeParse(value).success
+  )
     throw new Error('Connections need unique keys and names and a supported kind.');
 }
 export interface SharedPresets {
@@ -142,7 +147,7 @@ export interface SharedPresets {
 export function validateSharedPresets(value: unknown): asserts value is SharedPreset[] {
   if (
     !Array.isArray(value) ||
-    value.length > 128 ||
+    value.length > presetLimit ||
     !value.every(
       (p) =>
         isRecord(p) &&
@@ -163,7 +168,7 @@ export function validateSharedPresets(value: unknown): asserts value is SharedPr
         /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(p.id) &&
         typeof p.name === 'string' &&
         !!p.name.trim() &&
-        p.name.length <= 80 &&
+        p.name.length <= configurationNameLimit &&
         typeof p.model === 'string' &&
         p.model.length <= 256 &&
         typeof p.effort === 'string' &&

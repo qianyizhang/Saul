@@ -1,10 +1,16 @@
+import { configurationNameLimit } from '../../../shared/model/presets.ts';
 import { useEffect, useRef, useState } from 'react';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { ActionLabel } from '../../ui/ActionLabel';
 import type { Recipe } from '../../../shared/model/presets.ts';
 import type { ReadingConfiguration } from '../../configuration/definition';
-import type { SettingsEdit } from '../draft';
-import { parseTemplate, recipePreset, TEMPLATE_FIELDS } from '../../configuration/definition';
+import { canAddIllustrate, type SettingsEdit } from '../draft';
+import {
+  readingActionLimit,
+  parseTemplate,
+  recipePreset,
+  TEMPLATE_FIELDS,
+} from '../../configuration/definition';
 
 export function ActionSettings({
   configuration,
@@ -125,7 +131,7 @@ export function ActionSettings({
             <label className="field">
               Action name
               <input
-                maxLength={80}
+                maxLength={configurationNameLimit}
                 value={recipe.name}
                 onChange={(event) => update({ name: event.target.value })}
               />
@@ -201,13 +207,17 @@ export function ActionSettings({
       </section>
       <div className="row">
         {!configuration.recipes.some((r) => r.id === 'recipe-illustrate') && (
-          <button className="btn" onClick={() => onEdit({ type: 'add-illustrate' })}>
+          <button
+            className="btn"
+            disabled={!canAddIllustrate(configuration)}
+            onClick={() => onEdit({ type: 'add-illustrate' })}
+          >
             Add Illustrate
           </button>
         )}
         <button
           className="btn"
-          disabled={configuration.recipes.length >= 32}
+          disabled={configuration.recipes.length >= readingActionLimit}
           onClick={() => onEdit({ type: 'add-recipe', id: crypto.randomUUID() })}
           aria-label="Add action"
           title="Add action"

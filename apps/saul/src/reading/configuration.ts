@@ -1,4 +1,9 @@
-import type { ResolvedContext } from '../../shared/model/reading.ts';
+import {
+  conversationLimit,
+  followUpQuestionLimit,
+  validFollowUpQuestion,
+  type ResolvedContext,
+} from '../../shared/model/reading.ts';
 import type { Configuration } from '../configuration/definition';
 import type { RunInput } from '../../shared/protocol/history-types.ts';
 import { configurationFor } from '../configuration/definition';
@@ -60,8 +65,10 @@ export function prepareFollowUpRun(
 ): { input: RunInput; credential: string } {
   if (original.preset?.capability === 'draw')
     throw new Error('Select the passage and Illustrate to create another image.');
-  if (!question.trim() || question.length > 2000)
-    throw new Error('Enter a follow-up question of up to 2,000 characters.');
+  if (!validFollowUpQuestion(question))
+    throw new Error(
+      `Enter a follow-up question of up to ${followUpQuestionLimit.toLocaleString('en-US')} characters.`,
+    );
   const previousAnswer = answerText(parseTerms(answer));
   if (!previousAnswer.trim())
     throw new Error('Wait for a completed answer before asking a follow-up.');
@@ -71,7 +78,7 @@ export function prepareFollowUpRun(
       .filter(Boolean)
       .join('\n\n');
   prepared.input.userPrompt += `\n\n--- Previous answer ---\n${previousAnswer}\n\n--- Follow-up question ---\n${question}`;
-  if (prepared.input.userPrompt.length > 120000)
+  if (prepared.input.userPrompt.length > conversationLimit)
     throw new Error('This conversation is too long. Start a new explanation.');
   prepared.input.followUpQuestion = question;
   return prepared;

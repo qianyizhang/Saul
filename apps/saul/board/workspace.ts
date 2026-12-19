@@ -1,3 +1,4 @@
+import { fitOverlay, overlaySpacing } from '../browser/viewport.ts';
 import { clipboardFeedbackMs } from '../browser/clipboard.ts';
 import { organizePermission, summaryPermission } from '../shared/protocol/local-access.mts';
 import { controlSymbols } from '../browser/control-symbols.ts';
@@ -93,7 +94,7 @@ const selection = new Set<number>();
 let selectedGroup: number | undefined;
 const foldedWindows = new Set<string>();
 let windowOrder: string[] = [];
-let contextMenu: { node: HTMLDivElement; anchor: HTMLElement } | undefined;
+let contextMenu: { node: HTMLDivElement; anchor: HTMLElement; dispose: () => void } | undefined;
 let animateNextRender = false;
 const board = createBoardSession({
   call: (name, args) => host.callTool(name, args),
@@ -262,7 +263,8 @@ function toggleFold(id: string | number) {
 }
 function closeActions(restore = false) {
   if (!contextMenu) return;
-  const { node, anchor } = contextMenu;
+  const { node, anchor, dispose } = contextMenu;
+  dispose();
   node.remove();
   contextMenu = undefined;
   if (restore) anchor.focus({ preventScroll: true });
@@ -283,10 +285,25 @@ function openActions(anchor: HTMLElement, actions: MenuAction[], point?: { x: nu
     menu.append(button);
   }
   document.body.append(menu);
-  const rect = anchor.getBoundingClientRect();
-  menu.style.left = `${Math.max(8, Math.min(point?.x ?? rect.left, innerWidth - menu.offsetWidth - 8))}px`;
-  menu.style.top = `${Math.max(8, Math.min(point?.y ?? rect.bottom, innerHeight - menu.offsetHeight - 8))}px`;
-  contextMenu = { node: menu, anchor };
+  const reposition = () => {
+    const rect = anchor.getBoundingClientRect();
+    const origin = point ?? { x: rect.left, y: rect.bottom };
+    const { x, y } = fitOverlay(menu, origin, overlaySpacing(menu).gap);
+    menu.style.left = `${x}px`;
+    menu.style.top = `${y}px`;
+  };
+  reposition();
+  const observer = new ResizeObserver(reposition);
+  observer.observe(menu);
+  window.addEventListener('resize', reposition);
+  contextMenu = {
+    node: menu,
+    anchor,
+    dispose() {
+      observer.disconnect();
+      window.removeEventListener('resize', reposition);
+    },
+  };
   menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   menu.onkeydown = (event) => {
     const buttons = [...menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
@@ -1135,6 +1152,7 @@ const host = createBoardConnection({
     board.setReady(false);
     clearInterval(poll);
     resizeObserver?.disconnect();
+    closeActions();
     drag.cancelTab();
     render();
     status(

@@ -1,3 +1,4 @@
+import { configurationNameLimit } from '../../../shared/model/presets.ts';
 import { useState } from 'react';
 import { FormField } from '../../ui/FormField';
 
@@ -28,7 +29,7 @@ export function ConnectionForm({
       {name && (
         <FormField label={nameLabel}>
           <input
-            maxLength={80}
+            maxLength={configurationNameLimit}
             disabled={name.disabled}
             value={name.value}
             placeholder={name.placeholder}

@@ -27,6 +27,12 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
     const send = card.getByRole('button', { name: 'Send follow-up' });
     await expect(question).toHaveAttribute('placeholder', 'Follow up…');
     await expect(question).toHaveValue('');
+    await expect(question).toHaveAttribute('maxlength', '2000');
+    await question.fill('📚'.repeat(1000));
+    await expect(send).toBeEnabled();
+    await question.fill('  ');
+    await expect(send).toBeDisabled();
+    await question.clear();
     await expect(card.getByText('Ask a follow-up', { exact: true })).toHaveCount(0);
     await expect(card.getByRole('status')).toHaveText('Saved');
     await expect(card.locator('footer')).toHaveClass('sr-only');

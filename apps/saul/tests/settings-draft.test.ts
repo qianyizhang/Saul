@@ -187,6 +187,24 @@ it('retains editor IDs after save and shared ID remapping while keeping the save
   expect(settingsForSave(received).chatgptPlan?.accountId).toBe('local-A');
 });
 
+it('lets both preset editors reach the stored limit and reuses Draw when full', () => {
+  let draft = createSettingsDraft(savedChoices());
+  const config = draft.values.configuration;
+  config.recipes = config.recipes.filter((recipe) => recipe.id !== 'recipe-illustrate');
+  const draw = config.presets.find((preset) => preset.capability === 'draw')!;
+  while (draft.values.configuration.presets.length < 128) {
+    draft = editSettingsDraft(draft, {
+      type: 'add-preset',
+      id: `new-${draft.values.configuration.presets.length}`,
+    });
+  }
+  expect(settingsForSave(draft).configuration?.presets).toHaveLength(128);
+  expect(() => editSettingsDraft(draft, { type: 'add-preset', id: 'extra' })).toThrow('128');
+  const illustrate = editSettingsDraft(draft, { type: 'add-illustrate' });
+  expect(illustrate.values.configuration.presets).toHaveLength(128);
+  expect(illustrate.values.configuration.recipes.at(-1)?.presetId).toBe(draw.id);
+});
+
 it('seeds a new Write preset from the inspected values without changing saved defaults', () => {
   let draft = editSettingsDraft(createSettingsDraft(savedChoices()), {
     type: 'select-preset',

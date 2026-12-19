@@ -1,5 +1,11 @@
+import { fitOverlay, overlaySpacing } from '../browser/viewport.ts';
 import type { TabSnapshot } from '../shared/protocol/protocol.mts';
 import type { ProjectedWindow } from '../shared/protocol/workspace-contract.mts';
+
+const dragThreshold = 6;
+const scrollEdge = 56;
+const maxScrollPixelsPerSecond = 875;
+const maxFrameMs = 32;
 
 type DropTarget = {
   destination: string | number;
@@ -30,6 +36,8 @@ interface WindowDrag {
   x: number;
   y: number;
   card: HTMLElement;
+  grabX: number;
+  grabY: number;
   ghost?: HTMLElement;
   target?: HTMLElement;
 }
@@ -146,7 +154,6 @@ export function createBoardDrag(options: DragOptions) {
     const drag = pointerDrag;
     if (!drag?.ghost || !drag.badge || !drag.indicator || drag.previousTime === undefined) return;
     const { x, y } = drag;
-    drag.ghost.style.transform = `translate3d(${Math.min(x + 16, innerWidth - drag.ghost.offsetWidth - 8)}px, ${Math.max(8, Math.min(y + 14, innerHeight - drag.ghost.offsetHeight - 8))}px, 0)`;
     const target = dragDestination(x, y);
     if (drag.target?.card !== target?.card) {
       drag.target?.card.classList.remove('drop-target');
@@ -155,13 +162,17 @@ export function createBoardDrag(options: DragOptions) {
     drag.target = target;
     drag.badge.textContent = target ? target.label : 'Outside a window · release to cancel';
     drag.ghost.classList.toggle('invalid-drop', !target);
+    const { gap } = overlaySpacing(drag.ghost);
+    const pointerOffset = gap * 2;
+    const point = fitOverlay(drag.ghost, { x: x + pointerOffset, y: y + pointerOffset }, gap);
+    drag.ghost.style.transform = `translate3d(${point.x}px, ${point.y}px, 0)`;
     drag.indicator.hidden = !target?.list;
     if (target?.list) {
       const rect = target.list.getBoundingClientRect();
       Object.assign(drag.indicator.style, {
-        left: `${rect.left + 8}px`,
-        top: `${target.markerY! - 6}px`,
-        width: `${rect.width - 16}px`,
+        left: `${rect.left + gap}px`,
+        top: `${target.markerY!}px`,
+        width: `${rect.width - gap * 2}px`,
       });
     }
   }
@@ -179,7 +190,7 @@ export function createBoardDrag(options: DragOptions) {
         : label;
     ghost.append(title);
     ghost.setAttribute('aria-hidden', 'true');
-    ghost.style.width = `${Math.min(320, item.getBoundingClientRect().width)}px`;
+    ghost.style.width = `${item.getBoundingClientRect().width}px`;
     const badge = element('div', 'drag-destination');
     ghost.append(badge);
     const indicator = element('div', 'drop-indicator');
@@ -190,22 +201,23 @@ export function createBoardDrag(options: DragOptions) {
     const tick = (time: number) => {
       const drag = pointerDrag;
       if (!drag?.ghost || !drag.badge || !drag.indicator || drag.previousTime === undefined) return;
-      const elapsed = Math.min(32, time - drag.previousTime);
+      const seconds = Math.min(maxFrameMs, Math.max(0, time - drag.previousTime)) / 1000;
       drag.previousTime = time;
       const hit = document.elementFromPoint(drag.x, drag.y);
       const list = hit?.closest('.tabs');
       const velocity = (position: number, start: number, end: number) => {
-        const edge = Math.min(56, (end - start) / 3);
+        const edge = Math.min(scrollEdge, (end - start) / 3);
         if (position < start + edge)
-          return -14 * Math.min(1, (start + edge - position) / edge) ** 2;
-        if (position > end - edge) return 14 * Math.min(1, (position - end + edge) / edge) ** 2;
+          return -maxScrollPixelsPerSecond * Math.min(1, (start + edge - position) / edge) ** 2;
+        if (position > end - edge)
+          return maxScrollPixelsPerSecond * Math.min(1, (position - end + edge) / edge) ** 2;
         return 0;
       };
       if (list) {
         const rect = list.getBoundingClientRect();
-        list.scrollTop += (velocity(drag.y, rect.top, rect.bottom) * elapsed) / 16;
+        list.scrollTop += velocity(drag.y, rect.top, rect.bottom) * seconds;
       }
-      window.scrollBy(0, (velocity(drag.y, 0, innerHeight) * elapsed) / 16);
+      window.scrollBy(0, velocity(drag.y, 0, innerHeight) * seconds);
       updateDrag();
       drag.frame = requestAnimationFrame(tick);
     };
@@ -239,7 +251,10 @@ export function createBoardDrag(options: DragOptions) {
       if (!drag || drag.id !== event.pointerId) return;
       drag.x = event.clientX;
       drag.y = event.clientY;
-      if (!draggedTabs.size && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) >= 6)
+      if (
+        !draggedTabs.size &&
+        Math.hypot(drag.x - drag.startX, drag.y - drag.startY) >= dragThreshold
+      )
         startDrag(item, tabId, sourceGroupId);
     });
     item.addEventListener('pointerup', (event) => {
@@ -285,14 +300,23 @@ export function createBoardDrag(options: DragOptions) {
       )
         return;
       options.onWindowStart();
-      windowDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, card };
+      const bounds = head.getBoundingClientRect();
+      windowDrag = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        card,
+        grabX: event.clientX - bounds.left,
+        grabY: event.clientY - bounds.top,
+      };
       head.setPointerCapture(event.pointerId);
       event.preventDefault();
     });
     head.addEventListener('pointermove', (event) => {
       const drag = windowDrag;
       if (drag?.id !== event.pointerId) return;
-      if (!drag.ghost && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+      if (!drag.ghost && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < dragThreshold)
+        return;
       if (!drag.ghost) {
         drag.ghost = head.cloneNode(true) as HTMLElement;
         drag.ghost.className = 'window-head window-ghost';
@@ -306,7 +330,15 @@ export function createBoardDrag(options: DragOptions) {
         card.classList.add('dragging');
         document.body.classList.add('is-dragging');
       }
-      drag.ghost.style.transform = `translate(${Math.max(8, Math.min(event.clientX - 40, innerWidth - card.offsetWidth - 8))}px, ${Math.max(8, event.clientY - 20)}px)`;
+      const point = fitOverlay(
+        drag.ghost,
+        {
+          x: event.clientX - drag.grabX,
+          y: event.clientY - drag.grabY,
+        },
+        overlaySpacing(drag.ghost).gap,
+      );
+      drag.ghost.style.transform = `translate(${point.x}px, ${point.y}px)`;
       const target = document
         .elementFromPoint(event.clientX, event.clientY)
         ?.closest<HTMLElement>('.window');

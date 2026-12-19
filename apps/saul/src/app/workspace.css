@@ -1,6 +1,7 @@
 @import '../../assets/design-tokens.css';
 @import '../../assets/primitives.css';
 :root {
+  --popup-width: 640px;
   font-family: var(--design-font-control);
   --accent: var(--design-color-primary);
   --ink: var(--design-color-ink);
@@ -14,7 +15,7 @@ body {
   margin: 0;
 }
 .toolbar-popup {
-  width: 640px;
+  width: var(--popup-width);
 }
 .shell {
   font-size: var(--design-size-control);
@@ -24,7 +25,7 @@ body {
   padding: 28px;
 }
 .shell.popup {
-  width: 640px;
+  width: var(--popup-width);
   max-width: 100%;
   min-height: 420px;
   padding: 20px;
@@ -664,7 +665,10 @@ progress::-webkit-progress-value {
   gap: 4px;
   align-self: start;
   position: sticky;
-  top: 20px;
+  top: var(--design-space-lg);
+  max-height: calc(100dvh - 2 * var(--design-space-lg));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .settings-navigation button {
   text-align: left;
@@ -790,6 +794,8 @@ progress::-webkit-progress-value {
     display: flex;
     flex-wrap: wrap;
     position: static;
+    max-height: none;
+    overflow: visible;
     gap: 4px;
     border-bottom: 1px solid var(--border);
     padding-bottom: 12px;

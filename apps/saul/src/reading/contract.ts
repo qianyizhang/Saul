@@ -1,8 +1,9 @@
 import { isBoundedText, isId, isRecord } from '../../shared/model/value.mts';
-import type {
-  ContextPolicy,
-  ResolvedContext,
-  SelectionSnapshot,
+import {
+  followUpQuestionLimit,
+  type ContextPolicy,
+  type ResolvedContext,
+  type SelectionSnapshot,
 } from '../../shared/model/reading.ts';
 import type { Passage, RunResult } from '../../shared/protocol/history-types.ts';
 
@@ -193,7 +194,7 @@ export function validateReading(v: unknown): asserts v is ReadingRequest {
         isId(v.selectionId) &&
         (v.recipeId === undefined || isId(v.recipeId)) &&
         (v.runId === undefined || isId(v.runId)) &&
-        (v.instruction === undefined || text(v.instruction, 2000));
+        (v.instruction === undefined || text(v.instruction, followUpQuestionLimit));
       break;
     case 'image':
       valid = isId(v.selectionId) && isId(v.runId);
