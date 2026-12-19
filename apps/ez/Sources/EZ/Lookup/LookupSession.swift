@@ -91,10 +91,10 @@ import SaulNativeValues
 
     func waitForPersistence() async { await attemptExecution?.waitForSettlement() }
 
-    func historyDeleted(_ id: UUID) {
+    func historyDeleted(_ id: UUID, neighbor: UUID?) {
         if clearedDraft?.draft.reusedEntry?.id == id { clearedDraft = nil }
         followUpDrafts[id] = nil
-        if selection == id { selection = nil }
+        if selection == id { selection = quitting ? nil : neighbor }
         if retryPreparingID == id { cancelRetryPreparation() }
     }
     private struct ClearedDraft {

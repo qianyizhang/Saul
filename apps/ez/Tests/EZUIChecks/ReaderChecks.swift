@@ -106,7 +106,8 @@ import SwiftUI
             }
         }
         return readerTabs + bulkMove + [
-            CheckCase("history keyboard: Delete edits search or moves only the focused row") { directory in
+            CheckCase("history keyboard: Delete edits search and advances through focused rows") {
+                directory in
                 let store = try HistoryStore(directory: directory)
                 var entry = HistoryEntry(
                     mode: .ask, query: "First question", model: "fixture", effort: "",
@@ -118,6 +119,11 @@ import SwiftUI
                 second.query = "Second question"
                 second.createdAt.addTimeInterval(1)
                 try store.append(second)
+                var oldest = entry
+                oldest.id = UUID()
+                oldest.query = "Older question"
+                oldest.createdAt.addTimeInterval(-1)
+                try store.append(oldest)
                 let model = fixtureModel(directory: directory, includesLibrary: true)
                 defer { model.shutdown() }
                 model.minimumMode = true
@@ -155,6 +161,22 @@ import SwiftUI
                 try expect(
                     try store.entry(second.recordID) != nil, "Delete removed the previously clicked row")
                 try expect(window.attachedSheet == nil, "Deleting an idle row asked for confirmation")
+                for next in [oldest, second] {
+                    try await rendered(host)
+                    try expectEqual(model.lookup.selection, next.id, "Wrong neighbor after Delete")
+                    await model.waitForHistorySelection()
+                    try expectEqual(
+                        model.lookup.selectedEntry?.id, next.id, "Reader did not follow selection")
+                    try pressKey(window, code: 51, characters: "\u{7F}", repeating: true)
+                    try await rendered(host)
+                    await model.waitForPersistence()
+                    try expectEqual(model.lookup.selection, next.id, "Holding Delete removed another row")
+                    try pressKey(window, code: 51, characters: "\u{7F}")
+                    try await expectMasked(next, in: store)
+                }
+                try await rendered(host)
+                try expect(
+                    model.entries.isEmpty && model.lookup.selection == nil, "Empty list kept a selection")
             },
             CheckCase("pronunciation: inline buttons play their own terms in both accents") { _ in
                 let answer = try AttributedString(
@@ -233,16 +255,17 @@ import SwiftUI
     }
 
     private static func pressKey(
-        _ window: NSWindow, code: UInt16, characters: String, flags: NSEvent.ModifierFlags = []
+        _ window: NSWindow, code: UInt16, characters: String, flags: NSEvent.ModifierFlags = [],
+        repeating: Bool = false
     ) throws {
         guard
             let event = NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: flags,
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                 context: nil, characters: characters, charactersIgnoringModifiers: characters,
-                isARepeat: false, keyCode: code)
+                isARepeat: repeating, keyCode: code)
         else { throw CheckFailure("Cannot create History key event") }
-        window.sendEvent(event)
+        NSApp.postEvent(event, atStart: false)
     }
 
     private static func chooseMenuItem(_ title: String, in window: NSWindow, at point: NSPoint) async throws {

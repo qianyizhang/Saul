@@ -481,8 +481,8 @@ enum SettingsSection: String, CaseIterable {
             [weak self] result in
             guard let self else { return }
             switch result {
-            case .success:
-                lookup.historyDeleted(entry.id)
+            case .success(let neighbor):
+                lookup.historyDeleted(entry.id, neighbor: neighbor)
             case .failure(let error):
                 self.error = "Lookup could not be deleted. \(error.localizedDescription)"
             }

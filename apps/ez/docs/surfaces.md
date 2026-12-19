@@ -140,7 +140,11 @@ in the preview, and longer text ends with an ellipsis after two lines. In Min
 Mode, rows without a status center the preview vertically.
 In the main window, select a row in History and press **Delete** while the
 list has focus, or choose **Delete** from the row’s context menu. In a text
-field, Delete edits text. [Keyboard checks](../Tests/EZUIChecks/ReaderChecks.swift)
+field, Delete edits text. After a successful deletion, the selection moves to
+the next row in the current results, or the previous row at the end. You can
+press Delete again without clicking. Holding the key deletes only one row.
+Deleting a different row leaves the
+selection alone. [Keyboard checks](../Tests/EZUIChecks/ReaderChecks.swift)
 Delete moves an idle record immediately to **Recently deleted** in both apps for 365 days.
 **Stop & delete** settles an active EZ lookup first. EZ asks the user to stop
 active Saul work in Saul. Deletion preserves the current draft.

@@ -237,17 +237,22 @@ import SaulNativeValues
 
     func remove(
         _ id: HistoryStore.RecordID, settledPending: Bool, expectedRevision: Int64?,
-        settled: @escaping @MainActor (Result<Void, Error>) -> Void
+        settled: @escaping @MainActor (Result<UUID?, Error>) -> Void
     )
         -> Task<Void, Never>?
     {
         guard deleting == nil else { return nil }
         let task = Task {
-            let outcome: Result<Void, Error>
+            let outcome: Result<UUID?, Error>
             do {
                 try await delete(id, settledPending, expectedRevision)
+                // Resolve the neighbor in the current results, after any intervening refresh.
+                let index = entries.firstIndex { $0.recordID == id }
                 forget(id)
-                outcome = .success(())
+                let neighbor = index.flatMap {
+                    entries.indices.contains($0) ? entries[$0].id : entries.last?.id
+                }
+                outcome = .success(neighbor)
             } catch { outcome = .failure(error) }
             deleting = nil
             settled(outcome)

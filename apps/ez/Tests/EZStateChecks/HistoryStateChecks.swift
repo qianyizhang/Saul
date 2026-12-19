@@ -29,7 +29,7 @@ import SaulTestSupport
             try expect(model.historyFileForFinder == nil, "An unavailable history file was advertised")
             try expectEqual(revealCount, 0, "Finder received a replacement destination")
         },
-        CheckCase("state: deletion persists clears selection and preserves composer draft") { directory in
+        CheckCase("state: deleting the only row clears selection and preserves the draft") { directory in
             let f = try StateFixture(directory: directory)
             defer { f.model.shutdown() }
             let entry = try f.selectLookup()
@@ -40,6 +40,28 @@ import SaulTestSupport
                 "Successful deletion left lookup selected")
             try expect(f.model.lookup.inputValues == draft, "Deletion discarded draft")
             try expect(try f.history.load().isEmpty, "Deletion did not persist")
+        },
+        CheckCase("state: deletion follows search results and respects a newer selection") { directory in
+            let f = try StateFixture(directory: directory)
+            defer { f.model.shutdown() }
+            var rows: [HistoryEntry] = []
+            for query in ["match one", "hidden", "match two", "match three"] {
+                var entry = try f.savedAnswer()
+                entry.query = query
+                entry.createdAt = Date(timeIntervalSince1970: 100 - Double(rows.count))
+                try f.history.append(entry)
+                rows.append(entry)
+            }
+            f.model.search = "match"
+            await f.model.refreshHistory()?.value
+            f.model.lookup.selection = rows[0].id
+            await f.model.deleteLookup(rows[0].recordID)?.value
+            try expectEqual(f.model.lookup.selection, rows[2].id, "Deletion selected a filtered row")
+            let removal = f.model.deleteLookup(rows[2].recordID)
+            f.model.lookup.selection = nil
+            await removal?.value
+            try expectEqual(f.model.entries.map(\.id), [rows[3].id], "Wrong filtered row removed")
+            try expect(f.model.lookup.selection == nil, "Late deletion reopened a closed selection")
         },
         CheckCase("state: failed deletion keeps lookup selection and draft and displays error") { directory in
             let f = try StateFixture(directory: directory)

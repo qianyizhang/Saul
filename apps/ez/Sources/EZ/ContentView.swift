@@ -194,6 +194,8 @@ struct ContentView: View {
                 }
             }.listStyle(.sidebar)
                 .onDeleteCommand {
+                    // Advancing the selection must not turn a held key into a bulk delete.
+                    if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
                     // The reader can retain an answer after search hides its row.
                     guard let selected = lookup.selection,
                         let row = model.entries.first(where: { $0.id == selected })

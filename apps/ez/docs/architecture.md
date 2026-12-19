@@ -126,8 +126,9 @@ and category `Lookup`. It includes the failure stage and error domain/code, with
 the error description marked private. If removing the pending row fails, EZ
 reports the cleanup error and leaves the original row recoverable as interrupted.
 An unacknowledged write does not trigger another write or send. Unsaved output
-stays copyable until history is reloaded. Shared deletion clears a selected
-history result only after the store acknowledges it.
+stays copyable until history is reloaded. Local deletion advances the
+[History selection](surfaces.md#reading-and-inspection) only after the store
+acknowledges the write and only if the deleted row is still selected.
 
 Normal Quit stops admission, cancels generation and rejects late callbacks. It
 waits up to six seconds for history preparation, deletion or the attempt's
