@@ -106,6 +106,56 @@ import SwiftUI
             }
         }
         return readerTabs + bulkMove + [
+            CheckCase("history keyboard: Delete edits search or moves only the focused row") { directory in
+                let store = try HistoryStore(directory: directory)
+                var entry = HistoryEntry(
+                    mode: .ask, query: "First question", model: "fixture", effort: "",
+                    requestedServiceTier: nil)
+                entry.status = "completed"
+                try store.append(entry)
+                var second = entry
+                second.id = UUID()
+                second.query = "Second question"
+                second.createdAt.addTimeInterval(1)
+                try store.append(second)
+                let model = fixtureModel(directory: directory, includesLibrary: true)
+                defer { model.shutdown() }
+                model.minimumMode = true
+                model.search = "q"
+                await model.refreshHistory()?.value
+                let host = NSHostingView(
+                    rootView: ContentView(model: model, lookup: model.lookup).frame(width: 960, height: 700))
+                let window = NSWindow(
+                    contentRect: NSRect(x: 50, y: 50, width: 960, height: 700),
+                    styleMask: [.titled], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = host
+                defer { window.close() }
+                NSApp.activate(ignoringOtherApps: true)
+                window.makeKeyAndOrderFront(nil)
+                try await rendered(host)
+                let row = NSPoint(x: 90, y: 505)
+                try await click(window, at: row)
+                try expectEqual(model.lookup.selection, second.id, "Click did not select the first row")
+                try await click(window, at: NSPoint(x: 100, y: 590))
+                guard let editor = window.firstResponder as? NSTextView else {
+                    throw CheckFailure("History search did not receive focus")
+                }
+                editor.setSelectedRange(NSRange(location: 1, length: 0))
+                try pressKey(window, code: 51, characters: "\u{7F}")
+                try await rendered(host)
+                try expectEqual(model.search, "", "Delete missed the search field")
+                try expect(try store.entry(second.recordID) != nil, "Editing search removed history")
+                try await click(window, at: row)
+                try pressKey(window, code: 125, characters: "\u{F701}", flags: [.function, .numericPad])
+                try await rendered(host)
+                try expectEqual(model.lookup.selection, entry.id, "Down did not select the next row")
+                try pressKey(window, code: 51, characters: "\u{7F}")
+                try await expectMasked(entry, in: store)
+                try expect(
+                    try store.entry(second.recordID) != nil, "Delete removed the previously clicked row")
+                try expect(window.attachedSheet == nil, "Deleting an idle row asked for confirmation")
+            },
             CheckCase("pronunciation: inline buttons play their own terms in both accents") { _ in
                 let answer = try AttributedString(
                     markdown:
@@ -180,6 +230,19 @@ import SwiftUI
                 try expectEqual(host.fittingSize.height, before, "Copy failure expanded the toolbar row")
             },
         ]
+    }
+
+    private static func pressKey(
+        _ window: NSWindow, code: UInt16, characters: String, flags: NSEvent.ModifierFlags = []
+    ) throws {
+        guard
+            let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: flags,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                isARepeat: false, keyCode: code)
+        else { throw CheckFailure("Cannot create History key event") }
+        window.sendEvent(event)
     }
 
     private static func chooseMenuItem(_ title: String, in window: NSWindow, at point: NSPoint) async throws {

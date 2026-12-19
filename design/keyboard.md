@@ -25,6 +25,7 @@ to the browser. Keep inline shortcut hints out of Min Mode.
 | Toggle Quick Lookup                  | ⌃⌥Space     | Fixed, global   |
 | Hide Quick Lookup (work continues)   | Escape / ⌘W | Fixed, in panel |
 | Open Settings                        | ⌘,          | Fixed           |
+| Delete selected History row          | Delete      | In History list |
 
 macOS **Services → Look Up in EZ** can also fill a draft without submitting it.
 In Shortcuts, **Use Chrome navigation** assigns ⌘⌥← / ⌘⌥→ to previous/next action.

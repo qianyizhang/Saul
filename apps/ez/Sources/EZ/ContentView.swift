@@ -193,6 +193,13 @@ struct ContentView: View {
                         .disabled(model.historyLoading)
                 }
             }.listStyle(.sidebar)
+                .onDeleteCommand {
+                    // The reader can retain an answer after search hides its row.
+                    guard let selected = lookup.selection,
+                        let row = model.entries.first(where: { $0.id == selected })
+                    else { return }
+                    requestDeletion(row)
+                }
                 .overlay {
                     if model.entries.isEmpty && model.historyLoading {
                         ProgressView("Loading history…")
@@ -299,13 +306,17 @@ struct ContentView: View {
         }
     }
 
+    private func requestDeletion(_ entry: HistoryRow) {
+        if model.canStopAndDeleteLookup(entry.recordID), let attempt = lookup.runningAttempt {
+            pendingStop = StopAndDelete(row: entry, attemptID: attempt.entry.id)
+        } else {
+            model.deleteLookup(entry.recordID, expectedRevision: entry.revision)
+        }
+    }
+
     private func deleteButton(_ entry: HistoryRow) -> some View {
         Button(role: .destructive) {
-            if model.canStopAndDeleteLookup(entry.recordID), let attempt = lookup.runningAttempt {
-                pendingStop = StopAndDelete(row: entry, attemptID: attempt.entry.id)
-            } else {
-                model.deleteLookup(entry.recordID, expectedRevision: entry.revision)
-            }
+            requestDeletion(entry)
         } label: {
             Text(model.canStopAndDeleteLookup(entry.recordID) ? "Stop & delete" : "Delete")
         }

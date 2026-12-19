@@ -84,6 +84,7 @@ struct ShortcutSettingsView: View {
                     MetadataRow("Quick Lookup", value: QuickLookupController.shortcutDisplay)
                     MetadataRow("Settings", value: "⌘,")
                     MetadataRow("Hide panel", value: "Esc / ⌘W")
+                    MetadataRow("Delete selected History row", value: "Delete")
                 }.font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Selection autofill").font(AppStyle.heading)

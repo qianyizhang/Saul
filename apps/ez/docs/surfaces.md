@@ -138,7 +138,9 @@ The [reader checks](../Tests/EZUIChecks/ReaderChecks.swift) exercise both accent
 History rows show a preview of the saved input. Whitespace collapses to spaces
 in the preview, and longer text ends with an ellipsis after two lines. In Min
 Mode, rows without a status center the preview vertically.
-The main-window history row also offers deletion through its context menu.
+In the main window, select a row in History and press **Delete** while the
+list has focus, or choose **Delete** from the row’s context menu. In a text
+field, Delete edits text. [Keyboard checks](../Tests/EZUIChecks/ReaderChecks.swift)
 Delete moves an idle record immediately to **Recently deleted** in both apps for 365 days.
 **Stop & delete** settles an active EZ lookup first. EZ asks the user to stop
 active Saul work in Saul. Deletion preserves the current draft.
