@@ -106,6 +106,42 @@ import SwiftUI
             }
         }
         return readerTabs + bulkMove + [
+            CheckCase("pronunciation: inline buttons play their own terms in both accents") { _ in
+                let answer = try AttributedString(
+                    markdown:
+                        "📚 **serendipity** /ˌsɛrənˈdɪpəti/ means finding something by chance. Try **look up** /lʊk ʌp/.",
+                    options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+                var requests: [String] = []
+                let host = NSHostingView(
+                    rootView: PronouncedAnswer(
+                        answer: answer, matches: Pronunciation.matches(in: answer)
+                    ) { requests.append("\($0) \($1)") }.frame(width: 250))
+                let window = NSWindow(
+                    contentRect: NSRect(x: 150, y: 150, width: 250, height: 180),
+                    styleMask: [.titled], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = host
+                window.makeKeyAndOrderFront(nil)
+                defer { window.close() }
+                NSApp.activate(ignoringOtherApps: true)
+                try await rendered(host)
+                @MainActor func buttons(_ view: NSView) -> [NSButton] {
+                    if let button = view as? NSButton { return [button] }
+                    return view.subviews.flatMap { buttons($0) }
+                }
+                let speakers = buttons(host)
+                try expectEqual(speakers.map(\.title), ["serendipity", "look up"], "Wrong speaker labels")
+                try expect(requests.isEmpty, "Opening an answer started playback")
+                for button in speakers {
+                    let point = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+                    try expect(host.bounds.contains(host.convert(point, from: nil)), "Button clipped")
+                    try await click(window, at: point)
+                }
+                speakers[0].menu?.performActionForItem(at: 0)
+                try expectEqual(
+                    requests, ["serendipity en-US", "look up en-US", "serendipity en-GB"],
+                    "Playback missed the word or accent")
+            },
             CheckCase("reader toolbar: rejected clipboard writes preserve row height") { _ in
                 var writes: [String] = []
                 let label = "Copy answer"
@@ -142,7 +178,7 @@ import SwiftUI
                     writes, ["Synthetic answer"], "The Copy button did not attempt the clipboard write")
                 try await rendered(host)
                 try expectEqual(host.fittingSize.height, before, "Copy failure expanded the toolbar row")
-            }
+            },
         ]
     }
 

@@ -69,7 +69,13 @@ struct LookupAnswerText: View {
                     )
                     .foregroundStyle(.secondary)
                 } else {
-                    AnswerMarkdown(text: entry.citedResponse)
+                    AnswerMarkdown(
+                        text: entry.citedResponse,
+                        pronunciationEnabled:
+                            entry.status == "completed" && entry.sourceID == nil
+                            && entry.mode != .spelling && !entry.usesWebSearch
+                    )
+                    .id(entry.id)
                 }
             }
         }
@@ -94,14 +100,29 @@ private struct AnimatedOutputImage: NSViewRepresentable {
 
 struct AnswerMarkdown: View {
     let text: String
+    var pronunciationEnabled = false
+    @StateObject private var player = PronunciationPlayer()
     var body: some View {
-        Text(
+        let answer =
             (try? AttributedString(
                 markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-                ?? AttributedString(text)
-        )
-        .font(AppStyle.body).lineSpacing(6).textSelection(.enabled)
-        .frame(maxWidth: .infinity, alignment: .leading)
+            ?? AttributedString(text)
+        let matches = pronunciationEnabled && text.contains("/") ? Pronunciation.matches(in: answer) : []
+        if matches.isEmpty {
+            Text(answer).font(AppStyle.body).lineSpacing(6).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            PronouncedAnswer(
+                answer: answer, matches: matches, play: { [player] in player.play($0, language: $1) }
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onDisappear { player.stop() }
+            if player.unavailable {
+                AppNotice(
+                    message: "This English voice is unavailable. Add it in macOS Accessibility settings.",
+                    tone: .warning)
+            }
+        }
     }
 }
 

@@ -38,6 +38,35 @@ private struct PresentationFixture: Decodable {
 
 @MainActor func presentationStateChecks() -> [CheckCase] {
     [
+        CheckCase("pronunciation: unavailable voice leaves a recoverable local notice") { _ in
+            let player = PronunciationPlayer()
+            player.play("serendipity", language: "en-GB", voiceForLanguage: { _ in nil })
+            try expect(player.unavailable, "Missing voice went unreported")
+            player.stop()
+            try expect(!player.unavailable, "Stopped reader retained its playback failure")
+        },
+        CheckCase("pronunciation: associate IPA with its English term and preserve surrounding Markdown") {
+            _ in
+            func read(_ text: String) throws -> AttributedString {
+                try AttributedString(
+                    markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+            }
+            let answer = try read("发现 📚 **serendipity** /ˌsɛrənˈdɪpəti/表示意外发现，then **look up** /lʊk ʌp/.")
+            let matches = Pronunciation.matches(in: answer)
+            try expectEqual(matches.map(\.word), ["serendipity", "look up"], "Speaker targets drifted")
+            let plain = String(answer.characters) as NSString
+            try expectEqual(
+                matches.map { plain.substring(with: $0.range) }, [" /ˌsɛrənˈdɪpəti/", " /lʊk ʌp/"],
+                "Replacement ranges included the wrong text")
+            for text in [
+                "**root** /usr/bin", "**word** /abc/", "**word** /ˈ/", "**word** /wɝd", "**word** /wɝd/path",
+                "https://example.org/θ/", "`**test** /tɛst/`", "**test** `/tɛst/`",
+                "[**test**](https://example.org) /tɛst/", "**test** [/tɛst/](https://example.org)",
+                "**two** unrelated /tuː/", "**中文** /tɛst/",
+            ] {
+                try expect(Pronunciation.matches(in: read(text)).isEmpty, "False pronunciation in \(text)")
+            }
+        },
         CheckCase("state: presentation matches shared statuses, options, times and tiers") { _ in
             let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
                 .appendingPathComponent("../../../../contracts/fixtures/presentation.json")

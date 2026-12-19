@@ -123,6 +123,18 @@ settings. Metrics are saved with new
 lookups; older history may have none. See [metrics](architecture.md#metrics-and-activity)
 for their meaning.
 
+In a completed English lookup, click the speaker beside a word for US
+pronunciation. Right-click for British English. Hover to read the IPA.
+Playback uses a local macOS voice and makes no provider request. macOS
+reads the word, so it can choose a different pronunciation for words with
+multiple readings. Copy, Inspect and Markdown export keep the original IPA.
+
+Dictionary asks for English headword pronunciations. Lookup, Ask and ordinary
+follow-ups can also mark unfamiliar terms. Unchanged starter prompts upgrade
+on launch. For a custom action, request a bold English term followed by its
+IPA, such as `**ephemeral** /ɪˈfɛmərəl/`. Ambiguous slash text stays visible.
+The [reader checks](../Tests/EZUIChecks/ReaderChecks.swift) exercise both accents.
+
 History rows show a preview of the saved input. Whitespace collapses to spaces
 in the preview, and longer text ends with an ellipsis after two lines. In Min
 Mode, rows without a status center the preview vertically.

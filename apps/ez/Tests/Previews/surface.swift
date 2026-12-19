@@ -124,7 +124,7 @@ private struct EZSurfacePreview: App {
                         JSONSerialization.data(withJSONObject: [
                             "type": "response.output_text.delta",
                             "delta":
-                                "**Serendipity** means finding something valuable or pleasant by chance.\n\nThis synthetic answer exercises recovery without network or account access.",
+                                "**Serendipity** /ˌsɛrənˈdɪpəti/ means finding something valuable or pleasant by chance.\n\nThis synthetic answer exercises recovery without network or account access.",
                         ]))
                     try result.consume(
                         JSONSerialization.data(withJSONObject: [
@@ -656,7 +656,7 @@ private struct SurfacePreviewControls: View {
                 provider: .chatGPTPlan)
             {
                 entry.response =
-                    "**Serendipity** means finding something valuable or pleasant by chance.\n\nExample: finding a book you love while searching for something else."
+                    "**Serendipity** /ˌsɛrənˈdɪpəti/ means finding something valuable or pleasant by chance.\n\nExample: finding a book you love while searching for something else."
                 entry.status = "completed"
                 entry.actualServiceTier = "default"
                 entry.metrics = ResponseMetrics(

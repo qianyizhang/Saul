@@ -195,8 +195,12 @@ public struct PromptTemplate {
 }
 
 public struct Configuration: Codable, Equatable {
-    private static let lookupInstructions =
+    private static let originalLookupInstructions =
         "Identify the intended term from the candidate and context. Correct any confusion with a related term."
+    private static let lookupInstructions =
+        originalLookupInstructions
+        + " Include pronunciation for the intended English term when useful."
+        + QueryMode.pronunciationFormat
     private static let lookupInput = "Candidate term: {{fuzzy term}}\nContext: {{fuzzy context}}"
     public var schemaVersion = 1
     public var sharedPresetRevision: Int?
@@ -234,7 +238,7 @@ public struct Configuration: Codable, Equatable {
         let preset = ModelPreset(name: "Current", model: model, effort: effort, fast: fast)
         var actions = QueryMode.allCases.map { mode in
             Action(
-                name: mode.rawValue, presetID: preset.id, systemPrompt: mode.instruction,
+                name: mode.rawValue, presetID: preset.id, systemPrompt: mode.starterInstruction,
                 template: "{{text}}", legacyMode: mode)
         }
         actions.append(
@@ -247,13 +251,27 @@ public struct Configuration: Codable, Equatable {
         return result
     }
 
-    /// Move the instructions out of unchanged starter templates without guessing at edited ones.
+    /// Match both the original combined templates and unchanged split prompts.
     public mutating func updateStarterPrompts() {
-        for index in actions.indices
-        where actions[index].capability == .write && actions[index].systemPrompt.isEmpty {
+        for index in actions.indices where actions[index].capability == .write {
             let action = actions[index]
-            if let mode = action.legacyMode, action.template == mode.instruction + "\n\n{{text}}" {
-                actions[index].systemPrompt = mode.instruction
+            if !action.systemPrompt.isEmpty {
+                guard !action.webSearch else { continue }
+                if let mode = action.legacyMode, action.template == "{{text}}",
+                    action.systemPrompt == mode.instruction
+                {
+                    actions[index].systemPrompt = mode.starterInstruction
+                } else if action.template == Self.lookupInput,
+                    action.systemPrompt == Self.originalLookupInstructions
+                {
+                    actions[index].systemPrompt = Self.lookupInstructions
+                }
+            } else if let mode = action.legacyMode,
+                [mode.instruction, mode.starterInstruction].contains(where: {
+                    action.template == $0 + "\n\n{{text}}"
+                })
+            {
+                actions[index].systemPrompt = mode.starterInstruction
                 actions[index].template = "{{text}}"
             } else if action.template
                 == "I am looking for {{fuzzy term}} for describing {{fuzzy context}}. Please help me find the term, or I might be mistaking it for another adjacent term; then correct me."

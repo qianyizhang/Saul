@@ -122,7 +122,7 @@ public struct HistoryEntry: Codable, Identifiable, Equatable, Sendable {
         let systemPrompt =
             usesWebSearch
             ? "Answer the follow-up using web search. Cite sources inline and distinguish current sources from the saved context."
-            : QueryMode.ask.instruction
+            : QueryMode.ask.starterInstruction
                 + " Answer the latest follow-up question using the earlier exchange as context."
         entry.instructions = systemPrompt
         entry.followUpQuestion = question
