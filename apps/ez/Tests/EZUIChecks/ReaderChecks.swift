@@ -178,6 +178,54 @@ import SwiftUI
                 try expect(
                     model.entries.isEmpty && model.lookup.selection == nil, "Empty list kept a selection")
             },
+            CheckCase("pronunciation: Quick Lookup wraps the whole answer above Copy") { directory in
+                let model = fixtureModel(directory: directory)
+                defer { model.shutdown() }
+                model.initializeStarterPreset()
+                model.minimumMode = true
+                var entry = HistoryEntry(
+                    mode: .ask, query: "Serendipity", model: "fixture", effort: "",
+                    requestedServiceTier: nil)
+                entry.status = "completed"
+                entry.response = """
+                    **Serendipity** /ˌsɛrənˈdɪpəti/
+
+                    Finding something valuable or pleasant by chance, like discovering a favorite book \
+                    while searching for something else in the library.
+                    """
+                model.showHistory([entry])
+                model.lookup.selection = entry.id
+                let host = NSHostingView(
+                    rootView: QuickLookupView(
+                        model: model, lookup: model.lookup, controller: QuickLookupController(model: model)))
+                let window = NSWindow(
+                    contentRect: NSRect(x: 150, y: 150, width: 460, height: 480),
+                    styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = host
+                window.makeKeyAndOrderFront(nil)
+                defer { window.close() }
+
+                @MainActor func answerView(in view: NSView) -> PronunciationTextView? {
+                    if let answer = view as? PronunciationTextView { return answer }
+                    return view.subviews.lazy.compactMap { answerView(in: $0) }.first
+                }
+                for width in [QuickLookupLayout.defaultWidth, QuickLookupLayout.minimumWidth, 640] {
+                    window.setContentSize(NSSize(width: width, height: 480))
+                    try await rendered(host)
+                    guard let answer = answerView(in: host), let container = answer.textContainer,
+                        let manager = answer.layoutManager
+                    else { throw CheckFailure("Missing Quick Lookup pronunciation text") }
+                    manager.ensureLayout(for: container)
+                    let used = manager.usedRect(for: container)
+                    try expect(
+                        used.width > width * 0.7, "Answer collapsed to \(used.width) points at \(width)")
+                    try expect(
+                        abs(container.size.width - answer.bounds.width) < 1,
+                        "Text wrapped at \(container.size.width) inside a \(answer.bounds.width)-point view")
+                    try expect(used.maxY <= answer.bounds.height + 1, "Text spills into Copy at \(width)")
+                }
+            },
             CheckCase("pronunciation: inline buttons play their own terms in both accents") { _ in
                 let answer = try AttributedString(
                     markdown:

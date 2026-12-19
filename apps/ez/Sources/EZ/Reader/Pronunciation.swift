@@ -78,9 +78,10 @@ struct PronouncedAnswer: NSViewRepresentable {
     func makeNSView(context: Context) -> PronunciationTextView {
         let view = PronunciationTextView(usingTextLayoutManager: false)
         view.isEditable = false
+        view.isVerticallyResizable = false
         view.drawsBackground = false
         view.textContainer?.lineFragmentPadding = 0
-        view.textContainer?.widthTracksTextView = false
+        view.textContainer?.widthTracksTextView = true
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return view
     }
@@ -120,12 +121,8 @@ struct PronouncedAnswer: NSViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: PronunciationTextView, context: Context)
         -> CGSize?
     {
-        guard let width = proposal.width, width.isFinite, width > 0,
-            let container = nsView.textContainer, let manager = nsView.layoutManager
-        else { return nil }
-        container.size = CGSize(width: width, height: .greatestFiniteMagnitude)
-        manager.ensureLayout(for: container)
-        return CGSize(width: width, height: ceil(manager.usedRect(for: container).height))
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        return CGSize(width: width, height: nsView.answerHeight(for: width))
     }
 }
 
@@ -134,6 +131,24 @@ final class PronunciationTextView: NSTextView {
     var answer: AttributedString?
     private var speakers: [(index: Int, button: NSButton)] = []
     var play: ((String, String) -> Void)?
+
+    // SwiftUI may probe several widths in any order. Measure the same storage without
+    // changing the line breaks or speaker positions in the displayed text container.
+    private lazy var measurement: (NSLayoutManager, NSTextContainer) = {
+        let manager = NSLayoutManager()
+        let container = NSTextContainer()
+        container.lineFragmentPadding = 0
+        manager.addTextContainer(container)
+        textStorage?.addLayoutManager(manager)
+        return (manager, container)
+    }()
+
+    func answerHeight(for width: CGFloat) -> CGFloat {
+        let (manager, container) = measurement
+        container.size = CGSize(width: width, height: .greatestFiniteMagnitude)
+        manager.ensureLayout(for: container)
+        return ceil(manager.usedRect(for: container).height)
+    }
 
     func setAnswer(_ result: NSMutableAttributedString, matches: [Pronunciation]) {
         for speaker in speakers { speaker.button.removeFromSuperview() }
