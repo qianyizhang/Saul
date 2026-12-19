@@ -130,7 +130,16 @@ owns route identity, passage reads, markers and port reconnection. Navigation
 detaches the old view from accepted work; late replies cannot reopen it on
 another route.
 
+The [follow-up module](../src/reading/follow-up.ts) derives display segments,
+copy text and the next exchange from the same answer. [Admission](../src/reading/admission.ts)
+checks the saved attempt identity and frozen route before applying the
+[shared follow-up rules](../../../contracts/actions-and-attempts.md#follow-ups).
+
 ## Configuration and surfaces
+
+[Overlay placement](../browser/viewport.ts) owns viewport bounds, dock clearance
+and tracking for anchors, points and corners. A mounted overlay disposes its
+placement on removal. The reading card owns gestures and keyboard commands.
 
 The [connection resolver](../src/configuration/connections.ts) joins connections to their local
 credential references for inspection and execution. [Settings draft storage](../src/settings/draft-storage.ts)
@@ -139,7 +148,9 @@ translates the saved format when opening or saving an editor draft.
 Inspection returns unavailable choices without mutation; resolution admits
 execution and returns frozen choices with a separate transient credential.
 [Settings editor](../src/settings/editor.ts) owns each draft/baseline/review
-session. [React adapter](../src/settings/ui/useSettingsEditor.ts) owns lifetime, unload
+session. [Draft operations](../src/settings/draft.ts) supply availability and
+reasons to the controls and recheck edits against the current draft.
+The [React adapter](../src/settings/ui/useSettingsEditor.ts) owns lifetime, unload
 warnings and confirmation; stale callbacks cannot replace a newer session.
 
 The [background connection service](../src/connections/service.ts) admits managed setup.

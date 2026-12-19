@@ -197,11 +197,11 @@ a:hover {
   overflow-wrap: anywhere;
 }
 .saul-tooltip {
+  z-index: var(--saul-layer-overlay);
   font-family: var(--design-font-body);
   font-size: var(--design-size-body);
   line-height: var(--design-leading-body);
   max-width: min(320px, calc(100% - 2 * var(--design-space-md)));
-  max-height: calc(100% - 2 * var(--design-space-md));
   overflow: auto;
   overscroll-behavior: contain;
   padding: 12px;

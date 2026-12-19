@@ -19,15 +19,45 @@ struct QuickLookupLayout: Equatable {
         return CGFloat(visibleFields) * fieldHeight
     }
 
-    let controlsHeight: CGFloat
-    let showsAnswer: Bool
-    let showsInputs: Bool
-
-    var minimumHeight: CGFloat {
-        max(Self.initialHeight, controlsHeight + (showsAnswer ? Self.minimumReaderHeight : 0))
+    struct Sizing: Equatable {
+        let minimum: CGSize
+        let frame: CGRect
     }
 
-    var preferredHeight: CGFloat {
-        max(minimumHeight, controlsHeight + (showsAnswer ? Self.preferredReaderHeight : 0))
+    // Policy works in content coordinates. AppKit alone converts to window chrome.
+    private let controlsHeight: CGFloat
+    private let showsAnswer: Bool
+    private let showsInputs: Bool
+
+    init(height: CGFloat, readerHeight: CGFloat?, showsInputs: Bool) {
+        // Never feed the flexible viewport back into the minimum on the next pass.
+        controlsHeight = ceil(max(0, height - (readerHeight ?? 0)))
+        showsAnswer = readerHeight != nil
+        self.showsInputs = showsInputs
+    }
+
+    func resolve(current: CGRect, display: CGRect?, previous: Self?, center: Bool = false) -> Sizing {
+        let maxWidth = display?.width ?? .greatestFiniteMagnitude
+        let maxHeight = display?.height ?? .greatestFiniteMagnitude
+        let required = controlsHeight + (showsAnswer ? Self.minimumReaderHeight : 0)
+        let minimum = CGSize(
+            width: min(Self.minimumWidth, maxWidth),
+            height: min(max(Self.initialHeight, required), maxHeight))
+        let changedMode = previous?.showsAnswer != showsAnswer || previous?.showsInputs != showsInputs
+        let preferred = controlsHeight + (showsAnswer ? Self.preferredReaderHeight : 0)
+        // Within one mode, preserve user sizing unless more room is required.
+        let size = CGSize(
+            width: min(maxWidth, max(minimum.width, current.width)),
+            height: min(maxHeight, max(minimum.height, changedMode ? preferred : current.height)))
+        var origin = CGPoint(x: current.minX, y: current.maxY - size.height)
+        if let display {
+            if center {
+                origin = CGPoint(x: display.midX - size.width / 2, y: display.midY - size.height / 2)
+            } else {
+                origin.x = max(display.minX, min(origin.x, display.maxX - size.width))
+                origin.y = max(display.minY, min(origin.y, display.maxY - size.height))
+            }
+        }
+        return Sizing(minimum: minimum, frame: CGRect(origin: origin, size: size))
     }
 }

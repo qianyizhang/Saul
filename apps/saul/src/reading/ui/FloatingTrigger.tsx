@@ -1,6 +1,6 @@
 import type { ReadingOperations } from '../contract';
-import React, { useId, useRef } from 'react';
-import { useAnchoredPosition } from '../../ui/useAnchoredPosition';
+import React, { useId } from 'react';
+import { useOverlay } from '../../ui/useOverlay';
 import { ControlIcon } from '../../ui/ControlIcon';
 
 interface FloatingTriggerProps {
@@ -26,18 +26,16 @@ export const FloatingTrigger: React.FC<FloatingTriggerProps> = ({
   outputFormat,
   onOutputFormat,
 }) => {
-  const triggerRef = useRef<HTMLDivElement>(null);
+  const { ref } = useOverlay(range, 'bottom-end');
   const speedLabel = useId();
-  const style = useAnchoredPosition(range, triggerRef, 'bottom-end');
   const recipe = recipes.find((item) => item.id === recipeId);
   const actionLabel = recipe && `${recipe.name} & open`;
 
   return (
     <div
-      ref={triggerRef}
+      ref={ref}
       role="group"
       aria-label="Selection actions"
-      style={style}
       className="selection-trigger saul-elevated"
     >
       <button type="button" onClick={onAnnotate} className="selection-annotate">

@@ -22,6 +22,33 @@ const language = (value: string) => ({
   patch: { responseLanguage: value },
 });
 
+it('uses the same operation decisions for selection, removal and stale controls', async () => {
+  const { editor, request } = fixture();
+  expect(editor.getSnapshot().actions['add-preset'].enabled).toBe(false);
+  await editor.open();
+  const initial = editor.getSnapshot();
+  expect(initial.actions['remove-recipe'].enabled).toBe(false);
+  expect(initial.actions['remove-preset'].reason).toContain('used by');
+  editor.edit({ type: 'remove-preset' });
+  expect(editor.getSnapshot().error).toBe(initial.actions['remove-preset'].reason);
+  expect(editor.getSnapshot().dirty).toBe(false);
+  editor.edit({ type: 'add-preset', id: 'spare' });
+  const before = editor.getSnapshot();
+  expect(before.actions['remove-preset'].enabled).toBe(true);
+  editor.edit({ type: 'add-recipe', id: 'extra' });
+  const withReference = editor.getSnapshot();
+  expect(withReference.actions['remove-preset'].enabled).toBe(false);
+  expect(withReference.actions['remove-recipe'].enabled).toBe(true);
+  editor.edit({ type: 'remove-preset' });
+  expect(editor.getSnapshot().error).toBe(withReference.actions['remove-preset'].reason);
+  expect(editor.getSnapshot().selectedPresetId).toBe('spare');
+  editor.edit({ type: 'remove-recipe' });
+  expect(editor.getSnapshot().actions['remove-preset'].enabled).toBe(true);
+  editor.edit({ type: 'remove-preset' });
+  expect(editor.getSnapshot().selectedPresetId).toBe(initial.selectedPresetId);
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
 it('owns a clean edit/save lifecycle and preserves selection without making inspection dirty', async () => {
   const { editor, request } = fixture();
   const listener = vi.fn();

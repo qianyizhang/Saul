@@ -1,4 +1,4 @@
-import { fitOverlay, overlaySpacing } from '../browser/viewport.ts';
+import { placeOverlay } from '../browser/viewport.ts';
 import { clipboardFeedbackMs } from '../browser/clipboard.ts';
 import { organizePermission, summaryPermission } from '../shared/protocol/local-access.mts';
 import { controlSymbols } from '../browser/control-symbols.ts';
@@ -285,26 +285,9 @@ function openActions(anchor: HTMLElement, actions: MenuAction[], point?: { x: nu
     menu.append(button);
   }
   document.body.append(menu);
-  const reposition = () => {
-    const rect = anchor.getBoundingClientRect();
-    const origin = point ?? { x: rect.left, y: rect.bottom };
-    const { x, y } = fitOverlay(menu, origin, overlaySpacing(menu).gap);
-    menu.style.left = `${x}px`;
-    menu.style.top = `${y}px`;
-  };
-  reposition();
-  const observer = new ResizeObserver(reposition);
-  observer.observe(menu);
-  window.addEventListener('resize', reposition);
-  contextMenu = {
-    node: menu,
-    anchor,
-    dispose() {
-      observer.disconnect();
-      window.removeEventListener('resize', reposition);
-    },
-  };
-  menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  const { dispose } = placeOverlay(menu, point ?? anchor, { compact: true });
+  contextMenu = { node: menu, anchor, dispose };
+  menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
   menu.onkeydown = (event) => {
     const buttons = [...menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
     const index = buttons.findIndex((button) => button === document.activeElement);

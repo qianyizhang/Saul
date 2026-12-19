@@ -19,6 +19,19 @@ Preparation never sends, changes configuration or silently selects another route
 subset in production TypeScript and Swift. Native checks resolve them relative
 to the test source.
 
+## Follow-ups
+
+Continue a saved, completed Write answer in the app that created it. Require a
+nonblank answer and question, using Unicode whitespace. Preserve the original
+request, earlier exchanges, model choices and route. Reject a changed or missing
+route. Keep the last successful answer if the new attempt fails or stops.
+
+Limit the question to 2,000 UTF-16 code units. Limit the compiled user prompt
+to 120,000 units, including the previous answer, question and separators.
+Reject overflow without truncating context. Keep instructions separate.
+Both apps run the [same boundary cases](fixtures/follow-ups.json) against their
+native request builders.
+
 ## Execution
 
 An attempt freezes instructions, input and model choices when submitted.

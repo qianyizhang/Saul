@@ -1,6 +1,6 @@
-import { fitOverlay, overlaySpacing, viewportSize } from '../../browser/viewport.ts';
+import { placeOverlay } from '../../browser/viewport.ts';
 import { createRoot } from 'react-dom/client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { annotationMessage } from './client';
 import { annotationMutationSession } from './mutation-session';
 import {
@@ -162,40 +162,12 @@ function CommentCard({
       active = false;
     };
   }, [card, capture, session, version]);
-  useEffect(() => {
-    const position = () => {
-      const el = frame.current;
-      if (!el) return;
-      const r = card.rect();
-      setMissing(!r);
-      const { gap } = overlaySpacing(el);
-      const { width, height } = viewportSize();
-      const below = r ? r.bottom + gap : gap;
-      const above = r && below + el.offsetHeight > height - gap && r.top > height - r.bottom;
-      const point = fitOverlay(
-        el,
-        {
-          x: r?.left ?? width - el.offsetWidth - gap,
-          y: r && above ? r.top - el.offsetHeight - gap : below,
-        },
-        gap,
-      );
-      el.style.left = `${point.x}px`;
-      el.style.top = `${point.y}px`;
-    };
-    position();
-    const observer = new ResizeObserver(position);
-    if (frame.current) observer.observe(frame.current);
-    const layout = new MutationObserver(position);
-    layout.observe(document.body, { childList: true, subtree: true, characterData: true });
-    addEventListener('scroll', position, true);
-    addEventListener('resize', position);
-    return () => {
-      layout.disconnect();
-      observer.disconnect();
-      removeEventListener('scroll', position, true);
-      removeEventListener('resize', position);
-    };
+  useLayoutEffect(() => {
+    if (frame.current)
+      return placeOverlay(frame.current, card.rect, {
+        compact: true,
+        onMissing: setMissing,
+      }).dispose;
   }, [card]);
   useEffect(() => {
     (field.current ?? frame.current)?.focus({ preventScroll: true });

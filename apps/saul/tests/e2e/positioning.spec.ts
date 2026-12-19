@@ -148,6 +148,19 @@ test('the explanation card can move away from the text and reopens at its anchor
     })
     .toBe(true);
 
+  // A freely moved card must also reflow without a pointer or viewport event.
+  await dock.evaluate((el) => {
+    el.style.minHeight = '8lh';
+  });
+  await expect
+    .poll(async () => {
+      const box = (await card.boundingBox())!;
+      return box.y + box.height < (await dock.boundingBox())!.y;
+    })
+    .toBe(true);
+  await dock.evaluate((el) => {
+    el.style.removeProperty('min-height');
+  });
   await move.click();
   await choices.getByRole('button', { name: 'Bottom right', exact: true }).click();
   await expect(move).toBeFocused();
@@ -192,6 +205,12 @@ test('the explanation card can move away from the text and reopens at its anchor
   await page.locator('#concept').evaluate((el) => el.remove());
   await expect(card.getByText('Source location unavailable.')).toBeVisible();
   await expect(move).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => {
+      const rect = (await card.boundingBox())!;
+      return rect.y > 0 && rect.y + rect.height < (await dock.boundingBox())!.y;
+    })
+    .toBe(true);
   await card.getByRole('button', { name: 'Close explanation' }).click();
 });
 

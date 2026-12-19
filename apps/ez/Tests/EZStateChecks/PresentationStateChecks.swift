@@ -55,16 +55,14 @@ private struct PresentationFixture: Decodable {
         },
         CheckCase("pronunciation: associate IPA with its English term and preserve surrounding Markdown") {
             _ in
-            func read(_ text: String) throws -> AttributedString {
-                try AttributedString(
-                    markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
-            }
-            let answer = try read("发现 📚 **serendipity** /ˌsɛrənˈdɪpəti/表示意外发现，then **look up** /lʊk ʌp/.")
-            let matches = Pronunciation.matches(in: answer)
+            let raw = "发现 📚 **serendipity** /ˌsɛrənˈdɪpəti/表示意外发现，then **look up** /lʊk ʌp/."
+            let answer = AnswerDocument(raw, pronunciation: .english)
+            let matches = answer.speakers
+            try expect(AnswerDocument(raw).speakers.isEmpty, "Unexpected speech in plain reading mode")
             try expectEqual(matches.map(\.word), ["serendipity", "look up"], "Speaker targets drifted")
-            let plain = String(answer.characters) as NSString
+            let plain = String(answer.content.characters) as NSString
             try expectEqual(
-                matches.map { plain.substring(with: $0.range) }, [" /ˌsɛrənˈdɪpəti/", " /lʊk ʌp/"],
+                matches.map { plain.substring(with: $0.sourceRange) }, [" /ˌsɛrənˈdɪpəti/", " /lʊk ʌp/"],
                 "Replacement ranges included the wrong text")
             for text in [
                 "**root** /usr/bin", "**word** /abc/", "**word** /ˈ/", "**word** /wɝd", "**word** /wɝd/path",
@@ -72,7 +70,23 @@ private struct PresentationFixture: Decodable {
                 "[**test**](https://example.org) /tɛst/", "**test** [/tɛst/](https://example.org)",
                 "**two** unrelated /tuː/", "**中文** /tɛst/",
             ] {
-                try expect(Pronunciation.matches(in: read(text)).isEmpty, "False pronunciation in \(text)")
+                try expect(
+                    AnswerDocument(text, pronunciation: .english).speakers.isEmpty,
+                    "False pronunciation in \(text)")
+            }
+        },
+        CheckCase("answer document: partial selections preserve Unicode, punctuation and exact IPA spacing") {
+            _ in
+            let document = AnswerDocument("📚 **word**   /wɝd/ and **test** /tɛst/!", pronunciation: .english)
+            let displayed = "📚 word\u{fffc} and test\u{fffc}!" as NSString
+            let original = String(document.content.characters) as NSString
+            for (visible, expected) in [
+                ("📚 word", "📚 word"), ("\u{fffc} and test", "   /wɝd/ and test"),
+                ("test\u{fffc}!", "test /tɛst/!"), ("\u{fffc} and test\u{fffc}", "   /wɝd/ and test /tɛst/"),
+                ("!", "!"),
+            ] {
+                let range = document.sourceRange(for: displayed.range(of: visible))
+                try expectEqual(original.substring(with: range), expected, "Selection moved across IPA")
             }
         },
         CheckCase("state: presentation matches shared statuses, options, times and tiers") { _ in

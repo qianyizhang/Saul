@@ -1,6 +1,6 @@
 import { isBoundedText, isId, isRecord } from '../../shared/model/value.mts';
+import { followUpQuestionLimit } from './follow-up';
 import {
-  followUpQuestionLimit,
   type ContextPolicy,
   type ResolvedContext,
   type SelectionSnapshot,

@@ -3,6 +3,7 @@ import { DEFAULT_CONFIGURATION } from '../configuration/definition';
 import {
   createSettingsDraft,
   editSettingsDraft,
+  settingsOperations,
   settingsForSave,
   settingsFromDraft,
   inspectDraftPreset,
@@ -42,6 +43,15 @@ export function createSettingsEditor(
   let recoveryNotice = '';
   let generation = 0;
   const listeners = new Set<() => void>();
+  function operations() {
+    return settingsOperations(
+      form,
+      editable() ? undefined : 'Wait for the settings editor to be ready.',
+      dirty || needsReview || !baseline
+        ? 'Save or reload the current settings draft before changing connections.'
+        : undefined,
+    );
+  }
   const view = () => {
     const configuration = structuredClone(draftInspectionSettings(form));
     const selectedPreset = structuredClone(
@@ -51,6 +61,7 @@ export function createSettingsEditor(
     return {
       phase,
       operation,
+      actions: operations(),
       configuration,
       selectedPreset,
       inspection,
@@ -297,6 +308,15 @@ export function createSettingsEditor(
     async finishConnection(setup: ConnectionSetup, key: string, resume: boolean) {
       if (!editable() || dirty || !baseline)
         throw new Error('Save the current settings draft first.');
+      // Repairs and resumptions must remain possible at capacity.
+      if (
+        !resume &&
+        !setup.previous &&
+        !form.values.connections.some((c) => c.key === setup.definition.key)
+      ) {
+        const add = operations()['add-managed-connection'];
+        if (!add.enabled) throw new Error(add.reason);
+      }
       const token = begin('connections')!;
       try {
         const result = await saveSetup(setup, key, resume);

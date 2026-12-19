@@ -1,11 +1,11 @@
 import { DEFAULT_IMAGE_OPTIONS } from '../../../shared/model/presets.ts';
-import { useState, useCallback, useSyncExternalStore } from 'react';
+import { placeNotification, reserveBottom } from '../../../browser/viewport.ts';
+import { useSyncExternalStore } from 'react';
 import {
   annotateRange,
   getAnnotationCount,
   openAnnotationIndex,
   subscribeAnnotationCount,
-  setAnnotationDockClearance,
 } from '../../annotations/capture';
 import { useReadingSession } from '../content-session';
 import { FloatingTrigger } from './FloatingTrigger';
@@ -56,32 +56,6 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
   const hasExplanations = passages.length > 0 || list;
   const hasAnnotations = annotationCount > 0;
   const repairProfileId = toast?.repairProfileId;
-  const [dockClearance, setDockClearance] = useState<number>();
-  // Only reserve the persistent controls. The expanded page list is transient.
-  const measureDock = useCallback((group: HTMLDivElement | null) => {
-    if (!group) return;
-    const dock = group.parentElement!;
-    const measure = () => {
-      const style = getComputedStyle(dock);
-      const clearance = Math.ceil(
-        group.getBoundingClientRect().height +
-          Number.parseFloat(style.bottom) +
-          Number.parseFloat(style.rowGap),
-      );
-      setDockClearance(clearance);
-      dock.parentElement?.style.setProperty('--saul-dock-clearance', `${clearance}px`);
-      setAnnotationDockClearance(clearance);
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(group, { box: 'border-box' });
-    measure();
-    return () => {
-      observer.disconnect();
-      dock.parentElement?.style.removeProperty('--saul-dock-clearance');
-      setDockClearance(undefined);
-      setAnnotationDockClearance(undefined);
-    };
-  }, []);
   return (
     <>
       {captured && !busy && (
@@ -107,7 +81,6 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
       {active && (
         <ExplanationCard
           key={cardKey}
-          dockClearance={dockClearance}
           range={attachment?.state === 'attached' ? attachment.range : null}
           passage={active}
           pinned={pinned}
@@ -173,7 +146,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
             </section>
           )}
           <div
-            ref={measureDock}
+            ref={reserveBottom}
             role="group"
             aria-label="Corner dock"
             className="reading-dock-group saul-elevated"
@@ -209,7 +182,11 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
         </div>
       )}
       {toast && !list && (!toast.error || errorsMuted === false) && (
-        <Notice tone={toast.error ? 'danger' : 'info'} className="reading-toast saul-elevated">
+        <Notice
+          ref={placeNotification}
+          tone={toast.error ? 'danger' : 'info'}
+          className="reading-toast saul-elevated"
+        >
           <span>{repairProfileId ? 'API key is missing.' : toast.text}</span>
           {repairProfileId && (
             <button

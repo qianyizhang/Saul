@@ -203,8 +203,8 @@ import SwiftUI
                 else { throw CheckFailure("Quick Lookup did not open") }
                 try await rendered(host)
 
-                @MainActor func answerView(in view: NSView) -> PronunciationTextView? {
-                    if let answer = view as? PronunciationTextView { return answer }
+                @MainActor func answerView(in view: NSView) -> AnswerTextView? {
+                    if let answer = view as? AnswerTextView { return answer }
                     return view.subviews.lazy.compactMap { answerView(in: $0) }.first
                 }
                 @MainActor func checkReader() throws {
@@ -277,15 +277,13 @@ import SwiftUI
                 try expect(window.contentMinSize.height < minimum.height, "Hidden follow-up reserved space")
             },
             CheckCase("pronunciation: inline buttons play their own terms in both accents") { _ in
-                let answer = try AttributedString(
-                    markdown:
-                        "📚 **serendipity** /ˌsɛrənˈdɪpəti/ means finding something by chance. Try **look up** /lʊk ʌp/.",
-                    options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+                let answer = AnswerDocument(
+                    "📚 **serendipity** /ˌsɛrənˈdɪpəti/ means finding something by chance. Try **look up** /lʊk ʌp/.",
+                    pronunciation: .english)
                 var requests: [String] = []
                 let host = NSHostingView(
-                    rootView: PronouncedAnswer(
-                        answer: answer, matches: Pronunciation.matches(in: answer)
-                    ) { requests.append("\($0) \($1)") }.frame(width: 250))
+                    rootView: InteractiveAnswer(document: answer) { requests.append("\($0) \($1)") }.frame(
+                        width: 250))
                 let window = NSWindow(
                     contentRect: NSRect(x: 150, y: 150, width: 250, height: 180),
                     styleMask: [.titled], backing: .buffered, defer: false)
@@ -302,7 +300,7 @@ import SwiftUI
                 let speakers = buttons(host)
                 try expectEqual(speakers.map(\.title), ["serendipity", "look up"], "Wrong speaker labels")
                 try expect(requests.isEmpty, "Opening an answer started playback")
-                guard let view = speakers.first?.superview as? PronunciationTextView else {
+                guard let view = speakers.first?.superview as? AnswerTextView else {
                     throw CheckFailure("Missing pronunciation text")
                 }
                 let board = NSPasteboard.withUniqueName()
@@ -311,7 +309,7 @@ import SwiftUI
                 let last = displayed.range(of: "\u{fffc}", options: .backwards)
                 try expect(last.location != NSNotFound, "Missing speaker attachment")
                 for (range, expected) in [
-                    (NSRange(location: 0, length: displayed.length), String(answer.characters)),
+                    (NSRange(location: 0, length: displayed.length), String(answer.content.characters)),
                     (last, " /lʊk ʌp/"),
                     (displayed.range(of: "look up"), "look up"),
                 ] {

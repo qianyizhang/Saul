@@ -1,4 +1,4 @@
-import { fitOverlay, overlaySpacing } from '../browser/viewport.ts';
+import { placeDragPreview } from '../browser/viewport.ts';
 import type { TabSnapshot } from '../shared/protocol/protocol.mts';
 import type { ProjectedWindow } from '../shared/protocol/workspace-contract.mts';
 
@@ -162,17 +162,14 @@ export function createBoardDrag(options: DragOptions) {
     drag.target = target;
     drag.badge.textContent = target ? target.label : 'Outside a window · release to cancel';
     drag.ghost.classList.toggle('invalid-drop', !target);
-    const { gap } = overlaySpacing(drag.ghost);
-    const pointerOffset = gap * 2;
-    const point = fitOverlay(drag.ghost, { x: x + pointerOffset, y: y + pointerOffset }, gap);
-    drag.ghost.style.transform = `translate3d(${point.x}px, ${point.y}px, 0)`;
+    placeDragPreview(drag.ghost, { x, y });
     drag.indicator.hidden = !target?.list;
     if (target?.list) {
       const rect = target.list.getBoundingClientRect();
       Object.assign(drag.indicator.style, {
-        left: `${rect.left + gap}px`,
+        left: `${rect.left}px`,
         top: `${target.markerY!}px`,
-        width: `${rect.width - gap * 2}px`,
+        width: `calc(${rect.width}px - 2 * var(--design-space-sm))`,
       });
     }
   }
@@ -330,15 +327,11 @@ export function createBoardDrag(options: DragOptions) {
         card.classList.add('dragging');
         document.body.classList.add('is-dragging');
       }
-      const point = fitOverlay(
+      placeDragPreview(
         drag.ghost,
-        {
-          x: event.clientX - drag.grabX,
-          y: event.clientY - drag.grabY,
-        },
-        overlaySpacing(drag.ghost).gap,
+        { x: event.clientX, y: event.clientY },
+        { x: drag.grabX, y: drag.grabY },
       );
-      drag.ghost.style.transform = `translate(${point.x}px, ${point.y}px)`;
       const target = document
         .elementFromPoint(event.clientX, event.clientY)
         ?.closest<HTMLElement>('.window');

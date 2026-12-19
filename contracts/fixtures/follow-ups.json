@@ -1,0 +1,48 @@
+[
+  { "name": "preserve whitespace", "answer": " A ", "question": " Why?\n", "expected": "accepted" },
+  {
+    "name": "question at limit",
+    "answer": "A",
+    "question": "📚",
+    "copies": 1000,
+    "expected": "accepted"
+  },
+  {
+    "name": "question one unit over",
+    "answer": "A",
+    "question": "📚",
+    "copies": 1000,
+    "suffix": "?",
+    "expected": "question"
+  },
+  { "name": "blank question", "answer": "A", "question": " \n\u0085", "expected": "question" },
+  { "name": "blank answer", "answer": "\t\n ", "question": "Why?", "expected": "answer" },
+  {
+    "name": "partial answer",
+    "answer": "Part",
+    "completed": false,
+    "question": "Why?",
+    "expected": "answer"
+  },
+  {
+    "name": "image with caption",
+    "answer": "Caption",
+    "draw": true,
+    "question": "Why?",
+    "expected": "answer"
+  },
+  {
+    "name": "conversation at limit",
+    "originalUnits": 119942,
+    "answer": "A",
+    "question": "📚",
+    "expected": "accepted"
+  },
+  {
+    "name": "conversation one unit over",
+    "originalUnits": 119943,
+    "answer": "A",
+    "question": "📚",
+    "expected": "conversation"
+  }
+]

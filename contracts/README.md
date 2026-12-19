@@ -3,6 +3,7 @@
 | Guarantee                                                   | Owner                                                                                                                        |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Action inputs, substitution and preparation                 | [Action preparation](actions-and-attempts.md#action-preparation)                                                             |
+| Continuing a saved answer and conversation limits           | [Follow-ups](actions-and-attempts.md#follow-ups)                                                                             |
 | Completion, Stop, saved success and retry                   | [Attempt execution](actions-and-attempts.md#execution)                                                                       |
 | Compatible chat and Responses terminal signals and fixtures | [Stream completion](actions-and-attempts.md#stream-completion)                                                               |
 | History views, writes, retention and cutover                | [History](history.md)                                                                                                        |

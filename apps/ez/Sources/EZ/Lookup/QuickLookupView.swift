@@ -34,21 +34,18 @@ struct QuickLookupView: View {
             }
         }
         .padding(14).padding(.top, 10)
-        // Resolve both sizes from the same layout pass. Subtract the flexible scroll
-        // viewport so resizing the panel cannot feed back into its own minimum.
         .backgroundPreferenceValue(ReaderBounds.self) { bounds in
             GeometryReader { geometry in
-                let viewport = bounds.map { geometry[$0].height } ?? 0
                 let layout = QuickLookupLayout(
-                    controlsHeight: ceil(geometry.size.height - viewport),
-                    showsAnswer: bounds != nil, showsInputs: showsInputs)
+                    height: geometry.size.height, readerHeight: bounds.map { geometry[$0].height },
+                    showsInputs: showsInputs)
                 Color.clear.onChange(of: layout, initial: true) { _, layout in
                     controller.resizeContent(layout)
                 }
             }
         }
         .frame(
-            minWidth: QuickLookupLayout.minimumWidth, maxWidth: .infinity,
+            maxWidth: .infinity,
             maxHeight: .infinity, alignment: .topLeading
         )
         .background(Color(nsColor: .windowBackgroundColor)).tint(AppStyle.accent)

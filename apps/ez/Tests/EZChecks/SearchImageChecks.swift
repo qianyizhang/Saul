@@ -49,7 +49,7 @@ import SaulTestSupport
             let saved = try history.load()[0]
             try expectEqual(
                 saved.citedResponse, "😀 [News](https://example.com/news)", "Unicode citation shifted")
-            let followUp = try saved.prepareFollowUp(
+            let followUp = try FollowUp(saved).prepare(
                 "What changed?", models: [], provider: .openAIAPI)
             try expect(followUp.usesWebSearch, "Follow-up lost required search policy")
             try expect(

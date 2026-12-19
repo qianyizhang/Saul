@@ -696,6 +696,9 @@ test('window cards fold, reorder locally and accept direct drops while folded', 
   await host.keyboard.press('Shift+F10');
   const menu = ui.getByRole('menu', { name: 'Actions' });
   await expect(menu).toBeVisible();
+  await expect(menu.locator('button:enabled').first()).toBeFocused();
+  await host.keyboard.press('ArrowDown');
+  await expect(menu.locator('button:enabled').nth(1)).toBeFocused();
   // The host can resize an open panel without a second pointer or keyboard event.
   const frame = host.locator('iframe');
   const originalFrame = await frame.evaluate((el) => ({

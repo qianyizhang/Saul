@@ -1,9 +1,4 @@
-import {
-  canStopReading,
-  isActiveReading,
-  followUpQuestionLimit,
-  validFollowUpQuestion,
-} from '../../../shared/model/reading.ts';
+import { canStopReading, isActiveReading } from '../../../shared/model/reading.ts';
 import { runLabel } from '../../ui/status';
 import { PastAttemptContent, PassageImage } from './PastAttemptContent';
 import { AttemptReader } from '../../ui/AttemptReader';
@@ -12,7 +7,7 @@ import { CopyButton } from '../../ui/CopyButton';
 import { Notice } from '../../ui/Notice';
 import { useId, useRef, useState } from 'react';
 import type { Passage, RunResult } from '../../../shared/protocol/history-types.ts';
-import { answerText, parseTerms } from '../../../shared/model/tag-stream-parser.ts';
+import { followUp, followUpQuestionLimit, validFollowUpQuestion } from '../follow-up';
 import { AnnotatedTextView } from './AnnotatedTextView';
 import { useExplanationPosition } from './useExplanationPosition';
 import type { InputComparison } from '../input-change';
@@ -26,7 +21,6 @@ const cardCorners = [
 ] as const;
 
 interface Props {
-  dockClearance?: number;
   reuse?: InputComparison;
   onRunCurrent?: () => void;
   range: Range | null;
@@ -44,7 +38,6 @@ interface Props {
   loadRuns: () => Promise<RunResult[]>;
 }
 export function ExplanationCard({
-  dockClearance,
   range,
   passage,
   pinned,
@@ -61,7 +54,7 @@ export function ExplanationCard({
   reuse,
   onRunCurrent,
 }: Props) {
-  const position = useExplanationPosition(range, dockClearance);
+  const position = useExplanationPosition(range);
   const { ref } = position;
   const moreButton = useRef<HTMLButtonElement>(null);
   const moveButton = useRef<HTMLButtonElement>(null);
@@ -79,7 +72,7 @@ export function ExplanationCard({
     answer = passage.completed || latest;
   const active = isActiveReading(latest.status);
   const earlierRuns = runs?.filter((run) => run.id !== answer.id && run.id !== latest.id);
-  const segments = parseTerms(answer.responseRaw);
+  const { segments, text: readableAnswer, issue } = followUp(answer);
   const activity = latest.activity || (latest.responseRaw ? 'generating' : 'waiting');
   const activityLabel = {
     connecting: 'Connecting…',
@@ -91,9 +84,7 @@ export function ExplanationCard({
   const regenerate = latest.status === 'completed';
   const retryLabel = regenerate ? 'Regenerate' : 'Retry explanation';
   const iconClass = 'btn icon';
-  const readableAnswer = answerText(segments);
-  const supportsFollowUp =
-    !!passage.completed && answer.capability !== 'draw' && !!readableAnswer.trim();
+  const supportsFollowUp = !!passage.completed && !issue;
   const canSend = !active && !busy && validFollowUpQuestion(followUpDraft);
   const copyButton = !active && !answer.hasImage && segments.length > 0 && (
     <CopyButton label="Copy explanation" text={readableAnswer} />
@@ -105,7 +96,6 @@ export function ExplanationCard({
       aria-label="Saul explanation"
       aria-describedby={subjectId}
       data-minimum={minimum}
-      style={position.style}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(event) => {
         if (

@@ -2,6 +2,7 @@ import { inspectPreset } from '../configuration/inspect';
 import { validateConnections } from '../../shared/protocol/shared-presets-contract.mts';
 import { officialOpenAI } from '../../shared/protocol/credentials-contract.mts';
 import {
+  connectionLimit,
   presetLimit,
   DEFAULT_IMAGE_OPTIONS,
   DEFAULT_VOICE,
@@ -9,7 +10,7 @@ import {
   type ProviderType,
   type Recipe,
 } from '../../shared/model/presets.ts';
-import type { Configuration, ReadingConfiguration } from '../configuration/definition';
+import type { Configuration } from '../configuration/definition';
 import { DEFAULT_CONFIGURATION } from '../configuration/definition';
 import { validateSettingsConnections } from '../configuration/resolver';
 import {
@@ -131,22 +132,87 @@ export function inspectDraftPreset(draft: SettingsDraft) {
   return inspectPreset(settings, preset);
 }
 
-/** A saved Draw preset can be reused even when the preset list is full. */
-export function canAddIllustrate({ recipes, presets }: ReadingConfiguration) {
-  return (
-    recipes.length < readingActionLimit &&
-    (presets.length < presetLimit || presets.some((preset) => preset.capability === 'draw'))
-  );
+function writePreset(draft: SettingsDraft) {
+  const { presets } = draft.values.configuration;
+  const writes = (preset: ModelPreset) => !preset.capability || preset.capability === 'write';
+  return presets.find((p) => p.id === draft.presetId && writes(p)) ?? presets.find(writes);
 }
+
+function removalIssue(draft: SettingsDraft) {
+  const { presets, recipes } = draft.values.configuration;
+  const target = presets.find((p) => p.id === draft.presetId);
+  if (!target) return 'Choose an existing preset.';
+  // Shared references are checked transactionally across both applications at save time.
+  const shared =
+    draft.retained.sharedPresetRevision !== undefined &&
+    (target.provider === 'chatgpt-plan' || target.shared);
+  const used = recipes.filter((recipe) => recipe.presetId === target.id);
+  if (used.length && !shared)
+    return `This preset is used by ${used.map((recipe) => recipe.name).join(', ')}. Choose another default preset for those actions first.`;
+  if (presets.length <= 1) return 'Keep at least one preset.';
+}
+
+export function settingsOperations(draft: SettingsDraft, locked?: string, connectionLock?: string) {
+  const { profiles, configuration, connections, sharedCredentials } = draft.values;
+  const { recipes, presets, selectedRecipeId } = configuration;
+  const presetFull =
+    presets.length >= presetLimit ? `Keep at most ${presetLimit} presets.` : undefined;
+  const actionsFull =
+    recipes.length >= readingActionLimit
+      ? `Keep at most ${readingActionLimit} actions.`
+      : undefined;
+  const available = (issue?: string) => {
+    const reason = locked ?? issue;
+    return { enabled: !reason, reason };
+  };
+  return {
+    'add-preset': available(presetFull),
+    'remove-preset': available(removalIssue(draft)),
+    'add-recipe': available(
+      writePreset(draft) ? actionsFull : 'Add a Write preset before adding a reading action.',
+    ),
+    'remove-recipe': available(
+      draft.recipeId === selectedRecipeId
+        ? 'Choose another default action before removing this one.'
+        : undefined,
+    ),
+    'add-illustrate': {
+      ...available(
+        actionsFull ?? (presets.some((p) => p.capability === 'draw') ? undefined : presetFull),
+      ),
+      visible: !recipes.some((r) => r.id === 'recipe-illustrate'),
+    },
+    'add-connection': available(
+      profiles.length >= endpointProfileLimit
+        ? `Keep at most ${endpointProfileLimit} API connections.`
+        : undefined,
+    ),
+    'add-managed-connection': available(
+      connectionLock ??
+        (sharedCredentials !== 'saul'
+          ? 'Enable shared credentials before adding a connection.'
+          : connections.length >= connectionLimit
+            ? `Keep at most ${connectionLimit} connections.`
+            : undefined),
+    ),
+  };
+}
+
+export type SettingsOperations = ReturnType<typeof settingsOperations>;
 
 /** Views supply edits; presets and connections retain separate owners. */
 export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): SettingsDraft {
   const settings = draft.values;
   const configuration = settings.configuration;
+  // Recompute against the current draft even if a caller holds an older snapshot.
+  const operations: Partial<
+    Record<SettingsEdit['type'], { enabled: boolean; reason?: string; visible?: boolean }>
+  > = settingsOperations(draft);
+  const operation = operations[edit.type];
+  if (operation?.visible === false) return draft;
+  if (operation && !operation.enabled) throw new Error(operation.reason);
   switch (edit.type) {
     case 'add-connection': {
-      if ((settings.profiles?.length ?? 0) >= endpointProfileLimit)
-        throw new Error(`Keep at most ${endpointProfileLimit} API connections.`);
       return {
         ...draft,
         values: {
@@ -348,8 +414,6 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
       };
     }
     case 'add-preset':
-      if (configuration.presets.length >= presetLimit)
-        throw new Error(`Keep at most ${presetLimit} presets.`);
       return {
         ...draft,
         presetId: edit.id,
@@ -382,17 +446,7 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
         },
       };
     case 'remove-preset': {
-      const used = configuration.recipes.filter((recipe) => recipe.presetId === draft.presetId);
-      const target = configuration.presets.find((preset) => preset.id === draft.presetId);
-      const shared =
-        draft.retained.sharedPresetRevision !== undefined &&
-        (target?.provider === 'chatgpt-plan' || target?.shared);
-      if (used.length && !shared)
-        throw new Error(
-          `This preset is used by ${used.map((recipe) => recipe.name).join(', ')}. Choose another default preset for those actions first.`,
-        );
       const presets = configuration.presets.filter((preset) => preset.id !== draft.presetId);
-      if (!presets.length) throw new Error('Keep at least one preset.');
       return {
         ...draft,
         presetId: presets[0]!.id,
@@ -404,10 +458,7 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
         throw new Error('Choose an existing action.');
       return { ...draft, recipeId: edit.id };
     case 'add-illustrate': {
-      if (configuration.recipes.some((r) => r.id === 'recipe-illustrate')) return draft;
       const draw = configuration.presets.find((p) => p.capability === 'draw');
-      if (!canAddIllustrate(configuration))
-        throw new Error('Remove an action or preset before adding Illustrate.');
       const preset = draw ?? illustrationPreset(draftInspectionSettings(draft));
       return {
         ...draft,
@@ -435,13 +486,7 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
       };
     }
     case 'add-recipe': {
-      const writing =
-        configuration.presets.find(
-          (p) => p.id === draft.presetId && (!p.capability || p.capability === 'write'),
-        ) ?? configuration.presets.find((p) => !p.capability || p.capability === 'write');
-      if (!writing) throw new Error('Add a Write preset before adding a reading action.');
-      if (configuration.recipes.length >= readingActionLimit)
-        throw new Error(`Keep at most ${readingActionLimit} actions.`);
+      const writing = writePreset(draft)!;
       return {
         ...draft,
         recipeId: edit.id,
@@ -484,8 +529,6 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
         values: { ...settings, configuration: { ...configuration, selectedRecipeId: edit.id } },
       };
     case 'remove-recipe':
-      if (draft.recipeId === configuration.selectedRecipeId)
-        throw new Error('Choose another default action before removing this one.');
       return {
         ...draft,
         recipeId: configuration.selectedRecipeId,

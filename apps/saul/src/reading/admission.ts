@@ -5,7 +5,8 @@ import { configurationFor, type Configuration } from '../configuration/definitio
 import type { ReadingRequest } from './contract';
 import type { Passage, Submission } from '../../shared/protocol/history-types.ts';
 import { compareRunInput } from './input-change';
-import { prepareFollowUpRun, prepareFrozenRun, prepareRecipeRun } from './configuration';
+import { followUp } from './follow-up';
+import { prepareFrozenRun, prepareRecipeRun } from './configuration';
 
 export type ReadingAdmission =
   | { kind: 'reused'; passageId: string }
@@ -103,12 +104,8 @@ export function createReadingAdmission(
           const original = await readInput(selectionId, answer.id);
           if (!original)
             throw new Error('This older answer has no saved context. Start a new explanation.');
-          return prepareFollowUpRun(
-            await readSettings(),
-            original,
-            answer.responseRaw,
-            instruction,
-          );
+          const { input, credential } = prepareFrozenRun(await readSettings(), original);
+          return { input: followUp(answer).prepare(input, instruction), credential };
         }
         if (request.runId && request.runId !== source.runId)
           throw new Error('The latest attempt changed. Review it before retrying.');

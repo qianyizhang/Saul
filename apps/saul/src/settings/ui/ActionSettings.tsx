@@ -4,20 +4,17 @@ import { ControlIcon } from '../../ui/ControlIcon';
 import { ActionLabel } from '../../ui/ActionLabel';
 import type { Recipe } from '../../../shared/model/presets.ts';
 import type { ReadingConfiguration } from '../../configuration/definition';
-import { canAddIllustrate, type SettingsEdit } from '../draft';
-import {
-  readingActionLimit,
-  parseTemplate,
-  recipePreset,
-  TEMPLATE_FIELDS,
-} from '../../configuration/definition';
+import type { SettingsOperations, SettingsEdit } from '../draft';
+import { parseTemplate, recipePreset, TEMPLATE_FIELDS } from '../../configuration/definition';
 
 export function ActionSettings({
+  actions,
   configuration,
   recipeId,
   initialActionId,
   onEdit,
 }: {
+  actions: SettingsOperations;
   configuration: ReadingConfiguration;
   recipeId: string;
   initialActionId?: string;
@@ -192,12 +189,10 @@ export function ActionSettings({
               <button
                 type="button"
                 className="btn danger"
-                disabled={
-                  configuration.recipes.length <= 1 || recipe.id === configuration.selectedRecipeId
-                }
+                disabled={!actions['remove-recipe'].enabled}
                 onClick={() => onEdit({ type: 'remove-recipe' })}
                 aria-label="Remove action"
-                title="Remove action"
+                title={actions['remove-recipe'].reason ?? 'Remove action'}
               >
                 <ActionLabel short="Remove" full="Remove action" />
               </button>
@@ -206,10 +201,11 @@ export function ActionSettings({
         </details>
       </section>
       <div className="row">
-        {!configuration.recipes.some((r) => r.id === 'recipe-illustrate') && (
+        {actions['add-illustrate'].visible && (
           <button
             className="btn"
-            disabled={!canAddIllustrate(configuration)}
+            disabled={!actions['add-illustrate'].enabled}
+            title={actions['add-illustrate'].reason}
             onClick={() => onEdit({ type: 'add-illustrate' })}
           >
             Add Illustrate
@@ -217,10 +213,10 @@ export function ActionSettings({
         )}
         <button
           className="btn"
-          disabled={configuration.recipes.length >= readingActionLimit}
+          disabled={!actions['add-recipe'].enabled}
           onClick={() => onEdit({ type: 'add-recipe', id: crypto.randomUUID() })}
           aria-label="Add action"
-          title="Add action"
+          title={actions['add-recipe'].reason ?? 'Add action'}
         >
           <ControlIcon symbol="add" /> Add action
         </button>

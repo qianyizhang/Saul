@@ -69,11 +69,11 @@ struct LookupAnswerText: View {
                     )
                     .foregroundStyle(.secondary)
                 } else {
-                    AnswerMarkdown(
-                        text: entry.citedResponse,
-                        pronunciationEnabled:
+                    AnswerText(
+                        entry.citedResponse,
+                        pronunciation:
                             entry.status == "completed" && entry.sourceID == nil
-                            && entry.mode != .spelling && !entry.usesWebSearch
+                            && entry.mode != .spelling && !entry.usesWebSearch ? .english : .none
                     )
                     .id(entry.id)
                 }
@@ -95,35 +95,6 @@ private struct AnimatedOutputImage: NSViewRepresentable {
     func updateNSView(_ view: NSImageView, context: Context) {
         if view.image !== image { view.image = image }
         view.animates = playing
-    }
-}
-
-struct AnswerMarkdown: View {
-    static let lineSpacing: CGFloat = 6
-    let text: String
-    var pronunciationEnabled = false
-    @StateObject private var player = PronunciationPlayer()
-    var body: some View {
-        let answer =
-            (try? AttributedString(
-                markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(text)
-        let matches = pronunciationEnabled && text.contains("/") ? Pronunciation.matches(in: answer) : []
-        if matches.isEmpty {
-            Text(answer).font(AppStyle.body).lineSpacing(Self.lineSpacing).textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            PronouncedAnswer(
-                answer: answer, matches: matches, play: { [player] in player.play($0, language: $1) }
-            )
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .onDisappear { player.stop() }
-            if player.unavailable {
-                AppNotice(
-                    message: "This English voice is unavailable. Add it in macOS Accessibility settings.",
-                    tone: .warning)
-            }
-        }
     }
 }
 
@@ -171,7 +142,7 @@ private struct SpellingComparisonView: View {
             }
             if !comparison.notes.isEmpty {
                 DisclosureGroup("Why these changes") {
-                    AnswerMarkdown(text: comparison.notes).padding(.top, 8)
+                    AnswerText(comparison.notes).padding(.top, 8)
                 }.font(AppStyle.caption)
             }
         }

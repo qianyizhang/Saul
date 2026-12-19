@@ -1,9 +1,4 @@
-import {
-  conversationLimit,
-  followUpQuestionLimit,
-  validFollowUpQuestion,
-  type ResolvedContext,
-} from '../../shared/model/reading.ts';
+import type { ResolvedContext } from '../../shared/model/reading.ts';
 import type { Configuration } from '../configuration/definition';
 import type { RunInput } from '../../shared/protocol/history-types.ts';
 import { configurationFor } from '../configuration/definition';
@@ -11,10 +6,6 @@ import { renderRecipePrompt } from './prompts';
 import { preparePreset, prepareFrozenPreset } from '../configuration/resolver';
 import { validateModelPrompts } from '../../shared/model/execution-route.ts';
 import { readingContext, frozenReadingRecipe } from '../../shared/protocol/reading-history.mts';
-import { answerText, parseTerms } from '../../shared/model/tag-stream-parser.ts';
-
-const FOLLOW_UP_INSTRUCTION =
-  'Answer the latest follow-up question directly. Use the original passage and earlier exchanges as context.';
 
 export function prepareRecipeRun(
   settings: Configuration,
@@ -55,31 +46,4 @@ export function prepareFrozenRun(
   )
     throw new Error('Invalid saved reading input. Start a new explanation.');
   return prepareFrozenPreset(settings, original);
-}
-
-export function prepareFollowUpRun(
-  settings: Configuration,
-  original: RunInput,
-  answer: string,
-  question: string,
-): { input: RunInput; credential: string } {
-  if (original.preset?.capability === 'draw')
-    throw new Error('Select the passage and Illustrate to create another image.');
-  if (!validFollowUpQuestion(question))
-    throw new Error(
-      `Enter a follow-up question of up to ${followUpQuestionLimit.toLocaleString('en-US')} characters.`,
-    );
-  const previousAnswer = answerText(parseTerms(answer));
-  if (!previousAnswer.trim())
-    throw new Error('Wait for a completed answer before asking a follow-up.');
-  const prepared = prepareFrozenRun(settings, original);
-  if (!prepared.input.systemPrompt.endsWith(FOLLOW_UP_INSTRUCTION))
-    prepared.input.systemPrompt = [prepared.input.systemPrompt, FOLLOW_UP_INSTRUCTION]
-      .filter(Boolean)
-      .join('\n\n');
-  prepared.input.userPrompt += `\n\n--- Previous answer ---\n${previousAnswer}\n\n--- Follow-up question ---\n${question}`;
-  if (prepared.input.userPrompt.length > conversationLimit)
-    throw new Error('This conversation is too long. Start a new explanation.');
-  prepared.input.followUpQuestion = question;
-  return prepared;
 }

@@ -7,6 +7,29 @@ import SaulTestSupport
 
 @MainActor func quickLookupStateChecks() -> [CheckCase] {
     [
+        CheckCase("Quick Lookup sizing: measured reflow, user resizing and display changes") { _ in
+            let display = CGRect(x: -1200, y: 25, width: 1200, height: 900)
+            let frame = CGRect(x: -800, y: 160, width: 600, height: 650)
+            let reader = QuickLookupLayout(height: 480, readerHeight: 300, showsInputs: false)
+            let resized = QuickLookupLayout(height: 650, readerHeight: 470, showsInputs: false)
+            try expectEqual(reader, resized, "Reader height fed back into controls")
+            let steady = resized.resolve(current: frame, display: display, previous: reader)
+            try expectEqual(steady.frame, frame, "Reflow reset the user's frame")
+            let warning = QuickLookupLayout(height: 650, readerHeight: 60, showsInputs: false)
+            let grown = warning.resolve(current: frame, display: display, previous: reader)
+            try expectEqual(grown.frame.height, grown.minimum.height, "Warning consumed the answer")
+            try expectEqual(grown.frame.maxY, frame.maxY, "Resizing moved the top edge")
+            let draft = QuickLookupLayout(height: 230, readerHeight: nil, showsInputs: true)
+            let reset = draft.resolve(current: grown.frame, display: display, previous: warning)
+            try expectEqual(reset.frame.height, reset.minimum.height, "Draft retained reader height")
+            let small = CGRect(x: 50, y: -400, width: 500, height: 320)
+            let limited = warning.resolve(current: frame, display: small, previous: reader)
+            try expectEqual(limited.frame, small, "Panel escaped the available screen")
+            try expectEqual(limited.minimum.height, small.height, "Unreachable minimum on small display")
+            let opened = reader.resolve(current: frame, display: display, previous: nil, center: true)
+            try expectEqual(opened.frame.midX, display.midX, "Reopened on the wrong display")
+            try expectEqual(opened.frame.midY, display.midY, "Initial reader was not centered")
+        },
         stateCase("Undo New restores the last draft once without sending or reviving stale input") { f in
             let lookup = f.model.lookup
             lookup.chooseAction(f.single.id)

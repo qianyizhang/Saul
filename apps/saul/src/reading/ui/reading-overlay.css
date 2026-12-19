@@ -3,6 +3,10 @@
   color-scheme: light dark;
   line-height: var(--design-leading-control);
 }
+.saul-card,
+.selection-trigger {
+  z-index: var(--saul-layer-overlay);
+}
 .saul-card {
   width: 384px;
   max-width: calc(100% - 2 * var(--design-space-md));
@@ -317,11 +321,7 @@
 .notice.reading-toast {
   position: fixed;
   z-index: var(--saul-layer-overlay);
-  inset: auto var(--design-space-md) var(--saul-dock-clearance, var(--design-space-md)) auto;
   max-width: min(320px, calc(100% - 2 * var(--design-space-md)));
-  max-height: calc(
-    100% - var(--design-space-md) - var(--saul-dock-clearance, var(--design-space-md))
-  );
   overflow: auto;
   padding-inline-end: 44px;
   font: var(--design-size-control)/var(--design-leading-control) var(--design-font-control);

@@ -9,6 +9,8 @@ needs no Codex, Node, Python, Electron or webview runtime.
 | Boundary | Owner |
 | --- | --- |
 | Windows, menu bar, Services and launcher | `EZApp`, [Quick Lookup controller](../Sources/EZ/Lookup/QuickLookupController.swift) and [Services](../Sources/EZ/SelectedTextService.swift) |
+| Quick Lookup sizing | [QuickLookupLayout](../Sources/EZ/Lookup/QuickLookupLayout.swift) derives the minimum and proposed frame from measured controls, reader mode and display bounds. The controller converts and applies AppKit frames. |
+| Answer text | [AnswerDocument](../Sources/EZ/Reader/AnswerDocument.swift) parses Markdown and maps selections to source text. [AnswerText](../Sources/EZ/Reader/AnswerText.swift) renders and copies it. [PronunciationPlayer](../Sources/EZ/Reader/Pronunciation.swift) owns speech playback. |
 | App composition and navigation | [EZComposition](../Sources/EZ/EZComposition.swift) assembles installed adapters. [AppModel](../Sources/EZ/AppModel.swift) coordinates the workspace, Settings and shutdown. |
 | Lookup workflow | [LookupSession](../Sources/EZ/Lookup/LookupSession.swift) owns the [draft](../Sources/EZ/Lookup/LookupDraft.swift), prepares Send, Follow-up, Retry and Reuse, and cancels superseded preparation. Lookup views observe the session directly. |
 | Frozen submission | `LookupRequest` / `LookupRoute` |
@@ -147,11 +149,10 @@ do not offer Retry. See [surfaces](surfaces.md#reading-and-inspection).
 
 ## Follow-ups
 
-A saved, completed native Write answer can supply earlier exchanges, the original
-request and its route/search policy to a linked attempt. Limit questions to
-2,000 UTF-16 units and compiled conversations to 120,000. Partial, unsaved,
-Draw and browser answers are ineligible; missing saved connections require a new
-lookup. Per-answer drafts stay in memory until Send or deletion.
+[FollowUp](../Sources/EZCore/FollowUp.swift) applies the [shared follow-up rules](../../../contracts/actions-and-attempts.md#follow-ups)
+and builds a linked attempt with the original preset, citations and search policy.
+LookupRoute verifies the saved connection. Per-answer drafts stay in memory until
+Send or deletion. Open browser answers in Saul to continue them.
 
 ## Metrics and activity
 

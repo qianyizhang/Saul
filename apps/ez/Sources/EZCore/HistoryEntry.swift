@@ -93,59 +93,6 @@ public struct HistoryEntry: Codable, Identifiable, Equatable, Sendable {
         }
         return fields.compactMap { values[$0] }.joined(separator: " · ")
     }
-    public static let followUpQuestionLimit = 2_000
-    private static let conversationLimit = 120_000
-
-    public var supportsFollowUp: Bool {
-        sourceID == nil && capability == .write && status == "completed"
-            && response.contains { !$0.isWhitespace }
-    }
-
-    public static func validFollowUpQuestion(_ question: String) -> Bool {
-        question.utf16.count <= followUpQuestionLimit && question.contains { !$0.isWhitespace }
-    }
-
-    public func prepareFollowUp(_ question: String, models: [ConnectionModel], provider: GenerationProviderID)
-        throws -> HistoryEntry
-    {
-        guard sourceID == nil else { throw EZError("Open this saved request in Saul to ask a follow-up.") }
-        guard capability == .write else { throw EZError("Reuse to prepare another image action.") }
-        guard supportsFollowUp else {
-            throw EZError("Wait for a saved, completed answer before asking a follow-up.")
-        }
-        guard Self.validFollowUpQuestion(question) else {
-            throw EZError(
-                "Enter a follow-up question of up to \(Self.followUpQuestionLimit.formatted()) characters.")
-        }
-        let preset =
-            presetSnapshot
-            ?? ModelPreset(name: "Saved", model: model, effort: effort, fast: requestedServiceTier != nil)
-        if let issue = preset.availabilityError(in: models, provider: provider) { throw EZError(issue) }
-        let prompt =
-            query + "\n\n--- Previous answer ---\n" + citedResponse
-            + "\n\n--- Follow-up question ---\n" + question
-        guard prompt.utf16.count <= Self.conversationLimit else {
-            throw EZError("This conversation is too long. Start a new lookup.")
-        }
-        var entry = HistoryEntry(
-            mode: .ask, query: prompt, model: model, effort: effort,
-            requestedServiceTier: requestedServiceTier)
-        let systemPrompt =
-            usesWebSearch
-            ? "Answer the follow-up using web search. Cite sources inline and distinguish current sources from the saved context."
-            : QueryMode.ask.starterInstruction
-                + " Answer the latest follow-up question using the earlier exchange as context."
-        entry.instructions = systemPrompt
-        entry.followUpQuestion = question
-        entry.parentID = id
-        entry.presetSnapshot = preset
-        entry.actionSnapshot = Action(
-            name: "Follow-up", presetID: preset.id, systemPrompt: systemPrompt, template: "{{text}}",
-            legacyMode: .ask,
-            webSearch: usesWebSearch)
-        entry.inputValues = ["text": prompt]
-        return entry
-    }
     public var usesWebSearch: Bool { actionSnapshot?.webSearch == true }
     public var citedResponse: String {
         let text =

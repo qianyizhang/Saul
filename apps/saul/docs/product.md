@@ -47,8 +47,8 @@
 - Concept terms expose notes on hover, focus, or click.
 - **Simpler**, **Give an example**, and **Go deeper** retain the captured source context and include the previous explanation.
 - **Follow up…** is the placeholder below an eligible saved answer. The accessible name is **Ask a follow-up**. Send or Command/Ctrl+Enter submits the draft with the saved source, earlier exchanges and the same model choices. The question appears with its answer, and earlier answers remain in Past attempts. Closing the card preserves the draft on the page. Stop or failure preserves the last successful answer. The **Regenerate** symbol starts a new attempt from the recorded request.
-- Follow-ups reject questions over 2,000 characters or compiled conversations
-  over 120,000 characters. Context stays intact.
+- When a question or conversation exceeds the [follow-up limits](../../../contracts/actions-and-attempts.md#follow-ups),
+  Saul keeps the context intact and rejects the request.
 - Copy reports clipboard failures rather than claiming success.
 
 ## History

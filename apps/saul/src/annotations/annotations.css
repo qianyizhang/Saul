@@ -511,7 +511,6 @@
   display: flex;
   flex-direction: column;
   width: min(360px, calc(100% - 2 * var(--design-space-sm)));
-  max-height: calc(100% - 2 * var(--design-space-sm));
   background: var(--design-color-surface);
   color: var(--design-color-ink);
   border: 1px solid var(--design-color-line);
@@ -651,11 +650,6 @@
 
 .saul-notice {
   position: fixed;
-  right: var(--design-space-md);
-  bottom: var(--saul-dock-clearance, var(--design-space-md));
-  max-height: calc(
-    100% - var(--design-space-md) - var(--saul-dock-clearance, var(--design-space-md))
-  );
   overflow: auto;
   z-index: var(--saul-layer-overlay);
   display: grid;

@@ -507,8 +507,8 @@ import SaulNativeValues
     }
 
     func canSendFollowUp(_ id: UUID) -> Bool {
-        canStartLookup && !connecting && selectedEntry?.id == id && selectedEntry?.supportsFollowUp == true
-            && HistoryEntry.validFollowUpQuestion(followUpDrafts[id] ?? "")
+        guard canStartLookup, !connecting, let entry = selectedEntry, entry.id == id else { return false }
+        return FollowUp(entry).issue == nil && FollowUp.questionIssue(followUpDrafts[id] ?? "") == nil
     }
 
     func followUp(_ id: UUID) {
@@ -518,15 +518,11 @@ import SaulNativeValues
             guard configurationLoaded else {
                 throw EZError(configurationError ?? "Configuration is unavailable.")
             }
-            let preset =
-                parent.presetSnapshot
-                ?? ModelPreset(
-                    name: "Saved", model: parent.model, effort: parent.effort,
-                    fast: parent.requestedServiceTier != nil)
-            let route = try resolveRoute(preset)
-            if let issue = connectionIssue(for: preset) { throw EZError(issue) }
+            let followUp = FollowUp(parent)
+            let route = try resolveRoute(followUp.preset)
+            if let issue = connectionIssue(for: followUp.preset) { throw EZError(issue) }
             try startLookup(
-                route.followUp(to: parent, question: followUpDrafts[id] ?? ""), source: .followUp(id))
+                route.followUp(to: followUp, question: followUpDrafts[id] ?? ""), source: .followUp(id))
         } catch { self.error = error.localizedDescription }
     }
     func canRetry(_ entry: HistoryEntry) -> Bool {

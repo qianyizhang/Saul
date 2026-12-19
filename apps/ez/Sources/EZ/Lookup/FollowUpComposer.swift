@@ -9,7 +9,7 @@ struct FollowUpComposer: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        if entry.supportsFollowUp {
+        if FollowUp(entry).issue == nil {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Ask a follow-up").font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
                 HStack(alignment: .bottom, spacing: 8) {
@@ -43,11 +43,8 @@ struct FollowUpComposer: View {
                     .help("Send follow-up").accessibilityLabel("Send follow-up")
                     .disabled(!lookup.canSendFollowUp(entry.id))
                 }
-                if draft.utf16.count > HistoryEntry.followUpQuestionLimit {
-                    Text("Use up to \(HistoryEntry.followUpQuestionLimit.formatted()) characters.").font(
-                        AppStyle.caption
-                    ).foregroundStyle(
-                        DesignTokens.danger)
+                if !draft.isEmpty, let issue = FollowUp.questionIssue(draft) {
+                    Text(issue).font(AppStyle.caption).foregroundStyle(DesignTokens.danger)
                 }
             }
         }

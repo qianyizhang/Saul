@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { followUp, validFollowUpQuestion } from '../src/reading/follow-up';
 import { preparePreset, prepareFrozenPreset } from '../src/configuration/resolver';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ResolvedContext } from '../shared/model/reading.ts';
@@ -14,11 +16,7 @@ import {
   starterConfiguration,
   validateConfiguration,
 } from '../src/configuration/definition';
-import {
-  prepareFollowUpRun,
-  prepareFrozenRun,
-  prepareRecipeRun,
-} from '../src/reading/configuration';
+import { prepareFrozenRun, prepareRecipeRun } from '../src/reading/configuration';
 
 const context: ResolvedContext = {
   selection: 'Gradient descent',
@@ -45,6 +43,50 @@ function configured(): Configuration {
 }
 afterEach(() => vi.unstubAllGlobals());
 
+const exchanges = JSON.parse(
+  readFileSync(new URL('../../../contracts/fixtures/follow-ups.json', import.meta.url), 'utf8'),
+) as {
+  name: string;
+  answer: string;
+  question: string;
+  originalUnits?: number;
+  suffix?: string;
+  copies?: number;
+  completed?: boolean;
+  draw?: boolean;
+  expected: 'accepted' | 'question' | 'answer' | 'conversation';
+}[];
+
+it.each(exchanges)('shared follow-up contract: $name', (item) => {
+  const settings = configured();
+  const original = prepareRecipeRun(
+    settings,
+    context,
+    settings.configuration!.selectedRecipeId,
+  ).input;
+  original.userPrompt = 'x'.repeat(item.originalUnits ?? 1);
+  const question = item.question.repeat(item.copies ?? 1) + (item.suffix ?? '');
+  const exchange = followUp({
+    status: item.completed === false ? 'running' : 'completed',
+    capability: item.draw ? 'draw' : 'write',
+    responseRaw: item.answer,
+  });
+  expect(!!exchange.issue).toBe(item.expected === 'answer');
+  expect(validFollowUpQuestion(question)).toBe(item.expected !== 'question');
+  const prepare = () => exchange.prepare(original, question);
+  if (item.expected === 'accepted') {
+    const next = prepare();
+    expect(next.followUpQuestion).toBe(question);
+    expect(next.userPrompt).toBe(
+      `${original.userPrompt}\n\n--- Previous answer ---\n${item.answer}\n\n--- Follow-up question ---\n${question}`,
+    );
+  } else {
+    expect(prepare).toThrow(
+      item.expected === 'conversation' ? 'too long' : (exchange.issue ?? '2,000'),
+    );
+  }
+});
+
 it('follow-ups retain source, model and earlier exchanges without changing the saved request', () => {
   const settings = configured();
   const original = prepareRecipeRun(
@@ -53,18 +95,14 @@ it('follow-ups retain source, model and earlier exchanges without changing the s
     settings.configuration!.selectedRecipeId,
   ).input;
   const before = structuredClone(original);
-  const first = prepareFollowUpRun(
-    settings,
-    original,
-    '<term note="Presentation-only note">First answer</term>',
-    'Why does that happen?',
-  ).input;
-  const second = prepareFollowUpRun(
-    settings,
+  const first = followUp({
+    status: 'completed',
+    responseRaw: '<term note="Presentation-only note">First answer</term>',
+  }).prepare(original, 'Why does that happen?');
+  const second = followUp({ status: 'completed', responseRaw: 'Second answer' }).prepare(
     first,
-    'Second answer',
     'Give a concrete example.',
-  ).input;
+  );
   expect(second.context).toEqual(original.context);
   expect(second.remote).toEqual(original.remote);
   expect(second.preset).toEqual(original.preset);
@@ -82,12 +120,9 @@ it('follow-ups retain source, model and earlier exchanges without changing the s
     expect(second.userPrompt).toContain(text);
   expect(second.followUpQuestion).toBe('Give a concrete example.');
   expect(original).toEqual(before);
-  for (const question of ['  ', 'x'.repeat(2001)])
-    expect(() => prepareFollowUpRun(settings, original, 'Answer', question)).toThrow('2,000');
-  expect(() => prepareFollowUpRun(settings, original, '', 'Why?')).toThrow('completed answer');
-  expect(() =>
-    prepareFollowUpRun(settings, { ...original, userPrompt: 'x'.repeat(120000) }, 'Answer', 'Why?'),
-  ).toThrow('too long');
+  expect(
+    followUp({ status: 'completed', responseRaw: '<term note="empty"></term>' }).issue,
+  ).toContain('completed answer');
 });
 
 it('rejects records without an explicit configuration instead of inventing actions', () => {
@@ -205,9 +240,12 @@ it('freezes request inputs and retries them exactly after recipe, preset, langua
   expect(retry.credential).toBe('rotated-key');
   expect(original).toEqual(expected);
   expect(retry.input).not.toBe(original);
-  const followup = prepareFollowUpRun(settings, original, 'Saved answer', 'Give an example');
-  expect(followup.input.userPrompt).toContain(original.userPrompt);
-  expect(followup.input.recipe).toEqual(expected.recipe);
+  const followup = followUp({ status: 'completed', responseRaw: 'Saved answer' }).prepare(
+    retry.input,
+    'Give an example',
+  );
+  expect(followup.userPrompt).toContain(original.userPrompt);
+  expect(followup.recipe).toEqual(expected.recipe);
 });
 
 it('does not send a frozen request with credentials for an edited endpoint or removed connection', () => {

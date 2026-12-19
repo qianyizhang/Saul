@@ -199,6 +199,7 @@ export function Settings({
           ))}
         {settings.sharedCredentials !== 'saul' || linkedProfile ? (
           <BrowserLocalConnections
+            actions={draft.actions}
             settings={settings}
             initialProfileId={linkedProfile?.id}
             target={connectionTarget}
@@ -218,6 +219,7 @@ export function Settings({
           />
         ) : (
           <ConnectionSettings
+            actions={draft.actions}
             settings={settings}
             disabled={locked || draft.blocked}
             visible={section === 'connections'}
@@ -234,6 +236,7 @@ export function Settings({
           <SharedAPIKeyStatus disabled={locked || dirty} />
         )}
         <PresetSettings
+          actions={draft.actions}
           presets={configuration.presets}
           selectedPresetId={draft.selectedPresetId}
           selectedPreset={selectedPreset}
@@ -304,6 +307,7 @@ export function Settings({
           onSectionChange={onSectionChange}
         />
         <ActionsSection
+          actions={draft.actions}
           visible={section === 'reading'}
           configuration={configuration}
           recipeId={draft.selectedRecipeId}

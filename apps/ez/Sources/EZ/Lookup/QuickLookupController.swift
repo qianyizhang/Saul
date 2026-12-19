@@ -105,8 +105,6 @@ import SwiftUI
             panel.hidesOnDeactivate = false
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             panel.isReleasedWhenClosed = false
-            panel.contentMinSize = NSSize(
-                width: QuickLookupLayout.minimumWidth, height: QuickLookupLayout.initialHeight)
             self.panel = panel
             let host = NSHostingView(
                 rootView: QuickLookupView(model: model, lookup: model.lookup, controller: self))
@@ -124,12 +122,8 @@ import SwiftUI
             let screen =
                 NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
                 ?? NSScreen.main
-            if let frame = screen?.visibleFrame {
-                panel.setFrameOrigin(
-                    NSPoint(
-                        x: frame.midX - panel.frame.width / 2,
-                        y: frame.midY - panel.frame.height / 2))
-            }
+            let layout = lastLayout ?? QuickLookupLayout(height: 0, readerHeight: nil, showsInputs: true)
+            apply(layout, to: panel, on: screen, center: true)
         }
         isVisible = true
         panel.makeKeyAndOrderFront(nil)
@@ -185,29 +179,20 @@ import SwiftUI
 
     func resizeContent(_ layout: QuickLookupLayout) {
         guard let panel else { return }
-        let top = panel.frame.maxY
-        let visibleFrame = panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
-        let maximum =
-            visibleFrame.map { panel.contentRect(forFrameRect: $0).height } ?? .greatestFiniteMagnitude
-        let minimum = min(layout.minimumHeight, maximum)
-        let previous = lastLayout
+        apply(layout, to: panel, on: panel.screen ?? NSScreen.main)
         lastLayout = layout
-        let changedMode =
-            previous?.showsAnswer != layout.showsAnswer || previous?.showsInputs != layout.showsInputs
-        let current = panel.contentView?.bounds.size ?? panel.contentRect(forFrameRect: panel.frame).size
-        // Preserve a user resize during editing. Grow only when the measured controls
-        // would otherwise take space from the minimum reader viewport.
-        let target = changedMode ? layout.preferredHeight : current.height
-        let height = min(max(target, minimum), maximum)
-        panel.contentMinSize = NSSize(width: QuickLookupLayout.minimumWidth, height: minimum)
-        guard height != current.height else { return }
-        panel.setContentSize(
-            NSSize(width: max(QuickLookupLayout.minimumWidth, current.width), height: height))
-        var origin = NSPoint(x: panel.frame.minX, y: top - panel.frame.height)
-        if let frame = visibleFrame {
-            origin.y = max(frame.minY, min(origin.y, frame.maxY - panel.frame.height))
-        }
-        panel.setFrameOrigin(origin)
+    }
+
+    private func apply(
+        _ layout: QuickLookupLayout, to panel: NSPanel, on screen: NSScreen?, center: Bool = false
+    ) {
+        let sizing = layout.resolve(
+            current: panel.contentRect(forFrameRect: panel.frame),
+            display: screen.map { panel.contentRect(forFrameRect: $0.visibleFrame) },
+            previous: lastLayout, center: center)
+        panel.contentMinSize = sizing.minimum
+        let frame = panel.frameRect(forContentRect: sizing.frame)
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
 
     func newQuery() {

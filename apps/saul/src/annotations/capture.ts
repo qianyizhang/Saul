@@ -1,3 +1,4 @@
+import { placeNotification } from '../../browser/viewport.ts';
 import { isRecord } from '../../shared/model/value.mts';
 import {
   targetSchema,
@@ -157,19 +158,11 @@ export function annotateRange(range: Range) {
   };
   void captureAnnotation(target);
 }
-// Annotation notifications live in their own shadow root, outside the reading UI.
-let dockClearance: number | undefined;
-export function setAnnotationDockClearance(value: number | undefined) {
-  dockClearance = value;
-  const host = document.querySelector<HTMLElement>('saul-annotation-notice');
-  host?.style.setProperty('--saul-dock-clearance', value === undefined ? '' : `${value}px`);
-}
+let dismissNotice: (() => void) | undefined;
 
 function showNotice(text: string, id?: string) {
-  document.querySelector('saul-annotation-notice')?.remove();
+  dismissNotice?.();
   const host = document.createElement('saul-annotation-notice');
-  if (dockClearance !== undefined)
-    host.style.setProperty('--saul-dock-clearance', `${dockClearance}px`);
   const root = host.attachShadow({ mode: 'open' });
   attachOverlayStyles(root);
   const box = document.createElement('div');
@@ -187,7 +180,7 @@ function showNotice(text: string, id?: string) {
     open.textContent = 'Open annotation';
     open.onclick = () =>
       void annotationMessage({ action: 'open', id }).then(
-        () => host.remove(),
+        dismiss,
         (e) => (p.textContent = String(e)),
       );
     actions.append(open);
@@ -196,15 +189,24 @@ function showNotice(text: string, id?: string) {
   close.type = 'button';
   close.className = 'btn quiet';
   close.textContent = 'Dismiss';
-  close.onclick = () => host.remove();
+  close.onclick = dismiss;
   actions.append(close);
   box.append(actions);
   root.append(box);
   document.documentElement.append(host);
-  if (id)
-    setTimeout(() => {
-      if (!root.activeElement) host.remove();
-    }, 5000);
+  const stop = placeNotification(box);
+  const timer = id
+    ? setTimeout(() => {
+        if (!root.activeElement) dismiss();
+      }, 5000)
+    : undefined;
+  function dismiss() {
+    clearTimeout(timer);
+    stop?.();
+    host.remove();
+    if (dismissNotice === dismiss) dismissNotice = undefined;
+  }
+  dismissNotice = dismiss;
 }
 function editable(): boolean {
   let el = document.activeElement;
@@ -377,7 +379,7 @@ export function installAnnotationCapture() {
       dismissAnnotationCard();
       saved = [];
       position();
-      document.querySelector('saul-annotation-notice')?.remove();
+      dismissNotice?.();
       activeUrl = location.href;
     }
     const url = location.href;
@@ -581,6 +583,7 @@ export function installAnnotationCapture() {
   chrome.runtime.onMessage.addListener(listener);
   return () => {
     disposed = true;
+    dismissNotice?.();
     publishAnnotationCount(0);
     dismissAnnotationCard();
     cancelAnimationFrame(frame);

@@ -1,4 +1,4 @@
-import { configurationNameLimit, presetLimit } from '../../../shared/model/presets.ts';
+import { configurationNameLimit } from '../../../shared/model/presets.ts';
 import { useRef } from 'react';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { connectionCapabilities } from '../../../shared/protocol/shared-presets-contract.mts';
@@ -6,7 +6,7 @@ import { catalogIssue } from '../../../shared/protocol/connections-contract.mts'
 import type { ModelPreset } from '../../../shared/model/presets.ts';
 import type { PresetInspection } from '../../configuration/inspect';
 import type { Configuration } from '../../configuration/definition';
-import type { SettingsEdit } from '../draft';
+import type { SettingsOperations, SettingsEdit } from '../draft';
 import { useConnectionCatalog } from './useConnectionCatalog';
 import { CHROME_AI_RETIRED_MESSAGE } from '../../../shared/model/retired-provider.ts';
 import {
@@ -32,6 +32,7 @@ type PresetEdit = Extract<
 >;
 
 export function PresetSettings({
+  actions,
   presets,
   selectedPresetId,
   selectedPreset,
@@ -48,6 +49,7 @@ export function PresetSettings({
   onSpeechBusy,
   openConnections,
 }: {
+  actions: SettingsOperations;
   presets: ModelPreset[];
   selectedPresetId: string;
   selectedPreset: ModelPreset | undefined;
@@ -64,6 +66,8 @@ export function PresetSettings({
   onSpeechBusy: (busy: boolean) => void;
   openConnections: (connectionKey?: string) => void;
 }) {
+  const add = actions['add-preset'];
+  const remove = actions['remove-preset'];
   const { value: presetSearch, change: setPresetSearch } = search;
   const modelField = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
   const attachModelField = (node: HTMLInputElement | HTMLSelectElement | null) => {
@@ -143,8 +147,8 @@ export function PresetSettings({
           <button
             className="btn icon"
             aria-label="Add preset"
-            title="Add preset"
-            disabled={locked || presets.length >= presetLimit}
+            title={add.reason ?? 'Add preset'}
+            disabled={locked || !add.enabled}
             onClick={() => {
               edit({ type: 'add-preset', id: crypto.randomUUID() });
               setPresetSearch('');
@@ -176,8 +180,8 @@ export function PresetSettings({
             <button
               className="btn icon"
               aria-label="Add preset"
-              title="Add preset"
-              disabled={locked || presets.length >= presetLimit}
+              title={add.reason ?? 'Add preset'}
+              disabled={locked || !add.enabled}
               onClick={() => edit({ type: 'add-preset', id: crypto.randomUUID() })}
             >
               <ControlIcon symbol="add" />
@@ -360,7 +364,8 @@ export function PresetSettings({
                 <button
                   className="btn danger"
                   aria-label="Remove preset"
-                  disabled={locked || presets.length <= 1}
+                  disabled={locked || !remove.enabled}
+                  title={remove.reason}
                   onClick={() => edit({ type: 'remove-preset' })}
                 >
                   Remove

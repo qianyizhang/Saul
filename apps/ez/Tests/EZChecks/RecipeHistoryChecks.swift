@@ -100,7 +100,7 @@ import SaulTestSupport
             try expectEqual(entry.instructions, dictionary.systemPrompt, "Starter instructions lost")
             entry.response = "A rate of change."
             entry.status = "completed"
-            let followUp = try entry.prepareFollowUp(
+            let followUp = try FollowUp(entry).prepare(
                 "An example?", models: [f.option], provider: .chatGPTPlan)
             try expectEqual(
                 followUp.query,

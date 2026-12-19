@@ -3,9 +3,10 @@ import { ActionSettings } from './ActionSettings';
 import { SettingsSection } from '../../ui/SettingsSection';
 import { FormField } from '../../ui/FormField';
 import { type ReadingConfiguration, type Configuration } from '../../configuration/definition';
-import type { SettingsEdit, SettingsPreferences } from '../draft';
+import type { SettingsEdit, SettingsPreferences, SettingsOperations } from '../draft';
 
 export function ActionsSection({
+  actions,
   visible,
   configuration,
   recipeId,
@@ -15,6 +16,7 @@ export function ActionsSection({
   onEdit,
   update,
 }: {
+  actions: SettingsOperations;
   visible: boolean;
   configuration: ReadingConfiguration;
   recipeId: string;
@@ -45,6 +47,7 @@ export function ActionsSection({
     <SettingsSection label="Actions" visible={visible}>
       <div className="stack">
         <ActionSettings
+          actions={actions}
           configuration={configuration}
           recipeId={recipeId}
           initialActionId={visible ? initialActionId : undefined}

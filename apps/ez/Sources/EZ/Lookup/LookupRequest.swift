@@ -14,9 +14,9 @@ struct LookupRoute {
         }
     }
 
-    func followUp(to answer: HistoryEntry, question: String) throws -> HistoryEntry {
-        try requireSavedConnection(answer.connectionSnapshot)
-        var entry = try answer.prepareFollowUp(question, models: models, provider: connection.kind)
+    func followUp(to followUp: FollowUp, question: String) throws -> HistoryEntry {
+        try requireSavedConnection(followUp.answer.connectionSnapshot)
+        var entry = try followUp.prepare(question, models: models, provider: connection.kind)
         entry.connectionSnapshot = connection
         return entry
     }

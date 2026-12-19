@@ -1,4 +1,4 @@
-import { connectionLimit } from '../../../shared/model/presets.ts';
+import type { SettingsOperations } from '../draft';
 import { ConnectionForm } from './ConnectionForm';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { OverflowMenu } from '../../ui/OverflowMenu';
@@ -253,6 +253,7 @@ function ConnectionRow({
 }
 
 type ConnectionSettingsProps = {
+  actions: SettingsOperations;
   settings: Configuration;
   visible: boolean;
   disabled: boolean;
@@ -266,6 +267,7 @@ type ConnectionSettingsProps = {
 };
 
 export function ConnectionSettings({
+  actions,
   settings,
   visible,
   disabled,
@@ -334,14 +336,8 @@ export function ConnectionSettings({
             type="button"
             className="btn icon"
             aria-label="Add connection"
-            title="Add connection"
-            disabled={
-              disabled ||
-              dirty ||
-              busy ||
-              !enabled ||
-              settings.connections.length >= connectionLimit
-            }
+            title={actions['add-managed-connection'].reason ?? 'Add connection'}
+            disabled={disabled || busy || !actions['add-managed-connection'].enabled}
             onClick={() => setup.open()}
           >
             <ControlIcon symbol="add" />

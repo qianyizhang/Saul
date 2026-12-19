@@ -375,6 +375,7 @@ h2 {
   color: var(--muted);
 }
 .drop-indicator {
+  margin-left: var(--design-space-sm);
   transform: translateY(-50%);
   position: fixed;
   height: 12px;

@@ -1,5 +1,5 @@
 import { configurationNameLimit } from '../../../shared/model/presets.ts';
-import { endpointProfileLimit } from '../../configuration/definition';
+import type { SettingsOperations } from '../draft';
 import { ConnectionForm } from './ConnectionForm';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { useEffect, useState } from 'react';
@@ -18,6 +18,7 @@ import {
 } from '../connection-management';
 
 export function BrowserLocalConnections({
+  actions,
   settings,
   initialProfileId,
   allConnections,
@@ -31,6 +32,7 @@ export function BrowserLocalConnections({
   visible,
   integrations,
 }: {
+  actions: SettingsOperations;
   settings: DraftInspectionSettings;
   initialProfileId?: string;
   allConnections?: () => void;
@@ -196,8 +198,8 @@ export function BrowserLocalConnections({
                 <button
                   className="btn icon"
                   aria-label="Add endpoint profile"
-                  title="Add endpoint profile"
-                  disabled={(settings.profiles?.length ?? 0) >= endpointProfileLimit}
+                  title={actions['add-connection'].reason ?? 'Add endpoint profile'}
+                  disabled={!actions['add-connection'].enabled}
                   onClick={() => {
                     const id = crypto.randomUUID();
                     edit({ type: 'add-connection', id });

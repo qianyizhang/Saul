@@ -1,11 +1,8 @@
-import { fitOverlay, overlaySpacing } from '../../../browser/viewport.ts';
-import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
-import { useAnchoredPosition } from '../../ui/useAnchoredPosition';
+import type { Corner, Point } from '../../../browser/viewport.ts';
+import { useRef, useState } from 'react';
+import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
+import { useOverlay } from '../../ui/useOverlay';
 
-type Point = { x: number; y: number };
-type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
-const viewportPadding = 'var(--design-space-md)';
 const arrowStep = 16;
 const dragThreshold = 4;
 const arrowMoves: Readonly<Record<string, Point | undefined>> = {
@@ -15,44 +12,15 @@ const arrowMoves: Readonly<Record<string, Point | undefined>> = {
   ArrowDown: { x: 0, y: arrowStep },
 };
 
-export function useExplanationPosition(range: Range | null, dockClearance: number | undefined) {
-  const bottom = dockClearance === undefined ? viewportPadding : `${dockClearance}px`;
-  const ref = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<Point | Corner>();
+export function useExplanationPosition(range: Range | null) {
+  const { ref, moveTo } = useOverlay(range, 'bottom-start');
+  const [moved, setMoved] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const gesture = useRef<{ pointerId: number; start: Point; origin: Point; moved: boolean }>(
     undefined,
   );
   const suppressClick = useRef(false);
-  const anchored = useAnchoredPosition(
-    position === undefined ? range : null,
-    ref,
-    'bottom-start',
-    dockClearance,
-  );
-  const freePosition = typeof position === 'object';
-
-  useEffect(() => {
-    const card = ref.current;
-    if (!freePosition || !card) return;
-    const { margin } = overlaySpacing(card);
-    const clamp = () => {
-      setPosition((current) => {
-        if (typeof current !== 'object') return current;
-        const next = fitOverlay(card, current, margin, dockClearance);
-        return next.x === current.x && next.y === current.y ? current : next;
-      });
-    };
-    const observer = new ResizeObserver(clamp);
-    observer.observe(card, { box: 'border-box' });
-    window.addEventListener('resize', clamp);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', clamp);
-    };
-  }, [freePosition, dockClearance]);
-
   function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0 || !ref.current) return;
     const { x, y } = ref.current.getBoundingClientRect();
@@ -79,14 +47,8 @@ export function useExplanationPosition(range: Range | null, dockClearance: numbe
       setDragging(true);
       setAnnouncement('');
     }
-    setPosition(
-      fitOverlay(
-        card,
-        { x: drag.origin.x + dx, y: drag.origin.y + dy },
-        overlaySpacing(card).margin,
-        dockClearance,
-      ),
-    );
+    moveTo({ x: drag.origin.x + dx, y: drag.origin.y + dy });
+    setMoved(true);
   }
 
   function onLostPointerCapture(event: PointerEvent<HTMLButtonElement>) {
@@ -120,43 +82,26 @@ export function useExplanationPosition(range: Range | null, dockClearance: numbe
     if (!step || !card) return;
     event.preventDefault();
     const { x, y } = card.getBoundingClientRect();
-    const next = fitOverlay(
-      card,
-      { x: x + step.x, y: y + step.y },
-      overlaySpacing(card).margin,
-      dockClearance,
-    );
-    if (next.x === x && next.y === y) return;
-    setPosition(next);
+    if (!moveTo({ x: x + step.x, y: y + step.y }, { x, y })) return;
+    setMoved(true);
     setAnnouncement(`Explanation moved ${event.key.slice(5).toLowerCase()}`);
   }
 
   function moveToCorner(corner: Corner) {
-    setPosition(corner);
+    moveTo(corner);
+    setMoved(true);
     setAnnouncement(`Explanation moved to ${corner.replace('-', ' ')}`);
   }
 
   function reset() {
-    setPosition(undefined);
+    moveTo(null);
+    setMoved(false);
     setAnnouncement(range ? 'Explanation returned to the text' : 'Explanation position reset');
-  }
-
-  const fixed = { position: 'fixed' as const, zIndex: anchored.zIndex };
-  let style: CSSProperties = range ? anchored : { ...fixed, right: viewportPadding, bottom };
-  if (typeof position === 'string') {
-    style = {
-      ...fixed,
-      [position.endsWith('right') ? 'right' : 'left']: viewportPadding,
-      ...(position.startsWith('bottom') ? { bottom } : { top: viewportPadding }),
-    };
-  } else if (position) {
-    style = { ...fixed, left: position.x, top: position.y };
   }
 
   return {
     ref,
-    style: { ...style, maxHeight: `calc(100% - ${viewportPadding} - ${bottom})` },
-    moved: position !== undefined,
+    moved,
     dragging,
     announcement,
     moveToCorner,

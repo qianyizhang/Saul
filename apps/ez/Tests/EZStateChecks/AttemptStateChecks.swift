@@ -221,22 +221,22 @@ import SaulTestSupport
             try expect(
                 lookup.canSendFollowUp(parent.id) && lookup.commandEnabled(.send),
                 "Rejected 2,000 UTF-16 units")
-            _ = try parent.prepareFollowUp(limit, models: models, provider: .chatGPTPlan)
+            _ = try FollowUp(parent).prepare(limit, models: models, provider: .chatGPTPlan)
             for question in [limit + "a", " \n "] {
                 lookup.followUpDrafts[parent.id] = question
                 try expect(
                     !lookup.canSendFollowUp(parent.id) && !lookup.commandEnabled(.send),
                     "Invalid question enabled")
                 try expectThrows(EZError.self) {
-                    _ = try parent.prepareFollowUp(question, models: models, provider: .chatGPTPlan)
+                    _ = try FollowUp(parent).prepare(question, models: models, provider: .chatGPTPlan)
                 }
             }
             for response in ["", " \n "] {
                 var empty = parent
                 empty.response = response
-                try expect(!empty.supportsFollowUp, "Empty answer showed follow-up")
+                try expect(FollowUp(empty).issue != nil, "Empty answer showed follow-up")
                 try expectThrows(EZError.self) {
-                    _ = try empty.prepareFollowUp("Why?", models: models, provider: .chatGPTPlan)
+                    _ = try FollowUp(empty).prepare("Why?", models: models, provider: .chatGPTPlan)
                 }
             }
         },
@@ -261,16 +261,16 @@ import SaulTestSupport
             var unsaved = first
             unsaved.status = "unsaved"
             try expectThrows(EZError.self) {
-                _ = try unsaved.prepareFollowUp(
+                _ = try FollowUp(unsaved).prepare(
                     "Why?", models: f.model.modelsForPreset(f.state.alternate), provider: .chatGPTPlan)
             }
             try expectThrows(EZError.self) {
-                _ = try first.prepareFollowUp("Why?", models: [], provider: .chatGPTPlan)
+                _ = try FollowUp(first).prepare("Why?", models: [], provider: .chatGPTPlan)
             }
             var long = first
             long.query = String(repeating: "x", count: 120_000)
             try expectThrows(EZError.self) {
-                _ = try long.prepareFollowUp(
+                _ = try FollowUp(long).prepare(
                     "Why?", models: f.model.modelsForPreset(f.state.alternate), provider: .chatGPTPlan)
             }
             try expectEqual(
