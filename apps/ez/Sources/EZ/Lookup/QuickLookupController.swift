@@ -13,6 +13,7 @@ import SwiftUI
     @Published var launcherError: String?
     private let model: AppModel
     private var panel: QuickLookupPanel?
+    private var lastLayout: QuickLookupLayout?
     private var hotKey: EventHotKeyRef?
     private var eventHandler: EventHandlerRef?
     private var keyMonitor: Any?
@@ -88,7 +89,9 @@ import SwiftUI
         installKeyMonitor()
         if panel == nil {
             let panel = QuickLookupPanel(
-                contentRect: NSRect(x: 0, y: 0, width: QuickLookupLayout.defaultWidth, height: 280),
+                contentRect: NSRect(
+                    x: 0, y: 0, width: QuickLookupLayout.defaultWidth, height: QuickLookupLayout.initialHeight
+                ),
                 styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel, .resizable],
                 backing: .buffered, defer: false)
             panel.title = "EZ Quick Lookup"
@@ -102,10 +105,19 @@ import SwiftUI
             panel.hidesOnDeactivate = false
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             panel.isReleasedWhenClosed = false
-            panel.contentMinSize = NSSize(width: QuickLookupLayout.minimumWidth, height: 200)
-            panel.contentView = NSHostingView(
-                rootView: QuickLookupView(model: model, lookup: model.lookup, controller: self))
+            panel.contentMinSize = NSSize(
+                width: QuickLookupLayout.minimumWidth, height: QuickLookupLayout.initialHeight)
             self.panel = panel
+            let host = NSHostingView(
+                rootView: QuickLookupView(model: model, lookup: model.lookup, controller: self))
+            // A root NSHostingView writes its own window constraints on each layout
+            // pass. Embed it so the panel keeps the measured, screen-clamped minimum.
+            host.sizingOptions = []
+            if let content = panel.contentView {
+                host.frame = content.bounds
+                host.autoresizingMask = [.width, .height]
+                content.addSubview(host)
+            }
         }
         guard let panel else { return }
         if !panel.isVisible {
@@ -175,16 +187,22 @@ import SwiftUI
         guard let panel else { return }
         let top = panel.frame.maxY
         let visibleFrame = panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
-        let titlebarHeight = panel.frame.height - panel.contentLayoutRect.height
-        let maximum = (visibleFrame?.height ?? 900) - titlebarHeight - 24
+        let maximum =
+            visibleFrame.map { panel.contentRect(forFrameRect: $0).height } ?? .greatestFiniteMagnitude
         let minimum = min(layout.minimumHeight, maximum)
+        let previous = lastLayout
+        lastLayout = layout
+        let changedMode =
+            previous?.showsAnswer != layout.showsAnswer || previous?.showsInputs != layout.showsInputs
+        let current = panel.contentView?.bounds.size ?? panel.contentRect(forFrameRect: panel.frame).size
+        // Preserve a user resize during editing. Grow only when the measured controls
+        // would otherwise take space from the minimum reader viewport.
+        let target = changedMode ? layout.preferredHeight : current.height
+        let height = min(max(target, minimum), maximum)
         panel.contentMinSize = NSSize(width: QuickLookupLayout.minimumWidth, height: minimum)
+        guard height != current.height else { return }
         panel.setContentSize(
-            NSSize(
-                width: max(
-                    QuickLookupLayout.minimumWidth,
-                    panel.contentView?.bounds.width ?? QuickLookupLayout.defaultWidth),
-                height: max(minimum, min(layout.preferredHeight, maximum))))
+            NSSize(width: max(QuickLookupLayout.minimumWidth, current.width), height: height))
         var origin = NSPoint(x: panel.frame.minX, y: top - panel.frame.height)
         if let frame = visibleFrame {
             origin.y = max(frame.minY, min(origin.y, frame.maxY - panel.frame.height))
@@ -218,6 +236,7 @@ import SwiftUI
         panel?.orderOut(nil)
         panel?.contentView = nil
         panel = nil
+        lastLayout = nil
     }
 }
 

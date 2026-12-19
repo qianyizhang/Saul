@@ -38,6 +38,14 @@ private struct PresentationFixture: Decodable {
 
 @MainActor func presentationStateChecks() -> [CheckCase] {
     [
+        CheckCase("reader: spelling columns and native Find respect their boundaries") { _ in
+            let pair = SpellingColumns.minimumWidth * 2 + SpellingColumns.gap
+            try expect(!SpellingColumns.fit(in: pair.nextDown), "Crowded spelling columns")
+            try expect(SpellingColumns.fit(in: pair), "Two full columns did not fit")
+            let text = String(repeating: "é", count: InputOutputInspector.inlineByteLimit / "é".utf8.count)
+            try expect(!InputOutputInspector.needsFindBar(text), "Inline text got a Find bar")
+            try expect(InputOutputInspector.needsFindBar(text + "a"), "Long Unicode text lost Find")
+        },
         CheckCase("pronunciation: unavailable voice leaves a recoverable local notice") { _ in
             let player = PronunciationPlayer()
             player.play("serendipity", language: "en-GB", voiceForLanguage: { _ in nil })

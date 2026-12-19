@@ -209,6 +209,37 @@ import SaulTestSupport
             try expectEqual(loaded.count, 3, "Follow-up replaced an earlier answer")
             try expectEqual(f.control.providerCalls, 3, "Unexpected provider request")
         },
+        attemptCase("follow-up eligibility and UTF-16 limits agree for keyboard, button and request") { f in
+            f.model.lookup.send()
+            try await f.terminal.wait()
+            let lookup = f.model.lookup
+            guard let parent = lookup.selectedEntry else { throw CheckFailure("Missing saved answer") }
+            let models = f.model.modelsForPreset(f.state.alternate)
+            lookup.followUpTargetID = parent.id
+            let limit = String(repeating: "📚", count: 1_000)
+            lookup.followUpDrafts[parent.id] = limit
+            try expect(
+                lookup.canSendFollowUp(parent.id) && lookup.commandEnabled(.send),
+                "Rejected 2,000 UTF-16 units")
+            _ = try parent.prepareFollowUp(limit, models: models, provider: .chatGPTPlan)
+            for question in [limit + "a", " \n "] {
+                lookup.followUpDrafts[parent.id] = question
+                try expect(
+                    !lookup.canSendFollowUp(parent.id) && !lookup.commandEnabled(.send),
+                    "Invalid question enabled")
+                try expectThrows(EZError.self) {
+                    _ = try parent.prepareFollowUp(question, models: models, provider: .chatGPTPlan)
+                }
+            }
+            for response in ["", " \n "] {
+                var empty = parent
+                empty.response = response
+                try expect(!empty.supportsFollowUp, "Empty answer showed follow-up")
+                try expectThrows(EZError.self) {
+                    _ = try empty.prepareFollowUp("Why?", models: models, provider: .chatGPTPlan)
+                }
+            }
+        },
         attemptCase("invalid follow-ups and failed initial saves retain the question") { f in
             f.model.lookup.send()
             try await f.terminal.wait()

@@ -4,6 +4,11 @@ import SaulNativeValues
 import SwiftUI
 
 struct InputOutputInspector: View {
+    // Keep small literal blocks inline. Bound large payloads by encoded size
+    // so the reader can offer native Find without laying out the whole block.
+    static let inlineByteLimit = 4_000
+    static func needsFindBar(_ text: String) -> Bool { text.utf8.count > inlineByteLimit }
+
     let entry: HistoryEntry
 
     private var inputNames: [String] {
@@ -57,7 +62,7 @@ private struct InspectionTextBlock: View {
     let text: String
 
     @State private var findRequest = 0
-    private var usesFindBar: Bool { text.utf8.count > 4000 }
+    private var usesFindBar: Bool { InputOutputInspector.needsFindBar(text) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

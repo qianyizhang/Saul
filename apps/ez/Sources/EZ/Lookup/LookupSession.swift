@@ -229,11 +229,7 @@ import SaulNativeValues
     func commandEnabled(_ command: LookupCommand) -> Bool {
         switch command {
         case .send:
-            if let id = followUpTargetID {
-                let draft = followUpDrafts[id] ?? ""
-                return canFollowUp && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    && draft.utf16.count <= 2_000
-            }
+            if let id = followUpTargetID { return canSendFollowUp(id) }
             return canSend
         case .stop: return canStop
         case .newLookup: return !busy && !launcherPending
@@ -510,13 +506,13 @@ import SaulNativeValues
         }
     }
 
-    var canFollowUp: Bool {
-        canStartLookup && !connecting && selectedEntry?.capability == .write
-            && selectedEntry?.sourceID == nil && selectedEntry?.status == "completed"
+    func canSendFollowUp(_ id: UUID) -> Bool {
+        canStartLookup && !connecting && selectedEntry?.id == id && selectedEntry?.supportsFollowUp == true
+            && HistoryEntry.validFollowUpQuestion(followUpDrafts[id] ?? "")
     }
 
     func followUp(_ id: UUID) {
-        guard canFollowUp, let parent = selectedEntry, parent.id == id else { return }
+        guard canSendFollowUp(id), let parent = selectedEntry else { return }
         refreshConfiguration()
         do {
             guard configurationLoaded else {

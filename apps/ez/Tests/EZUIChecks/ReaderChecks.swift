@@ -73,8 +73,7 @@ import SwiftUI
                 try expect(model.canMaintainLibrary, "Fixture cannot maintain its library")
                 model.lookup.selection = entry.id
                 await model.waitForHistory()
-                NSApp.activate(ignoringOtherApps: true)
-                window.makeKeyAndOrderFront(nil)
+                try await focus(window)
                 try await Task.sleep(for: .milliseconds(200))
                 // The answer menu moves just the displayed idle record, with no confirmation.
                 try await chooseMenuItem("Delete", in: window, at: NSPoint(x: 880, y: 494))
@@ -91,8 +90,8 @@ import SwiftUI
                 }
                 try expect(librarySheet.frame.width < 800, "The History control opened the wrong sheet")
                 try expect(try store.entry(other.recordID) != nil, "Opening Recently deleted masked history")
-                librarySheet.makeKeyAndOrderFront(nil)
                 try await Task.sleep(for: .milliseconds(240))
+                try await focus(librarySheet)
                 try await click(librarySheet, at: NSPoint(x: 100, y: 68))
                 try await chooseAlertButton(accept ? "Move all" : "Cancel")
                 if accept {
@@ -137,9 +136,8 @@ import SwiftUI
                 window.isReleasedWhenClosed = false
                 window.contentView = host
                 defer { window.close() }
-                NSApp.activate(ignoringOtherApps: true)
-                window.makeKeyAndOrderFront(nil)
                 try await rendered(host)
+                try await focus(window)
                 let row = NSPoint(x: 90, y: 505)
                 try await click(window, at: row)
                 try expectEqual(model.lookup.selection, second.id, "Click did not select the first row")
@@ -188,43 +186,95 @@ import SwiftUI
                     requestedServiceTier: nil)
                 entry.status = "completed"
                 entry.response = """
-                    **Serendipity** /ˌsɛrənˈdɪpəti/
+                    **Serendipity** /ˌsɛrənˈdɪpəti/ means finding something valuable unexpectedly, like \
+                    finding a favorite book while looking for something else.
 
-                    Finding something valuable or pleasant by chance, like discovering a favorite book \
-                    while searching for something else in the library.
+                    Try **look up** /lʊk ʌp/ in a dictionary or compare the word **chance** /tʃæns/ with another definition.
                     """
                 model.showHistory([entry])
                 model.lookup.selection = entry.id
-                let host = NSHostingView(
-                    rootView: QuickLookupView(
-                        model: model, lookup: model.lookup, controller: QuickLookupController(model: model)))
-                let window = NSWindow(
-                    contentRect: NSRect(x: 150, y: 150, width: 460, height: 480),
-                    styleMask: [.titled, .resizable], backing: .buffered, defer: false)
-                window.isReleasedWhenClosed = false
-                window.contentView = host
-                window.makeKeyAndOrderFront(nil)
-                defer { window.close() }
+                let controller = QuickLookupController(model: model)
+                defer { controller.shutdown() }
+                controller.show()
+                guard
+                    let window = NSApp.windows.first(where: { $0.title == "EZ Quick Lookup" && $0.isVisible }
+                    ),
+                    let host = window.contentView
+                else { throw CheckFailure("Quick Lookup did not open") }
+                try await rendered(host)
 
                 @MainActor func answerView(in view: NSView) -> PronunciationTextView? {
                     if let answer = view as? PronunciationTextView { return answer }
                     return view.subviews.lazy.compactMap { answerView(in: $0) }.first
                 }
-                for width in [QuickLookupLayout.defaultWidth, QuickLookupLayout.minimumWidth, 640] {
-                    window.setContentSize(NSSize(width: width, height: 480))
-                    try await rendered(host)
+                @MainActor func checkReader() throws {
                     guard let answer = answerView(in: host), let container = answer.textContainer,
-                        let manager = answer.layoutManager
+                        let manager = answer.layoutManager,
+                        let viewport = answer.enclosingScrollView?.contentSize
                     else { throw CheckFailure("Missing Quick Lookup pronunciation text") }
                     manager.ensureLayout(for: container)
-                    let used = manager.usedRect(for: container)
+                    try expectEqual(
+                        answer.bounds.width, viewport.width, "Answer did not fill the scroll view")
+                    try expectEqual(
+                        container.size.width, answer.bounds.width, "Text wrapped to a stale width")
                     try expect(
-                        used.width > width * 0.7, "Answer collapsed to \(used.width) points at \(width)")
+                        manager.usedRect(for: container).maxY <= answer.bounds.height, "Text spills into Copy"
+                    )
                     try expect(
-                        abs(container.size.width - answer.bounds.width) < 1,
-                        "Text wrapped at \(container.size.width) inside a \(answer.bounds.width)-point view")
-                    try expect(used.maxY <= answer.bounds.height + 1, "Text spills into Copy at \(width)")
+                        viewport.height >= QuickLookupLayout.minimumReaderHeight,
+                        "Reader squeezed to \(viewport.height)")
+                    let buttons = answer.subviews.compactMap { $0 as? NSButton }
+                    var markers = 0
+                    answer.textStorage?.enumerateAttribute(
+                        .attachment, in: NSRange(location: 0, length: answer.string.utf16.count)
+                    ) { value, range, _ in
+                        guard value != nil else { return }
+                        let glyph = manager.glyphIndexForCharacter(at: range.location)
+                        guard glyph > 0 else { return }
+                        let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+                        let wordLine = manager.lineFragmentRect(forGlyphAt: glyph - 1, effectiveRange: nil)
+                        let rect = manager.boundingRect(
+                            forGlyphRange: NSRange(location: glyph, length: 1), in: container)
+                        let center = NSPoint(
+                            x: rect.midX + answer.textContainerOrigin.x,
+                            y: rect.midY + answer.textContainerOrigin.y)
+                        if line == wordLine && buttons.contains(where: { $0.frame.contains(center) }) {
+                            markers += 1
+                        }
+                    }
+                    try expectEqual(markers, 3, "A speaker separated from its word or hit target")
                 }
+
+                let minimum = window.contentMinSize
+                try expectEqual(minimum.width, QuickLookupLayout.minimumWidth, "Panel lost its minimum size")
+                for width in [QuickLookupLayout.defaultWidth, minimum.width, 640, minimum.width] {
+                    window.setContentSize(NSSize(width: width, height: minimum.height))
+                    try await rendered(host)
+                    try checkReader()
+                }
+
+                let draft = String(repeating: "a longer follow-up question ", count: 96)
+                model.lookup.followUpDrafts[entry.id] = draft
+                try await rendered(host)
+                let withDraft = window.contentMinSize.height
+                try expect(withDraft > minimum.height, "Multiline draft was not measured")
+                try checkReader()
+                model.error = String(
+                    repeating: "Choose another preset before sending your request. ", count: 10)
+                try await rendered(host)
+                try expect(window.contentMinSize.height > withDraft, "Wrapped warning was not measured")
+                try checkReader()
+                model.error = nil
+                model.lookup.followUpDrafts[entry.id] = ""
+                try await rendered(host)
+                try expectEqual(window.contentMinSize, minimum, "Old measurements survived cleared controls")
+
+                entry.id = UUID()
+                entry.sourceID = "browser-fixture"
+                model.showHistory([entry])
+                model.lookup.selection = entry.id
+                try await rendered(host)
+                try expect(window.contentMinSize.height < minimum.height, "Hidden follow-up reserved space")
             },
             CheckCase("pronunciation: inline buttons play their own terms in both accents") { _ in
                 let answer = try AttributedString(
@@ -252,6 +302,30 @@ import SwiftUI
                 let speakers = buttons(host)
                 try expectEqual(speakers.map(\.title), ["serendipity", "look up"], "Wrong speaker labels")
                 try expect(requests.isEmpty, "Opening an answer started playback")
+                guard let view = speakers.first?.superview as? PronunciationTextView else {
+                    throw CheckFailure("Missing pronunciation text")
+                }
+                let board = NSPasteboard.withUniqueName()
+                defer { board.releaseGlobally() }
+                let displayed = view.string as NSString
+                let last = displayed.range(of: "\u{fffc}", options: .backwards)
+                try expect(last.location != NSNotFound, "Missing speaker attachment")
+                for (range, expected) in [
+                    (NSRange(location: 0, length: displayed.length), String(answer.characters)),
+                    (last, " /lʊk ʌp/"),
+                    (displayed.range(of: "look up"), "look up"),
+                ] {
+                    view.setSelectedRange(range)
+                    try expect(
+                        view.writeSelection(to: board, types: view.writablePasteboardTypes), "Copy failed")
+                    try expectEqual(
+                        board.string(forType: .string), expected, "Incorrect plain text selection")
+                    let rich = board.data(forType: .rtf).flatMap {
+                        NSAttributedString(rtf: $0, documentAttributes: nil)
+                    }
+                    try expectEqual(rich?.string, expected, "Incorrect rich text selection")
+                }
+                view.setSelectedRange(NSRange(location: 0, length: 0))
                 for button in speakers {
                     let point = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
                     try expect(host.bounds.contains(host.convert(point, from: nil)), "Button clipped")
@@ -300,6 +374,20 @@ import SwiftUI
                 try expectEqual(host.fittingSize.height, before, "Copy failure expanded the toolbar row")
             },
         ]
+    }
+
+    // The first click on an inactive test window can activate it without
+    // reaching its target, especially after the sheet presentation animation.
+    private static func focus(_ window: NSWindow) async throws {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !window.isKeyWindow || !NSApp.isActive {
+            guard ContinuousClock.now < deadline else {
+                throw CheckFailure("Test window did not receive focus")
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     private static func pressKey(

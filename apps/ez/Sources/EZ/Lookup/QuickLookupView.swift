@@ -2,6 +2,14 @@ import EZCore
 import SaulNativeValues
 import SwiftUI
 
+private struct ReaderBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct QuickLookupView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var lookup: LookupSession
@@ -14,6 +22,43 @@ struct QuickLookupView: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            controls.fixedSize(horizontal: false, vertical: true)
+            if let entry = lookup.selectedEntry {
+                answerSection(entry)
+            } else {
+                HistoryDetailNotice(model: model).fixedSize(horizontal: false, vertical: true)
+            }
+            if !model.minimumMode, let entry = lookup.selectedEntry {
+                LookupStatusLine(entry: entry).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14).padding(.top, 10)
+        // Resolve both sizes from the same layout pass. Subtract the flexible scroll
+        // viewport so resizing the panel cannot feed back into its own minimum.
+        .backgroundPreferenceValue(ReaderBounds.self) { bounds in
+            GeometryReader { geometry in
+                let viewport = bounds.map { geometry[$0].height } ?? 0
+                let layout = QuickLookupLayout(
+                    controlsHeight: ceil(geometry.size.height - viewport),
+                    showsAnswer: bounds != nil, showsInputs: showsInputs)
+                Color.clear.onChange(of: layout, initial: true) { _, layout in
+                    controller.resizeContent(layout)
+                }
+            }
+        }
+        .frame(
+            minWidth: QuickLookupLayout.minimumWidth, maxWidth: .infinity,
+            maxHeight: .infinity, alignment: .topLeading
+        )
+        .background(Color(nsColor: .windowBackgroundColor)).tint(AppStyle.accent)
+        .labelStyle(EverydayLabelStyle(minimum: model.minimumMode))
+        .disclosureGroupStyle(FullRowDisclosureStyle())
+        .ignoresSafeArea(.container, edges: .top)
+        .onChange(of: lookup.selection) { _, _ in showsComposer = false }
+    }
+
+    private var controls: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             if showsInputs {
@@ -37,32 +82,9 @@ struct QuickLookupView: View {
                     noticeContent.fixedSize(horizontal: false, vertical: true)
                     ScrollView { noticeContent }
                 }
-                .frame(maxHeight: 136)
-            }
-            if let entry = lookup.selectedEntry {
-                answerSection(entry)
-            } else {
-                HistoryDetailNotice(model: model)
-                Spacer(minLength: 0)
-            }
-            if !model.minimumMode, let entry = lookup.selectedEntry {
-                LookupStatusLine(entry: entry)
+                .frame(maxHeight: QuickLookupLayout.maximumNoticeHeight)
             }
         }
-        .padding(14).padding(.top, 10)
-        .frame(
-            minWidth: QuickLookupLayout.minimumWidth, maxWidth: .infinity,
-            minHeight: layout.minimumHeight, maxHeight: .infinity, alignment: .topLeading
-        )
-        .background(Color(nsColor: .windowBackgroundColor)).tint(AppStyle.accent)
-        .labelStyle(EverydayLabelStyle(minimum: model.minimumMode))
-        .disclosureGroupStyle(FullRowDisclosureStyle())
-        .ignoresSafeArea(.container, edges: .top)
-        .onAppear {
-            controller.resizeContent(layout)
-        }
-        .onChange(of: layout) { _, layout in controller.resizeContent(layout) }
-        .onChange(of: lookup.selection) { _, _ in showsComposer = false }
     }
 
     private func sectionHeading(_ title: String) -> some View {
@@ -93,7 +115,9 @@ struct QuickLookupView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HistoryDetailNotice(model: model)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            FollowUpComposer(lookup: lookup, entry: entry).id(entry.id)
+                .anchorPreference(key: ReaderBounds.self, value: .bounds) { $0 }
+            FollowUpComposer(lookup: lookup, entry: entry)
+                .fixedSize(horizontal: false, vertical: true).id(entry.id)
         }
     }
 
@@ -193,15 +217,5 @@ struct QuickLookupView: View {
         guard showsInputs, !lookup.busy, !lookup.launcherPending, model.lookupGuidance == nil
         else { return nil }
         return lookup.requestIssue
-    }
-    private var layout: QuickLookupLayout {
-        QuickLookupLayout(
-            showsChoices: showsInputs,
-            fieldCount: showsInputs ? lookup.inputFields.count : 0,
-            noticeCount: notices.count + (setupSection == nil ? 0 : 1),
-            showsAnswer: lookup.selectedEntry != nil,
-            showsFollowUp: lookup.selectedEntry?.status == "completed"
-                && lookup.selectedEntry?.capability == .write,
-            showsImageInput: showsInputs && lookup.currentAction?.imageInput != nil)
     }
 }

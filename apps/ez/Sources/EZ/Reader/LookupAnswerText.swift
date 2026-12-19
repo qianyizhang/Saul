@@ -99,6 +99,7 @@ private struct AnimatedOutputImage: NSViewRepresentable {
 }
 
 struct AnswerMarkdown: View {
+    static let lineSpacing: CGFloat = 6
     let text: String
     var pronunciationEnabled = false
     @StateObject private var player = PronunciationPlayer()
@@ -109,7 +110,7 @@ struct AnswerMarkdown: View {
             ?? AttributedString(text)
         let matches = pronunciationEnabled && text.contains("/") ? Pronunciation.matches(in: answer) : []
         if matches.isEmpty {
-            Text(answer).font(AppStyle.body).lineSpacing(6).textSelection(.enabled)
+            Text(answer).font(AppStyle.body).lineSpacing(Self.lineSpacing).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             PronouncedAnswer(
@@ -126,6 +127,15 @@ struct AnswerMarkdown: View {
     }
 }
 
+enum SpellingColumns {
+    static let minimumWidth: CGFloat = 250
+    static let gap = DesignTokens.spaceXl
+
+    static func fit(in width: CGFloat) -> Bool {
+        width >= minimumWidth * 2 + gap
+    }
+}
+
 private struct SpellingComparisonView: View {
     let comparison: SpellingComparison
     let compact: Bool
@@ -133,15 +143,15 @@ private struct SpellingComparisonView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            if availableWidth >= 524 {
+            if SpellingColumns.fit(in: availableWidth) {
                 VStack(alignment: .leading, spacing: 20) {
-                    HStack(alignment: .top, spacing: 24) {
+                    HStack(alignment: .top, spacing: SpellingColumns.gap) {
                         columnHeader(original: true)
                         columnHeader(original: false)
                     }
                     ForEach(comparison.paragraphs.indices, id: \.self) { index in
                         let paragraph = comparison.paragraphs[index]
-                        HStack(alignment: .top, spacing: 24) {
+                        HStack(alignment: .top, spacing: SpellingColumns.gap) {
                             passage(paragraph.original, original: true)
                             passage(paragraph.corrected, original: false)
                         }

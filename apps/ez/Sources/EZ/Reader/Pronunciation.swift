@@ -4,8 +4,12 @@ import SwiftUI
 /// Only an unlinked, bold English term followed by a plain /IPA/ can become a control.
 struct Pronunciation: Equatable {
     private static let ipaSymbols = "ɑɒæəɛɚɜɝɪɔʊʌʃʒθðŋɡɹɾʔɫːˈˌ"
+    // Keep recognition bounded to short English expressions and their transcription.
+    private static let maximumTermBytes = 80
+    private static let maximumWords = 8
+    private static let maximumIPASymbols = 96
     private static let markerPattern =
-        #"^[ \t]+/[a-z\#(ipaSymbols).\p{M} ]{1,96}/(?![a-zA-Z0-9_/-])"#
+        #"^[ \t]+/[a-z\#(ipaSymbols).\p{M} ]{1,\#(maximumIPASymbols)}/(?![a-zA-Z0-9_/-])"#
     let word: String
     let ipa: String
     let range: NSRange
@@ -35,8 +39,10 @@ struct Pronunciation: Equatable {
             }
             previous =
                 !linked && intent == .stronglyEmphasized
-                    && text.utf8.count <= 80
-                    && text.range(of: #"^[A-Za-z]+(?:['’ -][A-Za-z]+){0,7}$"#, options: .regularExpression)
+                    && text.utf8.count <= maximumTermBytes
+                    && text.range(
+                        of: #"^[A-Za-z]+(?:['’ -][A-Za-z]+){0,\#(maximumWords - 1)}$"#,
+                        options: .regularExpression)
                         != nil
                 ? text : nil
         }
@@ -78,6 +84,7 @@ struct PronouncedAnswer: NSViewRepresentable {
     func makeNSView(context: Context) -> PronunciationTextView {
         let view = PronunciationTextView(usingTextLayoutManager: false)
         view.isEditable = false
+        view.layoutManager?.delegate = view
         view.isVerticallyResizable = false
         view.drawsBackground = false
         view.textContainer?.lineFragmentPadding = 0
@@ -92,7 +99,7 @@ struct PronouncedAnswer: NSViewRepresentable {
         view.answer = answer
         let result = NSMutableAttributedString()
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 6
+        paragraph.lineSpacing = AnswerMarkdown.lineSpacing
         for run in answer.runs {
             let intent =
                 run[AttributeScopes.FoundationAttributes.InlinePresentationIntentAttribute.self] ?? []
@@ -127,21 +134,32 @@ struct PronouncedAnswer: NSViewRepresentable {
 }
 
 /// A real button at each attachment keeps keyboard focus and the full hit target as lines wrap.
-final class PronunciationTextView: NSTextView {
+final class PronunciationTextView: NSTextView, NSLayoutManagerDelegate {
     var answer: AttributedString?
-    private var speakers: [(index: Int, button: NSButton)] = []
+    private static let speakerSize = NSSize(width: DesignTokens.spaceXl, height: 22)
+    private var speakers: [(index: Int, button: NSButton, marker: NSAttributedString)] = []
     var play: ((String, String) -> Void)?
 
     // SwiftUI may probe several widths in any order. Measure the same storage without
     // changing the line breaks or speaker positions in the displayed text container.
     private lazy var measurement: (NSLayoutManager, NSTextContainer) = {
         let manager = NSLayoutManager()
+        manager.delegate = self
         let container = NSTextContainer()
         container.lineFragmentPadding = 0
         manager.addTextContainer(container)
         textStorage?.addLayoutManager(manager)
         return (manager, container)
     }()
+
+    // Use the same line breaks for both measurement and display. Keep the
+    // speaker with the end of its word when a line wraps.
+    nonisolated func layoutManager(
+        _ manager: NSLayoutManager, shouldBreakLineByWordBeforeCharacterAt index: Int
+    ) -> Bool {
+        guard let storage = manager.textStorage, index < storage.length else { return true }
+        return storage.attribute(.attachment, at: index, effectiveRange: nil) == nil
+    }
 
     func answerHeight(for width: CGFloat) -> CGFloat {
         let (manager, container) = measurement
@@ -153,15 +171,18 @@ final class PronunciationTextView: NSTextView {
     func setAnswer(_ result: NSMutableAttributedString, matches: [Pronunciation]) {
         for speaker in speakers { speaker.button.removeFromSuperview() }
         speakers.removeAll()
+        let size = Self.speakerSize
+        let font = NSFont.systemFont(ofSize: DesignTokens.bodySize)
+        let baseline = ((font.capHeight - size.height) / 2).rounded()
         var removed = 0
         for term in matches {
             let index = term.range.location - removed
             let attachment = NSTextAttachment()
-            attachment.image = NSImage(size: NSSize(width: 24, height: 22))
-            attachment.bounds = CGRect(x: 0, y: -5, width: 24, height: 22)
-            result.replaceCharacters(
-                in: NSRange(location: index, length: term.range.length),
-                with: NSAttributedString(attachment: attachment))
+            attachment.image = NSImage(size: size)
+            attachment.bounds = CGRect(origin: CGPoint(x: 0, y: baseline), size: size)
+            let range = NSRange(location: index, length: term.range.length)
+            let marker = result.attributedSubstring(from: range)
+            result.replaceCharacters(in: range, with: NSAttributedString(attachment: attachment))
             removed += term.range.length - 1
 
             let label = "Pronounce \(term.word)"
@@ -181,10 +202,36 @@ final class PronunciationTextView: NSTextView {
             british.representedObject = term.word
             button.menu = menu
             addSubview(button)
-            speakers.append((index, button))
+            speakers.append((index, button, marker))
         }
         textStorage?.setAttributedString(result)
         needsLayout = true
+    }
+
+    // The speaker occupies one UTF-16 position. Restore only selected markers,
+    // from right to left so earlier offsets stay valid, including after emoji.
+    override var writablePasteboardTypes: [NSPasteboard.PasteboardType] { [.rtf, .string] }
+
+    override func writeSelection(to pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        guard let textStorage, writablePasteboardTypes.contains(type) else { return false }
+        let selection = NSMutableAttributedString()
+        for range in selectedRanges.map(\.rangeValue) where range.length > 0 {
+            let part = NSMutableAttributedString(
+                attributedString: textStorage.attributedSubstring(from: range))
+            for speaker in speakers.reversed() where NSLocationInRange(speaker.index, range) {
+                part.replaceCharacters(
+                    in: NSRange(location: speaker.index - range.location, length: 1), with: speaker.marker)
+            }
+            if selection.length > 0 { selection.append(NSAttributedString(string: "\n")) }
+            selection.append(part)
+        }
+        guard selection.length > 0 else { return false }
+        if type == .string { return pasteboard.setString(selection.string, forType: type) }
+        guard
+            let data = selection.rtf(
+                from: NSRange(location: 0, length: selection.length), documentAttributes: [:])
+        else { return false }
+        return pasteboard.setData(data, forType: type)
     }
 
     @objc private func pronounce(_ sender: NSButton) { play?(sender.title, "en-US") }
@@ -195,14 +242,14 @@ final class PronunciationTextView: NSTextView {
     override func layout() {
         super.layout()
         guard let manager = layoutManager, let container = textContainer else { return }
-        for (index, button) in speakers {
+        let size = Self.speakerSize
+        for (index, button, _) in speakers {
             let glyph = manager.glyphIndexForCharacter(at: index)
             let rect = manager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
-            button.frame =
-                CGRect(
-                    x: rect.minX + textContainerOrigin.x,
-                    y: rect.midY + textContainerOrigin.y - 11, width: 24, height: 22
-                ).integral
+            let origin = CGPoint(
+                x: (rect.minX + textContainerOrigin.x).rounded(),
+                y: (rect.midY + textContainerOrigin.y - size.height / 2).rounded())
+            button.frame = CGRect(origin: origin, size: size)
         }
     }
 }

@@ -73,7 +73,9 @@ or requiring Accessibility for opening. [Selected text capture](../Sources/EZ/Se
 reads the external focused selection once, off the UI actor. It never reads
 the clipboard, prompts for permission or submits. Dismissal, a new invocation,
 or a changed draft rejects stale capture. The panel grows down from its top edge;
-forms and answers scroll independently of actions.
+forms and answers scroll independently of actions. The panel measures its controls
+and keeps room for the answer as notices wrap and the follow-up field grows,
+subject to the available screen height.
 
 ## Connections and actions
 
@@ -127,13 +129,15 @@ In a completed English lookup, click the speaker beside a word for US
 pronunciation. Right-click for British English. Hover to read the IPA.
 Playback uses a local macOS voice and makes no provider request. macOS
 reads the word, so it can choose a different pronunciation for words with
-multiple readings. Copy, Inspect and Markdown export keep the original IPA.
+multiple readings. Copy answer, Inspect and Markdown export keep the original IPA.
+Copying a text selection also restores the original IPA and spacing for each
+selected speaker, in both plain and rich text.
 
 Dictionary asks for English headword pronunciations. Lookup, Ask and ordinary
 follow-ups can also mark unfamiliar terms. Unchanged starter prompts upgrade
 on launch. For a custom action, request a bold English term followed by its
 IPA, such as `**ephemeral** /ɪˈfɛmərəl/`. Ambiguous slash text stays visible.
-The [reader checks](../Tests/EZUIChecks/ReaderChecks.swift) exercise both accents.
+The [reader checks](../Tests/EZUIChecks/ReaderChecks.swift) exercise both accents, selection copying and panel resizing.
 
 History rows show a preview of the saved input. Whitespace collapses to spaces
 in the preview, and longer text ends with an ellipsis after two lines. In Min

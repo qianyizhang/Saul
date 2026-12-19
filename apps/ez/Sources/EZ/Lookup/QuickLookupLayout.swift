@@ -1,29 +1,33 @@
 import Foundation
 
-/// Keep the controls and a usable answer area visible at the smallest panel size.
+/// The reader absorbs spare height. Its contents never determine the window size.
 struct QuickLookupLayout: Equatable {
     static let defaultWidth: CGFloat = 460
     static let minimumWidth: CGFloat = 420
-    var showsChoices = false
-    let fieldCount: Int
-    var noticeCount = 0
-    let showsAnswer: Bool
-    var showsFollowUp = false
-    var showsImageInput = false
+    static let initialHeight: CGFloat = 280
+    // Reading space is a deliberate viewport choice (about seven body lines
+    // at minimum, thirteen by default). It excludes the measured controls.
+    static let minimumReaderHeight: CGFloat = 168
+    private static let preferredReaderHeight: CGFloat = 312
+    static let maximumNoticeHeight: CGFloat = 136
 
+    // A compact field has a persistent label and a two-line editor. Scroll
+    // additional fields inside the form so Run stays outside the scroll area.
     static func inputHeight(fieldCount: Int) -> CGFloat {
-        min(160, CGFloat(fieldCount) * 80)
+        let fieldHeight: CGFloat = 80
+        let visibleFields = min(fieldCount, 2)
+        return CGFloat(visibleFields) * fieldHeight
     }
+
+    let controlsHeight: CGFloat
+    let showsAnswer: Bool
+    let showsInputs: Bool
 
     var minimumHeight: CGFloat {
-        // The composer reserves room for validation so filling a field doesn't resize the panel.
-        let composerControls: CGFloat = showsChoices ? 82 : 0
-        let sectionHeadings: CGFloat = showsChoices && showsAnswer ? 48 : 0
-        return max(
-            200,
-            150 + composerControls + sectionHeadings + Self.inputHeight(fieldCount: fieldCount)
-                + (showsImageInput ? 150 : 0) + min(146, CGFloat(noticeCount) * 34) + (showsAnswer ? 118 : 0)
-                + (showsFollowUp ? 72 : 0))
+        max(Self.initialHeight, controlsHeight + (showsAnswer ? Self.minimumReaderHeight : 0))
     }
-    var preferredHeight: CGFloat { minimumHeight + (showsAnswer ? 140 : 0) }
+
+    var preferredHeight: CGFloat {
+        max(minimumHeight, controlsHeight + (showsAnswer ? Self.preferredReaderHeight : 0))
+    }
 }

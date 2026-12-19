@@ -93,18 +93,29 @@ public struct HistoryEntry: Codable, Identifiable, Equatable, Sendable {
         }
         return fields.compactMap { values[$0] }.joined(separator: " · ")
     }
+    public static let followUpQuestionLimit = 2_000
+    private static let conversationLimit = 120_000
+
+    public var supportsFollowUp: Bool {
+        sourceID == nil && capability == .write && status == "completed"
+            && response.contains { !$0.isWhitespace }
+    }
+
+    public static func validFollowUpQuestion(_ question: String) -> Bool {
+        question.utf16.count <= followUpQuestionLimit && question.contains { !$0.isWhitespace }
+    }
+
     public func prepareFollowUp(_ question: String, models: [ConnectionModel], provider: GenerationProviderID)
         throws -> HistoryEntry
     {
         guard sourceID == nil else { throw EZError("Open this saved request in Saul to ask a follow-up.") }
         guard capability == .write else { throw EZError("Reuse to prepare another image action.") }
-        guard status == "completed", !response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard supportsFollowUp else {
             throw EZError("Wait for a saved, completed answer before asking a follow-up.")
         }
-        guard !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-            question.utf16.count <= 2_000
-        else {
-            throw EZError("Enter a follow-up question of up to 2,000 characters.")
+        guard Self.validFollowUpQuestion(question) else {
+            throw EZError(
+                "Enter a follow-up question of up to \(Self.followUpQuestionLimit.formatted()) characters.")
         }
         let preset =
             presetSnapshot
@@ -113,7 +124,7 @@ public struct HistoryEntry: Codable, Identifiable, Equatable, Sendable {
         let prompt =
             query + "\n\n--- Previous answer ---\n" + citedResponse
             + "\n\n--- Follow-up question ---\n" + question
-        guard prompt.utf16.count <= 120_000 else {
+        guard prompt.utf16.count <= Self.conversationLimit else {
             throw EZError("This conversation is too long. Start a new lookup.")
         }
         var entry = HistoryEntry(
