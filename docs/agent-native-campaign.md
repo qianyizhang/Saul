@@ -1,10 +1,17 @@
 # Agent-native reading and Actions in Saul and EZ
 
-**Campaign draft for independent review · baseline `e77554b`.** The product
+**Revised after Agy's review of `fed006b` · application baseline `e77554b`.** The product
 decisions below are settled. The proposed interfaces and delivery order are
 open to review. Existing [architecture](architecture.md) and
 [contracts](../contracts/README.md) govern shipped behavior until each change
 lands. This document grants no access to a browser, account or personal data.
+
+**Ready to start** — isolate diagnostic payloads and test the proposed
+client identity design with synthetic data. **Hold article delivery** until
+the [first four gates](#increment-1-release-gates) pass. The principal open
+question is whether the intended client can prove its identity when another
+program under the same login can launch the same CLI. Reviewers should
+evaluate this before investing in the capture UI.
 
 ## The first useful outcome
 
@@ -127,56 +134,206 @@ the client, affected app or profile, grants, last activity and revocation
 in the app. Keep access disabled until explicitly enabled. Preserve the
 [signed credential owner](../contracts/credentials.md#ownership-and-lifecycle).
 
-**First-delivery risks identified in review**
+## Increment 1 release gates
 
-- Separate [starting the host](../apps/saul/src/native/bridge.ts) from
-  authorizing legacy local clients. A [request ID](../apps/saul/native/hosts/tabs.mts)
-  only correlates replies. Require verified caller identity and current
-  profile grants for each paired request, even after reconnect. Prove that
-  enabling only pairing leaves the legacy client denied. Test direct calls
-  to unadvertised operations such as `saul_summary_status` as well as CLI/MCP.
-  Old grants, cursors and shares must fail after revocation and re-pairing.
-- Check rendered eligibility before ranking article roots or appending
-  discussion. Test a visible teaser alongside a longer hidden article,
-  hidden comments and an unsent editable draft. No private or hidden text may
-  escape through extraction or a fallback. Report partial coverage honestly.
-- Bind initial capture to the intended live browser document and URL.
-  Reject pending navigation and replacement even at the same URL. Use
-  [page operation targeting](../apps/saul/src/native/pages.ts) as precedent.
-  After capture, serve continuations from that snapshot without consulting
-  the newly focused tab.
+These are proposed changes and tests. Reading Context has a separate gate
+in Increment 2.
+
+### 1A. Keep content out of diagnostics
+
+[Board service](../apps/saul/native/board-service.mts) omits History arguments
+and replies but records other payloads, including page text and annotations.
+[Recording](../apps/saul/shared/protocol/diagnostic-events.mts) masks selected
+keys and caps payloads at 64 KiB. [LogStore](../apps/saul/native/diagnostic-store.mts)
+keeps live events and writes metadata to ordinary JSONL logs. Explicit
+`diagnostics_capture` can persist live payloads. This is a retention path,
+not evidence that a personal capture was saved.
+
+- Before recording, allow only fixed operational metadata for sensitive or
+  unknown calls, including failures. Exclude inputs, results, free-form errors,
+  image bytes, URLs, titles, identifiers usable as credentials and cursors.
+  A workspace method can itself carry tab data. Allow specific safe fields
+  instead of exempting a whole method family. Cover app and server observations,
+  nested serialized MCP text, diagnostics append and explicit export.
+- Extend [board tests](../apps/saul/tests/board-diagnostics.test.mts). Put
+  distinctive synthetic values into page, annotation, tab, History, document
+  and share requests, results and errors. Inspect event detail, live buffers,
+  rotated logs and saved captures. No fixture value may remain. Verify
+  permission checks on diagnostic access independently of tool visibility.
+  Preserve useful timing, status and troubleshooting information.
+
+### 1B. Prove who is calling
+
+A [socket request ID](../apps/saul/native/hosts/tabs.mts) correlates a
+reply. A browser session locates a profile. Neither identifies the client.
+The following is the proposed minimum proof for the first supported client.
+
+1. The user confirms the requesting installation, profile and grants in Saul.
+   Register an opaque client ID, a public verification key and a grant
+   revision in trusted profile storage. The client holds its signing key in
+   an OS-protected store restricted to that installation. Use platform
+   libraries. Never put secrets in CLI arguments, shared files or MCP inputs.
+   Require trusted-only storage before pairing. The current
+   [best-effort restriction](../apps/saul/src/configuration/chrome-storage.ts)
+   can warn and continue on failure. A failed restriction must block pairing.
+2. Carry `auth { clientId, grantRevision, challenge, proof }` beside
+   `{ id, method, params }` on the native transport. The extension verifies
+   proof over the exact request, profile, current session and single-use
+   challenge before dispatch. Reconnect requires fresh proof. Revocation
+   invalidates pending requests and outstanding handles. Derive attribution
+   from the verified identity, never a supplied author name.
+3. Verify the actual client can restrict both key use and invocation.
+   Another process may be able to launch the same executable or use the
+   same local account. A shared CLI label, per-user file permissions or
+   Keychain storage alone cannot establish per-agent isolation. Require a
+   supported protected client path and a negative same-user test. If this
+   cannot be demonstrated, block paired delivery and report the limitation.
+   Document the supported trust model before implementation. No protection
+   is promised against compromise of the paired client or OS.
+
+Separate [host liveness](../apps/saul/src/native/bridge.ts) from legacy grants.
+Pairing alone never enables the legacy path. Never downgrade failed proof
+to legacy access. Keep discovery minimal and return only the caller's own
+capabilities. Explicitly authorize internal [board operations](../apps/saul/native/workspace.mts)
+through a verified board path. A hidden command name or caller-asserted
+board flag conveys no authority. Protect saved Summary opening, status and
+starting new work separately. Preserve the existing trusted UI journey.
+
+**Proof.** With legacy off and pairing on, reject anonymous inventory,
+`saul_summary_status`, saved `saul_summary_open`, tab edits and document
+reads, including direct transport calls. Verify the authorized board still
+works. Test forged author, replay, wrong client, wrong profile, reconnect,
+revocation while queued and re-pairing. Test coexistence with legacy on
+without widening either client's access. Disclose that legacy page access
+still lets same-user programs read pages independently.
+
+### 1C. Capture exactly the readable article
+
+Share the [extractor](../apps/saul/src/calls/capture/capture.ts) across Calls
+and document reads. Verify a regular main-frame HTTP(S) document before and
+after extraction. Reject pending navigation and same-URL replacement. Bind
+to the live browser document as in [page targeting](../apps/saul/src/native/pages.ts).
+An injection failure must never cause an agent read to fetch a URL or claim
+a PDF. Preserve independently verified PDF behavior for Calls.
+
+Check rendered eligibility before ranking roots and when collecting
+descendants, comments and fallback text. A [hidden root can return raw text](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/innerText).
+Exclude hidden, inert, concealed, editable and extension-owned material.
+Test a visible teaser beside a longer hidden article, nested hidden comments,
+an unsent editable draft and Saul overlays. If coverage is uncertain, return
+only verified readable material with limitations or decline capture.
+
+### 1D. Own the temporary snapshot
+
+Proposed first limits, adjustable against fixtures. The trusted extension
+background owns one bounded cache per profile in memory-backed
+[session storage](https://developer.chrome.com/docs/extensions/reference/api/storage).
+Keep content scripts out. Use a separate key namespace and never clear
+unrelated session data. No page globals, helper files, SQLite or offscreen
+runner startup. Store only article captures and share metadata. Do not cache
+personal joins.
+
+- Cap at eight captures and 2 MiB serialized total. Evict least recently
+  used entries under pressure. Handle competing session quota explicitly.
+  Expose no share until insertion succeeds. Expire 30 minutes from creation,
+  without sliding renewal. Check expiry on every access and sweep on alarm
+  and startup. Purge on revoke or access disable. Treat storage loss, browser
+  restart and eviction as explicit expiry. Never recapture silently.
+- Bind reference and continuation to client, profile, grant revision, capture,
+  requested view and expiry. Serialize cache operations and recheck authority
+  before handing off bytes. A worker restart or native reconnect may resume
+  only after revalidation. Tab closure or focus change cannot alter content.
+- Page by encoded bytes, initially at most 32 KiB per content chunk. Preserve
+  Unicode boundaries and check the complete serialized response against the
+  [native frame limit](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
+  after escaping and wrapping. Exercise CJK, emoji, long URLs, quota failure,
+  eviction, revocation between reads and expiry with a controlled clock.
 
 ## Proposed module interfaces for review
 
 Keep the interface small. The names below illustrate behavior, pending review.
 
-| Caller asks for                                                       | Implementation hidden from the caller                                                                                                                                                                                                            |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `documents.list(scope)` and `documents.read(ref, include, cursor?)`   | Resolve the intended document, capture once, apply permissions, join visible records, match anchors, report coverage and page results. A continuation stays bound to the same capture, client and scope or fails explicitly.                     |
-| `actions.describe(id)` and the invoking feature's Run command         | Explain required fields and compatibility. Let the feature admit work. Return a typed outcome such as started, reused, needs review or rejected, with the appropriate reference. Use that feature's status, Stop and result operations.          |
-| Domain edits such as setting a default Action or bookmarking an entry | Preview the change, check the reviewed revision at apply, commit through the existing owner, then read back. Distinguish conflict, partial success and uncertain acknowledgement. No blind replay. Preserve existing annotation write semantics. |
+| Caller asks for                                                                     | Implementation hidden from the caller                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Existing tab inventory, `shares.list()` and `documents.read(ref, include, cursor?)` | Resolve an explicit tab, capture or share under its own grants. List only unexpired shares for the verified recipient. No extra document inventory or durable catalog in the first delivery. An explicit share cannot be expanded into Reading Context. |
+| `actions.describe(id)` and the invoking feature's Run command                       | Explain required fields and compatibility. Let the feature admit work. Return a typed outcome such as started, reused, needs review or rejected, with the appropriate reference. Use that feature's status, Stop and result operations.                 |
+| Domain edits such as setting a default Action or bookmarking an entry               | Preview the change, check the reviewed revision at apply, commit through the existing owner, then read back. Distinguish conflict, partial success and uncertain acknowledgement. No blind replay. Preserve existing annotation write semantics.        |
 
 Avoid a second dispatcher for running Actions. [Reading admission](../apps/saul/src/reading/admission.ts)
 can reopen an existing passage without generation. An EZ failure can remove
 a pending entry. A single promise of a durable attempt ID would misrepresent
 both workflows.
 
-**Execution interface deliverable.** At the existing [Saul Call executor](../apps/saul/src/calls/execution/executor.ts)
-and [EZ generation seam](../apps/ez/Sources/EZCore/AttemptExecution.swift),
-represent a model or agent target by kind and stable preset identity. Keep
-credentials and runtime details private. Prove with a synthetic adapter that
-one prepared text request can produce progress, a validated final answer,
-failure, cancellation or interruption. Keep resource acquisition and release
-inside execution while preserving shared model reservations for a batch.
-The feature still owns saved success and retry. Test both native interfaces
-with common cases. No new universal task framework.
+## Increment 2 · Read personal context without starting work
 
-Production agent targets must report unavailable until a real implementation
-exists. Never fall back to a model, silently reinterpret `ctx.generate()`,
-or expose a working-looking delegation control. Future delegation starts
-fresh by default, on demand. Follow-ups are explicit. Defer process launch,
-Codex protocol, authentication, tool permissions, approvals, persistent
-conversations, unattended work and hybrid scripts.
+- Separate consent by actual collection. [History keys](../apps/saul/native/storage/history-repository.mts)
+  scope annotations to the browser profile. Library records and saved Call
+  results have machine-wide visibility. Say **on this Mac** for those grants.
+  Recovery ownership of a run does not establish private read scope. A profile
+  grant alone cannot read shared records. Test two profiles visiting the
+  same URL with distinct notes, Library entries and Calls before and after
+  each grant. Never infer the origin of legacy records.
+- Extend [readToolHistory](../apps/saul/src/native/storage-bridge.ts) and
+  [readInstalledHistory](../apps/saul/native/storage/history.mts) with typed,
+  visible-only queries. Opening the [offscreen runner](../apps/saul/entrypoints/offscreen/main.ts)
+  can trigger recovery. Context reads must not start it, migrate storage,
+  expire rows, replay work or mark answers read. Test unopened and outdated
+  stores, unfinished runs and masked entries. Return unavailable without
+  initializing a store. Recheck visibility on every page.
+- Match authorized Call items by their own exact URL. [Batch reuse](../apps/saul/native/storage/call-batches.ts)
+  matches a whole ordered selection and cannot answer this query. Include
+  one matching visible item in a multi-tab fixture and verify no sibling
+  title, count, URL or content escapes.
+- Only resolve locations against the original live document with the
+  feature's own anchor rules. Keep external URL scope exact. Never widen a
+  share via canonical URLs or fragments. If the tab closed or changed, show
+  authorized saved evidence separately with an unresolved reason. Never
+  transplant page offsets into extracted text. Recheck deletion and grants
+  before delivery. Design explicit saving and retention separately from
+  these read-only queries.
+
+## Increment 3 · Keep shared Actions portable
+
+**First shared shape.** A Write Action with a new shared UUID, one required
+`{{text}}` field, literal instructions, a portable plain text result and a
+compatible shared Model Preset. Freeze the exact supplied text. Default to
+no implicit language instruction or surrounding context for this shape.
+An article supplies its captured text, not the [Summary JSON envelope](../apps/saul/src/calls/execution/summary.ts).
+Preserve coverage separately. Add a declarative variant to
+[FrozenCall](../apps/saul/src/calls/execution/executor.ts) alongside Summarize
+and Script. Never pass ordinary text through the bilingual Summary parser.
+
+Keep existing local behavior intact. Saul instructions requesting `<term>`
+markup do not automatically qualify for sharing. [EZ rendering](../apps/ez/Sources/EZCore/HistoryEntry.swift)
+handles those tags differently for imported answers. Require matching
+frozen instructions, user prompt, output semantics, capability and defaults
+across all three invocations before promoting a definition. Test Unicode,
+literal braces, context-enabled selections and a missing or incompatible
+preset. Preserve the original and offer explicit repair on mismatch.
+
+**Execution interface deliverable.** Build the smallest typed choice the
+real shared Action needs. Distinguish model and agent references by kind
+and preset ID. Model execution is the working caller. Test that an agent
+reference is recognized and rejected as unavailable before any send, charge
+or successful save. Do not create a dummy runtime, a second lifecycle or
+a universal event protocol to satisfy a test.
+
+- [Saul Reading](../apps/saul/src/reading/runner.ts) streams directly.
+  [CallBatchRunner](../apps/saul/src/calls/execution/batch-runner.ts)
+  retains the lazy batch-wide connection hold across pages and releases it
+  after settlement. Keep the per-page executor independent of scheduling.
+  Exercise two pages, cancellation and a connection change during the batch.
+- EZ's [AttemptExecution](../apps/ez/Sources/EZCore/AttemptExecution.swift)
+  retains admission and persistence. Its injected `Generation` function is
+  the seam currently filled by [SaulGeneration](../apps/ez/Sources/EZCore/SaulGeneration.swift).
+  Exercise progress, validated completion, failure, interruption and Stop
+  using existing model fixtures, including failed saves and late callbacks.
+
+Never fall back from an agent to a model, reinterpret `ctx.generate()` or
+show a working-looking delegation control. The next session owns the real
+adapter, runtime configuration, authentication, permissions, approvals and
+conversation lifecycle. Future delegation starts fresh on demand with
+explicit follow-ups. Persistent work and hybrid scripts remain deferred.
 
 ## Delivery and acceptance
 
@@ -184,13 +341,14 @@ Each increment should work independently. Review the first article journey
 before expanding the content model. Keep runtime-specific implementations
 native and share contracts and fixtures.
 
-**First proof.** Use two synthetic articles and two clients. Put a unique
+**Proof across increments 1 and 2.** Use two synthetic articles and two clients. Put a unique
 sentence near the end of a 60,000-character article and a private comment
 on that sentence. Switch focus to the other article between reads. The
 authorized client must recover the sentence, with no comment in the first
 response. The other client must be unable to redeem a copied share reference.
-After context is enabled, only the authorized client can see the attributed
-comment. Revoke access between chunks and verify no further bytes are served.
+Revoke access between chunks and verify no further bytes are served.
+In Increment 2 start a fresh authorized direct read with personal context
+enabled. Only that client can see the attributed comment.
 Check that the read alone leaves Library, Calls and unread state unchanged.
 
 1. **Access and article capture.** Add opt-in pairing, authenticated client
@@ -215,16 +373,23 @@ Check that the read alone leaves Library, Calls and unread state unchanged.
    [Saul's language instruction](../apps/saul/src/reading/configuration.ts)
    and automatic context must never silently change an EZ prompt or disclose
    extra material. Verify existing Summarize, Script, annotation,
-   Draw and multi-field flows. Exercise the synthetic target and unavailable
-   production path. Validate saved input, changed presets, Stop, late
+   Draw and multi-field flows. Check the unavailable agent path.
+   Validate saved input, changed presets, Stop, late
    callbacks, save failure, Retry and Run again through feature interfaces.
-4. **Control and parity.** Give both apps independent access controls,
-   client status and bounded activity. Cover settings inspection, Action
+4. **Control and parity.** Begin with Saul. Cover settings inspection, Action
    editing, model choices, preferences, Library listing, filtering,
-   bookmarking and reversible deletion. Test EZ with Chrome closed. Inventory
+   bookmarking and reversible deletion. Inventory
    the remaining features with their read, change, verify or human-only
    status. Check registry coverage and grants in CI. A feature with an
    unaccounted operation is a gap. Retain CLI/MCP compatibility.
+
+   **Standalone EZ access is a separate design and delivery slice.** After
+   Saul proves the interaction, record an EZ decision on native entry point,
+   client registration, local transport, caller verification and shutdown.
+   Require independent controls, connection status and bounded activity.
+   Prove discovery, read, denied write and revocation with Chrome closed
+   and Saul's browser helpers absent. No implicit Node dependency or daemon.
+   Keep this gate open until demonstrated. It does not block the article journey.
 
 **Migration across all increments.** Preserve saved identities, templates,
 history, defaults, credentials and working local-only installs. Migrate only
@@ -233,13 +398,28 @@ Test collisions, repeated migration, stale sibling writers, older readers,
 missing helpers and interrupted saves. Never expand an existing local grant.
 Retry uses the original input and route. Run again uses current choices.
 
-**Mixed-version release gate.** Both [Node](../apps/saul/native/storage/shared-presets.mts)
-and [Swift](../apps/ez/Sources/EZCore/Configuration/SharedPresetsStore.swift)
-check two app-local recipe lists before deleting a shared Model Preset.
-Keep default bindings visible to those checks or require compatible writers
-before moving the references. Test an older sibling deleting the only
-referenced preset in both upgrade orders. Block unsafe migration without
-altering the original settings.
+**Mixed-version release gate.** Propose a separate versioned
+`sharedActions` section, with a checked revision and UUID references to shared
+Model Presets. Keep local definitions and historical IDs readable. Do not
+add essential fields to [Saul's local recipes](../apps/saul/src/configuration/definition.ts)
+where old saves can discard them, or put Saul string IDs into
+[EZ UUID fields](../apps/ez/Sources/EZCore/Configuration/Configuration.swift).
+Never empty Saul's required local Action list during promotion.
+
+1. First teach both [Node](../apps/saul/native/storage/shared-presets.mts)
+   and [Swift](../apps/ez/Sources/EZCore/Configuration/SharedPresetsStore.swift)
+   to preserve the section and check references inside the same settings
+   transaction. Current [removal rules](../contracts/configuration.md#connections-and-presets)
+   protect the two local recipe lists. Include shared Actions and shared
+   references in `apps.saul.calls` in the new checks. Keep app-local preset
+   IDs distinct. Old helpers must not silently rewrite shared definitions.
+2. Enable shared writes only when protection is enforceable. A new section
+   alone cannot stop an older writer from deleting a referenced preset.
+   Prove a compatible-writer gate including downgrade, or retain effective
+   references visible to both legacy guards. Otherwise block promotion
+   without changing existing settings. Test an older sibling deleting the
+   sole referenced preset in both directions, simultaneous rebind and
+   removal, and restart between phases.
 
 **Verification.** Follow [workspace gates](../README.md#develop),
 [Saul browser checks](../apps/saul/docs/testing.md) and
@@ -262,6 +442,8 @@ content as evidence.
 
 Focus on these risks.
 
+- Can article text, private URLs or errors reach diagnostics through a
+  second observer, workspace response or saved capture?
 - Can a legacy same-user client bypass pairing or infer private Reading
   metadata? What proves the recipient's identity across reconnects?
 - Can we associate work with the right document without widening URL scope,
