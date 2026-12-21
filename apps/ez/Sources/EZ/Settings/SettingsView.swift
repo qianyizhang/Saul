@@ -29,7 +29,7 @@ struct SettingsView: View {
                 Spacer()
                 Button("Done") {
                     if hasUnsavedChanges { confirmDiscard = true } else { dismiss() }
-                }.keyboardShortcut(.cancelAction)
+                }.buttonStyle(SettingsButtonStyle()).keyboardShortcut(.cancelAction)
             }.padding(22)
             ForEach(
                 model.configuration.presets.filter { preset in
@@ -51,7 +51,7 @@ struct SettingsView: View {
                     Button("Edit preset") {
                         model.settingsPresetID = preset.id
                         model.settingsSection = .configuration
-                    }
+                    }.buttonStyle(SettingsButtonStyle())
                 }.padding(.horizontal, 22).padding(.bottom, 8)
             }
             Divider()

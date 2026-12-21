@@ -13,28 +13,51 @@ struct SelectorPicker<Value: Equatable>: View {
     let title: String
     var options: [SelectorOption<Value>]
     var selection: Binding<Value>
-    var showsLabel = true
+    let compact: Bool
+    @FocusState private var focused: Bool
+    @Environment(\.isEnabled) private var enabled
 
     init(
-        _ title: String, options: [SelectorOption<Value>], selection: Binding<Value>, showsLabel: Bool = true
+        _ title: String, options: [SelectorOption<Value>], selection: Binding<Value>, compact: Bool = false
     ) {
         self.title = title
         self.options = options
         self.selection = selection
-        self.showsLabel = showsLabel
+        self.compact = compact
     }
 
     var body: some View {
-        if showsLabel {
-            SettingsFieldRow(title) { selector }
-        } else {
-            selector
+        let interactive = enabled && options.contains(where: \.enabled)
+        SettingsFieldRow(title, alignment: compact ? .firstTextBaseline : .center) {
+            let selector = NativeSelector(
+                title: title, options: options, selection: selection, compact: compact)
+            if compact {
+                selector.frame(minWidth: 130, maxWidth: .infinity).frame(height: 24)
+            } else {
+                let selected = options.first { $0.value == selection.wrappedValue }
+                selector
+                    .focused($focused)
+                    .frame(minWidth: 130, maxWidth: .infinity).frame(height: AppStyle.rowHeight)
+                    .overlay {
+                        HStack {
+                            Text(selected?.title ?? "")
+                                .font(AppStyle.control).lineLimit(1)
+                                .foregroundStyle(
+                                    interactive && selected?.enabled == true
+                                        ? DesignTokens.ink : AppStyle.secondaryText)
+                            Spacer(minLength: DesignTokens.spaceSm)
+                            if interactive {
+                                NativeSymbol.chevronDown.image.font(AppStyle.caption)
+                                    .foregroundStyle(AppStyle.secondaryText)
+                            }
+                        }
+                        .padding(.horizontal, DesignTokens.spaceMd)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                    .settingsFieldSurface(focused: focused)
+            }
         }
-    }
-
-    private var selector: some View {
-        NativeSelector(title: title, options: options, selection: selection)
-            .frame(minWidth: 130, maxWidth: .infinity).frame(height: 24)
+        .disabled(!interactive)
     }
 }
 
@@ -42,14 +65,22 @@ private struct NativeSelector<Value: Equatable>: NSViewRepresentable {
     var title: String
     var options: [SelectorOption<Value>]
     var selection: Binding<Value>
+    let compact: Bool
     @Environment(\.isEnabled) private var enabled
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: WheelPopUpButton, context: Context) -> CGSize? {
+        guard !compact, let width = proposal.width, width.isFinite else { return nil }
+        return CGSize(width: width, height: AppStyle.rowHeight)
+    }
+
     func makeNSView(context: Context) -> WheelPopUpButton {
         let view = WheelPopUpButton(frame: .zero, pullsDown: false)
         view.menu?.autoenablesItems = false
-        view.controlSize = .small
-        view.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        // Settings draws the closed label but leaves the full-width menu, focus and wheel to AppKit.
+        view.isTransparent = !compact
+        view.controlSize = compact ? .small : .regular
+        view.font = .systemFont(ofSize: compact ? NSFont.smallSystemFontSize : DesignTokens.controlSize)
         view.target = context.coordinator
         view.action = #selector(Coordinator.changed(_:))
         view.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -73,9 +104,11 @@ private struct NativeSelector<Value: Equatable>: NSViewRepresentable {
             context.coordinator.options = options
         }
         view.selectItem(at: options.firstIndex { $0.value == selection.wrappedValue } ?? -1)
-        view.isEnabled = enabled && !options.isEmpty
+        view.isEnabled = enabled
         view.setAccessibilityLabel(title)
-        view.toolTip = "\(title) · Scroll to change"
+        let value = compact ? nil : view.titleOfSelectedItem
+        view.toolTip = [title, value, enabled ? "Scroll to change" : nil].compactMap { $0 }
+            .joined(separator: " · ")
     }
     @MainActor final class Coordinator: NSObject {
         var parent: NativeSelector

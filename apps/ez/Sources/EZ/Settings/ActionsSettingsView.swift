@@ -24,7 +24,7 @@ struct ActionsSettingsView: View {
                         model.configurationLocked || model.configuration.presets.isEmpty)
                     Spacer(minLength: 8)
                     SettingsReloadButton { edits.request(.reload, model: model) }
-                }
+                }.buttonStyle(SettingsButtonStyle(iconOnly: true))
                 HStack(alignment: .top, spacing: 18) {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(model.configuration.actions) { item in
@@ -61,9 +61,7 @@ struct ActionsSettingsView: View {
 
     private var actionEditor: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SettingsFieldRow("Action name") {
-                TextField("Action name", text: actionBinding(\.name)).textFieldStyle(.roundedBorder)
-            }
+            SettingsTextField(label: "Action name", text: actionBinding(\.name))
             SelectorPicker(
                 "Capability",
                 options: ActionCapability.allCases.filter { $0 != .speak }.map {
@@ -80,32 +78,36 @@ struct ActionsSettingsView: View {
                 (compatible.contains { $0.id == action?.presetID }
                     ? []
                     : [
-                        .init(value: action!.presetID, title: "Unavailable preset")
+                        .init(value: action!.presetID, title: "Unavailable preset", enabled: false)
                     ]) + compatible.map { .init(value: $0.id, title: $0.name) }
             SelectorPicker(
                 "Default preset",
                 options: presetOptions,
                 selection: actionBinding(\.presetID))
             if action?.capability == .write {
-                Toggle("Search the web", isOn: actionBinding(\.webSearch))
-                if action?.webSearch == true {
-                    Text("Requires an API Write preset. Each Run searches and adds search charges.")
-                        .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                SettingsFieldRow {
+                    VStack(alignment: .leading, spacing: DesignTokens.spaceXs) {
+                        Toggle("Search the web", isOn: actionBinding(\.webSearch))
+                        if action?.webSearch == true {
+                            Text("Requires an API Write preset. Each Run searches and adds search charges.")
+                                .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                        }
+                    }
                 }
             }
             if action?.capability == .draw {
-                Toggle(
-                    "Image input",
-                    isOn: Binding(
-                        get: { action?.imageInput != nil },
-                        set: { action?.imageInput = $0 ? "Image" : nil }))
+                SettingsFieldRow {
+                    Toggle(
+                        "Image input",
+                        isOn: Binding(
+                            get: { action?.imageInput != nil },
+                            set: { action?.imageInput = $0 ? "Image" : nil }))
+                }
                 if action?.imageInput != nil {
-                    TextField(
-                        "Image input name",
+                    SettingsTextField(
+                        label: "Image input name",
                         text: Binding(
-                            get: { action?.imageInput ?? "Image" }, set: { action?.imageInput = $0 })
-                    )
-                    .textFieldStyle(.roundedBorder).accessibilityLabel("Image input name")
+                            get: { action?.imageInput ?? "Image" }, set: { action?.imageInput = $0 }))
                 }
             }
             if action?.capability == .write {
@@ -114,7 +116,7 @@ struct ActionsSettingsView: View {
             SettingsTextEditor(
                 label: action?.capability == .draw ? "Image prompt template" : "User input template",
                 text: actionBinding(\.template), height: action?.capability == .draw ? 125 : 64)
-            if !model.minimumMode { templateHint }
+            if !model.minimumMode { SettingsFieldRow { templateHint } }
             if let template = try? PromptTemplate(action?.template ?? "") {
                 DisclosureGroup(
                     model.minimumMode

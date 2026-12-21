@@ -218,7 +218,8 @@ struct ActionInputs: View {
                     options: ImageOptions.formats.map {
                         .init(value: $0, title: $0 == "gif" ? "GIF · animated" : "PNG")
                     },
-                    selection: Binding(get: { lookup.outputFormat }, set: { lookup.chooseOutputFormat($0) }))
+                    selection: Binding(get: { lookup.outputFormat }, set: { lookup.chooseOutputFormat($0) }),
+                    compact: true)
             }
             if let label = imageField {
                 if lookup.usesSketch && !compact {

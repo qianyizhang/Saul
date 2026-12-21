@@ -37,7 +37,7 @@ struct PresetsSettingsView: View {
                     }.help("Add preset").accessibilityLabel("Add preset").disabled(model.configurationLocked)
                     Spacer(minLength: 8)
                     SettingsReloadButton { edits.request(.reload, model: model) }
-                }
+                }.buttonStyle(SettingsButtonStyle(iconOnly: true))
                 HStack(alignment: .top, spacing: 18) {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(model.configuration.presets) { item in
@@ -69,9 +69,7 @@ struct PresetsSettingsView: View {
 
     private var presetEditor: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SettingsFieldRow("Preset name") {
-                TextField("Preset name", text: presetBinding(\.name)).textFieldStyle(.roundedBorder)
-            }
+            SettingsTextField(label: "Preset name", text: presetBinding(\.name))
             let modelSelection = Binding(
                 get: { preset?.model ?? "" },
                 set: { value in
@@ -114,7 +112,8 @@ struct PresetsSettingsView: View {
                         .init(
                             value: preset?.model ?? "",
                             title:
-                                "\(preset?.model.isEmpty == false ? preset!.model : "Choose a model") (unavailable)"
+                                "\(preset?.model.isEmpty == false ? preset!.model : "Choose a model") (unavailable)",
+                            enabled: false
                         )
                     ])
                     + available.map {
@@ -158,7 +157,11 @@ struct PresetsSettingsView: View {
                         "Effort",
                         options: [.init(value: "", title: "Default")]
                             + ((!efforts.contains(preset?.effort ?? "") && preset?.effort.isEmpty == false)
-                                ? [.init(value: preset!.effort, title: "\(preset!.effort) (unavailable)")]
+                                ? [
+                                    .init(
+                                        value: preset!.effort, title: "\(preset!.effort) (unavailable)",
+                                        enabled: false)
+                                ]
                                 : [])
                             + efforts.map {
                                 .init(value: $0, title: Presentation.formatOption($0, as: .effort))

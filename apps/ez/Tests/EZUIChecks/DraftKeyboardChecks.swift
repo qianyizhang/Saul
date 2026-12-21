@@ -8,30 +8,34 @@ import SwiftUI
     static func cases() -> [CheckCase] {
         [false, true].map { panel in
             CheckCase("draft keyboard: newline edits the focused \(panel ? "panel" : "window") draft") { _ in
-                let host = DraftHost(panel: panel)
+                var draft = "ab🙂cd"
+                var sends = 0
+                let host = DraftHost(
+                    panel: panel, draft: Binding(get: { draft }, set: { draft = $0 }),
+                    send: { sends += 1 })
                 defer { host.window.close() }
                 let editor = try await host.editor()
 
                 editor.setSelectedRange(NSRange(location: 2, length: 0))
                 try host.pressReturn(modifiers: .shift)
-                try expectEqual(host.draft, "ab\n🙂cd", "Shift-Return must insert at the caret")
+                try expectEqual(draft, "ab\n🙂cd", "Shift-Return must insert at the caret")
                 try expectEqual(
                     editor.selectedRange(), NSRange(location: 3, length: 0), "Caret did not advance")
 
                 editor.setSelectedRange(NSRange(location: 3, length: 2))
                 try host.pressReturn()
-                try expectEqual(host.draft, "ab\n\ncd", "Return must replace the selected Unicode character")
+                try expectEqual(draft, "ab\n\ncd", "Return must replace the selected Unicode character")
                 try expectEqual(
                     editor.selectedRange(), NSRange(location: 4, length: 0), "Selection was retained")
 
                 try host.pressReturn(modifiers: .shift, keypad: true)
-                try expectEqual(host.draft, "ab\n\n\ncd", "Keypad Enter must also insert a newline")
+                try expectEqual(draft, "ab\n\n\ncd", "Keypad Enter must also insert a newline")
                 try expect(host.window.firstResponder === editor, "Draft lost keyboard focus")
-                try expectEqual(host.sends, 0, "Editing sent the draft")
+                try expectEqual(sends, 0, "Editing sent the draft")
 
                 try host.pressReturn(modifiers: .command)
-                try expectEqual(host.sends, 1, "The configured command must still be available")
-                try expectEqual(host.draft, "ab\n\n\ncd", "Command-Return edited the draft")
+                try expectEqual(sends, 1, "The configured command must still be available")
+                try expectEqual(draft, "ab\n\n\ncd", "Command-Return edited the draft")
             }
         }
     }
@@ -39,10 +43,7 @@ import SwiftUI
 
 @MainActor private final class DraftHost {
     let window: NSWindow
-    var draft = "ab🙂cd"
-    var sends = 0
-
-    init(panel: Bool) {
+    init(panel: Bool, draft: Binding<String>, send: @escaping () -> Void) {
         let rect = NSRect(x: 180, y: 180, width: 300, height: 140)
         window =
             if panel {
@@ -54,7 +55,7 @@ import SwiftUI
             }
         window.isReleasedWhenClosed = false
         window.title = "EZ draft regression"
-        window.contentView = NSHostingView(rootView: DraftFixture(host: self).padding(20))
+        window.contentView = NSHostingView(rootView: DraftFixture(draft: draft, send: send).padding(20))
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -84,15 +85,16 @@ import SwiftUI
 }
 
 private struct DraftFixture: View {
-    unowned let host: DraftHost
+    @Binding var draft: String
+    let send: () -> Void
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack {
-            TextField("Draft", text: Binding(get: { host.draft }, set: { host.draft = $0 }), axis: .vertical)
+            TextField("Draft", text: $draft, axis: .vertical)
                 .lineLimit(1...4).notebookEditor(focused: focused)
                 .focused($focused).multilineDraftReturn()
-            Button("Send") { host.sends += 1 }
+            Button("Send", action: send)
                 .keyboardShortcut(.return, modifiers: .command)
         }
         .onAppear { focused = true }
