@@ -17,6 +17,7 @@
 | Use consistent terms and controls     | [Glossary](GLOSSARY.md), [design](DESIGN.md)                                                                 |
 | Verify a change                       | [Saul testing](apps/saul/docs/testing.md), [EZ verification](apps/ez/docs/verification.md), [CI](docs/ci.md) |
 | Review or retain evidence             | [Feature review](design/SKILL.md), [artifact policy](docs/artifacts.md)                                      |
+| Review planned agent access           | [Agent-native reading and Actions campaign draft](docs/agent-native-campaign.md)                             |
 
 ## Develop
 
