@@ -55,11 +55,10 @@ and persistence; [design](design.md) owns presentation.
 | Entry point           | Idle behavior                                                                                                                                  |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Shortcut/menu         | Start empty, keep action, reset preset; optionally fill first input from selected text with Accessibility access. Never submit.                |
-| Raycast               | Fill first input; single-field Write submits, Draw/multi-field waits for explicit Run. See [Raycast](raycast.md).                              |
 | Look Up in EZ Service | Fill first input from the dedicated Services pasteboard; always wait for Run. Reject existing drafts, active work and open Settings unchanged. |
 
-Shortcut/menu invocation preserves running requests and pending launcher work;
-the shortcut hides an already focused panel. Hiding preserves active work,
+Shortcut/menu invocation preserves running requests.
+The shortcut hides an already focused panel. Hiding preserves active work,
 history and clipboard.
 Closing the main window leaves menu-bar access. Stop is available while the
 request is being saved or generated. When the outcome is decided, both surfaces
@@ -202,7 +201,7 @@ Use the panel's history button to open the main window and its actions menu for
 Settings. Enable optional selected-text capture through **Settings → Shortcuts →
 Accessibility settings**; unsupported apps leave the input empty. The invocation
 table above defines draft and request handling. Shortcut conflicts show a warning;
-menu access remains available. [Raycast](raycast.md) owns launcher setup and use.
+menu access remains available.
 
 ### Look up selected text
 

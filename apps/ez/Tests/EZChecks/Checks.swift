@@ -4,7 +4,7 @@ import SaulTestSupport
 @main struct Checks {
     @MainActor static func main() async {
         let cases =
-            runnerChecks() + launcherChecks() + historyChecks() + historyPagingChecks()
+            runnerChecks() + historyChecks() + historyPagingChecks()
             + sharedHistoryChecks()
             + modelChecks() + templateChecks() + configurationChecks()
             + spellingComparisonChecks() + recipeHistoryChecks() + responsesChecks()

@@ -4,7 +4,6 @@
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | [Look up or write](docs/surfaces.md#shared-workspace)         | Definitions, spelling checks and answers from the main window or Quick Lookup |
 | [Use selected text](docs/surfaces.md#look-up-selected-text)   | Open a draft from another macOS app                                           |
-| [Run from Raycast](docs/raycast.md)                           | Send a query to EZ through its URL scheme                                     |
 | [Draw or search](docs/surfaces.md#image-and-search-actions)   | Image or web search with an explicitly selected API preset                    |
 | [Configure a model](docs/surfaces.md#connections-and-actions) | Bind an action to a saved plan or API preset                                  |
 

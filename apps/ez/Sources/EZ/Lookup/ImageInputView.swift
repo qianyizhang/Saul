@@ -55,7 +55,7 @@ struct ImageInputView: View {
             .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 6))
             .modifier(ImageDropTarget(lookup: lookup))
             ImageInputFeedback(lookup: lookup)
-        }.disabled(lookup.busy || lookup.launcherPending)
+        }.disabled(lookup.busy)
     }
 }
 
@@ -126,7 +126,7 @@ struct ImageDropTarget: ViewModifier {
     }
 
     static func receive(_ providers: [NSItemProvider], lookup: LookupSession) -> Bool {
-        guard !lookup.busy, !lookup.launcherPending else { return false }
+        guard !lookup.busy else { return false }
         let importID = lookup.beginImageImport()
         guard providers.count == 1, let provider = providers.first else {
             lookup.inputImageError = "Drop one image at a time."

@@ -21,7 +21,7 @@ Use `make test-services test-ui` for Services delivery and native keyboard/focus
 | Verify inference and save           | Standard Dictionary yields streamed text, completion and pending/completed SQLite snapshots under one UUID. Supported Fast Spell Check records requested and returned tier separately. |
 | Verify restart and failure recovery | Account and history restore. Check affected cancellation, search, Copy/Export and shortcuts. [Sign-out scope](keychain.md#history-and-sign-out)                                        |
 | Verify Quick Lookup                 | Esc focus return, fresh invocation, main handoff, minimum size, full-screen Spaces, multiple displays and shortcut-conflict fallback.                                                  |
-| Verify real native conditions       | [UI journeys](ui-qa.md). Use the installed app for selection, Services, Raycast, hardware scrolling, system Reduce Motion and changed-build Keychain access.                           |
+| Verify real native conditions       | [UI journeys](ui-qa.md). Use the installed app for selection, Services, hardware scrolling, system Reduce Motion and changed-build Keychain access.                           |
 | Verify live service behavior        | Record access, inference, real latency and billing separately from offline previews.                                                                                                   |
 
 ## Dated evidence

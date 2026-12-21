@@ -423,46 +423,6 @@ import SaulTestSupport
             try expectEqual(saved?.response, "Keep partial", "Late output rewrote the interruption")
             try expectEqual(f.control.appends.map(\.status), ["pending", "interrupted"], "Quit saved twice")
         },
-        attemptCase("launcher waits once for startup, locks competing actions and sends the exact draft") {
-            f in
-            let startup = CheckSignal()
-            let ready = Task { _ = try? await startup.wait() }
-            defer { Task { await startup.signal() } }
-            let saved = try f.state.savedAnswer()
-            try f.state.history.append(saved)
-            await f.model.refreshHistory()?.value
-            try f.model.lookup.submitLauncher("A launcher question", after: ready)
-            try expect(
-                f.model.lookup.launcherPending && !f.model.lookup.busy, "Launcher did not wait for startup")
-            try expectThrows(EZError.self) { try f.model.lookup.submitLauncher("Duplicate", after: ready) }
-            try expectThrows(EZError.self) { try f.model.lookup.prepareSelectedText("Selected text") }
-            f.model.lookup.performLookupCommand(.newLookup)
-            f.model.lookup.chooseAction(f.state.multi.id)
-            f.model.deleteLookup(saved.recordID)
-            f.model.lookup.fillQuickLookupSelection("Late selection")
-            try expectEqual(
-                f.model.lookup.query, "A launcher question", "Competing action replaced launcher draft")
-            try expectEqual(f.control.appends.count, 0, "Launcher transmitted before startup")
-            try expect(
-                try f.state.history.load().contains { $0.id == saved.id }, "Launcher deletion lost history")
-            await startup.signal()
-            try await f.terminal.wait()
-            try expect(!f.model.lookup.launcherPending && !f.model.lookup.busy, "Launcher did not settle")
-            try expectEqual(
-                f.model.lookup.selectedEntry?.displayQuery, "A launcher question",
-                "Launcher sent the wrong draft")
-            try expectEqual(f.control.providerCalls, 1, "Launcher did not submit exactly once")
-        },
-        attemptCase("shutdown cancels a waiting launcher without sending") { f in
-            let startup = CheckSignal()
-            let ready = Task { _ = try? await startup.wait() }
-            try f.model.lookup.submitLauncher("Do not send", after: ready)
-            f.model.shutdown()
-            await startup.signal()
-            await ready.value
-            try expect(!f.model.lookup.launcherPending && !f.model.lookup.busy, "Shutdown left launcher work")
-            try expectEqual(f.control.appends.count, 0, "Cancelled launcher wrote a request")
-        },
         attemptCase("active lookup owns command guards and activity while viewing another answer") { f in
             let saved = try f.state.savedAnswer()
             try f.state.history.append(saved)

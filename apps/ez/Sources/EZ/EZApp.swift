@@ -13,7 +13,6 @@ public struct EZApp: App {
         }
         .defaultSize(width: 1020, height: 740)
         .windowStyle(.hiddenTitleBar)
-        .launcherPresentation()
         .commands {
             LookupCommands(model: delegate.model, quickLookup: delegate.quickLookup)
         }
@@ -28,7 +27,6 @@ public struct EZApp: App {
     lazy var quickLookup = QuickLookupController(model: model)
     private lazy var selectedTextService = SelectedTextService { [unowned self] text in
         try model.lookup.prepareSelectedText(text)
-        quickLookup.launcherError = nil
         quickLookup.show()
     }
     private var connectionTask: Task<Void, Never>?
@@ -38,31 +36,12 @@ public struct EZApp: App {
     func applicationDidFinishLaunching(_ notification: Notification) {
         quickLookup.start()
         model.refreshHistory()
-        _ = connectOnce()
-        NSApp.servicesProvider = selectedTextService
-        NSUpdateDynamicServices()
-    }
-
-    private func connectOnce() -> Task<Void, Never> {
-        if let connectionTask { return connectionTask }
-        let task = Task {
+        connectionTask = Task {
             await model.waitForHistory()
             if !Task.isCancelled { await model.connect() }
         }
-        connectionTask = task
-        return task
-    }
-
-    func application(_ application: NSApplication, open urls: [URL]) {
-        quickLookup.show()
-        do {
-            guard urls.count == 1, let url = urls.first else {
-                throw EZError("Submit one EZ launcher query at a time.")
-            }
-            let request = try LauncherQuery(url: url)
-            try model.lookup.submitLauncher(request.query, after: connectOnce())
-            quickLookup.launcherError = nil
-        } catch { quickLookup.launcherError = error.localizedDescription }
+        NSApp.servicesProvider = selectedTextService
+        NSUpdateDynamicServices()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -110,7 +89,6 @@ private struct MainWindowView: View {
 
     var body: some View {
         ContentView(model: model, lookup: model.lookup)
-            .disabled(model.lookup.launcherPending)
             .onAppear {
                 quickLookup.setOpenMain { openWindow(id: "main") }
             }
@@ -119,20 +97,6 @@ private struct MainWindowView: View {
                 model.refreshHistory()
                 if !model.showSettings { model.refreshConfiguration() }
             }
-    }
-}
-
-extension Scene {
-    fileprivate func launcherPresentation() -> some Scene {
-        if #available(macOS 15, *) {
-            return SceneBuilder.buildOptional(
-                SceneBuilder.buildLimitedAvailability(
-                    defaultLaunchBehavior(
-                        ProcessInfo.processInfo.arguments.contains("--ez-launcher") ? .suppressed : .automatic
-                    )))
-        } else {
-            return SceneBuilder.buildOptional(SceneBuilder.buildLimitedAvailability(self))
-        }
     }
 }
 

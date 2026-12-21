@@ -81,8 +81,6 @@ import SaulNativeValues
 
     func beginShutdown() {
         clearedDraft = nil
-        launcherWork?.cancel()
-        launcherWork = nil
         cancelPreviousAnswer()
         cancelRetryPreparation()
         cancelSavedImageRestore()
@@ -161,8 +159,6 @@ import SaulNativeValues
     var preparingAttempt: Bool { runningAttempt?.phase == .preparing }
     var savingAttempt: Bool { runningAttempt?.phase == .saving }
     var discardingAttempt: Bool { runningAttempt?.phase == .discarding }
-    @Published private var launcherWork: Task<Void, Never>?
-    var launcherPending: Bool { launcherWork != nil }
     private let readInputImage: @MainActor (HistoryEntry) async throws -> ImageAttachment?
     private enum Submission {
         case lookup
@@ -232,11 +228,11 @@ import SaulNativeValues
             if let id = followUpTargetID { return canSendFollowUp(id) }
             return canSend
         case .stop: return canStop
-        case .newLookup: return !busy && !launcherPending
+        case .newLookup: return !busy
         case .nextRecipe, .previousRecipe, .lastRecipe:
-            return !busy && !launcherPending && !configuration.actions.isEmpty
+            return !busy && !configuration.actions.isEmpty
         default:
-            return !busy && !launcherPending && command.recipeIndex! < configuration.actions.count
+            return !busy && command.recipeIndex! < configuration.actions.count
         }
     }
 
@@ -282,7 +278,7 @@ import SaulNativeValues
             || (usesSketch && (sketch.canUndo || sketch.canRedo))
     }
     func hasSeparateDraft(for entry: HistoryEntry) -> Bool {
-        guard entry.status == "completed", hasRetainedDraft, !busy, !launcherPending else { return false }
+        guard entry.status == "completed", hasRetainedDraft, !busy else { return false }
         let matchesInput =
             entry.inputValues.map { $0 == inputValues }
             ?? (inputFields.count == 1 && query == entry.displayQuery)
@@ -300,12 +296,12 @@ import SaulNativeValues
         set { if let field = inputFields.first { setInput(newValue, for: field) } }
     }
     func setInput(_ value: String, for field: String) {
-        guard !launcherPending, inputFields.contains(field) else { return }
+        guard inputFields.contains(field) else { return }
         cancelRetryPreparation()
         draft.setValue(value, for: field)
     }
     func chooseOutputFormat(_ format: String) {
-        guard !busy, !launcherPending, currentAction?.capability == .draw,
+        guard !busy, currentAction?.capability == .draw,
             ImageOptions.formats.contains(format)
         else { return }
         cancelRetryPreparation()
@@ -363,7 +359,7 @@ import SaulNativeValues
     private var canStartLookup: Bool {
         attemptExecution != nil && historyCollection.ready && environment.hasStorage
             && historyCollection.deleting == nil
-            && !quitting && !busy && !launcherPending && !credentialBusy
+            && !quitting && !busy && !credentialBusy
     }
 
     var canSend: Bool {
@@ -396,14 +392,14 @@ import SaulNativeValues
         }
     }
     func chooseAction(_ id: UUID?) {
-        guard !busy, !launcherPending else { return }
+        guard !busy else { return }
         if !showSettings { refreshConfiguration() }
         guard id == nil || configuration.actions.contains(where: { $0.id == id }) else { return }
         guard replayEntry != nil || selectedActionID != id else { return }
         resetDraft(actionID: id)
     }
     func chooseLookupPreset(_ id: UUID?) {
-        guard !busy, !launcherPending, !credentialBusy else { return }
+        guard !busy, !credentialBusy else { return }
         let preset =
             id.flatMap { id in configuration.presets.first { $0.id == id } }
             ?? (id == nil ? replayEntry?.presetSnapshot : nil)
@@ -413,7 +409,7 @@ import SaulNativeValues
         refreshActiveConnection(preferred: currentConnection)
     }
     func fillQuickLookupSelection(_ text: String?) {
-        guard !busy, !launcherPending, !credentialBusy, !showSettings,
+        guard !busy, !credentialBusy, !showSettings,
             selection == nil, !hasRetainedDraft,
             let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             text.utf8.count <= 16_384, let field = inputFields.first
@@ -427,7 +423,7 @@ import SaulNativeValues
         else {
             throw EZError("Select 1–16,384 UTF-8 bytes of text for EZ.")
         }
-        guard !busy, !launcherPending, !credentialBusy else {
+        guard !busy, !credentialBusy else {
             throw EZError(
                 "EZ is already preparing a lookup, generating an answer, or signing in. Try again when it finishes."
             )
@@ -447,37 +443,12 @@ import SaulNativeValues
         guard let action else {
             throw EZError("Add an action in Settings → Actions before looking up selected text.")
         }
-        let prepared = try configuration.preparingLauncherInput(text, recipeID: action.id)
+        let fields = try PromptTemplate(action.template).fields
         resetDraft(actionID: action.id)
-        draft.setValues(prepared.values)
+        draft.setValues([fields[0]: text])
         // Services prepares only a draft, even for single-field actions and after sign-in.
     }
 
-    /// Launcher inputs use the normal draft; only complete actions wait for the initial connection.
-    func submitLauncher(_ text: String, after connection: Task<Void, Never>) throws {
-        guard !quitting, !busy, !launcherPending, !credentialBusy, !showSettings else {
-            throw EZError("EZ is already preparing or generating a lookup, signing in, or editing Settings.")
-        }
-        let action = configuration.actions.first { $0.id == selectedActionID } ?? configuration.actions.first
-        guard let action else {
-            throw EZError("Add an action in Settings → Actions before using Raycast.")
-        }
-        let prepared = try configuration.preparingLauncherInput(text, recipeID: action.id)
-        resetDraft(actionID: action.id)
-        draft.setValues(prepared.values)
-        guard prepared.submit else { return }
-        launcherWork = Task { [weak self] in
-            await connection.value
-            guard !Task.isCancelled, let self else { return }
-            self.launcherWork = nil
-            self.send()
-            if !self.busy, self.error == nil {
-                self.error =
-                    self.storageWarning ?? self.connectionIssue ?? self.requestIssue
-                    ?? "Query not sent. Your draft is ready to submit with Run."
-            }
-        }
-    }
     func send() {
         guard canStartLookup else { return }
         let shownAction = currentAction
@@ -604,7 +575,7 @@ import SaulNativeValues
     }
 
     func newQuery() {
-        guard !busy, !launcherPending else { return }
+        guard !busy else { return }
         let previous =
             hasRetainedDraft
             ? ClearedDraft(
@@ -617,7 +588,7 @@ import SaulNativeValues
     }
 
     var canUndoNewQuery: Bool {
-        clearedDraft != nil && !busy && !launcherPending && !quitting && !credentialBusy
+        clearedDraft != nil && !busy && !quitting && !credentialBusy
     }
 
     func undoNewQuery() {
@@ -644,7 +615,7 @@ import SaulNativeValues
     }
     func canReuse(_ entry: HistoryEntry) -> Bool {
         entry.sourceID == nil && !["pending", "unsaved"].contains(entry.status)
-            && !quitting && !busy && !launcherPending
+            && !quitting && !busy
     }
     @discardableResult func reuse(_ entry: HistoryEntry) -> Task<Void, Never>? {
         if entry.sourceID != nil {
@@ -803,7 +774,7 @@ import SaulNativeValues
 }
 
 extension LookupSession {
-    var canEditSketch: Bool { usesSketch && !busy && !launcherPending }
+    var canEditSketch: Bool { usesSketch && !busy }
 
     func beginSketchEdit() {
         cancelRetryPreparation()
@@ -815,7 +786,7 @@ extension LookupSession {
     func redoSketch() { updateSketch { $0.redo() } }
 
     func setImageInput(_ attachment: ImageAttachment) throws {
-        guard !busy, !launcherPending, currentAction?.imageInput != nil else { return }
+        guard !busy, currentAction?.imageInput != nil else { return }
         cancelRetryPreparation()
         try draft.attach(attachment, asSketch: usesSketch)
         cancelSavedImageRestore()
@@ -829,7 +800,7 @@ extension LookupSession {
     }
 
     func removeImageInput() {
-        guard !busy, !launcherPending else { return }
+        guard !busy else { return }
         if usesSketch {
             beginImageImport()
             inputImageError = nil
@@ -846,7 +817,7 @@ extension LookupSession {
     }
 
     func finishImageImport(_ id: UUID, apply: () -> Void) {
-        guard draft.acceptsImageImport(id), !busy, !launcherPending, currentAction?.imageInput != nil
+        guard draft.acceptsImageImport(id), !busy, currentAction?.imageInput != nil
         else { return }
         apply()
     }

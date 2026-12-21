@@ -13,7 +13,7 @@ import SaulTestSupport
             try f.model.lookup.prepareSelectedText(text)
             try expect(f.model.lookup.query == text, "Selection was trimmed or decoded")
             try expect(
-                !f.model.lookup.busy && !f.model.lookup.launcherPending && f.model.entries.isEmpty,
+                !f.model.lookup.busy && f.model.entries.isEmpty,
                 "Selected text started or queued a request")
             try expect(try f.history.load().isEmpty, "Draft was saved as a request")
         },
@@ -25,6 +25,12 @@ import SaulTestSupport
             try expect(
                 f.model.lookup.currentPreset == f.alternate && !f.model.lookup.busy,
                 "Action default changed or request sent")
+            f.model.lookup.setInput("draw out", for: "fuzzy context")
+            let snapshot = try f.multi.prepare(
+                values: f.model.lookup.inputValues, preset: f.alternate,
+                models: f.model.modelsForPreset(f.alternate),
+                provider: .chatGPTPlan)
+            try expect(snapshot.inputValues == f.model.lookup.inputValues, "Completed selection inputs lost")
         },
         stateCase("selected text refuses active work and preserves the entire draft") { f in
             f.model.lookup.chooseAction(f.multi.id)

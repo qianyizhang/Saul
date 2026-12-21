@@ -10,7 +10,6 @@ import SwiftUI
     @Published private(set) var shortcutError: String?
     @Published private(set) var presentation = 0
     @Published private(set) var isVisible = false
-    @Published var launcherError: String?
     private let model: AppModel
     private var panel: QuickLookupPanel?
     private var lastLayout: QuickLookupLayout?
@@ -70,7 +69,7 @@ import SwiftUI
         let source = NSWorkspace.shared.frontmostApplication
         newQuery()
         show()
-        guard model.allowsExternalServices, !model.lookup.busy, !model.lookup.launcherPending,
+        guard model.allowsExternalServices, !model.lookup.busy,
             !model.signingIn,
             !model.showSettings, SelectedTextCapture.isAllowed,
             let source, source.processIdentifier != ProcessInfo.processInfo.processIdentifier
@@ -198,7 +197,6 @@ import SwiftUI
     func newQuery() {
         selectionTask?.cancel()
         guard model.lookup.commandEnabled(.newLookup) else { return }
-        launcherError = nil
         model.lookup.newQuery()
         presentation += 1
     }

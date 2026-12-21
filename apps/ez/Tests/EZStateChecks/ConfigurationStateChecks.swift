@@ -32,8 +32,7 @@ import SaulTestSupport
                 try model.lookup.prepareSelectedText("synthetic selection")
             }
             try expect(
-                model.lookup.inputValues.isEmpty && model.lookup.draftRevision == revision
-                    && !model.lookup.launcherPending,
+                model.lookup.inputValues.isEmpty && model.lookup.draftRevision == revision,
                 "Rejected selection changed the workspace")
             try expectThrows(
                 EZError.self, matching: { $0.message.contains("Configuration cannot be changed") }

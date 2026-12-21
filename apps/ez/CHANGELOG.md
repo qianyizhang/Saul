@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Removed the Raycast script and `ez://lookup` URL handler. Use Quick Lookup or
+  **Services → Look Up in EZ** to prepare a draft, then choose **Run**.
+
 - Move individual entries or the visible shared Library to Recently deleted for
   up to 365 days. Permanent deletion is available for a selected deleted entry.
 

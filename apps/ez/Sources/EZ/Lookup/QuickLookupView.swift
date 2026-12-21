@@ -155,7 +155,7 @@ struct QuickLookupView: View {
 
     private var actions: some View {
         HStack {
-            if model.minimumMode && lookup.selectedEntry != nil && !lookup.busy && !lookup.launcherPending
+            if model.minimumMode && lookup.selectedEntry != nil && !lookup.busy
                 && (showsComposer || lookup.hasRetainedDraft)
             {
                 Button(showsInputs ? "Hide draft" : "Edit draft") { showsComposer.toggle() }
@@ -200,7 +200,7 @@ struct QuickLookupView: View {
     private var notices: [String] {
         var messages: [String] = []
         for message in [
-            controller.shortcutError, controller.launcherError, model.storageWarning,
+            controller.shortcutError, model.storageWarning,
             model.lookupGuidance?.message, model.configurationError, model.error,
         ].compactMap({ $0 }) {
             if !messages.contains(message), message != lookup.selectedEntry?.error {
@@ -211,7 +211,7 @@ struct QuickLookupView: View {
     }
     private var setupSection: SettingsSection? { model.lookupGuidance?.section }
     private var runIssue: String? {
-        guard showsInputs, !lookup.busy, !lookup.launcherPending, model.lookupGuidance == nil
+        guard showsInputs, !lookup.busy, model.lookupGuidance == nil
         else { return nil }
         return lookup.requestIssue
     }

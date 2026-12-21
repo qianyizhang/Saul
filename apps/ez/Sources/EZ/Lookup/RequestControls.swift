@@ -28,12 +28,12 @@ struct LookupChoices: View {
                 if let id = UUID(uuidString: value) { lookup.chooseAction(id) }
             }
             .frame(maxWidth: .infinity)
-            .disabled(lookup.busy || lookup.launcherPending)
+            .disabled(lookup.busy)
             LookupChoiceButton(
                 role: "Preset", options: presets, selection: presetSelection
             ) { lookup.chooseLookupPreset(UUID(uuidString: $0)) }
             .frame(maxWidth: .infinity)
-            .disabled(lookup.busy || model.credentialBusy || lookup.launcherPending)
+            .disabled(lookup.busy || model.credentialBusy)
         }.frame(maxWidth: 368, alignment: .leading).frame(height: AppStyle.rowHeight)
     }
 
@@ -268,7 +268,7 @@ struct ActionInputs: View {
                 )
             }
         }
-        .disabled(lookup.busy || lookup.launcherPending)
+        .disabled(lookup.busy)
         .onAppear { focusInput() }
         .onChange(of: presentation) { _, _ in focusInput() }
         .onChange(of: lookup.draftRevision) { _, _ in focusInput() }
@@ -281,7 +281,7 @@ struct ActionInputs: View {
             focusedField = nil
             // Action changes replace the fields; focus after the new controls exist.
             await Task.yield()
-            guard !lookup.busy, !lookup.launcherPending,
+            guard !lookup.busy,
                 compact == (NSApp.keyWindow is NSPanel)
             else { return }
             focusedField = lookup.inputFields.first
@@ -311,9 +311,7 @@ struct LookupComposerFooter<Details: View>: View {
     private var controls: some View {
         HStack(spacing: 8) {
             details()
-            if lookup.launcherPending {
-                Text("Preparing…").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
-            } else if lookup.busy {
+            if lookup.busy {
                 AttemptControls(model: model, lookup: lookup)
             } else if showsRun {
                 Button {

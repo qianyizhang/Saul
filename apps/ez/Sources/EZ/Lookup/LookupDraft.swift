@@ -136,7 +136,7 @@ extension LookupSession {
 
     func attachImage(data: Data, name: String) {
         beginImageImport()
-        guard !busy, !launcherPending, currentAction?.imageInput != nil else { return }
+        guard !busy, currentAction?.imageInput != nil else { return }
         do {
             try setImageInput(ImageAttachment(data: data, name: name))
             inputImageError = nil

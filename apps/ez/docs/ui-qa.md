@@ -78,7 +78,7 @@ revocation warning stays on that row after its status refresh.
 Use Draw / Draw result / Draw GIF / Draw waiting / Draw error. Run, inspect PNG and animated GIF output in both
 surfaces, Download/Cancel and Stop; late output must not replace another run.
 Connections owns credentials; Presets owns model/image options; Actions owns type,
-template and default preset. Draw launcher drafts always wait for Run.
+template and default preset.
 
 Research / Research result / Research waiting / Research error cover search status,
 inline citations and failures. Use Meme blank to draw and undo back to a blocked
@@ -93,7 +93,7 @@ Check both surfaces, modes, appearances and minimum size. In **Selector hitboxes
 open Settings → Presets → Speech preview and verify the voice and preview field.
 With `--actions`, use `[slow]` or `[fail]` in a Write or Draw prompt to drive
 Stop and Retry through the real attempt lifecycle. All requests are synthetic;
-installed Keychain, model access, billing and launcher delivery need separate acceptance.
+installed Keychain, model access, and billing need separate acceptance.
 
 ## Row click targets
 

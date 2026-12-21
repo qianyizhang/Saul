@@ -93,7 +93,7 @@ enum SettingsSection: String, CaseIterable {
     private var publishingLookupEnvironment = false
     let library: LibraryMaintenance?
     var canMaintainLibrary: Bool {
-        !quitting && !lookup.busy && !lookup.launcherPending && historyCollection.ready && lock != nil
+        !quitting && !lookup.busy && historyCollection.ready && lock != nil
     }
     private var lock: SessionLock?
     private var configurationStore: ConfigurationStore?
@@ -241,7 +241,7 @@ enum SettingsSection: String, CaseIterable {
         showSettings = true
     }
     var configurationLocked: Bool {
-        lookup.busy || lookup.launcherPending || credentialBusy || !configurationLoaded
+        lookup.busy || credentialBusy || !configurationLoaded
     }
     @discardableResult func loadMoreHistory() -> Task<Void, Never>? {
         guard !quitting else { return nil }
@@ -265,7 +265,7 @@ enum SettingsSection: String, CaseIterable {
     }
 
     func connectCredentials() async {
-        guard allowsExternalServices, !quitting, !lookup.busy, !credentialBusy, !lookup.launcherPending else {
+        guard allowsExternalServices, !quitting, !lookup.busy, !credentialBusy else {
             return
         }
         session.setConnected(true)
@@ -273,8 +273,7 @@ enum SettingsSection: String, CaseIterable {
     }
 
     func disconnectCredentials() {
-        guard allowsExternalServices, !quitting, !lookup.busy, !connecting, !credentialBusy,
-            !lookup.launcherPending
+        guard allowsExternalServices, !quitting, !lookup.busy, !connecting, !credentialBusy
         else {
             return
         }
@@ -304,7 +303,7 @@ enum SettingsSection: String, CaseIterable {
         }
         return try await session.signIn(
             accountID, suggestedAppName: suggestedAppName, consent: consent,
-            connections: latest.connections, blocked: lookup.busy || lookup.launcherPending)
+            connections: latest.connections, blocked: lookup.busy)
     }
 
     func initializeStarterPreset() {
@@ -370,7 +369,7 @@ enum SettingsSection: String, CaseIterable {
             throw EZError("Configuration is unavailable. Reload saved settings first.")
         }
         try await session.save(
-            command, key: key, directory: directory, blocked: lookup.busy || lookup.launcherPending,
+            command, key: key, directory: directory, blocked: lookup.busy,
             readLatest: readCurrentConfiguration,
             commit: { try self.persistConfiguration($0, store: store, fence: $1) })
         if !quitting && sharedCredentialsConnected { initializeStarterPreset() }
@@ -408,12 +407,12 @@ enum SettingsSection: String, CaseIterable {
     func removeConnectionCredential(_ connection: ConnectionDefinition) async throws {
         guard !configurationLocked else { throw EZError("Wait for the current operation.") }
         try validateConnectionTarget(connection, in: readCurrentConfiguration())
-        try await session.removeCredential(connection, blocked: lookup.busy || lookup.launcherPending)
+        try await session.removeCredential(connection, blocked: lookup.busy)
         if !quitting && sharedCredentialsConnected { initializeStarterPreset() }
     }
 
     func refreshConfiguration() {
-        guard !lookup.busy, !lookup.launcherPending, !credentialBusy, let store = configurationStore else {
+        guard !lookup.busy, !credentialBusy, let store = configurationStore else {
             return
         }
         do {
@@ -464,7 +463,7 @@ enum SettingsSection: String, CaseIterable {
     }
 
     func canDeleteLookup(_ id: HistoryStore.RecordID) -> Bool {
-        !quitting && !lookup.busy && !lookup.launcherPending && historyCollection.ready && lock != nil
+        !quitting && !lookup.busy && historyCollection.ready && lock != nil
             && historyCollection.deleting == nil && !historyCollection.isTransientFailure(id)
     }
     @discardableResult func deleteLookup(

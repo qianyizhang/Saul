@@ -75,7 +75,7 @@ import SaulTestSupport
             try expect(
                 f.model.lookup.inputValues == ["fuzzy term": text], "Selection or remaining fields changed")
             try expect(
-                !f.model.lookup.busy && !f.model.lookup.launcherPending && f.model.entries.isEmpty,
+                !f.model.lookup.busy && f.model.entries.isEmpty,
                 "Autofill submitted")
             try expect(try f.history.load().isEmpty, "Autofill persisted a request")
         },

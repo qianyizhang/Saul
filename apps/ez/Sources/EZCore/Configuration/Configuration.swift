@@ -385,14 +385,4 @@ public struct Configuration: Codable, Equatable {
         }
         return name
     }
-
-    public func preparingLauncherInput(_ text: String, recipeID: UUID) throws -> (
-        values: [String: String], submit: Bool
-    ) {
-        guard let action = actions.first(where: { $0.id == recipeID }) else {
-            throw EZError("Choose an action in EZ first.")
-        }
-        let fields = try PromptTemplate(action.template).fields
-        return ([fields[0]: text], fields.count == 1 && action.capability == .write)
-    }
 }

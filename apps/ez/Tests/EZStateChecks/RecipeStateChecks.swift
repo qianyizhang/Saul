@@ -33,23 +33,6 @@ import SaulTestSupport
                 "Override persisted into new lookup")
             try expect(f.model.lookup.inputValues.isEmpty, "New lookup retained draft inputs")
         },
-        stateCase("multi-field launcher fills first field and waits for completion") { f in
-            f.model.lookup.chooseAction(f.multi.id)
-            try expect(
-                f.model.lookup.currentPreset == f.alternate
-                    && f.model.lookup.inputFields == ["fuzzy term", "fuzzy context"],
-                "Action defaults/fields wrong")
-            try f.model.lookup.submitLauncher("ellicitate", after: Task {})
-            try expect(
-                !f.model.lookup.launcherPending && f.model.lookup.inputValues == ["fuzzy term": "ellicitate"],
-                "Launcher sent incomplete action")
-            f.model.lookup.setInput("draw out", for: "fuzzy context")
-            let snapshot = try f.multi.prepare(
-                values: f.model.lookup.inputValues, preset: f.alternate,
-                models: f.model.modelsForPreset(f.alternate),
-                provider: .chatGPTPlan)
-            try expect(snapshot.inputValues == f.model.lookup.inputValues, "Completed launcher inputs lost")
-        },
         stateCase("deleting configuration clears selected action without restoring starters") { f in
             try f.model.saveConfiguration(Configuration())
             try expect(f.model.lookup.currentAction == nil, "Removed action stayed active")

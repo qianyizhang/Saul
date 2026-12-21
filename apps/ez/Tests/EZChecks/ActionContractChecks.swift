@@ -184,8 +184,6 @@ import SaulTestSupport
                 _ = try action.prepare(
                     values: ["context": "Tree"], preset: writing, models: [], provider: .openAIAPI)
             }
-            let launch = try config.preparingLauncherInput("Tree", recipeID: action.id)
-            try expect(!launch.submit, "Launcher silently submitted a billed Draw action")
         },
         CheckCase("action contract: API Write freezes an explicit Fast tier without a plan catalog") { _ in
             let preset = ModelPreset(

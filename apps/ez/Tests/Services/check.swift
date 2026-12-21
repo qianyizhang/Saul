@@ -19,6 +19,9 @@ import SaulTestSupport
                         let spec = services.first, let message = spec["NSMessage"] as? String
                     else { throw CheckFailure("Missing Services declaration") }
                     try expect(services.count == 1, "Expected one selected-text service")
+                    let routes = plist["CFBundleURLTypes"] as? [[String: Any]] ?? []
+                    let schemes = routes.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+                    try expect(!schemes.contains("ez"), "The retired lookup URL scheme is still registered")
                     let provider = SelectedTextService { _ in }
                     try expect(
                         provider.responds(to: NSSelectorFromString(message + ":userData:error:")),

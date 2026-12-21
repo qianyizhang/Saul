@@ -8,7 +8,7 @@ needs no Codex, Node, Python, Electron or webview runtime.
 
 | Boundary | Owner |
 | --- | --- |
-| Windows, menu bar, Services and launcher | `EZApp`, [Quick Lookup controller](../Sources/EZ/Lookup/QuickLookupController.swift) and [Services](../Sources/EZ/SelectedTextService.swift) |
+| Windows, menu bar and Services | `EZApp`, [Quick Lookup controller](../Sources/EZ/Lookup/QuickLookupController.swift) and [Services](../Sources/EZ/SelectedTextService.swift) |
 | Quick Lookup sizing | [QuickLookupLayout](../Sources/EZ/Lookup/QuickLookupLayout.swift) derives the minimum and proposed frame from measured controls, reader mode and display bounds. The controller converts and applies AppKit frames. |
 | Answer text | [AnswerDocument](../Sources/EZ/Reader/AnswerDocument.swift) parses Markdown and maps selections to source text. [AnswerText](../Sources/EZ/Reader/AnswerText.swift) renders and copies it. [PronunciationPlayer](../Sources/EZ/Reader/Pronunciation.swift) owns speech playback. |
 | App composition and navigation | [EZComposition](../Sources/EZ/EZComposition.swift) assembles installed adapters. [AppModel](../Sources/EZ/AppModel.swift) coordinates the workspace, Settings and shutdown. |

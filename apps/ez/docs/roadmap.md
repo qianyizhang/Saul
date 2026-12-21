@@ -2,7 +2,7 @@
 
 Candidates, not commitments:
 
-- Spotlight query entry alongside Raycast.
+- Spotlight query entry.
 - Language preferences and richer action-field rules.
 - Multi-select deletion, configurable retention and larger-history indexing.
 - Action chaining.

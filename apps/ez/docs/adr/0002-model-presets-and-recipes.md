@@ -35,7 +35,7 @@ since evolved:
   presets, scoped actions, revision checks and one-time imports. Persisted
   `recipes`/`recipeSnapshot` keys remain compatibility contracts.
 - [Connections and Illustration](../architecture.md#connections-and-illustration)
-  adds typed providers/Draw; [Raycast](../raycast.md) submits only single-field Write.
+  adds typed providers and Draw. The former Raycast integration was retired.
 - [Follow-ups](../architecture.md#follow-ups) explicitly retain conversation context.
   Text success still requires `response.completed`; opening an answer never sends.
 - [Write actions](../surfaces.md#connections-and-actions) edit system instructions

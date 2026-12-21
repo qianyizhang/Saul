@@ -64,7 +64,7 @@ struct ContentView: View {
                             Spacer()
                             AttemptControls(model: model, lookup: model.lookup)
                         }.padding(.horizontal, 24).padding(.vertical, 12)
-                    } else if lookup.hasRetainedDraft && !lookup.launcherPending {
+                    } else if lookup.hasRetainedDraft {
                         Divider()
                         HStack {
                             if !model.minimumMode {
@@ -134,7 +134,7 @@ struct ContentView: View {
                 }
                 .accessibilityLabel("New lookup")
                 .accessibilityAddTraits(lookup.selection == nil ? .isSelected : [])
-                .disabled(lookup.busy || lookup.launcherPending)
+                .disabled(lookup.busy)
                 UndoNewLookupButton(lookup: lookup)
                     .buttonStyle(.borderless).padding(.horizontal, 8)
                 HStack(spacing: 8) {
