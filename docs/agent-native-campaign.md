@@ -21,7 +21,7 @@ acceptance are separate from the checkout and disposable browser checks.
    model request, saved Call or new Library entry is needed to read it.
 4. With separate permission, Codex requests my Reading Context. I can tell
    which words came from the article, which are mine and which were generated.
-5. Alternatively, I choose **Share with Codex** on the article. The paired
+5. Alternatively, I choose **Share article with codex** on the article. The paired
    client retrieves that temporary share when I ask in an existing chat.
    Sharing alone never starts work or injects a message into a conversation.
 
@@ -127,6 +127,18 @@ the client, affected app or profile, grants, last activity and revocation
 in the app. Keep access disabled until explicitly enabled. Preserve the
 [signed credential owner](../contracts/credentials.md#ownership-and-lifecycle).
 
+## Accepted failures for article access
+
+Prefer a small contract with clear failures. Add recovery when a demonstrated
+problem warrants it or when authorization, privacy or durable data depends on it.
+
+- **Extraction is best effort.** Ordinary scrolling and line wrapping should work. Omit uncertain text or report failure when a layout obscures the article. Keep drafts and hidden content out of captures.
+- **Live reads use the current page.** Inventory reads metadata only. A same-URL reload before the request is valid. Reject a changed URL or a document replacement during extraction.
+- **Captures are disposable.** Expiry, eviction, extension reload or storage loss can end a read. Request another share or read explicitly. Never substitute a new page for a missing snapshot.
+- **Revocation blocks subsequent access.** An admitted operation may finish. Every continuation needs fresh authorization. Text already delivered cannot be recalled.
+- **Activity is informational.** A failed activity write can leave a stale timestamp. A failed permission check must still block access.
+- **Transport failure can leave an unknown outcome.** Reconnect and inspect current state. Never automatically replay a mutation.
+
 ## Increment 1 release gates
 
 Status below distinguishes evidence from proposed changes and tests.
@@ -162,13 +174,13 @@ A fixture relays Chrome native messages instead of installing a manifest.
 Real host registration, account login and live publisher behavior require
 separate evidence.
 
-### 1C. Capture exactly the readable article
+### 1C. Capture readable article text
 
 [Article reads](../apps/saul/src/native/article-source.ts) pin the exact
 main-frame document and URL across [shared extraction](../apps/saul/src/calls/capture/capture.ts).
 The browser journey checks an authenticated fixture, a long Unicode article,
 a visible teaser next to a longer hidden or clipped article, draft and
-comment exclusion, truncation and same-URL replacement. No article read
+comment exclusion, truncation and same-URL reload before a read. No article read
 falls back to downloading a PDF or running a provider. Existing Call PDF
 processing retains its own eligibility and coverage rules.
 
@@ -176,8 +188,8 @@ processing retains its own eligibility and coverage rules.
 
 [Cache limits and retention](../apps/saul/docs/native-messaging.md#scope-and-retention)
 are enforced in the background. [Cache tests](../apps/saul/tests/article-cache.test.ts)
-cover trusted-only storage, competing data under 1 and 10 MiB quotas, failed
-writes, eviction, early removal, expiry and lost state. Captures are
+cover trusted-only storage, failed writes, insertion-order eviction,
+early removal, expiry, lost state and a document replacement during capture. Captures are
 profile-local. Recipient and grant revision bind each opaque cursor to
 one immutable snapshot. A fresh request proof after reconnect can resume
 it. There is no binding to a departed socket, automatic recapture or

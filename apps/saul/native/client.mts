@@ -127,7 +127,7 @@ async function invokeTool<K extends ToolName>(
     const active = await sessions();
     if (!active.length)
       throw new Error(
-        'No Saul browser connected. Install the native host and enable Local tool access in Saul → Settings → Preferences → Integrations.',
+        'No Saul browser connected. Install the native host and enable a paired integration or Local tool access in Saul → Settings → Preferences → Integrations.',
       );
     if (active.length > 1) throw new MultipleBrowserSessionsError();
     session = active[0]!.session;

@@ -157,8 +157,8 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
         (t) => t.url === article.url(),
       )!;
     const tab = await inventory();
-    expect(tab.documentId).toBeTruthy();
-    const ref = { tabId: tab.id, expectedUrl: tab.url, documentId: tab.documentId };
+    expect(tab).not.toHaveProperty('documentId');
+    const ref = { tabId: tab.id, expectedUrl: tab.url };
     const first = await read('alpha', ref);
     expect(first.cursor).toBeTruthy();
     expect(Buffer.byteLength(JSON.stringify(first.text))).toBeLessThanOrEqual(32770);
@@ -289,11 +289,12 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await article.keyboard.press('Enter');
     await expect.poll(() => notice()).toBeNull();
     await article.reload();
-    await expect(read('alpha', ref)).rejects.toThrow(/changed/);
+    await expect(
+      read('alpha', { ...ref, expectedUrl: ref.expectedUrl + '?other' }),
+    ).rejects.toThrow(/changed/);
     // Frozen content must survive a tab switch, reload and close. An unrelated
     // longer hidden root must never substitute for a shorter visible teaser.
-    const fresh = await inventory();
-    const next = { ...ref, documentId: fresh.documentId };
+    // A fresh read at the same URL captures the newly loaded document.
     const teaser = 'Visible teaser. '.repeat(25).trim();
     await article.evaluate((value) => {
       document.body.innerHTML =
@@ -307,11 +308,23 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
         '<span style="color:rgba(50,50,50,0)">HIDDEN</span><textarea>UNSENT</textarea><div contenteditable>SECRET DRAFT</div>',
       );
     }, teaser);
-    expect((await read('alpha', next)).text).toBe(teaser);
+    expect((await read('alpha', ref)).text).toBe(teaser);
     await article.evaluate(() => {
+      document.body.innerHTML =
+        '<article></article><main style="overflow-x:hidden;height:100vh"><p></p><p style="margin-top:150vh" contenteditable="false">Below <span style="display:inline-flex">the</span> fold.</p><details>HIDDEN</details><div style="overflow:hidden;width:0">HIDDEN</div><div style="filter:blur(4px)">BLURRED</div><div style="clip-path:inset(100%)">CLIPPED</div><div style="overflow:hidden;height:20px;white-space:pre;line-height:32px">Teaser\nHIDDEN</div></main><dialog open>NONMODAL</dialog>';
+      document.querySelector('article')!.textContent = 'x' + ' '.repeat(120010);
+      document.querySelector('main p')!.textContent = 'A wrapped readable paragraph. '.repeat(20);
+    });
+    const loaded = await read('alpha', ref);
+    expect(loaded.text).toContain('Below the fold.');
+    expect(loaded.text).toContain('A wrapped readable paragraph.');
+    expect(loaded.text).not.toMatch(/HIDDEN|BLURRED|CLIPPED|NONMODAL/);
+    expect(loaded.truncated).toBe(false);
+    await article.evaluate(() => {
+      document.body.innerHTML = '<article></article>';
       document.querySelector('article')!.textContent = 'a'.repeat(119999) + '🎨tail';
     });
-    let long = await read('alpha', next);
+    let long = await read('alpha', ref);
     expect(long.truncated).toBe(true);
     let count = long.text.length;
     while (long.cursor) {

@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { settingsSection } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
@@ -102,6 +103,28 @@ test('permission effects follow access levels in both modes and helper setup rep
   await expect(
     localTools.getByRole('button', { name: 'Copy setup command', exact: true }),
   ).toBeVisible();
+  // A pairing alone must allow reconnection, without enabling profile-wide tools.
+  await master.uncheck();
+  await expect(localTools.getByRole('status')).toHaveText('Bridge off');
+  const agent = popup.getByRole('region', { name: 'Agent access' });
+  await agent.getByText('Pair an integration', { exact: true }).click();
+  const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  await agent
+    .getByLabel('Public pairing code')
+    .fill('saul1.reader.' + publicKey.export({ type: 'spki', format: 'der' }).toString('base64'));
+  await agent.getByRole('button', { name: 'Pair for sharing' }).click();
+  await expect(localTools.getByRole('alert')).toContainText('Chrome could not find the tab helper');
+  await expect(master).not.toBeChecked();
+  const copy = localTools.getByRole('button', { name: 'Copy setup command' });
+  expect(
+    await copy.evaluate(
+      (button) =>
+        button.getBoundingClientRect().right <=
+        button.closest('.command-copy')!.getBoundingClientRect().right,
+    ),
+  ).toBe(true);
+  if (reviewScreenshots)
+    await localTools.screenshot({ path: info.outputPath('integrations-paired-narrow-dark.png') });
   await worker.evaluate(() => {
     (
       globalThis as unknown as { tabHelperFixture: { installed: boolean } }

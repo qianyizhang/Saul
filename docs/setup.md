@@ -30,7 +30,7 @@ Run these commands from the repository root.
 3. **Install the required history and settings helper.** Run `node scripts/setup.mts --components chatgpt --extension-id YOUR_ID` with that ID, even if you use an API key instead of a ChatGPT plan.
 4. **Check the install.** Run the extension and `chatgpt` checks under [Verify and remove](#verify-and-remove). Open Saul’s **History** in Chrome and confirm that it loads without a storage error. An empty history is valid on first install.
 
-For [paired article access](../apps/saul/docs/native-messaging.md#pair-an-integration) or optional Local tool access, include `tabs` in step 3. Add `--codex` for a new Codex MCP registration, then [connect and verify](../apps/saul/docs/native-messaging.md#connect-and-verify). To use a ChatGPT plan, follow [plan setup](../apps/saul/docs/chatgpt-plan.md#setup).
+Include `tabs` in step 3 for either access mode. For articles, [pair an integration and register its dedicated MCP server](../apps/saul/docs/native-messaging.md#pair-an-integration). Use `--codex` only to create a new `saul-tabs` registration for the [profile-wide Tab board](../apps/saul/docs/native-messaging.md#connect-and-verify). To use a ChatGPT plan, follow [plan setup](../apps/saul/docs/chatgpt-plan.md#setup).
 
 ### EZ for macOS
 
@@ -113,7 +113,7 @@ node scripts/setup.mts --components ez --verify
 
 - **Built** — A current prepared artifact exists. This does not check the copy on disk at the install path.
 - **Installed** — The commands above compare the installed payload with the current prepared build. Include `tabs` or `actions` in the helper check only if you installed them. The checks do not inspect running app versions.
-- **Connected** — Check the path you intend to use: [Local tool access](../apps/saul/docs/native-messaging.md#connect-and-verify) or [plan account and model access](../apps/saul/docs/chatgpt-plan.md#setup). Neither check runs inference.
+- **Connected** — Check the path you intend to use: [paired access](../apps/saul/docs/native-messaging.md#pair-an-integration), [Local tool access](../apps/saul/docs/native-messaging.md#connect-and-verify) or [plan account and model access](../apps/saul/docs/chatgpt-plan.md#setup). These checks do not run inference.
 - **Live request completed** — For Saul, use the [live summary check](../apps/saul/docs/testing.md#explicit-live-summary-check). For EZ, use [native and live acceptance](../apps/ez/docs/verification.md#native-and-live-acceptance). These checks use a live provider and can consume plan allowance or incur API charges.
 
 ## Shared Saul credentials on macOS

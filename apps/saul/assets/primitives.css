@@ -646,6 +646,9 @@ summary:focus-visible {
   border: 1px solid var(--border);
   border-radius: var(--design-radius-control);
 }
+.command-copy .copy-control {
+  min-width: var(--design-space-control-row);
+}
 .command-copy code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

@@ -1,7 +1,6 @@
 import { extractPage, verifyCaptureTab } from '../calls/capture/capture';
-import { handleTabCallUnlocked } from './tabs';
+import { handleTabCallUnlocked, withTabLock } from './tabs';
 import type { TabSnapshot } from '../../shared/protocol/protocol.mts';
-import { withTabLock } from './tabs';
 
 function validateUrl(value: string) {
   const url = new URL(value);
@@ -15,8 +14,7 @@ function validateUrl(value: string) {
 }
 export async function currentDocument(tabId: number, url: string) {
   validateUrl(url);
-  await verifyCaptureTab({ tabId, url, title: '' });
-  const tab = await chrome.tabs.get(tabId);
+  const tab = await verifyCaptureTab({ tabId, url, title: '' });
   const window = await chrome.windows.get(tab.windowId);
   if (window.incognito || window.type !== 'normal') throw new Error('Regular Chrome windows only.');
   const [frame] = await chrome.scripting.executeScript({
@@ -29,8 +27,6 @@ export async function currentDocument(tabId: number, url: string) {
   return frame.documentId;
 }
 export async function articleFromTab(tabId: number, url: string, documentId: string) {
-  if ((await currentDocument(tabId, url)) !== documentId)
-    throw new Error('Document changed. Refresh the tab list.');
   const [frame] = await chrome.scripting.executeScript({
     target: { tabId, documentIds: [documentId] },
     world: 'ISOLATED',
@@ -57,18 +53,6 @@ export async function articleInventory(input: unknown): Promise<TabSnapshot> {
       return false;
     }
   });
-  const queue = tabs.slice();
-  async function worker() {
-    for (let tab = queue.shift(); tab; tab = queue.shift()) {
-      if (tab.discarded) continue;
-      try {
-        tab.documentId = await currentDocument(tab.id, tab.url);
-      } catch {
-        /* An unavailable article has no read handle. */
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: 8 }, worker));
   return {
     tabs,
     windows: snapshot.windows

@@ -268,6 +268,7 @@ const journeys: CaseRule[] = [
         'integrations',
         'Check access and helper setup',
       ],
+      [/^integrations-paired-narrow$/, 'paired', 'Reconnect with only a paired integration'],
     ],
   ],
   [
@@ -393,7 +394,7 @@ function browserViewport(surface: string, stem: string): Dimensions | null {
   if (/^board$|^duplicate$/.test(stem)) return dimensions(1100, 900);
   if (/^(selected-drag|folded-selection)$/.test(stem)) return dimensions(1100, 850);
   if (stem === 'tab-board-narrow') return dimensions(440, 850);
-  if (stem === 'integrations-min-narrow') return dimensions(390, 720);
+  if (/^integrations-(min|paired)-narrow$/.test(stem)) return dimensions(390, 720);
   const width = Number(stem.match(/-(\d+)$/)?.[1]);
   if (width && stem.startsWith('settings-')) return dimensions(width, 720);
   if (width && stem.startsWith('inspection-')) return dimensions(width, 850);

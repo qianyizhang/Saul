@@ -125,7 +125,7 @@ export function initNativeBridge() {
         return false;
       }
       if (!enabled) {
-        reply({ success: false, error: 'Enable Local tool access first.' });
+        reply({ success: false, error: 'Enable a paired integration or Local tool access first.' });
         return false;
       }
       const previous = port;

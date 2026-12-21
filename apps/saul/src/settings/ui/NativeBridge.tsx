@@ -224,8 +224,8 @@ export function NativeBridge() {
         </summary>
         <div className="stack" style={{ marginTop: 12 }}>
           <p className="small muted standard-only">
-            1. From the monorepo root, run this command to build and install the tab helper. Add
-            --codex only for a new Codex registration. For an existing helper, follow docs/setup.md
+            1. From the monorepo root, run this command to build and install the tab helper. Use
+            --codex only to register a new Tab board. For an existing helper, follow docs/setup.md
             before upgrading:
           </p>
           {missingHelper && (
@@ -234,7 +234,7 @@ export function NativeBridge() {
             </p>
           )}
           <CommandCopy command={install} label="Copy setup command" />
-          {missingHelper && access?.enabled && (
+          {missingHelper && status.state !== 'disabled' && (
             <div className="row">
               <button
                 type="button"
@@ -252,7 +252,7 @@ export function NativeBridge() {
           </p>
           <p className="small muted standard-only">
             3. After current work finishes, fully quit and reopen Codex to load the installed tools.
-            Verify paired access with shares list or legacy access with a tab preview.
+            Verify paired access with shares list or Local tool access with a tab preview.
           </p>
           <p className="small muted standard-only">
             Host missing? Check that the installed extension ID matches this one. After updating

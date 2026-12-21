@@ -11,7 +11,6 @@ import { validateCall } from '../../shared/protocol/protocol.mts';
 import { workspaceSender } from '../platform/chrome/sender';
 import { articleFromTab, currentDocument, articleInventory } from './article-source';
 import { listShares, readArticle, saveArticle, sweep } from './article-cache';
-
 import { shareNotice } from './share-notice';
 
 export const INTEGRATIONS = 'saul_integrations_v1';
@@ -135,8 +134,9 @@ async function active(clientId: string, revision?: string) {
 async function activity(user: Registration, operation: string) {
   await serialize(async () => {
     const { state, entry } = await active(user.key, user.revision);
+    // The grant check above must succeed. Last activity is informational.
     entry.last = { time: Date.now(), operation };
-    await chrome.storage.local.set({ [INTEGRATIONS]: state });
+    await chrome.storage.local.set({ [INTEGRATIONS]: state }).catch(() => undefined);
   });
 }
 export function integrationChannel() {
@@ -196,7 +196,8 @@ export function integrationChannel() {
       const ref = validateCall(method, params);
       if (ref.tabId !== undefined) {
         if (!entry.articles) throw new Error('Allow open articles in Saul Settings.');
-        const article = await articleFromTab(ref.tabId, ref.expectedUrl!, ref.documentId!);
+        const doc = await currentDocument(ref.tabId, ref.expectedUrl!);
+        const article = await articleFromTab(ref.tabId, ref.expectedUrl!, doc);
         result = await serialize(async () => {
           await active(entry.key, entry.revision);
           return (await saveArticle(entry, article, false)).first;
@@ -215,13 +216,6 @@ export function integrationChannel() {
     );
     return result;
   };
-}
-
-function badge(tabId: number, text: string, title: string) {
-  void Promise.all([
-    chrome.action.setBadgeText({ tabId, text }),
-    chrome.action.setTitle({ tabId, title }),
-  ]).catch(() => undefined);
 }
 
 async function share(id: string, tab: chrome.tabs.Tab, url: string) {
@@ -243,27 +237,19 @@ async function share(id: string, tab: chrome.tabs.Tab, url: string) {
     });
     shareId = saved.shareId;
   } catch {
-    badge(tabId, '!', 'Article could not be shared. Check the page and integration settings.');
     if (doc) await shareNotice(tabId, doc, url, 'failed');
     return;
   }
   // A failed activity write or missing page must not turn a committed share into a failure.
   void activity(user, 'Shared article').catch(() => undefined);
-  badge(
-    tabId,
-    '✓',
-    'Temporary share created. Manage shares in Settings → Preferences → Integrations.',
-  );
   if (!(await shareNotice(tabId, doc, url, 'shared', user.name))) return;
   try {
     await sweep({ owner: id, shareId });
   } catch {
-    badge(tabId, '!', 'Check this share in Saul Settings → Preferences → Integrations.');
     await shareNotice(tabId, doc, url, 'uncertain');
     return;
   }
   void activity(user, 'Stopped sharing').catch(() => undefined);
-  badge(tabId, '', 'Sharing stopped for this capture.');
   await shareNotice(tabId, doc, url, 'stopped', user.name);
 }
 export function initIntegrations(setEnabled: (value: boolean) => void) {

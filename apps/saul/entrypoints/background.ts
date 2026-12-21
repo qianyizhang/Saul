@@ -81,7 +81,12 @@ async function handleCallLaunch(message: unknown): Promise<CallLaunchReply> {
   validateCallLaunch(message);
   return launchCall(message);
 }
-const captureHandlers: DigestCaptureHandlers = { capture: captureTab, verify: verifyCaptureTab };
+const captureHandlers: DigestCaptureHandlers = {
+  capture: captureTab,
+  async verify(item) {
+    await verifyCaptureTab(item);
+  },
+};
 
 export default defineBackground(() => {
   const refreshAgents = initIntegrations(initNativeBridge());

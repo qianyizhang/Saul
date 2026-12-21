@@ -32,19 +32,17 @@ function fixture() {
       saul_local_tools_organize: true,
     }),
     setAccessLevel: vi.fn(async () => {}),
-    set: async () => {},
+    set: vi.fn(async () => {}),
   };
   vi.stubGlobal('chrome', {
     storage: {
       local,
       session: {
-        QUOTA_BYTES: 1024 * 1024,
         get: async () => sessionData,
         set: async (data: object) => Object.assign(sessionData, data),
         remove: async (key: string) => {
           delete sessionData[key];
         },
-        getBytesInUse: async () => 0,
         setAccessLevel: async () => {},
       },
     },
@@ -152,9 +150,36 @@ it('cannot downgrade a paired request or claim board access using a tool name', 
   for (const params of [
     {},
     { tabId: 3 },
+    { tabId: 3, expectedUrl: 'https://fixture.invalid/', documentId: 'old' },
     { cursor: crypto.randomUUID(), shareId: crypto.randomUUID() },
     { shareId: crypto.randomUUID(), tabId: 1 },
   ]) {
     expect(() => validateCall('saul_document_read', params)).toThrow();
   }
+});
+
+it('allows a failed activity write but still checks the grant before returning cached text', async () => {
+  const { a, local, request, call } = fixture();
+  const { shareId } = await saveArticle(
+    a.user,
+    {
+      title: 'article',
+      text: 'content',
+      url: 'https://example.org/',
+      capturedAt: Date.now(),
+      truncated: false,
+      coverage: 'fixture',
+    },
+    true,
+  );
+  const read = () => request('saul_document_read', { shareId });
+  local.set.mockRejectedValueOnce(new Error('activity unavailable'));
+  await expect(call(await read())).resolves.toMatchObject({ text: 'content' });
+  const pending = await read();
+  const get = chrome.storage.session.get;
+  vi.spyOn(chrome.storage.session, 'get').mockImplementationOnce(async () => {
+    a.user.enabled = false;
+    return get();
+  });
+  await expect(call(pending)).rejects.toThrow(/enable/);
 });
