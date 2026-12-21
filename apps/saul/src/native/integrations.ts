@@ -11,6 +11,7 @@ import { validateCall } from '../../shared/protocol/protocol.mts';
 import { workspaceSender } from '../platform/chrome/sender';
 import { articleFromTab, currentDocument, articleInventory } from './article-source';
 import { listShares, readArticle, saveArticle, sweep } from './article-cache';
+import { readToolHistory } from './storage-bridge';
 import { shareNotice } from './share-notice';
 
 export const INTEGRATIONS = 'saul_integrations_v1';
@@ -21,6 +22,8 @@ const registration = pairing.extend({
   revision: z.uuid(),
   enabled: z.boolean(),
   articles: z.boolean(),
+  annotations: z.boolean().default(false),
+  explanations: z.boolean().default(false),
   last: z.object({ time: z.number(), operation: z.string() }).optional(),
 });
 const config = z.object({ profile: z.uuid(), entries: z.array(registration).max(12) });
@@ -34,6 +37,8 @@ const action = z.discriminatedUnion('kind', [
     revision: z.uuid(),
     enabled: z.boolean(),
     articles: z.boolean(),
+    annotations: z.boolean(),
+    explanations: z.boolean(),
   }),
   z.strictObject({ kind: z.literal('remove'), id: z.uuid(), revision: z.uuid() }),
   z.strictObject({
@@ -103,6 +108,8 @@ async function edit(input: unknown) {
         revision: crypto.randomUUID(),
         enabled: true,
         articles: false,
+        annotations: false,
+        explanations: false,
       });
     } else {
       const entry = state.entries.find(
@@ -116,6 +123,8 @@ async function edit(input: unknown) {
           revision: crypto.randomUUID(),
           enabled: command.enabled,
           articles: command.articles,
+          annotations: command.annotations,
+          explanations: command.explanations,
         });
     }
     await chrome.storage.local.set({ [INTEGRATIONS]: state });
@@ -192,6 +201,14 @@ export function integrationChannel() {
         readOpenArticles: entry.articles,
         shares: await listShares(entry),
       };
+    } else if (method === 'saul_reading_context') {
+      const { url, include, cursor } = validateCall(method, params);
+      if (!include.every((collection) => entry[collection]))
+        throw new Error('Enable the requested reading permissions in Saul Settings.');
+      result = await readToolHistory({
+        type: 'DB_TOOL_READING_CONTEXT',
+        payload: { url, include, ...(cursor && { cursor }), grantRevision: entry.revision },
+      });
     } else if (method === 'saul_document_read') {
       const ref = validateCall(method, params);
       if (ref.tabId !== undefined) {
@@ -212,7 +229,9 @@ export function integrationChannel() {
         ? 'Listed web tabs'
         : method === 'saul_document_read'
           ? 'Read article'
-          : 'Checked shares',
+          : method === 'saul_reading_context'
+            ? 'Read saved context'
+            : 'Checked shares',
     );
     return result;
   };

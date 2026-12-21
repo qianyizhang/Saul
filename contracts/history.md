@@ -20,6 +20,12 @@ Both Libraries search each visible attempt’s full saved user prompt and answer
 can contain a quote from an earlier attempt. That quote is searchable for as long as the
 follow-up is visible. Saul also searches the selected text, page title and URL.
 
+Saul’s [Reading Context](../apps/saul/native/storage/reading-context.mts) uses
+the existing read-only Library path. It selects visible annotation records
+for the requesting Chrome profile and visible completed browser text turns
+on this Mac under distinct grants. Every query is scoped to one exact URL.
+See [access and exclusions](../apps/saul/docs/native-messaging.md#read-saved-context).
+
 ## Accepted interface
 
 Schema v5 uses this interface for the shared SQLite store. [Decision and rationale](../docs/adr/0007-history-records-and-entries.md)

@@ -607,6 +607,7 @@ describe('native transport', () => {
       'saul_tabs_move',
       'saul_groups_update',
       'saul_document_read',
+      'saul_reading_context',
       'saul_shares_list',
     ]);
 

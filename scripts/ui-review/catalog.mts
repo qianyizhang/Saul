@@ -8,7 +8,7 @@ export const browserSurfaces = [
   },
   {
     id: 'workspace',
-    specs: ['ui-layout', 'settings-layout', 'inspection'],
+    specs: ['ui-layout', 'settings-layout', 'inspection', 'article-access'],
     images: /^(06-|07-|settings-|integrations-|inspection-)/,
   },
   {
@@ -268,6 +268,11 @@ const journeys: CaseRule[] = [
         'integrations',
         'Check access and helper setup',
       ],
+      [
+        /^integrations-context-narrow$/,
+        'context',
+        'Choose reading permissions for each integration',
+      ],
       [/^integrations-paired-narrow$/, 'paired', 'Reconnect with only a paired integration'],
     ],
   ],
@@ -394,6 +399,7 @@ function browserViewport(surface: string, stem: string): Dimensions | null {
   if (/^board$|^duplicate$/.test(stem)) return dimensions(1100, 900);
   if (/^(selected-drag|folded-selection)$/.test(stem)) return dimensions(1100, 850);
   if (stem === 'tab-board-narrow') return dimensions(440, 850);
+  if (stem === 'integrations-context-narrow') return dimensions(390, 800);
   if (/^integrations-(min|paired)-narrow$/.test(stem)) return dimensions(390, 720);
   const width = Number(stem.match(/-(\d+)$/)?.[1]);
   if (width && stem.startsWith('settings-')) return dimensions(width, 720);

@@ -593,6 +593,22 @@ it('opens an initialized Library read-only and leaves initialization and migrati
     });
     const emit = vi.fn();
     const search = () => service.run({ action: 'history', request }, emit);
+    const readContext = () =>
+      service.run(
+        {
+          action: 'history',
+          request: createHistoryRequest(randomUUID(), randomUUID(), {
+            type: 'DB_TOOL_READING_CONTEXT',
+            payload: {
+              url: submission().snapshot.page.url,
+              include: ['explanations'],
+              grantRevision: randomUUID(),
+            },
+          }),
+        },
+        emit,
+      );
+    await expect(readContext()).rejects.toThrow('Open History');
     await expect(search()).rejects.toThrow('Open History');
     const store = new SharedHistory(directory);
     open.push(store);
@@ -601,11 +617,222 @@ it('opens an initialized Library read-only and leaves initialization and migrati
     expect(emit).toHaveBeenCalledWith(
       expect.objectContaining({ value: { items: [expect.objectContaining({ id: 'selection' })] } }),
     );
+    await readContext();
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        value: expect.objectContaining({
+          evidence: 'saved',
+          explanations: [expect.objectContaining({ selectionId: 'selection' })],
+        }),
+      }),
+    );
     store.connection.exec('PRAGMA user_version=4');
+    await expect(readContext()).rejects.toThrow('Open History');
     await expect(search()).rejects.toThrow('Open History');
     expect(store.connection.selectValue('PRAGMA user_version')).toBe(4);
   } finally {
     service.close();
     vi.unstubAllEnvs();
   }
+});
+
+it('reads saved evidence by exact URL with profile notes and Mac-wide, visible, completed text turns', async () => {
+  const store = history();
+  const url = submission().snapshot.page.url;
+  const profile = randomUUID(),
+    other = randomUUID(),
+    grantRevision = randomUUID();
+  const scope = { urls: [url], ids: [] };
+  const author = { kind: 'user', name: 'You' } as const;
+  for (const owner of [profile, other]) {
+    const capture = {
+      id: 'note',
+      url,
+      title: 'Private title',
+      comment: owner === profile ? 'My note' : 'Their note',
+      target: {
+        kind: 'text',
+        label: 'Excerpt',
+        text: 'quoted words',
+        quoteContext: { before: 'before', after: 'after' },
+        frame: 'top document',
+        rect: { x: 1, y: 1, width: 5, height: 8 },
+        viewport: { width: 300, height: 300, scrollX: 0, scrollY: 0, scale: 1 },
+      },
+      image: 'data:image/jpeg;base64,YQ==',
+    } as const;
+    await executeHistory(
+      store,
+      {
+        type: 'DB_ANNOTATION',
+        payload: { scope, author, operation: { action: 'create', capture } },
+      },
+      owner,
+    );
+    await executeHistory(
+      store,
+      {
+        type: 'DB_ANNOTATION',
+        payload: {
+          scope,
+          author: { kind: 'agent', name: 'Reviewer' },
+          operation: {
+            action: 'change',
+            changes: [
+              {
+                id: 'note',
+                revision: 1,
+                operationId: 'reply',
+                action: 'append',
+                text: 'Saved reply',
+              },
+            ],
+          },
+        },
+      },
+      owner,
+    );
+  }
+  const initial = await complete(store);
+  const followup = submission();
+  followup.input.followUpQuestion = 'Why?';
+  followup.submissionId = 'followup';
+  followup.regenerate = true;
+  const next = (await executeHistory(store, { type: 'DB_SUBMIT', payload: followup })).run!;
+  await executeHistory(store, { type: 'DB_CLAIM', payload: { runId: next.id } });
+  await executeHistory(store, { type: 'DB_SAVING', payload: { runId: next.id } });
+  await executeHistory(store, {
+    type: 'DB_FINISH',
+    payload: { runId: next.id, status: 'completed', raw: 'Because.', latencyMs: 1 },
+  });
+  await executeHistory(store, {
+    type: 'DB_SUBMIT',
+    payload: { ...followup, submissionId: 'unfinished' },
+  });
+  const read = (owner: string, exact = url) =>
+    executeHistory(
+      store,
+      {
+        type: 'DB_TOOL_READING_CONTEXT',
+        payload: { url: exact, grantRevision, include: ['annotations', 'explanations'] },
+      },
+      owner,
+    );
+  const before = store.connection.selectValue('SELECT total_changes()');
+  const result = await read(profile);
+  expect(result).toMatchObject({
+    url,
+    evidence: 'saved',
+    annotations: [
+      {
+        id: 'note',
+        author,
+        comment: 'My note',
+        quote: 'quoted words',
+        prefix: 'before',
+        suffix: 'after',
+        hasImage: true,
+        replies: [{ text: 'Saved reply', author: { kind: 'agent', name: 'Reviewer' } }],
+      },
+    ],
+  });
+  expect(result.explanations).toHaveLength(2);
+  expect(result.explanations).toContainEqual(
+    expect.objectContaining({
+      id: next.id,
+      question: 'Why?',
+      explanation: 'Because.',
+      author: 'model',
+    }),
+  );
+  expect(JSON.stringify(result)).not.toMatch(
+    /Frozen|Private title|base64|Their note|unfinished|systemPrompt|operations/,
+  );
+  const sibling = await read(other);
+  expect(sibling.annotations?.[0]?.comment).toBe('Their note');
+  expect(sibling.explanations).toEqual(result.explanations);
+  for (const path of ['#heading', '?page=1', '/'])
+    expect(await read(profile, url + path)).toMatchObject({ annotations: [], explanations: [] });
+  expect(store.connection.selectValue('SELECT total_changes()')).toBe(before);
+  expect(
+    store.connection.selectValue('SELECT count(*) FROM llm_run WHERE viewed_at IS NOT NULL'),
+  ).toBe(0);
+  expect(store.connection.selectValue("SELECT count(*) FROM llm_run WHERE status='queued'")).toBe(
+    1,
+  );
+  store.connection.exec({
+    sql: 'UPDATE history_entry SET masked_at=? WHERE id IN (?,?)',
+    bind: [Date.now(), initial, 'reply'],
+  });
+  expect(await read(profile)).toMatchObject({
+    annotations: [{ replies: [] }],
+    explanations: [{ id: next.id }],
+  });
+  await executeHistory(
+    store,
+    {
+      type: 'DB_ANNOTATION',
+      payload: {
+        scope,
+        author,
+        operation: {
+          action: 'change',
+          changes: [{ id: 'note', revision: 2, operationId: 'delete', action: 'delete' }],
+        },
+      },
+    },
+    profile,
+  );
+  expect((await read(profile)).annotations).toEqual([]);
+});
+
+it('bounds context pages and rejects cursors from another profile, URL, grant revision or collection', async () => {
+  const store = history();
+  const url = submission().snapshot.page.url;
+  const owner = randomUUID();
+  const scope = {
+    url,
+    grantRevision: randomUUID(),
+    include: ['explanations'],
+  } satisfies import('../shared/protocol/history-types.ts').DbOperations['DB_TOOL_READING_CONTEXT']['payload'];
+  for (let n = 0; n < 12; n++) {
+    const payload = submission('s' + n);
+    payload.snapshot.anchor.exact = payload.snapshot.text = 'quote ' + n;
+    const runId = (await executeHistory(store, { type: 'DB_SUBMIT', payload })).run!.id;
+    await executeHistory(store, { type: 'DB_CLAIM', payload: { runId } });
+    await executeHistory(store, { type: 'DB_SAVING', payload: { runId } });
+    await executeHistory(store, {
+      type: 'DB_FINISH',
+      payload: { runId, status: 'completed', raw: '漢'.repeat(40000), latencyMs: 1 },
+    });
+  }
+  const read = (payload: typeof scope & { cursor?: string }, profile = owner) =>
+    executeHistory(store, { type: 'DB_TOOL_READING_CONTEXT', payload }, profile);
+  const first = await read(scope);
+  expect(first.cursor).toBeTruthy();
+  expect(first).not.toHaveProperty('annotations');
+  const more = { ...scope, cursor: first.cursor! };
+  await expect(read(more, randomUUID())).rejects.toThrow(/cursor/);
+  await expect(read({ ...more, url: url + '#new' })).rejects.toThrow(/cursor/);
+  await expect(read({ ...more, grantRevision: randomUUID() })).rejects.toThrow(/cursor/);
+  await expect(
+    executeHistory(
+      store,
+      { type: 'DB_TOOL_READING_CONTEXT', payload: { ...more, include: ['annotations'] } },
+      owner,
+    ),
+  ).rejects.toThrow(/cursor/);
+  const turns = new Set<string>();
+  let page = first;
+  for (;;) {
+    expect(Buffer.byteLength(JSON.stringify(page))).toBeLessThan(1024 * 1024);
+    for (const turn of page.explanations!) {
+      expect(turn.truncated).toBe(true);
+      expect(turns.has(turn.id)).toBe(false);
+      turns.add(turn.id);
+    }
+    if (!page.cursor) break;
+    page = await read({ ...scope, cursor: page.cursor });
+  }
+  expect(turns.size).toBe(12);
 });

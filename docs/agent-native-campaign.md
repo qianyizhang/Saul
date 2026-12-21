@@ -1,8 +1,8 @@
 # Agent-native reading and Actions in Saul and EZ
 
-**Increment 1 implemented in source.** Saul supports opt-in pairing,
+**Increment 1 and slices 2A–2B implemented in source.** Saul supports opt-in pairing,
 direct article reads and temporary sharing. See [setup and use](../apps/saul/docs/native-messaging.md#pair-an-integration).
-The personal Reading Context and cross-app work below remain planned.
+Saul also supports [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context). Explicit document saving and cross-app Actions remain planned.
 No existing client receives a grant automatically. Installation and live
 acceptance are separate from the checkout and disposable browser checks.
 
@@ -65,7 +65,7 @@ Preserve the existing exact URL and fragment rules of each owner.
 revocation. Do not log bodies, prompts, credentials or private URLs in
 connection activity. Explain that expiry cannot recall text already supplied
 to an agent. Retain a capture used in a document-level Action or Call, or
-when the user chooses **Save Document**. A page visit or selection alone
+when the planned **Save Document** operation ships and the user chooses it. A page visit or selection alone
 must never archive the full page. Preserve the existing saved passage and
 attempt behavior. Specify deletion and reference ownership before introducing
 any additional durable copies.
@@ -199,11 +199,11 @@ retention of personal joins.
 
 Keep the interface small. The names below illustrate behavior, pending review.
 
-| Caller asks for                                                                     | Implementation hidden from the caller                                                                                                                                                                                                                   |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Existing tab inventory, `shares.list()` and `documents.read(ref, include, cursor?)` | Resolve an explicit tab, capture or share under its own grants. List only unexpired shares for the verified recipient. No extra document inventory or durable catalog in the first delivery. An explicit share cannot be expanded into Reading Context. |
-| `actions.describe(id)` and the invoking feature's Run command                       | Explain required fields and compatibility. Let the feature admit work. Return a typed outcome such as started, reused, needs review or rejected, with the appropriate reference. Use that feature's status, Stop and result operations.                 |
-| Domain edits such as setting a default Action or bookmarking an entry               | Preview the change, check the reviewed revision at apply, commit through the existing owner, then read back. Distinguish conflict, partial success and uncertain acknowledgement. No blind replay. Preserve existing annotation write semantics.        |
+| Caller asks for                                                                                    | Implementation hidden from the caller                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tab inventory, `shares.list()`, `documents.read(ref)` and `reading.context(url, include, cursor?)` | Resolve an explicit tab, capture or share under its own grants. List only unexpired shares for the verified recipient. No extra document inventory or durable catalog in the first delivery. An explicit share cannot be expanded into Reading Context. |
+| `actions.describe(id)` and the invoking feature's Run command                                      | Explain required fields and compatibility. Let the feature admit work. Return a typed outcome such as started, reused, needs review or rejected, with the appropriate reference. Use that feature's status, Stop and result operations.                 |
+| Domain edits such as setting a default Action or bookmarking an entry                              | Preview the change, check the reviewed revision at apply, commit through the existing owner, then read back. Distinguish conflict, partial success and uncertain acknowledgement. No blind replay. Preserve existing annotation write semantics.        |
 
 Avoid a second dispatcher for running Actions. [Reading admission](../apps/saul/src/reading/admission.ts)
 can reopen an existing passage without generation. An EZ failure can remove
@@ -212,31 +212,44 @@ both workflows.
 
 ## Increment 2 · Read personal context without starting work
 
-- Separate consent by actual collection. [History keys](../apps/saul/native/storage/history-repository.mts)
-  scope annotations to the browser profile. Library records and saved Call
-  results have machine-wide visibility. Say **on this Mac** for those grants.
-  Recovery ownership of a run does not establish private read scope. A profile
-  grant alone cannot read shared records. Test two profiles visiting the
-  same URL with distinct notes, Library entries and Calls before and after
-  each grant. Never infer the origin of legacy records.
-- Extend [readToolHistory](../apps/saul/src/native/storage-bridge.ts) and
-  [readInstalledHistory](../apps/saul/native/storage/history.mts) with typed,
-  visible-only queries. Opening the [offscreen runner](../apps/saul/entrypoints/offscreen/main.ts)
-  can trigger recovery. Context reads must not start it, migrate storage,
-  expire rows, replay work or mark answers read. Test unopened and outdated
-  stores, unfinished runs and masked entries. Return unavailable without
-  initializing a store. Recheck visibility on every page.
-- Match authorized Call items by their own exact URL. [Batch reuse](../apps/saul/native/storage/call-batches.ts)
-  matches a whole ordered selection and cannot answer this query. Include
-  one matching visible item in a multi-tab fixture and verify no sibling
-  title, count, URL or content escapes.
-- Only resolve locations against the original live document with the
-  feature's own anchor rules. Keep external URL scope exact. Never widen a
-  share via canonical URLs or fragments. If the tab closed or changed, show
-  authorized saved evidence separately with an unresolved reason. Never
-  transplant page offsets into extracted text. Recheck deletion and grants
-  before delivery. Design explicit saving and retention separately from
-  these read-only queries.
+### 2A. Assemble saved evidence on demand
+
+Use a [separate read-only view](../apps/saul/native/storage/reading-context.mts)
+for the exact HTTP(S) URL, including its query and fragment. Return saved
+quotes, nearby text, authors, dates, annotation comments and visible replies,
+completed text explanations and follow-up questions. Include screenshot
+availability only. Historical evidence can be useful after a page changes
+or closes. Never claim a current location or transfer offsets into a capture.
+
+[Read the installed Library](../apps/saul/native/storage/history.mts) through
+[the background storage connection](../apps/saul/src/native/storage-bridge.ts).
+Skip initialization, migration, expiry, recovery and viewed-state writes.
+Recheck visibility on each bounded page. Keep personal results out of the
+temporary article cache, connection activity and diagnostics.
+
+### 2B. Expose a separate operation with independent grants
+
+Pairing starts with sharing only. Both new permissions default off for new
+and existing registrations. Annotations belong to this Chrome profile.
+Explanations belong to the shared Library on this Mac, across Chrome profiles.
+The [paired operation](../apps/saul/shared/protocol/articles.mts) requires an
+explicit list of collections. Reject the request if any grant is missing.
+Check grants for every page. Scope a cursor to the profile, grant revision,
+exact URL and collection selection. A share or article cursor never grants
+personal access. Do not require permission to enumerate tabs.
+
+[Storage tests](../apps/saul/tests/storage.test.ts) cover separate profiles,
+unavailable stores, visibility, replies and pagination. The [browser journey](../apps/saul/tests/e2e/article-access.spec.ts)
+checks independent recipients and grants, preserved unread state and a
+closed page through the CLI and MCP.
+
+### Deferred
+
+Keep **2C, Save Document**, parked until actual use justifies retention.
+Define deletion and reference ownership first. Defer live anchor resolution
+and saved Call results. A future Call read needs its own permission and an
+exact item-level URL match, without exposing sibling items. [Batch reuse](../apps/saul/native/storage/call-batches.ts)
+matches a whole ordered selection and cannot answer that query.
 
 ## Increment 3 · Keep shared Actions portable
 
@@ -293,8 +306,8 @@ on that sentence. Switch focus to the other article between reads. The
 authorized client must recover the sentence, with no comment in the first
 response. The other client must be unable to redeem a copied share reference.
 Revoke access between chunks and verify no further bytes are served.
-In Increment 2 start a fresh authorized direct read with personal context
-enabled. Only that client can see the attributed comment.
+Request saved context separately for the exact URL. Only the client
+with the profile annotation grant can see the attributed comment.
 Check that the read alone leaves Library, Calls and unread state unchanged.
 
 1. **Access and article capture.** Add opt-in pairing, authenticated client
@@ -305,13 +318,10 @@ Check that the read alone leaves Library, Calls and unread state unchanged.
    A synthetic signed-in page longer than 40,000 characters must reach the
    agent with its end intact or explicit coverage limits. Check truncation
    above the extractor limit and prevent mixed versions across pages.
-2. **Reading Context.** Provide separate content and personal reads, explicit
-   saving and related records. Test duplicate quotes, moved or missing
-   passages, changed query and hash routes, masked history, unavailable
-   screenshots and a revised article. Show the reason when an anchor cannot
-   be placed. A quote appearing once in a truncated capture and again past
-   the cutoff cannot be placed from that partial evidence alone. Reading
-   must preserve unread state and never start generation.
+2. **Reading Context.** Read saved evidence independently of live content.
+   Test exact URLs, changed query and fragment, hidden entries, a closed or
+   revised page, and changing permissions. Verify author attribution and
+   screenshot availability without returning images or starting generation.
 3. **Declarative reuse and the execution interface.** Run one shared text
    Action on a Saul selection, a whole article and an EZ draft. Preserve
    each result destination. Compare frozen prompts on identical supplied

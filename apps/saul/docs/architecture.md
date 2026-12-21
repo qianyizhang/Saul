@@ -50,6 +50,8 @@ workspace route.
 [Paired article access](native-messaging.md#pair-an-integration) has its own
 [registration and challenge verifier](../src/native/integrations.ts) on the same
 native host. The host stays connected while either access mode is enabled.
+[Reading Context](native-messaging.md#read-saved-context) checks each requested
+collection at the paired boundary and uses the read-only History path above.
 The [host](../native/hosts/tabs.mts) checks a fresh, per-session board capability
 before forwarding private board commands. Its owner-only runtime file is
 removed on clean shutdown. The extension still requires Local tool access

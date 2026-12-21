@@ -30,7 +30,7 @@ Run these commands from the repository root.
 3. **Install the required history and settings helper.** Run `node scripts/setup.mts --components chatgpt --extension-id YOUR_ID` with that ID, even if you use an API key instead of a ChatGPT plan.
 4. **Check the install.** Run the extension and `chatgpt` checks under [Verify and remove](#verify-and-remove). Open Saul’s **History** in Chrome and confirm that it loads without a storage error. An empty history is valid on first install.
 
-Include `tabs` in step 3 for either access mode. For articles, [pair an integration and register its dedicated MCP server](../apps/saul/docs/native-messaging.md#pair-an-integration). Use `--codex` only to create a new `saul-tabs` registration for the [profile-wide Tab board](../apps/saul/docs/native-messaging.md#connect-and-verify). To use a ChatGPT plan, follow [plan setup](../apps/saul/docs/chatgpt-plan.md#setup).
+Include `tabs` in step 3 for either access mode. For [saved context](../apps/saul/docs/native-messaging.md#read-saved-context), update `extension,tabs,chatgpt` together. For articles, [pair an integration and register its dedicated MCP server](../apps/saul/docs/native-messaging.md#pair-an-integration). Use `--codex` only to create a new `saul-tabs` registration for the [profile-wide Tab board](../apps/saul/docs/native-messaging.md#connect-and-verify). To use a ChatGPT plan, follow [plan setup](../apps/saul/docs/chatgpt-plan.md#setup).
 
 ### EZ for macOS
 

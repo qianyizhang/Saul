@@ -47,8 +47,13 @@ A named collection of tabs within one window.
 _Avoid_: Folder, window group
 
 **Agent access**:
-Opt-in article access for a paired integration in this profile. A pairing
+Opt-in article and Reading Context access for a paired integration in this profile. A pairing
 identifies a registration. Programs that can use its credential share its grants.
+
+**Reading Context**:
+[Saved evidence](docs/native-messaging.md#read-saved-context) for an exact URL.
+A pairing can read annotations in this Chrome profile or explanations on this
+Mac only when granted each permission. Sharing an article grants neither.
 
 **Capture**:
 A snapshot of readable content with its source, time and coverage. A temporary

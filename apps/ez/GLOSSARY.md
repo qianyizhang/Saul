@@ -5,6 +5,8 @@ EZ has two lookup surfaces in one app. Their responsibilities are defined in
 
 See the [shared vocabulary](../../GLOSSARY.md) for actions, presets and inspection.
 
+[Reading Context](../saul/docs/native-messaging.md#read-saved-context) currently covers saved Saul work. EZ lookups stay outside this permission.
+
 ## Language
 
 **Main window**:

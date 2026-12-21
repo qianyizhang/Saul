@@ -11,8 +11,8 @@
 
 ## Pair an integration
 
-Update the [extension and tabs helper together](../../../docs/setup.md).
-Reload Saul and restart the MCP client after updating both components. Older clients that require `documentId` for article reads are incompatible with metadata-only tab lists. **Local tool access can stay off.**
+Update the [extension, tabs helper and history helper](../../../docs/setup.md) together (components `extension,tabs,chatgpt`).
+Reload Saul and restart the MCP client after updating. Older clients that require `documentId` for article reads are incompatible with metadata-only tab lists. **Local tool access can stay off.**
 Leaving it on retains its independent permissions for other programs under
 the same login. A paired integration is a credential shared by its callers.
 It cannot identify an application or an individual chat. See the
@@ -36,7 +36,7 @@ codex mcp add saul-articles --env SAUL_INTEGRATION=codex -- "$(command -v node)"
 ```
 
 Restart the client to discover its article tools. The paired server offers
-session discovery, tab listing, sharing inventory and document reads only.
+session discovery, tab listing, sharing inventory, document reads and separately authorized saved context.
 No authentication failure falls back to profile-wide access.
 
 ### Share or read an article
@@ -81,6 +81,35 @@ grant and last recorded activity. A failed activity update can leave this stale.
 its cursors. Changing permissions, disabling or revoking a pairing expires
 its captures. Re-pair explicitly after revocation. Already delivered text
 can remain in the recipient's history.
+
+### Read saved context
+
+In **Settings → Preferences → Integrations → Agent access**, choose permissions
+for the intended integration. Both start off. Each covers exact URLs the
+client supplies, including closed pages. No open-tab permission is required.
+
+- **Read annotations in this Chrome profile** includes saved quotes, comments,
+  attributed replies and screenshot availability. Image bytes stay private.
+- **Read explanations on this Mac** includes visible completed Saul text
+  answers, follow-up questions and bookmarks across Chrome profiles.
+  It excludes EZ lookups, saved Calls, and frozen prompts.
+
+```sh
+SAUL_INTEGRATION=codex ~/.saul/bin/saul reading context '{"url":"https://example.org/article#intro","include":["annotations","explanations"]}'
+```
+
+MCP uses `saul_reading_context` with the same JSON. Request one or both
+collections. If any requested permission is missing, the entire request fails.
+Use the original URL including its query and fragment. This operation accepts
+neither a share ID nor an article cursor.
+
+Results are saved evidence. The page may have changed since capture. Group
+explanation turns by `selectionId`. Each page returns up to ten items.
+Repeat the URL and collection list with the returned `cursor` for another
+page. Visibility is checked again, so restart paging if the records change.
+An item marked `truncated` omits long text or later replies. Inspect the
+original in Saul. No new work starts, and unread state stays unchanged.
+If the Library needs setup or an upgrade, open History in Saul or EZ first.
 
 ### Scope and retention
 

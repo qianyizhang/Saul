@@ -398,6 +398,7 @@ export class SaulDatabase {
       case 'DB_MASK_LIBRARY':
       case 'DB_RESTORE_SELECTION':
       case 'DB_PURGE_SELECTION':
+      case 'DB_TOOL_READING_CONTEXT':
       case 'DB_TOOL_HISTORY_SEARCH':
       case 'DB_HISTORY_PAGE':
         throw new Error('This operation requires the History repository.');

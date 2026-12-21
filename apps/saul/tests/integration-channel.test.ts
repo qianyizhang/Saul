@@ -183,3 +183,22 @@ it('allows a failed activity write but still checks the grant before returning c
   });
   await expect(call(pending)).rejects.toThrow(/enable/);
 });
+
+it('keeps older registrations, local tools, shares and untrusted URLs out of Reading Context', async () => {
+  const { call, request } = fixture();
+  const query = { url: 'https://example.test/a#b', include: ['annotations'] };
+  await expect(call(await request('saul_reading_context', query))).rejects.toThrow(
+    /reading permissions/,
+  );
+  await expect(handleLocalToolCall('saul_reading_context', query)).rejects.toThrow(/Paired/);
+  for (const change of [
+    { url: 'chrome://settings' },
+    { url: 'https://user:pass@example.test/' },
+    { include: [] },
+    { include: ['calls'] },
+    { include: ['annotations', 'annotations'] },
+    { shareId: crypto.randomUUID() },
+    { grantRevision: crypto.randomUUID() },
+  ])
+    expect(() => validateCall('saul_reading_context', { ...query, ...change })).toThrow();
+});

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { authorSchema, annotationReplySchema, pageUrl } from './annotations.ts';
 import { wireObject } from './tool-schema.mts';
 
 const cursor = z.string().min(1).max(4096);
@@ -41,7 +42,60 @@ export const historyReadResult = z.object({
   cursor: cursor.optional(),
   textCursor: cursor.optional(),
 });
+export const contextQuery = wireObject({
+  url: pageUrl,
+  include: z
+    .array(z.enum(['annotations', 'explanations']))
+    .min(1)
+    .max(2)
+    .refine((values) => new Set(values).size === values.length, 'Choose each collection once.'),
+  cursor: cursor.optional(),
+});
+export const contextRead = contextQuery.safeExtend({ grantRevision: z.uuid() });
+const evidence = {
+  id: recordId,
+  createdAt: timestamp,
+  quote: z.string(),
+  prefix: z.string(),
+  suffix: z.string(),
+  truncated: z.boolean(),
+};
+export const contextResult = z.object({
+  url: pageUrl,
+  evidence: z.literal('saved'),
+  annotations: z
+    .array(
+      z.strictObject({
+        ...evidence,
+        author: authorSchema,
+        editedBy: authorSchema.optional(),
+        updatedAt: timestamp,
+        comment: z.string(),
+        replies: z.array(annotationReplySchema),
+        hasImage: z.boolean(),
+        imageError: z.string().optional(),
+      }),
+    )
+    .optional(),
+  explanations: z
+    .array(
+      z.strictObject({
+        ...evidence,
+        selectionId: recordId,
+        bookmarked: z.boolean(),
+        question: z.string().optional(),
+        explanation: z.string(),
+        author: z.literal('model'),
+      }),
+    )
+    .optional(),
+  cursor: cursor.optional(),
+});
 export interface LibraryToolOperations {
+  DB_TOOL_READING_CONTEXT: {
+    payload: z.infer<typeof contextRead>;
+    result: z.infer<typeof contextResult>;
+  };
   DB_TOOL_HISTORY_SEARCH: {
     payload: z.infer<typeof historySearch>;
     result: z.infer<typeof historySearchResult>;

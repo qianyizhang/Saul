@@ -138,7 +138,7 @@ async function invokeTool<K extends ToolName>(
   if (identity) {
     if (!pairedOperation(name))
       throw new Error(
-        'This paired integration supports only tab inventory, shares and article reads.',
+        'This paired integration supports only tab inventory, shares, article reads and saved reading context.',
       );
     const clientId = identity.registration.key;
     const challenge = challengeSchema.parse(await request(session, '__challenge', { clientId }));

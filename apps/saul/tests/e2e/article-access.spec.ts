@@ -6,7 +6,13 @@ import { join } from 'node:path';
 import type { Worker } from '@playwright/test';
 import { nativeDecoder, encodeNative } from '../../native/transport.mts';
 import { test, expect } from './fixtures';
-import { settingsSection } from './driver';
+import {
+  settingsSection,
+  configureFixtureProvider,
+  queueSelection,
+  getFirstHistory,
+  getHistory,
+} from './driver';
 import { reviewScreenshots } from './artifacts';
 import type { ToolResults } from '../../shared/protocol/protocol.mts';
 
@@ -102,14 +108,41 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     ) as ToolResults['saul_document_read'];
   const shares = async (name: string) =>
     (JSON.parse(await cli(name, 'shares', 'list')) as ToolResults['saul_shares_list']).shares;
+  const callMcp = async <K extends 'saul_document_read' | 'saul_reading_context'>(
+    name: K,
+    args: Record<string, unknown>,
+  ) => {
+    const mcp = spawn(process.execPath, ['.build/native/mcp.mjs'], {
+      env: { ...env, SAUL_INTEGRATION: 'alpha' },
+    });
+    const output = new Promise<string>((resolve, reject) => {
+      let text = '';
+      mcp.stdout.setEncoding('utf8').on('data', (part) => {
+        text += part;
+      });
+      mcp.on('close', (code) => (code ? reject(new Error('MCP failed')) : resolve(text)));
+    });
+    mcp.stdin.end(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      }) + '\n',
+    );
+    const response = JSON.parse(await output).result;
+    expect(response.isError).toBeFalsy();
+    return response.structuredContent as ToolResults[K];
+  };
   try {
+    await configureFixtureProvider(popup, fixtureServer.origin);
     const article = await context.newPage();
     const target = fixtureServer.origin + '/member-article';
     await article.route(target, async (route) =>
       route.fulfill({
         contentType: 'text/html',
         body: (await route.request().allHeaders()).cookie?.includes('fixture=member')
-          ? '<title>Member article</title><article>Signed-in reader</article>'
+          ? '<title>Member article</title><article id="concept">Signed-in reader</article>'
           : '<article>Public teaser</article>',
       }),
     );
@@ -118,6 +151,38 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     ]);
     await article.goto(target);
     await expect(article.locator('article')).toHaveText('Signed-in reader');
+    await queueSelection(article);
+    await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('completed');
+    const saved = await getFirstHistory(popup);
+    expect(saved.unread).toBe(true);
+    const created = await popup.evaluate(
+      (url) =>
+        chrome.runtime.sendMessage({
+          target: 'saul-annotation',
+          action: 'operate',
+          url,
+          operation: {
+            action: 'create',
+            capture: {
+              id: 'private-note',
+              url,
+              title: 'Member article',
+              comment: 'Private comment on the conclusion',
+              target: {
+                kind: 'text',
+                label: 'end',
+                text: 'UNIQUE END',
+                frame: 'top document',
+                rect: { x: 0, y: 0, width: 100, height: 10 },
+                viewport: { width: 800, height: 600, scrollX: 0, scrollY: 0, scale: 1 },
+              },
+            },
+          },
+        }),
+      target,
+    );
+    expect(created.success).toBe(true);
+    const sent = fixtureServer.requests.length;
     const content = 'start ' + '漢字🎨'.repeat(16000) + ' UNIQUE END';
     await article.evaluate((text) => {
       document.body.innerHTML =
@@ -149,6 +214,44 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
       link.relay({ id: 'test', method: 'saul_tabs_list', params: {} }),
     ).resolves.toHaveProperty('error');
     await expect(cli('beta', 'tabs', 'list')).rejects.toThrow(/not allowed/);
+    const personal = (client: string, include: string[]) =>
+      cli(client, 'reading', 'context', JSON.stringify({ url: target, include }));
+    const notes = panel.getByLabel('Read annotations in this Chrome profile').first();
+    const explanations = panel.getByLabel('Read explanations on this Mac').first();
+    await expect(notes).not.toBeChecked();
+    await expect(explanations).not.toBeChecked();
+    await expect(personal('alpha', ['annotations'])).rejects.toThrow(/reading permissions/);
+    await notes.click();
+    await expect(notes).toBeChecked();
+    await expect
+      .poll(async () => JSON.parse(await personal('alpha', ['annotations'])))
+      .toMatchObject({
+        evidence: 'saved',
+        annotations: [
+          {
+            quote: 'UNIQUE END',
+            comment: 'Private comment on the conclusion',
+            author: { kind: 'user' },
+          },
+        ],
+      });
+    await expect(personal('beta', ['annotations'])).rejects.toThrow(/reading permissions/);
+    await expect(personal('alpha', ['annotations', 'explanations'])).rejects.toThrow(
+      /reading permissions/,
+    );
+    await expect(cli('alpha', 'tabs', 'list')).rejects.toThrow(/not allowed/);
+    await explanations.click();
+    await expect(explanations).toBeChecked();
+    await notes.click();
+    await expect(notes).not.toBeChecked();
+    await expect(personal('alpha', ['annotations'])).rejects.toThrow(/reading permissions/);
+    const onlyTurns = JSON.parse(await personal('alpha', ['explanations']));
+    expect(onlyTurns).not.toHaveProperty('annotations');
+    expect(onlyTurns.explanations).toMatchObject([
+      { quote: saved.selectedText, explanation: saved.responseRaw },
+    ]);
+    await notes.click();
+    await expect(notes).toBeChecked();
     const allow = panel.getByLabel('Read open articles').first();
     await allow.click();
     await expect(allow).toBeChecked();
@@ -333,26 +436,21 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     }
     expect(count).toBe(119999);
     await article.close();
-    const mcp = spawn(process.execPath, ['.build/native/mcp.mjs'], {
-      env: { ...env, SAUL_INTEGRATION: 'alpha' },
-    });
-    const output = new Promise<string>((resolve, reject) => {
-      let text = '';
-      mcp.stdout.setEncoding('utf8').on('data', (part) => {
-        text += part;
-      });
-      mcp.on('close', (code) => (code ? reject(new Error('MCP failed')) : resolve(text)));
-    });
-    mcp.stdin.end(
-      JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: { name: 'saul_document_read', arguments: { shareId: share!.shareId } },
-      }) + '\n',
-    );
-    const shared = JSON.parse(await output).result.structuredContent;
+    const shared = await callMcp('saul_document_read', { shareId: share!.shareId });
     expect(shared.text).toBe(first.text);
+    const evidence = await callMcp('saul_reading_context', {
+      url: target,
+      include: ['annotations', 'explanations'],
+    });
+    expect(evidence.annotations?.[0]?.comment).toBe('Private comment on the conclusion');
+    expect(evidence.explanations?.[0]?.explanation).toBe(saved.responseRaw);
+    expect(await getFirstHistory(popup)).toEqual(saved);
+    expect(fixtureServer.requests).toHaveLength(sent);
+    expect(
+      JSON.stringify(
+        await popup.evaluate(() => chrome.storage.session.get('saul_temporary_articles')),
+      ),
+    ).not.toContain('Private comment');
     // Restart the native process and reconnect the same browser profile.
     const ended = once(link.child, 'exit');
     link.child.kill();
@@ -371,12 +469,18 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await popup.bringToFront();
     await popup.setViewportSize({ width: 390, height: 800 });
     await expect.poll(() => panel.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBeTruthy();
-    if (reviewScreenshots)
-      await popup.screenshot({ path: info.outputPath('agent-access.png'), fullPage: true });
+    if (reviewScreenshots) {
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await popup.emulateMedia({ colorScheme });
+        await panel.screenshot({
+          path: info.outputPath('integrations-context-narrow-' + colorScheme + '.png'),
+        });
+      }
+    }
     await panel.getByRole('button', { name: 'Stop sharing' }).click();
     await expect.poll(async () => (await shares('alpha')).length).toBe(0);
     await expect(read('alpha', { cursor: shared.cursor })).rejects.toThrow(/expired/);
-    const alpha = panel.getByLabel('alpha', { exact: true });
+    const alpha = panel.getByRole('checkbox', { name: 'alpha', exact: true });
     await alpha.click();
     await expect(alpha).not.toBeChecked();
     await expect(read('alpha', { cursor: first.cursor })).rejects.toThrow(/enable it/);
@@ -385,13 +489,14 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await expect(read('alpha', { cursor: first.cursor })).rejects.toThrow(/expired/);
     await panel.getByText('Manage pairing').first().click();
     await panel.getByText('Revoke pairing').first().click();
-    await expect(panel.getByLabel('alpha', { exact: true })).toHaveCount(0);
+    await expect(panel.getByRole('checkbox', { name: 'alpha', exact: true })).toHaveCount(0);
     await expect(shares('alpha')).rejects.toThrow(/enable it/);
     expect(await shares('beta')).toEqual([]);
     await panel.getByLabel('Public pairing code').fill(await cli('alpha', 'pair', 'alpha'));
     await panel.getByRole('button', { name: 'Pair for sharing' }).click();
     await expect(alpha).toBeChecked();
     await expect(read('alpha', { cursor: first.cursor })).rejects.toThrow(/expired/);
+    await expect(personal('alpha', ['explanations'])).rejects.toThrow(/reading permissions/);
     await popup.evaluate(() => chrome.storage.local.set({ saul_local_tools_enabled: true }));
     await expect(cli('beta', 'tabs', 'list')).rejects.toThrow(/not allowed/);
     await expect(

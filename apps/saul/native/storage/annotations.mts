@@ -71,6 +71,44 @@ function projectedAnnotation(
   };
 }
 
+// Caller selects visible IDs for the exact URL in the same read transaction.
+export function annotationEvidence(db: SqlDatabase, owner: string, id: string) {
+  const row = db.selectObject(
+    `SELECT json_remove(body,'$.image','$.operations') AS note,
+    json_type(body,'$.image')='text' AS hasImage FROM browser_annotation WHERE owner=? AND id=? AND deleted_at IS NULL`,
+    [owner, id],
+  )!;
+  const note = projectedAnnotation(
+    db,
+    owner,
+    JSON.parse(String(row.note)) as StoredAnnotation,
+    'visible',
+  );
+  const { target, author, editedBy, createdAt, updatedAt, comment, imageError } = note;
+  let remaining = 32000;
+  const replies = [];
+  for (const reply of note.replies) {
+    remaining -= reply.text.length;
+    if (remaining < 0) break;
+    replies.push(reply);
+  }
+  return {
+    id,
+    createdAt,
+    updatedAt,
+    author,
+    editedBy,
+    comment,
+    replies,
+    quote: target.text ?? target.label,
+    prefix: target.quoteContext?.before ?? '',
+    suffix: target.quoteContext?.after ?? '',
+    hasImage: Boolean(row.hasImage),
+    imageError,
+    truncated: replies.length !== note.replies.length,
+  };
+}
+
 export function annotationUrls(
   db: SqlDatabase,
   owner: string,

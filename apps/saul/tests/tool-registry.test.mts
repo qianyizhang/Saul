@@ -49,6 +49,7 @@ const replies = {
   saul_tabs_ungroup: { dryRun: true, tabIds: [] },
   saul_tabs_move: { dryRun: true, tabIds: [], windowId: 1, index: -1 },
   saul_groups_update: { dryRun: true, before: group, group },
+  saul_reading_context: { url: 'https://example.test/', evidence: 'saved', annotations: [] },
   saul_shares_list: { integration: 'test', readOpenArticles: false, shares: [] },
   saul_document_read: {
     url: '',

@@ -58,44 +58,56 @@ export function AgentAccess() {
         Pair an integration to share individual articles for 30 minutes. Local tool access can stay
         off. Programs using the same key share its permissions.
       </p>
+      {entries.length > 0 && (
+        <p className="small muted">
+          Saved text permissions cover exact URLs, even for closed pages. Annotations include
+          replies. Explanations include follow-up questions.
+        </p>
+      )}
       {entries.map((entry) => {
         const ref = { id: entry.id, revision: entry.revision };
+        const grants = {
+          enabled: entry.enabled,
+          articles: entry.articles,
+          annotations: entry.annotations,
+          explanations: entry.explanations,
+        };
+        const toggle = (key: keyof typeof grants) =>
+          void send({ ...ref, kind: 'change', ...grants, [key]: !grants[key] });
         return (
-          <fieldset className="stack settings-fields" key={entry.id} disabled={busy}>
+          <fieldset
+            className="stack settings-fields"
+            key={entry.id}
+            aria-label={entry.name}
+            disabled={busy}
+          >
             <label className="toggle">
               <strong>{entry.name}</strong>
-              <input
-                type="checkbox"
-                checked={entry.enabled}
-                onChange={() =>
-                  void send({
-                    ...ref,
-                    kind: 'change',
-                    enabled: !entry.enabled,
-                    articles: entry.articles,
-                  })
-                }
-              />
+              <input type="checkbox" checked={entry.enabled} onChange={() => toggle('enabled')} />
             </label>
-            <label className="toggle">
-              Read open articles
-              <input
-                type="checkbox"
-                checked={entry.articles}
-                disabled={!entry.enabled}
-                onChange={() =>
-                  void send({ ...ref, kind: 'change', enabled: true, articles: !entry.articles })
-                }
-              />
-            </label>
+            {(
+              [
+                ['articles', 'Read open articles'],
+                ['annotations', 'Read annotations in this Chrome profile'],
+                ['explanations', 'Read explanations on this Mac'],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key} className="toggle">
+                {label}
+                <input
+                  type="checkbox"
+                  checked={entry[key]}
+                  disabled={!entry.enabled}
+                  onChange={() => toggle(key)}
+                />
+              </label>
+            ))}
             <p className="small muted">
               {!entry.enabled
                 ? 'Disabled'
                 : entry.articles
                   ? 'Can list web tab titles and URLs and read rendered articles.'
-                  : 'Shares only. Right-click a page and choose Share article with ' +
-                    entry.name +
-                    '.'}{' '}
+                  : 'Right-click a page and choose Share article with ' + entry.name + '.'}{' '}
               Changing access expires existing captures.
             </p>
             <p className="small">

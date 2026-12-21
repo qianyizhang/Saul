@@ -7,6 +7,7 @@ import {
   type HistoryTargetReference,
   type HistoryRequest,
 } from '../../shared/protocol/history-protocol.mts';
+import { savedReadingContext } from './reading-context.mts';
 import { SaulDatabase } from './db.ts';
 import type { SqlDatabase } from './sql.ts';
 
@@ -97,6 +98,8 @@ export class HistoryRepository {
         if (reading) {
           if (!feature) throw new Error('Unknown History view.');
           const { message } = feature;
+          if (message.type === 'DB_TOOL_READING_CONTEXT')
+            return this.reply(validateResult, savedReadingContext(this.db, owner, message.payload));
           if (message.type === 'DB_LIBRARY_MASK_SNAPSHOT')
             return this.reply(validateResult, this.libraryMaskSnapshot());
           const browser = new SaulDatabase(

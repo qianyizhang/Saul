@@ -5,6 +5,10 @@ Use the same words for a saved answer and its recorded facts in Saul and EZ.
 owns which states can occur. The [design guide](../DESIGN.md) owns layout and
 visual treatment. [Glossary](../GLOSSARY.md) owns product vocabulary.
 
+Label [Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context)
+as saved evidence. Preserve attribution, recorded time and truncation.
+A saved quote alone establishes no location on the current page.
+
 ## History reader
 
 History in both apps and the Saul explanation card open on **Answer**. Put
