@@ -1,12 +1,13 @@
 # Saul
 
-| Goal                                                  | Outcome                                                                            |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [Read and explain](docs/product.md#reading)           | Explain a selection and return to it through markers, notifications or the Library |
-| [Summarize](docs/calls.md)                            | Run a Call on pages or PDFs and reopen, export or retry the result                 |
-| [Annotate](docs/annotations.md)                       | Save page evidence, compose replies and keep a record across visits                |
-| [Organize tabs](docs/mcp-app.md)                      | Edit windows and groups. Review and apply Codex proposals explicitly               |
-| [Choose a model](docs/product.md#settings-and-models) | Use a ChatGPT plan or an OpenAI-compatible connection                              |
+| Goal                                                             | Outcome                                                                                   |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [Read and explain](docs/product.md#reading)                      | Explain a selection and return to it through markers, notifications or the Library        |
+| [Share an article](docs/native-messaging.md#pair-an-integration) | Share a temporary capture or authorize direct article reads by a paired CLI or MCP client |
+| [Summarize](docs/calls.md)                                       | Run a Call on pages or PDFs and reopen, export or retry the result                        |
+| [Annotate](docs/annotations.md)                                  | Save page evidence, compose replies and keep a record across visits                       |
+| [Organize tabs](docs/mcp-app.md)                                 | Edit windows and groups. Review and apply Codex proposals explicitly                      |
+| [Choose a model](docs/product.md#settings-and-models)            | Use a ChatGPT plan or an OpenAI-compatible connection                                     |
 
 ## Install
 

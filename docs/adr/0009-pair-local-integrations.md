@@ -1,7 +1,7 @@
 # Pair local integrations within the macOS account
 
 **Accepted design decision for the [agent-native campaign](../agent-native-campaign.md).**
-Pairing is pending implementation. The existing [Saul local tools](../../apps/saul/docs/native-messaging.md#local-tool-permissions)
+See [paired article access](../../apps/saul/docs/native-messaging.md#pair-an-integration) for the implemented rules. The existing [Saul local tools](../../apps/saul/docs/native-messaging.md#local-tool-permissions)
 still use profile-wide permissions.
 
 ## Context

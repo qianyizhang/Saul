@@ -70,6 +70,8 @@ it('rejects coercible enum values at the action, preset, catalog and credential 
   }
 });
 const fields = {
+  saul_shares_list: ['session'],
+  saul_document_read: ['session', 'shareId', 'cursor', 'tabId', 'expectedUrl', 'documentId'],
   saul_history_search: ['session', 'query', 'limit', 'cursor'],
   saul_history_read: ['session', 'id', 'cursor', 'textCursor'],
   saul_annotations: ['session', 'scope', 'author', 'operation'],
@@ -116,6 +118,8 @@ const complete: {
       ? true
       : never;
 } = {
+  saul_shares_list: true,
+  saul_document_read: true,
   saul_history_search: true,
   saul_history_read: true,
   saul_annotations: true,
@@ -138,6 +142,8 @@ const complete: {
   saul_groups_update: true,
 };
 const samples = {
+  saul_document_read: { tabId: 1, documentId: 'doc', expectedUrl: 'https://example.com/' },
+  saul_shares_list: {},
   saul_history_search: { query: 'topic' },
   saul_history_read: { id: 'record' },
   saul_annotations: {

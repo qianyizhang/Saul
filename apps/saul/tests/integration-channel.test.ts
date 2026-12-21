@@ -1,0 +1,160 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { INTEGRATIONS, integrationChannel } from '../src/native/integrations';
+import { challengeSchema, signedRequest } from '../shared/protocol/articles.mts';
+import { handleLocalToolCall } from '../src/native/local-tool-call';
+import { saveArticle } from '../src/native/article-cache';
+import { validateCall } from '../shared/protocol/protocol.mts';
+
+function fixture() {
+  const make = () => {
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    return {
+      privateKey,
+      user: {
+        key: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
+        name: 'test',
+        id: crypto.randomUUID(),
+        revision: crypto.randomUUID(),
+        enabled: true,
+        articles: false,
+      },
+    };
+  };
+  const a = make(),
+    b = make();
+  const config = { profile: crypto.randomUUID(), entries: [a.user, b.user] };
+  const sessionData: Record<string, unknown> = {};
+  const local = {
+    get: async () => ({
+      [INTEGRATIONS]: structuredClone(config),
+      saul_local_tools_enabled: true,
+      saul_local_tools_organize: true,
+    }),
+    setAccessLevel: vi.fn(async () => {}),
+    set: async () => {},
+  };
+  vi.stubGlobal('chrome', {
+    storage: {
+      local,
+      session: {
+        QUOTA_BYTES: 1024 * 1024,
+        get: async () => sessionData,
+        set: async (data: object) => Object.assign(sessionData, data),
+        remove: async (key: string) => {
+          delete sessionData[key];
+        },
+        getBytesInUse: async () => 0,
+        setAccessLevel: async () => {},
+      },
+    },
+  });
+  let host = integrationChannel();
+  let session = 'aaaaaaaaaaaaaaaa';
+  const call = (request: Record<string, unknown>) => host(session, request);
+  const request = async (method = 'saul_shares_list', params = {}, client = a, signer = client) => {
+    const challenge = challengeSchema.parse(
+      await call({ method: '__challenge', params: { clientId: client.user.key } }),
+    );
+    const requestId = crypto.randomUUID();
+    const proof = sign('sha256', Buffer.from(signedRequest(challenge, requestId, method, params)), {
+      key: signer.privateKey,
+      dsaEncoding: 'ieee-p1363',
+    }).toString('base64');
+    return { method, params, requestId, auth: { challenge, proof } };
+  };
+  return {
+    call,
+    request,
+    a,
+    b,
+    local,
+    config,
+    reconnect: () => {
+      session = 'bbbbbbbbbbbbbbbb';
+      host = integrationChannel();
+    },
+  };
+}
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+it('binds the caller, method, request and profile, rejecting forgeries and replay before dispatch', async () => {
+  const { call, request, a, b, config, local } = fixture();
+  const valid = await request();
+  await expect(call(valid)).resolves.toEqual({
+    integration: 'test',
+    readOpenArticles: false,
+    shares: [],
+  });
+  await expect(call(valid)).rejects.toThrow(/Expired/);
+  await expect(call(await request('saul_shares_list', {}, a, b))).rejects.toThrow(/proof/);
+  for (const replacement of [
+    { requestId: 'other' },
+    { method: 'saul_tabs_list' },
+    { params: { forged: true } },
+  ])
+    await expect(call({ ...(await request()), ...replacement })).rejects.toThrow(/proof/);
+  const previous = await request();
+  config.profile = crypto.randomUUID();
+  await expect(call(previous)).rejects.toThrow(/proof/);
+  const queued = await request();
+  a.user.enabled = false;
+  await expect(call(queued)).rejects.toThrow(/enable/);
+  a.user.enabled = true;
+  const revoked = await request();
+  a.user.revision = crypto.randomUUID();
+  await expect(call(revoked)).rejects.toThrow(/enable/);
+  local.setAccessLevel.mockRejectedValueOnce(new Error('trusted storage unavailable'));
+  await expect(request()).rejects.toThrow(/trusted storage/);
+});
+it('expires challenges and accepts an existing cursor only with fresh proof on a new session', async () => {
+  vi.useFakeTimers();
+  const { call, request, a, reconnect } = fixture();
+  const first = await saveArticle(
+    a.user,
+    {
+      url: 'https://example.org',
+      title: 'example',
+      text: 'a'.repeat(40000),
+      capturedAt: Date.now(),
+      coverage: 'test',
+      truncated: false,
+    },
+    true,
+  );
+  const continuation = () => request('saul_document_read', { cursor: first.cursor });
+  const stale = await continuation();
+  vi.advanceTimersByTime(30001);
+  await expect(call(stale)).rejects.toThrow(/Expired/);
+  const oldSession = await continuation();
+  reconnect();
+  await expect(call(oldSession)).rejects.toThrow(/Expired/);
+  await expect(call(await continuation())).resolves.toMatchObject({
+    text: 'a'.repeat(40000 - 32768),
+  });
+});
+it('cannot downgrade a paired request or claim board access using a tool name', async () => {
+  const { call, request } = fixture();
+  for (const [method, params] of [
+    ['saul_summary_open', { id: 'saved' }],
+    ['saul_summary_status', {}],
+    ['saul_tabs_edit', { kind: 'move', tabIds: [1], expected: 'x' }],
+    ['saul_tabs_undo', { token: 'undo' }],
+  ] as const) {
+    await expect(call(await request(method, params))).rejects.toThrow(/not allowed/);
+    await expect(handleLocalToolCall(method, params)).rejects.toThrow(/Board authorization/);
+  }
+  await expect(handleLocalToolCall('saul_shares_list', {})).rejects.toThrow(/Paired/);
+  await expect(call(await request('saul_tabs_list'))).rejects.toThrow(/not allowed/);
+  await expect(call(await request('saul_page_read', { tabId: 1 }))).rejects.toThrow(/not allowed/);
+  for (const params of [
+    {},
+    { tabId: 3 },
+    { cursor: crypto.randomUUID(), shareId: crypto.randomUUID() },
+    { shareId: crypto.randomUUID(), tabId: 1 },
+  ]) {
+    expect(() => validateCall('saul_document_read', params)).toThrow();
+  }
+});

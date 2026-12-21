@@ -29,6 +29,7 @@ export const tabView = z.object({
   groupId: integer,
   audible: z.boolean(),
   discarded: z.boolean(),
+  documentId: z.string().optional(),
 });
 export const groupView = z.object({
   id: integer,

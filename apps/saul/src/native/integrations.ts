@@ -1,0 +1,309 @@
+import { z } from 'zod';
+import { isRecord } from '../../shared/model/value.mts';
+import {
+  authSchema,
+  pairing,
+  publicKey,
+  signedRequest,
+  type Challenge,
+} from '../../shared/protocol/articles.mts';
+import { validateCall } from '../../shared/protocol/protocol.mts';
+import { workspaceSender } from '../platform/chrome/sender';
+import { articleFromTab, currentDocument, articleInventory } from './article-source';
+import { listShares, readArticle, saveArticle, sweep } from './article-cache';
+
+export const INTEGRATIONS = 'saul_integrations_v1';
+const menuPrefix = 'saul-share-';
+const sweepAlarm = 'saul-expire-shares';
+const registration = pairing.extend({
+  id: z.uuid(),
+  revision: z.uuid(),
+  enabled: z.boolean(),
+  articles: z.boolean(),
+  last: z.object({ time: z.number(), operation: z.string() }).optional(),
+});
+const config = z.object({ profile: z.uuid(), entries: z.array(registration).max(12) });
+type Registration = z.infer<typeof registration>;
+const action = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('list') }),
+  z.strictObject({ kind: z.literal('pair'), code: z.string().max(200) }),
+  z.strictObject({
+    kind: z.literal('change'),
+    id: z.uuid(),
+    revision: z.uuid(),
+    enabled: z.boolean(),
+    articles: z.boolean(),
+  }),
+  z.strictObject({ kind: z.literal('remove'), id: z.uuid(), revision: z.uuid() }),
+  z.strictObject({
+    kind: z.literal('unshare'),
+    id: z.uuid(),
+    revision: z.uuid(),
+    shareId: z.uuid(),
+  }),
+]);
+function bytes(text: string) {
+  return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+}
+async function verificationKey(key: string) {
+  const cryptoKey = await crypto.subtle.importKey(
+    'spki',
+    bytes(key),
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['verify'],
+  );
+  return cryptoKey;
+}
+async function settings() {
+  await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+  const stored = (await chrome.storage.local.get(INTEGRATIONS))[INTEGRATIONS];
+  return config.parse(
+    stored === undefined ? { profile: crypto.randomUUID(), entries: [] } : stored,
+  );
+}
+let writes: Promise<unknown> = Promise.resolve();
+function serialize<T>(op: () => Promise<T>) {
+  const run = writes.then(op);
+  writes = run.catch(() => undefined);
+  return run;
+}
+async function inspect() {
+  const saved = await settings();
+  return Promise.all(
+    saved.entries.map(async (entry) => ({ ...entry, shares: await listShares(entry) })),
+  );
+}
+export type IntegrationView = Awaited<ReturnType<typeof inspect>>[number];
+export async function manage(request: z.infer<typeof action>): Promise<IntegrationView[]> {
+  const result = await chrome.runtime.sendMessage({ type: INTEGRATIONS, request });
+  if (!result?.success) throw new Error(result?.error ?? 'Could not read integration settings.');
+  return result.entries;
+}
+async function edit(input: unknown) {
+  const command = action.parse(input);
+  if (command.kind === 'list') return inspect();
+  await serialize(async () => {
+    const state = await settings();
+    if (command.kind === 'pair') {
+      const [version, name, key, ...rest] = command.code.trim().split('.');
+      const pair = pairing.safeParse({ name, key });
+      if (version !== 'saul1' || rest.length || !pair.success)
+        throw new Error('Paste the full public code from saul pair.');
+      await verificationKey(pair.data.key);
+      await chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+      if (state.entries.some((entry) => entry.name === name || entry.key === key))
+        throw new Error('Already paired. Choose another name or remove the existing pairing.');
+      if (state.entries.length >= 12)
+        throw new Error('Remove an integration before pairing another.');
+      state.entries.push({
+        ...pair.data,
+        id: crypto.randomUUID(),
+        revision: crypto.randomUUID(),
+        enabled: true,
+        articles: false,
+      });
+    } else {
+      const entry = state.entries.find(
+        (item) => item.id === command.id && item.revision === command.revision,
+      );
+      if (!entry) throw new Error('Integration changed. Refresh Settings.');
+      if (command.kind === 'unshare') return sweep({ owner: entry.id, shareId: command.shareId });
+      if (command.kind === 'remove') state.entries = state.entries.filter((item) => item !== entry);
+      else
+        Object.assign(entry, {
+          revision: crypto.randomUUID(),
+          enabled: command.enabled,
+          articles: command.articles,
+        });
+    }
+    await chrome.storage.local.set({ [INTEGRATIONS]: state });
+    if (command.kind !== 'pair') await sweep({ owner: command.id });
+  });
+  return inspect();
+}
+async function active(clientId: string, revision?: string) {
+  const state = await settings();
+  const entry = state.entries.find(
+    (item) => item.enabled && item.key === clientId && (!revision || revision === item.revision),
+  );
+  if (!entry) throw new Error('Pair this integration and enable it in Saul Settings.');
+  return { state, entry };
+}
+async function activity(user: Registration, operation: string) {
+  await serialize(async () => {
+    const { state, entry } = await active(user.key, user.revision);
+    entry.last = { time: Date.now(), operation };
+    await chrome.storage.local.set({ [INTEGRATIONS]: state });
+  });
+}
+export function integrationChannel() {
+  const challenges = new Map<string, { expires: number; client: string; revision: string }>();
+  return async (session: string, message: Record<string, unknown>) => {
+    const { method, params } = message;
+    if (method === '__challenge' && isRecord(params)) {
+      const { state, entry } = await active(publicKey.parse(params.clientId));
+      const nonce = crypto.randomUUID();
+      if (challenges.size >= 64) challenges.delete(challenges.keys().next().value!);
+      challenges.set(nonce, {
+        expires: Date.now() + 30000,
+        client: entry.key,
+        revision: entry.revision,
+      });
+      return {
+        session,
+        profile: state.profile,
+        revision: entry.revision,
+        clientId: entry.key,
+        nonce,
+      } satisfies Challenge;
+    }
+    const { challenge: c, proof } = authSchema.parse(message.auth);
+    const issued = challenges.get(c.nonce);
+    challenges.delete(c.nonce);
+    if (
+      !issued ||
+      issued.client !== c.clientId ||
+      issued.revision !== c.revision ||
+      issued.expires <= Date.now() ||
+      c.session !== session ||
+      typeof method !== 'string' ||
+      typeof message.requestId !== 'string'
+    )
+      throw new Error('Expired integration challenge.');
+    const { state, entry } = await active(c.clientId, c.revision);
+    if (
+      c.profile !== state.profile ||
+      !(await crypto.subtle.verify(
+        { name: 'ECDSA', hash: 'SHA-256' },
+        await verificationKey(entry.key),
+        bytes(proof),
+        new TextEncoder().encode(signedRequest(c, message.requestId, method, params)),
+      ))
+    )
+      throw new Error('Invalid integration proof.');
+    let result;
+    if (method === 'saul_shares_list') {
+      validateCall(method, params);
+      result = {
+        integration: entry.name,
+        readOpenArticles: entry.articles,
+        shares: await listShares(entry),
+      };
+    } else if (method === 'saul_document_read') {
+      const ref = validateCall(method, params);
+      if (ref.tabId !== undefined) {
+        if (!entry.articles) throw new Error('Allow open articles in Saul Settings.');
+        const article = await articleFromTab(ref.tabId, ref.expectedUrl!, ref.documentId!);
+        result = await serialize(async () => {
+          await active(entry.key, entry.revision);
+          return saveArticle(entry, article, false);
+        });
+      } else result = await readArticle(entry, ref);
+    } else if (method === 'saul_tabs_list' && entry.articles) {
+      result = await articleInventory(validateCall(method, params));
+    } else throw new Error('Operation not allowed for this integration.');
+    await activity(
+      entry,
+      method === 'saul_tabs_list'
+        ? 'Listed web tabs'
+        : method === 'saul_document_read'
+          ? 'Read article'
+          : 'Checked shares',
+    );
+    return result;
+  };
+}
+
+async function share(id: string, tab: chrome.tabs.Tab, url: string) {
+  if (tab.id === undefined || tab.incognito || tab.url !== url)
+    throw new Error('Choose a regular article tab.');
+  const document = currentDocument(tab.id, url);
+  const [state, doc] = await Promise.all([settings(), document]);
+  const user = state.entries.find((item) => item.id === id && item.enabled);
+  if (!user) throw new Error('Integration disabled.');
+  const article = await articleFromTab(tab.id, url, doc);
+  await serialize(async () => {
+    await active(user.key, user.revision);
+    await saveArticle(user, article, true);
+  });
+  await activity(user, 'Shared article');
+}
+export function initIntegrations(setEnabled: (value: boolean) => void) {
+  let menus: Promise<void> = Promise.resolve();
+  let known: string[] = [];
+  const refresh = () => {
+    menus = menus
+      .then(async () => {
+        const enabled = (await settings()).entries.filter((entry) => entry.enabled);
+        setEnabled(enabled.length > 0);
+        if (enabled.length) void chrome.alarms.create(sweepAlarm, { periodInMinutes: 1 });
+        else void chrome.alarms.clear(sweepAlarm);
+        const ids = enabled.map((item) => menuPrefix + item.id);
+        for (const id of known)
+          if (!ids.includes(id)) await chrome.contextMenus.remove(id).catch(() => undefined);
+        known = ids;
+        for (const user of enabled) {
+          const id = menuPrefix + user.id;
+          const options: chrome.contextMenus.CreateProperties = {
+            title: 'Share article with ' + user.name,
+            contexts: ['page', 'selection'],
+            documentUrlPatterns: ['https://*/*', 'http://*/*'],
+          };
+          await chrome.contextMenus
+            .update(id, options)
+            .catch(() => chrome.contextMenus.create({ id, ...options }));
+        }
+      })
+      .catch(() => setEnabled(false));
+  };
+  chrome.runtime.onMessage.addListener((message: unknown, sender, reply) => {
+    if (!isRecord(message) || message.type !== INTEGRATIONS) return false;
+    if (!workspaceSender(sender)) {
+      reply({ success: false, error: 'Extension pages only' });
+      return false;
+    }
+    void edit(message.request).then(
+      (entries) => reply({ success: true, entries }),
+      (error) => reply({ success: false, error: String(error) }),
+    );
+    return true;
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const change = changes[INTEGRATIONS];
+    if (area !== 'local' || !change) return;
+    const enabled = (value: unknown) =>
+      config
+        .safeParse(value)
+        .data?.entries.filter((e) => e.enabled)
+        .map((e) => e.id)
+        .join();
+    if (enabled(change.oldValue) !== enabled(change.newValue)) refresh();
+  });
+  chrome.contextMenus.onClicked.addListener((info, tab) => {
+    const menu = String(info.menuItemId);
+    if (!menu.startsWith(menuPrefix) || !tab) return;
+    const show = async (success: boolean) => {
+      if (tab.id === undefined) return;
+      await chrome.action.setBadgeText({ tabId: tab.id, text: success ? '✓' : '!' });
+      await chrome.action.setTitle({
+        tabId: tab.id,
+        title: success
+          ? 'Temporary share created. Manage shares in Settings → Preferences → Integrations.'
+          : 'Article could not be shared. Check the page and integration settings.',
+      });
+    };
+    void share(menu.slice(menuPrefix.length), tab, info.pageUrl ?? '')
+      .then(
+        () => show(true),
+        () => show(false),
+      )
+      .catch(() => undefined);
+  });
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === sweepAlarm) void sweep().catch(() => undefined);
+  });
+  void sweep().catch(() => undefined);
+  refresh();
+  return refresh;
+}

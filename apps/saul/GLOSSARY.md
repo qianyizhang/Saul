@@ -46,6 +46,15 @@ _Avoid_: Tabs, Windows & tabs, workspace
 A named collection of tabs within one window.
 _Avoid_: Folder, window group
 
+**Agent access**:
+Opt-in article access for a paired integration in this profile. A pairing
+identifies a registration. Programs that can use its credential share its grants.
+
+**Capture**:
+A snapshot of readable content with its source, time and coverage. A temporary
+article share gives one pairing access to a capture without granting tab access.
+See [sharing](docs/native-messaging.md#share-or-read-an-article).
+
 **Local tool access**:
 The profile’s permission for local clients such as the CLI and Codex to use Saul.
 It includes tab inventory and controls access to additional browser operations.

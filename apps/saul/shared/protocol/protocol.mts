@@ -1,3 +1,4 @@
+import { articleTools } from './articles.mts';
 import {
   historySearch,
   historyRead,
@@ -284,6 +285,7 @@ export const TOOL_OPERATIONS = {
     output: z.object({ dryRun: z.boolean(), before: groupView, group: groupView }),
     readOnly: false,
   },
+  ...articleTools,
   saul_tabs_edit: {
     command: null,
     access: 'tabs-write',

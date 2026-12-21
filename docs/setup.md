@@ -7,13 +7,13 @@
 - **Preview or prepare** — `--dry-run` shows the plan. `--prepare` builds without installing. `--skip-build` uses prepared browser artifacts.
 - **Partial failure** — Completed components may remain installed. Check them with `--verify` before retrying.
 
-| Component   | Outcome                                                      | Requires                                                                                               |
-| ----------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `extension` | Saul Chrome UI                                               | Chrome, Node 24 and pinned pnpm to build, `chatgpt` helper to use shared storage                       |
-| `chatgpt`   | History, configuration and presets for all browser providers | Actual extension ID, Node 24 and native host registration                                              |
-| `tabs`      | Optional Local tool access and native Chrome window names    | Actual extension ID and Node 24. Codex only for MCP registration                                       |
-| `actions`   | Optional [custom Calls](../apps/saul/docs/custom-actions.md) | Actual extension ID, Node 24 and a saved model preset                                                  |
-| `ez`        | Native EZ and its signed credential owner                    | macOS 14+, Swift 6.3+ and [Apple signing](../apps/ez/docs/releasing.md#local-signing-and-installation) |
+| Component   | Outcome                                                                 | Requires                                                                                               |
+| ----------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `extension` | Saul Chrome UI                                                          | Chrome, Node 24 and pinned pnpm to build, `chatgpt` helper to use shared storage                       |
+| `chatgpt`   | History, configuration and presets for all browser providers            | Actual extension ID, Node 24 and native host registration                                              |
+| `tabs`      | Paired article access, Local tool access and native Chrome window names | Actual extension ID and Node 24. Codex only for MCP registration                                       |
+| `actions`   | Optional [custom Calls](../apps/saul/docs/custom-actions.md)            | Actual extension ID, Node 24 and a saved model preset                                                  |
+| `ez`        | Native EZ and its signed credential owner                               | macOS 14+, Swift 6.3+ and [Apple signing](../apps/ez/docs/releasing.md#local-signing-and-installation) |
 
 - **ChatGPT plan** — [Signed macOS owner](#shared-saul-credentials-on-macos) in addition to the storage helper.
 - **API routes** — Browser-owned connections keep local keys. Compatible endpoints work without ChatGPT sign-in. See [provider choices](../apps/saul/docs/product.md#settings-and-models).
@@ -30,7 +30,7 @@ Run these commands from the repository root.
 3. **Install the required history and settings helper.** Run `node scripts/setup.mts --components chatgpt --extension-id YOUR_ID` with that ID, even if you use an API key instead of a ChatGPT plan.
 4. **Check the install.** Run the extension and `chatgpt` checks under [Verify and remove](#verify-and-remove). Open Saul’s **History** in Chrome and confirm that it loads without a storage error. An empty history is valid on first install.
 
-For optional Local tool access, include `tabs` in step 3. Add `--codex` for a new Codex MCP registration, then [connect and verify](../apps/saul/docs/native-messaging.md#connect-and-verify). To use a ChatGPT plan, follow [plan setup](../apps/saul/docs/chatgpt-plan.md#setup).
+For [paired article access](../apps/saul/docs/native-messaging.md#pair-an-integration) or optional Local tool access, include `tabs` in step 3. Add `--codex` for a new Codex MCP registration, then [connect and verify](../apps/saul/docs/native-messaging.md#connect-and-verify). To use a ChatGPT plan, follow [plan setup](../apps/saul/docs/chatgpt-plan.md#setup).
 
 ### EZ for macOS
 

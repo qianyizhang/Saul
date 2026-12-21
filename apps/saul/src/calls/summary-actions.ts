@@ -11,11 +11,12 @@ function summarizeTab(tab?: chrome.tabs.Tab) {
   );
 }
 
-export function initSummaryActions() {
+export function initSummaryActions(refreshAgents: () => void) {
   chrome.runtime.onInstalled.addListener(() => {
     void chrome.contextMenus
       .removeAll()
       .then(() => {
+        refreshAgents();
         const items: chrome.contextMenus.CreateProperties[] = [
           {
             id: SUMMARY_ACTION_ID,

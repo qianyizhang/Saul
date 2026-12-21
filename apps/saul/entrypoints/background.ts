@@ -41,6 +41,7 @@ import {
 } from '../src/configuration/chrome-storage';
 import { runnerRequest, type RunnerDbCall } from '../src/platform/chrome/runner';
 import { initReadingHost } from '../src/reading/background';
+import { initIntegrations } from '../src/native/integrations';
 import { initNativeBridge } from '../src/native/bridge';
 import { WINDOW_TARGET, workspaceCall } from '../src/native/workspace';
 import { offscreenSender, workspaceSender } from '../src/platform/chrome/sender';
@@ -83,12 +84,12 @@ async function handleCallLaunch(message: unknown): Promise<CallLaunchReply> {
 const captureHandlers: DigestCaptureHandlers = { capture: captureTab, verify: verifyCaptureTab };
 
 export default defineBackground(() => {
-  initSummaryActions();
+  const refreshAgents = initIntegrations(initNativeBridge());
+  initSummaryActions(refreshAgents);
   initDeepDives();
   initAnnotations(currentSettings, actionStore.readLibrary);
   const settings = settingsOwner;
   initStorageSecurity();
-  initNativeBridge();
   initStorageBridge();
   initCredentialBridge();
   connections.registerReviewPort();

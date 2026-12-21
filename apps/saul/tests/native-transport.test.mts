@@ -3,6 +3,7 @@ import { tab } from './fixtures.mts';
 import { verifyMcp } from '../scripts/verify-connection.mts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spawn } from 'node:child_process';
+import { createConnection } from 'node:net';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { readdirSync, mkdirSync, mkdtempSync, rmSync, statSync, readFileSync } from 'node:fs';
@@ -174,6 +175,35 @@ describe('native transport', () => {
       callTool('saul_tabs_list', { windowId: 2 }),
     ]);
     expect(results.map((r) => r.windows[0].id)).toEqual([1, 2]);
+  });
+  it('rejects untrusted internal commands on the socket while the board retains its own route', async () => {
+    const forwarded: string[] = [];
+    await host((message) => {
+      forwarded.push(String(message.method));
+      expect(message.board).toBe(true);
+      return { result: null };
+    });
+    const [profile] = await sessions();
+    const socketPath = join(process.env.SAUL_RUNTIME_DIR!, profile!.session + '.sock');
+    for (const method of [
+      'saul_tabs_edit',
+      'saul_tabs_undo',
+      'saul_summary_open',
+      'saul_summary_status',
+    ]) {
+      const socket = createConnection(socketPath);
+      socket.write(JSON.stringify({ id: 'fixture', board: true, method, params: {} }) + '\n');
+      const [line] = await once(socket, 'data');
+      expect(JSON.parse(line.toString())).toMatchObject({
+        error: { message: 'Board authorization required.' },
+      });
+      socket.destroy();
+    }
+    expect(forwarded).toEqual([]);
+    await expect(
+      callTool('saul_summary_status', { session: profile!.session }),
+    ).resolves.toBeNull();
+    expect(forwarded).toEqual(['saul_summary_status']);
   });
   it('requires explicit selection when multiple profiles are connected', async () => {
     await host();
@@ -576,6 +606,8 @@ describe('native transport', () => {
       'saul_tabs_ungroup',
       'saul_tabs_move',
       'saul_groups_update',
+      'saul_document_read',
+      'saul_shares_list',
     ]);
 
     const mcp = await subprocess(

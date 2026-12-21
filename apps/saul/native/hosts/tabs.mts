@@ -3,7 +3,7 @@ import { isRecord } from '../../shared/model/value.mts';
 import net from 'node:net';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { chmodSync, rmSync } from 'node:fs';
+import { chmodSync, rmSync, writeFileSync } from 'node:fs';
 import {
   encodeNative,
   chromeNativeHostId,
@@ -13,13 +13,16 @@ import {
   secureDirectory,
   errorMessage,
 } from '../transport.mts';
-import { validateCall } from '../../shared/protocol/protocol.mts';
+import { publicKey } from '../../shared/protocol/articles.mts';
+import { isToolName, TOOL_OPERATIONS, validateCall } from '../../shared/protocol/protocol.mts';
 import { MAX_MESSAGE } from '../../shared/protocol/native-messaging.mts';
 
 const extensionId = chromeNativeHostId('This host must be launched by Chrome native messaging.');
 const directory = runtimeDirectory();
 secureDirectory(directory);
 const session = randomBytes(8).toString('hex');
+const boardPath = join(directory, session + '.board');
+const board = randomUUID();
 const socketPath = join(directory, `${session}.sock`);
 if (Buffer.byteLength(socketPath) > 100)
   throw new Error('SAUL_RUNTIME_DIR is too long for a Unix socket');
@@ -71,7 +74,13 @@ const server = net.createServer((socket) => {
       });
       return;
     }
-    validateCall(request.method, request.params);
+    const internal = isToolName(request.method) && TOOL_OPERATIONS[request.method].command === null;
+    if (internal && (request.board !== board || 'auth' in request))
+      throw new Error('Board authorization required.');
+    if (request.method === '__challenge') {
+      if (!isRecord(request.params) || !publicKey.safeParse(request.params.clientId).success)
+        throw new Error('Invalid challenge request.');
+    } else validateCall(request.method, request.params);
     if (request.method === 'saul_sessions')
       throw new Error('Session discovery is a client operation');
     if (pending.size >= 32) throw new Error('Bridge busy; wait for outstanding requests');
@@ -87,7 +96,13 @@ const server = net.createServer((socket) => {
     }, 30000);
     pending.set(requestId, { socket, clientId: request.id, timer });
     process.stdout.write(
-      encodeNative({ id: requestId, method: request.method, params: request.params ?? {} }),
+      encodeNative({
+        id: requestId,
+        method: request.method,
+        params: request.params ?? {},
+        ...(internal && { board: true }),
+        ...('auth' in request && { auth: request.auth, requestId: request.id }),
+      }),
     );
   });
   socket.on('data', (chunk) => {
@@ -105,6 +120,7 @@ function shutdown(code = 0) {
   for (const socket of sockets) socket.destroy();
   for (const item of pending.values()) clearTimeout(item.timer);
   server.close();
+  rmSync(boardPath, { force: true });
   rmSync(socketPath, { force: true });
   process.exit(code);
 }
@@ -130,5 +146,6 @@ server.on('error', (error) => {
 });
 server.listen(socketPath, () => {
   chmodSync(socketPath, 0o600);
-  process.stdout.write(encodeNative({ type: 'ready' }));
+  writeFileSync(boardPath, board, { mode: 0o600, flag: 'wx' });
+  process.stdout.write(encodeNative({ type: 'ready', session }));
 });

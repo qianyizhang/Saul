@@ -187,7 +187,7 @@ export function NativeBridge() {
                 ? 'Connecting…'
                 : 'Disconnected'}
         </span>
-        {access?.enabled && !missingHelper && status.state !== 'connecting' && (
+        {status.state !== 'disabled' && !missingHelper && status.state !== 'connecting' && (
           <button type="button" className="btn" onClick={() => void reconnect()}>
             Reconnect
           </button>
@@ -247,13 +247,12 @@ export function NativeBridge() {
             </div>
           )}
           <p className="small muted standard-only">
-            2. Enable Local tool access above. Use Reconnect if the helper was just installed and
-            access was already on. From the monorepo root, run pnpm --dir apps/saul
-            verify:connection to check the connection.
+            2. Pair an integration below or enable Local tool access. Use Reconnect if the helper
+            was just installed and access was already on.
           </p>
           <p className="small muted standard-only">
             3. After current work finishes, fully quit and reopen Codex to load the installed tools.
-            Ask Codex to preview a tab sort.
+            Verify paired access with shares list or legacy access with a tab preview.
           </p>
           <p className="small muted standard-only">
             Host missing? Check that the installed extension ID matches this one. After updating
@@ -262,8 +261,8 @@ export function NativeBridge() {
           </p>
           <code className="code">Extension ID: {chrome.runtime.id}</code>
           <p className="small muted standard-only">
-            Programs running as your OS user can access the bridge while enabled. Turning access off
-            stops new requests.
+            Local tool access lets programs under your login use its grants. Turning it off leaves
+            independent pairings unchanged.
           </p>
         </div>
       </details>

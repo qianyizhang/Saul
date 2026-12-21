@@ -28,7 +28,7 @@ function fixture() {
     contextMenus: { create, removeAll, onClicked: { addListener: clicked } },
     commands: { onCommand: { addListener: commanded } },
   });
-  initSummaryActions();
+  initSummaryActions(() => {});
   return {
     install: installed.mock.calls[0]![0] as () => void,
     click: clicked.mock.calls[0]![0] as (

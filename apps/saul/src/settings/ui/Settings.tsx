@@ -6,6 +6,7 @@ import { CommandCopy } from '../../ui/CommandCopy';
 import { SettingsFeedback } from './SettingsFeedback';
 import { SettingsError } from './SettingsError';
 import { ConnectionSettings, ConnectionPresetWarnings } from './ConnectionSettings';
+import { AgentAccess } from './AgentAccess';
 import { NativeBridge } from './NativeBridge';
 import { BrowserLocalConnections } from './BrowserLocalConnections';
 import { SharedCredentialSettings, SharedAPIKeyStatus } from './SharedCredentialSettings';
@@ -328,6 +329,7 @@ export function Settings({
             />
           </section>
           <NativeBridge />
+          <AgentAccess />
           <details>
             <summary>History and configuration helper setup</summary>
             <CommandCopy

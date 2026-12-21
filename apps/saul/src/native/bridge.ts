@@ -3,6 +3,7 @@ import { NATIVE_RECONNECT, type NativeReconnectReply } from './control-messages'
 import { workspaceSender } from '../platform/chrome/sender';
 import { HOST_NAME, MAX_MESSAGE } from '../../shared/protocol/native-messaging.mts';
 import { isLocalAccessChange, readLocalAccess } from './local-access';
+import { integrationChannel } from './integrations';
 import { handleLocalToolCall } from './local-tool-call';
 
 export const STATUS_KEY = 'saul_native_status';
@@ -37,8 +38,11 @@ export function initNativeBridge() {
     void status('connecting');
     const current = chrome.runtime.connectNative(HOST_NAME);
     port = current;
+    const paired = integrationChannel();
+    let session = '';
     current.onMessage.addListener((message) => {
       if (message?.type === 'ready') {
+        session = typeof message.session === 'string' ? message.session : '';
         void status('connected');
         return;
       }
@@ -51,29 +55,36 @@ export function initNativeBridge() {
           try {
             response = {
               id: message.id,
-              result: await handleLocalToolCall(message.method, message.params),
+              result:
+                message.method === '__challenge' || 'auth' in message
+                  ? await paired(session, message)
+                  : await handleLocalToolCall(
+                      message.method,
+                      message.params,
+                      message.board === true,
+                    ),
             };
           } catch (error) {
             response = {
               id: message.id,
               error: {
-                message: message.method.startsWith('saul_history_')
-                  ? String(error instanceof Error ? error.message : error)
-                  : `${error instanceof Error ? error.message : error}. If applying changes, some may have completed; list tabs before retrying.`,
+                message:
+                  message.method === '__challenge' ||
+                  'auth' in message ||
+                  message.method.startsWith('saul_history_')
+                    ? String(error instanceof Error ? error.message : error)
+                    : `${error instanceof Error ? error.message : error}. If applying changes, some may have completed; list tabs before retrying.`,
               },
             };
           }
           if (port !== current) return;
-          if (
-            message.method === 'saul_annotations' &&
-            new TextEncoder().encode(JSON.stringify(response) + '\n').byteLength > MAX_MESSAGE
-          ) {
+          if (new TextEncoder().encode(JSON.stringify(response) + '\n').byteLength > MAX_MESSAGE) {
             // The storage budget normally handles this before commit. This is a final frame guard.
             current.postMessage({
               id: message.id,
               error: {
                 message:
-                  'Annotation response exceeds the bridge size limit. Review it in Saul before retrying.',
+                  'Response exceeds the bridge size limit. Review state or narrow the request.',
               },
             });
           } else current.postMessage(response);
@@ -129,16 +140,23 @@ export function initNativeBridge() {
       return false;
     },
   );
+  let legacy = false,
+    integrations = false;
   let revision = 0;
   function refreshAccess() {
     const current = ++revision;
     void readLocalAccess()
       .then(({ enabled }) => {
-        if (revision === current) setEnabled(enabled);
+        if (revision === current) {
+          legacy = enabled;
+          setEnabled(legacy || integrations);
+        }
       })
       .catch((error) => {
         if (revision !== current) return;
-        setEnabled(false);
+        legacy = false;
+        setEnabled(integrations);
+        if (integrations) return;
         void status('disabled', String(error));
       });
   }
@@ -146,4 +164,8 @@ export function initNativeBridge() {
     if (area === 'local' && isLocalAccessChange(changes)) refreshAccess();
   });
   refreshAccess();
+  return (active: boolean) => {
+    integrations = active;
+    setEnabled(legacy || integrations);
+  };
 }

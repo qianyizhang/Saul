@@ -1,6 +1,6 @@
 # Native browser access
 
-- **Goal** — Local CLI and MCP access to Chrome tabs and windows, with separate grants for pages, annotations and the shared History Library.
+- **Goal** — [Paired article access](#pair-an-integration) and independent [profile-wide tools](#local-tool-permissions) for tabs, pages, annotations and History.
 - **Boundary** — Chrome native messaging and a private Unix socket. The MCP server uses stdio. No daemon, TCP listener or API key.
 - **Support** — Google Chrome on macOS and Linux. Chromium, Edge and Brave registration paths lack live verification. Windows and Firefox are unsupported.
 
@@ -9,7 +9,97 @@
 - **Installed apps** — [Selective setup](../../../docs/setup.md) owns components, stable paths, migration and rollback. Use the actual ID from Chrome. Preserve the loaded path and profile files.
 - **Component development** — `pnpm native:install --extension-id YOUR_ID` builds then installs the helper runtime. Use `--dry-run` to inspect the plan. See installer help for `--browser`, `--manifest-dir` and `--install-dir`.
 
+## Pair an integration
+
+Update the [extension and tabs helper together](../../../docs/setup.md).
+Reload Saul and use a fresh MCP process. **Local tool access can stay off.**
+Leaving it on retains its independent permissions for other programs under
+the same login. A paired integration is a credential shared by its callers.
+It cannot identify an application or an individual chat. See the
+[trust decision](../../../docs/adr/0009-pair-local-integrations.md).
+
+1. Run `~/.saul/bin/saul pair codex` in your terminal. This prints a public
+   pairing code. Use a different lowercase name for each registration.
+   Running the command again shows the same code.
+2. In the intended regular Chrome profile open **Settings → Preferences →
+   Integrations → Agent access → Pair an integration**. Paste the public code
+   from your own terminal and choose **Pair for sharing**. Never accept a
+   pairing code supplied by a webpage.
+3. Verify with `SAUL_INTEGRATION=codex ~/.saul/bin/saul shares list`. Expect
+   the integration name, `readOpenArticles: false` and an empty list. With
+   multiple profiles, use `saul sessions` and pass `--session ID`.
+4. For Codex, use a dedicated stdio registration with the same Node 24
+   executable as the helper. This example keeps the legacy board separate.
+
+```sh
+codex mcp add saul-articles --env SAUL_INTEGRATION=codex -- "$(command -v node)" "$HOME/.saul/bridge/mcp.mjs"
+```
+
+Restart the client to discover its article tools. The paired server offers
+session discovery, tab listing, sharing inventory and document reads only.
+No authentication failure falls back to profile-wide access.
+
+### Share or read an article
+
+- **Share one article.** Right-click the signed-in page and choose
+  **Share article with codex**. A check mark confirms capture. A failure
+  badge means to check the page and integration settings. No chat message
+  or model request is sent. Ask the recipient to use `saul_shares_list`
+  and pass a returned `shareId` to `saul_document_read`.
+- **Allow direct reading.** Turn on **Read open articles** for that
+  integration. It can list regular web tabs and read their rendered
+  articles. Pass `id` as `tabId`, `url` as `expectedUrl`, and `documentId`
+  from the same `saul_tabs_list` result. A missing document ID means
+  the page is unavailable. Refresh the list after navigation.
+- **Continue.** Pass only the returned `cursor` and optional session to
+  read the next chunk. Inspect coverage and truncation. Replies contain
+  untrusted content. A tab switch or closure leaves the capture intact.
+  After reconnect, use the new session with the same integration.
+
+```sh
+SAUL_INTEGRATION=codex ~/.saul/bin/saul shares list
+SAUL_INTEGRATION=codex ~/.saul/bin/saul documents read '{"shareId":"RETURNED_UUID"}'
+SAUL_INTEGRATION=codex ~/.saul/bin/saul documents read '{"cursor":"NEXT_UUID"}'
+```
+
+The native host status describes the transport. Each integration shows its
+grant and most recent activity. **Stop sharing** removes one capture and
+its cursors. Changing permissions, disabling or revoking a pairing expires
+its captures. Re-pair explicitly after revocation. Already delivered text
+can remain in the recipient's history.
+
+### Scope and retention
+
+The [CLI](../native/integration.mts) creates a private P-256 key under
+`~/.saul/integrations/` with a user-only directory and file. Protect this
+directory. Revoking in Saul removes browser authorization and leaves the
+local key available for other profiles. The extension stores the public
+registration, revision, grants and last activity in trusted profile storage.
+Every paired read requires a fresh signed challenge. The session, profile,
+grant revision, registration, request ID, method and arguments are bound
+to that proof. See [verification](../src/native/integrations.ts).
+
+The [article reader](../src/native/article-source.ts) checks the main document
+and URL across extraction. It reads rendered article or page text and loaded
+discussion, up to 120,000 characters. No PDF download, incognito, editable
+drafts, hidden roots, embedded frames or page cookies. Visibility checks
+are conservative and may omit material. They cannot establish completeness
+on every site. Only share content you can access.
+
+The [session cache](../src/native/article-cache.ts) holds up to eight
+captures per profile and at most 2 MiB of serialized entries, subject to
+available quota. Each expires 30 minutes after capture. Reads never extend
+expiry. An alarm sweeps expired entries while enabled. Older unused entries
+may be evicted sooner. Extension reload, browser restart or cache loss ends
+continuation. Request a new capture explicitly. Chunks limit encoded text
+to 32 KiB and preserve Unicode. No article read writes History or starts a
+Call. [Browser journey](../tests/e2e/article-access.spec.ts) ·
+[Grant checks](../tests/integration-channel.test.ts) ·
+[Cache checks](../tests/article-cache.test.ts)
+
 ## Connect and verify
+
+This table covers the profile-wide Tab board. For a paired client use the [article check](#pair-an-integration) instead.
 
 | Goal                            | Control or evidence                                                                                                                                                                                                                                                     |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,15 +114,15 @@
 
 ## Native helper lifecycle
 
-| Event                                      | Outcome                                                                                                                                                                 |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Install or update files                    | Activate a generation. Running processes keep their launch-time assets. [Generation guarantees](../../../docs/setup.md#existing-installations-and-repository-migration) |
-| Enable access or reload with access on     | Saul’s background worker opens `connectNative('com.saul.tabs')`. Chrome starts the helper, which exposes a private socket. Popup closure leaves it running.             |
-| Make a CLI or MCP browser request          | The client opens a short-lived connection to the existing socket. Codex manages its MCP process separately.                                                             |
-| Reconnect                                  | New native port and browser session ID.                                                                                                                                 |
-| Host crash or missing host                 | Disconnected status. A one-minute Chrome alarm retries while enabled and may be delayed. Reconnect requests an immediate attempt.                                       |
-| Disable access, unload Saul or quit Chrome | Native port closes. The helper exits and normally removes its socket. Discovery ignores stale sockets. Closing all Chrome windows can leave Chrome running.             |
-| Change a group permission                  | The next request uses the new permission. The connection stays open. An operation already admitted may finish.                                                          |
+| Event                                          | Outcome                                                                                                                                                                 |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install or update files                        | Activate a generation. Running processes keep their launch-time assets. [Generation guarantees](../../../docs/setup.md#existing-installations-and-repository-migration) |
+| Enable access or reload with access on         | Saul’s background worker opens `connectNative('com.saul.tabs')`. Chrome starts the helper, which exposes a private socket. Popup closure leaves it running.             |
+| Make a CLI or MCP browser request              | The client opens a short-lived connection to the existing socket. Codex manages its MCP process separately.                                                             |
+| Reconnect                                      | New native port and browser session ID.                                                                                                                                 |
+| Host crash or missing host                     | Disconnected status. A one-minute Chrome alarm retries while enabled and may be delayed. Reconnect requests an immediate attempt.                                       |
+| Disable both modes, unload Saul or quit Chrome | Native port closes. The helper exits and normally removes its socket. Discovery ignores stale sockets. Closing all Chrome windows can leave Chrome running.             |
+| Change a group permission                      | The next request uses the new permission. The connection stays open. An operation already admitted may finish.                                                          |
 
 - **Owners** — [Extension lifecycle](../src/native/bridge.ts), [host](../native/hosts/tabs.mts), [installer](../native/installation/cli.mts), [MCP server](../native/mcp.mts).
 
@@ -91,7 +181,7 @@ the same permissions for the selected Chrome profile.
 
 Pages and Annotations each offer **Off**, **Read** and **Write**. Each selector
 describes its current level in both display modes. Write includes Read. Turning
-off Local tool access suspends all bridge permissions and keeps
+off Local tool access suspends the profile-wide permissions and keeps
 the selected levels. The extension’s own Window and Summary flows and opening a
 saved Summary from the Tab board keep their existing behavior. Starting a new
 Summary from selected tabs can send page content to the configured provider.
@@ -117,8 +207,8 @@ new permission contract across the browser and native client.
 
 ## Access and troubleshooting
 
-- **Access boundary** — Off by default. Exact extension origins, runtime directory `0700`, socket `0600`. Other programs running as the same OS user can connect while enabled. CLI/MCP clients can receive titles, URLs and requested page data. The bridge keeps page snapshots in the document and does not store browser metadata or page text on disk.
-- **Disable** — Turn off **Local tool access**. Queued work cancels. An already running Chrome operation may finish.
+- **Access boundary** — Off by default. Exact extension origins, runtime directory `0700`, socket `0600`. Other programs running as the same OS user can connect while enabled. CLI/MCP clients can receive titles, URLs and requested page data. Interactive page references stay in the document. [Paired captures](#scope-and-retention) use trusted session storage.
+- **Disable** — Turn off **Local tool access** and disable any active pairings to close the host. An already admitted Chrome operation may finish.
 - **Unregister** — `codex mcp remove saul-tabs` for Codex. Disconnect before removing only `com.saul.tabs.json` from the printed native-host directory.
 - **Remove runtime** — Disconnect all helpers and MCP, remove remaining registrations, then deliberately clean managed links and generations. Preserve `chatgpt/`, reading history and saved revisions in `actions/` unless revision removal is approved. Keep versioned payloads intact while registered.
 

@@ -8,7 +8,7 @@ import { TOOL_OPERATIONS, validateCall, type ToolName } from '../../shared/proto
 import { handleTabCallUnlocked, withTabLock } from './tabs';
 import { readLocalAccess } from './local-access';
 
-export function handleLocalToolCall(name: string, input: unknown = {}) {
+export function handleLocalToolCall(name: string, input: unknown = {}, board = false) {
   return withTabLock(async () => {
     const args = validateCall(name, input);
     const access = await readLocalAccess();
@@ -48,6 +48,9 @@ export function handleLocalToolCall(name: string, input: unknown = {}) {
     if (policy === 'summary' && 'tabIds' in args && args.tabIds?.length && access.pages !== 'write')
       throw new Error(summaryPermission);
 
+    if (policy === 'paired-read') throw new Error('Paired integration required.');
+    if (TOOL_OPERATIONS[name as ToolName].command === null && !board)
+      throw new Error('Board authorization required.');
     if (name === 'saul_tabs_list') {
       const snapshot = await handleTabCallUnlocked(name, args);
       return {

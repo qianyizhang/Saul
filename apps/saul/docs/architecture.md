@@ -47,6 +47,16 @@ request reaches the tab operation queue. The bridge owns connection and retry. H
 The extension’s own Window view uses the same tab operations through its trusted
 workspace route.
 
+[Paired article access](native-messaging.md#pair-an-integration) has its own
+[registration and challenge verifier](../src/native/integrations.ts) on the same
+native host. The host stays connected while either access mode is enabled.
+The [host](../native/hosts/tabs.mts) checks a fresh, per-session board capability
+before forwarding private board commands. Its owner-only runtime file is
+removed on clean shutdown. The extension still requires Local tool access
+and the applicable board grants. This capability separates transport paths
+within the [same-user trust model](../../../docs/adr/0009-pair-local-integrations.md).
+It cannot isolate a program that can read that file.
+
 ## Trust boundaries
 
 Content messages are scoped to the sender's current main-frame HTTP(S) page;

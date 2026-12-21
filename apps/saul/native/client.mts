@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { challengeSchema, pairedOperation } from '../shared/protocol/articles.mts';
+import { pairedIdentity } from './integration.mts';
+import { TOOL_OPERATIONS } from '../shared/protocol/protocol.mts';
 import { isRecord } from '../shared/model/value.mts';
 import { validateToolResult } from '../shared/protocol/results.mts';
 import { isSession } from '../shared/protocol/tool-values.mts';
@@ -26,11 +30,12 @@ function request(
   method: string,
   params: Record<string, unknown> = {},
   timeout = 35000,
+  extra: Record<string, unknown> = {},
+  id: string = randomUUID(),
 ) {
   if (!/^[a-f0-9]{16}$/.test(session)) throw new Error('Invalid session ID');
   return new Promise<unknown>((resolve, reject) => {
     const socket = net.createConnection(join(runtimeDirectory(), `${session}.sock`));
-    const id = randomUUID();
     let settled = false;
     const finish = (error: unknown, value?: unknown) => {
       if (settled) return;
@@ -61,7 +66,7 @@ function request(
       finish(new Error('Bridge timed out. Outcome unknown; list tabs before retrying a mutation.')),
     );
     socket.on('connect', () => {
-      const line = JSON.stringify({ id, method, params }) + '\n';
+      const line = JSON.stringify({ id, method, params, ...extra }) + '\n';
       if (Buffer.byteLength(line) > MAX_MESSAGE) finish(new Error('Request too large'));
       else socket.write(line);
     });
@@ -129,6 +134,30 @@ async function invokeTool<K extends ToolName>(
   }
   const params: Record<string, unknown> = { ...args };
   delete params.session;
+  const identity = pairedIdentity();
+  if (identity) {
+    if (!pairedOperation(name))
+      throw new Error(
+        'This paired integration supports only tab inventory, shares and article reads.',
+      );
+    const clientId = identity.registration.key;
+    const challenge = challengeSchema.parse(await request(session, '__challenge', { clientId }));
+    if (challenge.session !== session || challenge.clientId !== clientId)
+      throw new Error('Wrong integration challenge.');
+    const id = randomUUID();
+    const proof = identity.proof(challenge, id, name, params);
+    return validateToolResult(
+      name,
+      await request(session, name, params, 35000, { auth: { challenge, proof } }, id),
+      args,
+    );
+  }
+  if (TOOL_OPERATIONS[name].access === 'paired-read')
+    throw new Error('Set SAUL_INTEGRATION to a paired integration name.');
+  if (TOOL_OPERATIONS[name].command === null) {
+    const board = readFileSync(join(runtimeDirectory(), session + '.board'), 'utf8');
+    return validateToolResult(name, await request(session, name, params, 35000, { board }), args);
+  }
   if (!['saul_tabs_list', 'saul_windows_label'].includes(name))
     return validateToolResult(name, await request(session, name, params), args);
   const connected = await request(session, '__ping');

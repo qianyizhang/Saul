@@ -1,3 +1,4 @@
+import { pairingCode } from './integration.mts';
 import { addAbortSignal, type Readable } from 'node:stream';
 import { parseArgs } from 'node:util';
 import packageInfo from '../package.json' with { type: 'json' };
@@ -44,6 +45,7 @@ const sectionTitles = new Map<string, string>([
 ]);
 
 const accessHelp = {
+  'paired-read': 'Requires a paired integration. Set SAUL_INTEGRATION to its name.',
   discovery: 'Lists bridge sessions without reading browser content.',
   'tabs-read': 'Requires Local tool access.',
   'tabs-preview': 'Preview with Tabs Read. Applying requires Organize tabs and windows.',
@@ -79,6 +81,7 @@ function overview() {
   return [
     'Saul local browser tools',
     'Usage: saul <command> [arguments]',
+    'Pairing\n  saul pair <name>  Create or show a public code for Settings → Integrations. Use SAUL_INTEGRATION=<name> with CLI or MCP.',
     ...Array.from(nouns).flatMap((noun) => {
       const entries = catalog.filter(
         ({ command }) => command === noun || command.startsWith(noun + ' '),
@@ -245,6 +248,12 @@ export async function runCli(argv: string[], overrides: Partial<CliIO> = {}): Pr
       },
     });
     const [first] = positionals;
+    if (first === 'pair' && !values.help) {
+      if (positionals.length !== 2 || Object.keys(values).length)
+        throw new Error('Usage: saul pair <name>');
+      print(pairingCode(positionals[1]!));
+      return 0;
+    }
     const match = matchCommand(positionals);
     if (match) hint = `Run saul help ${match.tool.command}.`;
     if ((values.session?.length ?? 0) > 1) throw new Error('Pass --session only once.');
