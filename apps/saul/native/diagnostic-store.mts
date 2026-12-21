@@ -14,7 +14,7 @@ import {
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { eventSchema, type Event } from '../shared/protocol/diagnostic-events.mts';
+import { eventSchema, omittedPayload, type Event } from '../shared/protocol/diagnostic-events.mts';
 
 const UUID = /^[a-f0-9-]{36}$/;
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -96,22 +96,14 @@ export class LogStore {
     }
   }
   append(input: Event) {
-    const event = eventSchema.parse(input);
+    const event = eventSchema.parse({ ...input, payload: omittedPayload });
     if (this.events.some((item) => item.id === event.id)) return;
     this.events.push(event);
     if (this.events.length > 500) this.events.shift();
     if (this.error) return;
     try {
       const file = join(this.directory, `${event.source}.jsonl`);
-      const line =
-        JSON.stringify({
-          ...event,
-          payload: {
-            ...event.payload,
-            text: '[payload is live only; not persisted]',
-            omitted: true,
-          },
-        }) + '\n';
+      const line = JSON.stringify(event) + '\n';
       if (existsSync(file) && statSync(file).size + Buffer.byteLength(line) > MAX_FILE_BYTES) {
         renameSync(file, `${file}.1`);
       }
@@ -141,7 +133,7 @@ export class LogStore {
       health: this.error ? 'memory-only' : 'recording',
       error: this.error ?? null,
       payloads:
-        'Metadata on disk; credential-masked payloads in bounded memory. Closing/restarting can lose payloads. Save diagnostic capture persists one interaction explicitly.',
+        'Metadata on disk and in memory. Diagnostic captures include only the selected interaction’s metadata.',
       captures: 'Up to 8 per session, 2 MiB each; same session retention; no automatic capture',
       retention:
         '2 MiB/source + one rotated file; startup keeps 8 inactive sessions for at most 7 days; active sessions excluded',

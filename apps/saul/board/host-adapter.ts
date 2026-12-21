@@ -19,7 +19,7 @@ export function createHostAdapter(
   options: {
     app?: App;
     timeout?: number;
-    observe?: <T>(method: string, request: unknown, action: () => Promise<T>) => Promise<T>;
+    observe?: <T>(method: string, action: () => Promise<T>) => Promise<T>;
   } = {},
 ) {
   const app =
@@ -57,9 +57,7 @@ export function createHostAdapter(
   app.onclose = stop;
   app.onerror = (error) => onError?.(error);
 
-  const observe =
-    options.observe ??
-    (<T>(_method: string, _request: unknown, action: () => Promise<T>) => action());
+  const observe = options.observe ?? (<T>(_method: string, action: () => Promise<T>) => action());
   function requireCapability(name: 'serverTools' | 'message') {
     if (state !== 'connected') throw new Error('The Saul host connection is not available.');
     if (!app.getHostCapabilities()?.[name])
@@ -111,14 +109,12 @@ export function createHostAdapter(
     },
     callTool(name: string, args: CallToolRequest['params']['arguments']) {
       return perform('serverTools', () =>
-        observe(name, { name, arguments: args }, () =>
-          app.callServerTool({ name, arguments: args }, requestOptions()),
-        ),
+        observe(name, () => app.callServerTool({ name, arguments: args }, requestOptions())),
       );
     },
     sendMessage(text: string) {
       return perform('message', () =>
-        observe('ui/message', { role: 'user', content: [{ type: 'text', text }] }, () =>
+        observe('ui/message', () =>
           app.sendMessage({ role: 'user', content: [{ type: 'text', text }] }, requestOptions()),
         ),
       );

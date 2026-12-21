@@ -182,12 +182,12 @@ it('retains workspace and diagnostic validation after removing the schema interp
     id: uuid,
     session: uuid,
     interaction: uuid,
-    time: '2026-11-17T',
+    time: '2026-11-17T00:00:00.000Z',
     source: 'app',
     method: '',
-    direction: '',
+    direction: 'App → Host',
     phase: 'request',
-    status: '',
+    status: 'sending',
     payload: { text: '', originalBytes: 0, redacted: false, truncated: false, omitted: false },
   };
   expect(eventSchema.parse(event)).toEqual(event);

@@ -15,8 +15,8 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { createBoardService } from '../native/board-service.mts';
 import { startBoardWeb } from '../.build/native/board-http.mjs';
-import { Recorder, snapshot } from '../shared/protocol/diagnostic-events.mts';
-import { LogStore } from '../native/diagnostic-store.mts';
+import { Recorder, omittedPayload } from '../shared/protocol/diagnostic-events.mts';
+import { LogStore, MAX_FILE_BYTES } from '../native/diagnostic-store.mts';
 import { MCP_TOOLS } from '../shared/protocol/app-protocol.mts';
 const roots: string[] = [];
 afterEach(() => {
@@ -31,36 +31,52 @@ function value(result: Awaited<ReturnType<ReturnType<typeof createBoardService>[
   if (!('structuredContent' in result)) throw new Error(JSON.stringify(result));
   return result.structuredContent as Record<string, unknown>;
 }
-it('retains exact live observations, writes metadata, and explicitly captures only one interaction', async () => {
+it('discards legacy payloads before live inspection, rotation and scoped export', async () => {
   const board = service();
   expect((value(await board.call('diagnostics_tools', {})).tools as unknown[]).length).toBe(
     MCP_TOOLS.length,
   );
   const log = new Recorder('app');
   const target = crypto.randomUUID();
-  const event = log.record(target, 'ui/message', 'App → Host', 'request', 'sending', {
-    text: 'PRIVATE SELECTED TEXT',
-    approvalToken: 'SECRET',
-    input_tokens: 42,
-  });
-  await board.call('diagnostics_append', { event });
-  await board.call('diagnostics_append', { event });
-  const other = log.record(crypto.randomUUID(), 'ui/message', 'App → Host', 'request', 'sending', {
-    text: 'UNRELATED PRIVATE TEXT',
-  });
+  const event = log.record(target, 'ui/message', 'App → Host', 'request', 'sending');
+  const legacy = {
+    ...event,
+    source: 'server',
+    payload: {
+      ...event.payload,
+      text: JSON.stringify({
+        result: { text: 'PRIVATE SELECTED TEXT', share: 'SECRET', image: 'PRIVATE image' },
+      }),
+      originalBytes: 99,
+      omitted: false,
+    },
+  };
+  for (const field of ['method', 'direction', 'time', 'status']) {
+    expect(
+      await board.call('diagnostics_append', { event: { ...legacy, [field]: 'PRIVATE' } }),
+    ).toMatchObject({ isError: true });
+  }
+  expect(board.store.events).toHaveLength(0);
+  await board.call('diagnostics_append', { event: legacy });
+  await board.call('diagnostics_append', { event: legacy });
+  const other = log.record(
+    crypto.randomUUID(),
+    'clipboard/write',
+    'App → Local server',
+    'request',
+    'sending',
+  );
   await board.call('diagnostics_append', { event: other });
   const disk = readFileSync(join(board.store.directory, 'app.jsonl'), 'utf8');
   expect(disk).not.toContain('PRIVATE');
   expect(disk).not.toContain('SECRET');
   expect(disk.trim().split('\n')).toHaveLength(2);
   expect(value(await board.call('diagnostics_event', { id: event.id }))).toEqual({ event });
-  expect(event.payload.text).toContain('42');
-  expect(event.payload.text).not.toContain('SECRET');
+  expect(event.payload).toEqual(omittedPayload);
+  expect(JSON.stringify(board.store.events)).not.toContain('PRIVATE');
   const captured = value(await board.call('diagnostics_capture', { interaction: target }));
   const body = readFileSync(String(captured.path), 'utf8');
-  expect(body).toContain('PRIVATE SELECTED TEXT');
-  expect(body).not.toContain('UNRELATED');
-  expect(body).not.toContain('SECRET');
+  expect(JSON.parse(body).events).toEqual([event]);
   expect(captured.eventCount).toBe(1);
   expect(
     await board.call('diagnostics_capture', { interaction: crypto.randomUUID() }),
@@ -69,7 +85,11 @@ it('retains exact live observations, writes metadata, and explicitly captures on
   expect(
     readdirSync(board.store.directory).filter((name) => name.startsWith('capture-')),
   ).toHaveLength(1);
-  expect(snapshot({ outputTokens: 5, token: 'masked' })).toMatchObject({ redacted: true });
+  const file = join(board.store.directory, 'app.jsonl');
+  writeFileSync(file, disk.padEnd(MAX_FILE_BYTES));
+  await board.call('diagnostics_append', { event: { ...legacy, id: crypto.randomUUID() } });
+  for (const path of [file, file + '.1'])
+    expect(readFileSync(path, 'utf8')).not.toContain('PRIVATE');
 });
 it('standalone HTTP uses the same operation registry and rejects cross-origin, missing-token and oversize requests', async () => {
   const board = service();
@@ -86,6 +106,12 @@ it('standalone HTTP uses the same operation registry and rejects cross-origin, m
     expect(await page.text()).toContain('id="saul-web"');
     expect((await send({ name: 'diagnostics_info' }, 'https://example.com')).status).toBe(403);
     expect((await send({ name: 'diagnostics_info' }, local.origin, 'wrong')).status).toBe(403);
+    const capture = {
+      name: 'diagnostics_capture',
+      arguments: { interaction: crypto.randomUUID() },
+    };
+    expect((await send(capture, 'https://example.com')).status).toBe(403);
+    expect((await send(capture, local.origin, '')).status).toBe(403);
     const info = await (await send({ name: 'diagnostics_info' })).json();
     expect(info.structuredContent.instance).toBe(board.store.instance);
     expect(
@@ -106,18 +132,13 @@ it('standalone HTTP preserves Unicode split across network chunks', async () => 
   const local = await startBoardWeb({ service: board });
   try {
     const log = new Recorder('app');
-    const event = log.record(
-      crypto.randomUUID(),
-      'ui/message',
-      'App → Host',
-      'request',
-      'sending',
-      {
-        text: 'café 中文 🧪',
-      },
+    const event = log.record(crypto.randomUUID(), 'ui/message', 'App → Host', 'request', 'sending');
+    const wire = { ...event, payload: { ...event.payload, omitted: false, text: 'café 中文 🧪' } };
+    const body = Buffer.from(
+      JSON.stringify({ name: 'diagnostics_append', arguments: { event: wire } }),
     );
-    const body = Buffer.from(JSON.stringify({ name: 'diagnostics_append', arguments: { event } }));
-    const split = body.indexOf(Buffer.from('é')) + 1;
+    const split = body.indexOf(Buffer.from('→')) + 1;
+    expect(split).toBeGreaterThan(0);
     const result = await new Promise<{ status?: number; body: string }>((resolve, reject) => {
       const outgoing = request(
         local.origin + '/api',
@@ -183,9 +204,7 @@ it('storage failure retains live observations and rejects captures without chang
   writeFileSync(join(root, 'saul-tab-board'), 'not a directory');
   const board = createBoardService({ resourceUri: BOARD_URI, logRoot: root });
   const log = new Recorder('app');
-  const event = log.record(crypto.randomUUID(), 'ui/message', 'App → Host', 'request', 'sending', {
-    text: 'retained',
-  });
+  const event = log.record(crypto.randomUUID(), 'ui/message', 'App → Host', 'request', 'sending');
   expect(value(await board.call('diagnostics_append', { event }))).toEqual({ stored: false });
   expect(value(await board.call('diagnostics_event', { id: event.id }))).toEqual({ event });
   expect(value(await board.call('diagnostics_info'))).toMatchObject({ health: 'memory-only' });

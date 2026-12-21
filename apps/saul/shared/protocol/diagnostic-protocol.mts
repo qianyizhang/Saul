@@ -12,8 +12,7 @@ export const DIAGNOSTIC_OPERATIONS = {
     readOnly: true,
   },
   diagnostics_append: {
-    description:
-      'Record one bounded app observation. App-origin evidence is untrusted; automatic disk recording contains metadata only.',
+    description: 'Record untrusted app observation metadata. Any supplied payload is discarded.',
     input: wireObject({ event: eventSchema }),
     readOnly: false,
   },
@@ -29,12 +28,12 @@ export const DIAGNOSTIC_OPERATIONS = {
     readOnly: true,
   },
   diagnostics_event: {
-    description: 'Read one frozen live observation by event ID; never reruns its action.',
+    description: 'Read one metadata observation by event ID without repeating the action.',
     input: wireObject({ id: uuidSchema }),
     readOnly: true,
   },
   diagnostics_capture: {
-    description: 'Explicitly save retained masked payloads for exactly one selected interaction.',
+    description: 'Save metadata for exactly one selected interaction.',
     input: wireObject({ interaction: uuidSchema }),
     readOnly: false,
   },

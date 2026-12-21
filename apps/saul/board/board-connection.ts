@@ -63,10 +63,8 @@ export function createBoardConnection(callbacks: Parameters<typeof createHostAda
           },
         },
         {
-          observe: (method, request, action) =>
-            method.startsWith('diagnostics_')
-              ? action()
-              : diagnostics.observe(method, request, action),
+          observe: (method, action) =>
+            method.startsWith('diagnostics_') ? action() : diagnostics.observe(method, action),
         },
       );
   const controller = new AbortController();
@@ -102,21 +100,14 @@ export function createBoardConnection(callbacks: Parameters<typeof createHostAda
     },
     async callTool(name: string, args: Record<string, unknown>) {
       if (sdk) return sdk.callTool(name, args);
-      return checked(
-        await diagnostics.observe(name, { name, arguments: args }, () => call(name, args)),
-      );
+      return checked(await diagnostics.observe(name, () => call(name, args)));
     },
     sendMessage(text: string) {
       if (sdk) return sdk.sendMessage(text);
-      const request = { role: 'user', content: [{ type: 'text', text }] };
-      return diagnostics.observe(
-        standalone ? 'clipboard/write' : 'ui/message',
-        request,
-        async () => {
-          await writeClipboard(text);
-          return { copied: true };
-        },
-      );
+      return diagnostics.observe(standalone ? 'clipboard/write' : 'ui/message', async () => {
+        await writeClipboard(text);
+        return { copied: true };
+      });
     },
     resize(height: number) {
       sdk?.resize(height);

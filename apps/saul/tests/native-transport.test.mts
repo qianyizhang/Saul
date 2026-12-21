@@ -13,6 +13,7 @@ import { mcpTools, MCP_TOOLS } from '../shared/protocol/app-protocol.mts';
 import { startBoardWeb } from '../.build/native/board-http.mjs';
 import { BOARD_URI } from '../.build/native/board-resource.mjs';
 import { callTool, sessions } from '../native/client.mts';
+import { createBoardService } from '../native/board-service.mts';
 import { installationPlan } from '../native/installation/installer.mts';
 
 let directory: string;
@@ -215,6 +216,66 @@ describe('native transport', () => {
     );
     expect(mcp.code).toBe(0);
     expect(JSON.parse(mcp.stdout).result.structuredContent).toEqual({ records: [] });
+  });
+  it('returns sensitive tool results and errors without retaining them in diagnostics', async () => {
+    const url = 'https://private.example/PRIVATE';
+    await host(({ method }) => {
+      if (method === 'saul_page_read')
+        return {
+          result: {
+            title: 'PRIVATE title',
+            url,
+            text: 'PRIVATE article',
+            documentId: 'PRIVATE doc',
+            snapshotId: 'PRIVATE snapshot',
+            truncated: false,
+            elements: [],
+            elementsTruncated: false,
+          },
+        };
+      if (method === 'saul_tabs_list')
+        return {
+          result: {
+            tabs: [],
+            groups: [],
+            windows: [{ id: 1, focused: true, title: 'PRIVATE window' }],
+          },
+        };
+      if (method === 'saul_history_search')
+        return { result: { items: [], cursor: 'PRIVATE cursor' } };
+      return { error: { message: 'PRIVATE failure' } };
+    });
+    const board = createBoardService({ resourceUri: BOARD_URI });
+    for (const [name, args] of [
+      ['saul_page_read', { tabId: 1 }],
+      ['saul_tabs_list', {}],
+      ['saul_history_search', { query: 'PRIVATE query' }],
+      [
+        'saul_annotations',
+        {
+          scope: { urls: [url] },
+          author: { kind: 'agent', name: 'PRIVATE agent' },
+          operation: { action: 'list', url },
+        },
+      ],
+    ] as const) {
+      const response = await board.call(name, args);
+      expect(JSON.stringify(response)).toContain('PRIVATE');
+      expect('isError' in response && response.isError).toBe(name === 'saul_annotations');
+    }
+    expect(board.store.events).toHaveLength(8);
+    for (const event of board.store.events) {
+      expect(event.payload.omitted).toBe(true);
+      expect(JSON.stringify(await board.call('diagnostics_event', { id: event.id }))).not.toContain(
+        'PRIVATE',
+      );
+      if (event.phase === 'request') {
+        const result = await board.call('diagnostics_capture', { interaction: event.interaction });
+        expect(result).toMatchObject({ structuredContent: { eventCount: 2 } });
+      }
+    }
+    for (const file of readdirSync(board.store.directory))
+      expect(readFileSync(join(board.store.directory, file), 'utf8')).not.toContain('PRIVATE');
   });
   it('routes positional CLI and MCP History commands through the same browser tools', async () => {
     const hit = { id: 'ez:fixture', source: 'ez', createdAt: 1, title: 'EZ', excerpt: 'needle' };

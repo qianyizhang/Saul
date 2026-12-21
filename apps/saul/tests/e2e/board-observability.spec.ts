@@ -5,7 +5,7 @@ import { startBoardWeb } from '../../.build/native/board-http.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 test.use({ browserToolsFixtures: true });
-test('live board exposes exact send, catalog, metadata health and a scoped capture', async ({
+test('host receives the exact message while the live inspector and export retain only metadata', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -43,7 +43,8 @@ test('live board exposes exact send, catalog, metadata health and a scoped captu
   await ui.locator('#composer > summary').click();
   await ui.getByRole('button', { name: 'Inspect send', exact: true }).click();
   await dialog.getByRole('button', { name: /ui\/message · request/ }).click();
-  await expect(dialog.locator('pre')).toContainText('hi — scoped Saul diagnostic fixture');
+  await expect(dialog.locator('pre')).toContainText('payload omitted');
+  await expect(dialog.locator('pre')).not.toContainText('hi — scoped Saul diagnostic fixture');
   await expect(dialog.locator('pre')).not.toContainText('selectedTabIds');
   await dialog.getByRole('button', { name: 'Save diagnostic capture', exact: true }).click();
   await expect(dialog).toContainText('Saved 2 observations');
@@ -52,6 +53,8 @@ test('live board exposes exact send, catalog, metadata health and a scoped captu
   );
   expect(captures).toHaveLength(1);
   const captured = JSON.parse(readFileSync(join(service.store.directory, captures[0]!), 'utf8'));
+  expect(JSON.stringify(captured)).not.toContain('scoped Saul diagnostic fixture');
+  expect(JSON.stringify(service.store.events)).not.toContain('scoped Saul diagnostic fixture');
   expect(new Set(captured.events.map((e: { interaction: string }) => e.interaction)).size).toBe(1);
   expect(readFileSync(join(service.store.directory, 'app.jsonl'), 'utf8')).not.toContain(
     'scoped Saul diagnostic fixture',
@@ -110,6 +113,11 @@ test('standalone board edits real fixture tabs, copies a draft and inspects HTTP
     await expect(page.getByRole('dialog')).toContainText(service.store.instance);
     await page.getByRole('button', { name: 'Interactions', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('saul_workspace_edit');
+    await page.getByRole('button', { name: /clipboard\/write · request/ }).click();
+    await expect(page.getByRole('dialog').locator('pre')).toContainText('payload omitted');
+    expect(JSON.stringify(service.store.events)).not.toMatch(
+      /hi standalone|Standalone fixture group/,
+    );
     if (reviewScreenshots)
       await page.screenshot({
         path: info.outputPath('saul-standalone-observability.png'),

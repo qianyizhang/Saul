@@ -29,7 +29,7 @@ export class AppDiagnostics {
   readonly log: Recorder;
   remote?: Remote;
   private persistence = new Set<Promise<void>>();
-  private recording = 'Live memory only; no payloads saved';
+  private recording = 'Interaction metadata in memory';
   private dialog?: HTMLDialogElement;
   private render?: () => void;
   lastInteraction?: string;
@@ -49,7 +49,7 @@ export class AppDiagnostics {
         .then((value) => {
           const result = z.object({ stored: z.boolean() }).parse(value);
           this.recording = result.stored
-            ? 'Metadata recorded; payloads remain live until explicitly captured'
+            ? 'Metadata recorded. Message and tool content omitted.'
             : 'Metadata write failed; observations remain in memory';
         })
         .catch(() => {
@@ -59,7 +59,7 @@ export class AppDiagnostics {
       void pending.finally(() => this.persistence.delete(pending));
     });
   }
-  async observe<T>(method: string, request: unknown, action: () => Promise<T>): Promise<T> {
+  async observe<T>(method: string, action: () => Promise<T>): Promise<T> {
     const interaction = crypto.randomUUID();
     this.lastInteraction = interaction;
     this.log.record(
@@ -68,7 +68,6 @@ export class AppDiagnostics {
       this.options.mode === 'hosted' ? 'App → Host' : 'App → Local server',
       'request',
       'sending',
-      request,
     );
     try {
       const result = await action();
@@ -83,12 +82,11 @@ export class AppDiagnostics {
         this.options.mode === 'hosted' ? 'Host → App' : 'Local server → App',
         'result',
         rejected ? 'rejected' : 'received',
-        result,
       );
       this.render?.();
       return result;
     } catch (error) {
-      this.log.record(interaction, method, 'Adapter → App', 'error', 'unconfirmed', String(error));
+      this.log.record(interaction, method, 'Adapter → App', 'error', 'unconfirmed');
       this.render?.();
       throw error;
     }
@@ -133,7 +131,7 @@ export class AppDiagnostics {
       coverage:
         'App SDK/HTTP observations; server wire IDs are separate. Host internals and model responses are not observed.',
       payloadPolicy:
-        'Masked, bounded live payloads. Automatic disk logs contain metadata only. Restart or close can lose uncaptured payloads.',
+        'Diagnostics record interaction metadata only. Messages, tool inputs, results and error text are omitted.',
     });
     let generation = 0;
     const display = (tab: string) => {
@@ -235,7 +233,7 @@ export class AppDiagnostics {
     refresh.disabled = !this.remote;
     const receipt = node(
       'p',
-      'Capture includes one selected interaction’s retained masked payloads, up to 2 MiB. Server captures share the displayed session retention.',
+      'Save metadata for one interaction. Captures follow the displayed session retention.',
     );
     receipt.setAttribute('role', 'status');
     const remoteEvents: Omit<Event, 'payload'>[] = [];
@@ -271,7 +269,7 @@ export class AppDiagnostics {
             payload.textContent = JSON.stringify(captured, null, 2);
             selected = captured.interaction;
             save.disabled = saving;
-            receipt.textContent = `Selected interaction ${selected}. Save only its retained masked payloads.`;
+            receipt.textContent = `Selected interaction ${selected}. Only metadata will be saved.`;
           })().catch((error) => {
             if (current === revision) {
               payload.textContent = String(error);

@@ -16,49 +16,31 @@ export const eventMetadataSchema = wireObject({
   id: uuidSchema,
   session: uuidSchema,
   interaction: uuidSchema,
-  time: z
-    .string()
-    .max(30)
-    .regex(/^\d{4}-\d\d-\d\dT/),
+  time: z.iso.datetime().max(30),
   source: z.enum(['app', 'server']),
   method: z.string().max(120),
-  direction: z.string().max(120),
+  direction: z.enum([
+    'App → Host',
+    'Host → App',
+    'Adapter → App',
+    'App → Local server',
+    'Local server → App',
+    'Client → Server',
+    'Server → Client',
+  ]),
   phase: z.enum(['request', 'result', 'error']),
-  status: z.string().max(80),
+  status: z.enum(['sending', 'received', 'returned', 'rejected', 'unconfirmed']),
 });
 export const eventSchema = wireObject({ ...eventMetadataSchema.shape, payload: payloadSchema });
 export type Event = z.infer<typeof eventSchema>;
-export type Payload = z.infer<typeof payloadSchema>;
-export function snapshot(value: unknown, omit = false): Payload {
-  let redacted = false;
-  const original = JSON.stringify(value) ?? 'null';
-  const text =
-    JSON.stringify(
-      value,
-      (key, item: unknown) => {
-        if (
-          /^(?:authorization|proxyauthorization|cookie|setcookie|password|secret|clientsecret|token|accesstoken|refreshtoken|idtoken|apikey|privatekey|interactiontoken|approvaltoken)$/.test(
-            key.replace(/[-_]/g, '').toLowerCase(),
-          )
-        ) {
-          redacted = true;
-          return '[redacted]';
-        }
-        return item;
-      },
-      2,
-    ) ?? 'null';
-  const bytes = new TextEncoder().encode(text);
-  return {
-    text: omit
-      ? '[payload omitted by recording policy]'
-      : new TextDecoder().decode(bytes.slice(0, PAYLOAD_LIMIT)),
-    originalBytes: new TextEncoder().encode(original).length,
-    redacted,
-    truncated: bytes.length > PAYLOAD_LIMIT,
-    omitted: omit,
-  };
-}
+// Keep the payload envelope readable by older panels without retaining even a prefix or size.
+export const omittedPayload = Object.freeze({
+  text: '[payload omitted by recording policy]',
+  originalBytes: 0,
+  redacted: false,
+  truncated: false,
+  omitted: true,
+});
 export class Recorder {
   readonly session = crypto.randomUUID();
   readonly events: Event[] = [];
@@ -72,10 +54,9 @@ export class Recorder {
   record(
     interaction: string,
     method: string,
-    direction: string,
+    direction: Event['direction'],
     phase: Event['phase'],
-    status: string,
-    value: unknown,
+    status: Event['status'],
   ): Event {
     const event = eventSchema.parse({
       id: crypto.randomUUID(),
@@ -87,7 +68,7 @@ export class Recorder {
       direction,
       phase,
       status,
-      payload: snapshot(value),
+      payload: omittedPayload,
     });
     this.events.push(event);
     if (this.events.length > 250) {

@@ -33,9 +33,17 @@ export function createBoardService(options: {
         };
       case 'diagnostics_tools':
         return { tools };
-      case 'diagnostics_append':
-        store.append({ ...eventSchema.parse(args.event), source: 'app' });
+      case 'diagnostics_append': {
+        const event = eventSchema.parse(args.event);
+        if (
+          event.method !== 'ui/message' &&
+          event.method !== 'clipboard/write' &&
+          !tools.some((tool) => tool.name === event.method)
+        )
+          throw new Error('Unknown observation method');
+        store.append({ ...event, source: 'app' });
         return { stored: !store.error };
+      }
       case 'diagnostics_events':
         return {
           events: store.events
@@ -74,15 +82,7 @@ export function createBoardService(options: {
     }
     if (!tools.some((tool) => tool.name === name)) throw new Error('Unknown MCP tool');
     const interaction = randomUUID();
-    const historyRead = name === 'saul_history_search' || name === 'saul_history_read';
-    log.record(
-      interaction,
-      name,
-      'Client → Server',
-      'request',
-      'received',
-      historyRead ? {} : args,
-    );
+    log.record(interaction, name, 'Client → Server', 'request', 'received');
     try {
       let result;
       if (name.startsWith('saul_workspace_')) {
@@ -115,25 +115,11 @@ export function createBoardService(options: {
           structuredContent: value,
         };
       }
-      log.record(
-        interaction,
-        name,
-        'Server → Client',
-        'result',
-        'returned',
-        historyRead ? {} : result,
-      );
+      log.record(interaction, name, 'Server → Client', 'result', 'returned');
       return result;
     } catch (error) {
       const result = { isError: true, content: [{ type: 'text', text: errorMessage(error) }] };
-      log.record(
-        interaction,
-        name,
-        'Server → Client',
-        'result',
-        'rejected',
-        historyRead ? {} : result,
-      );
+      log.record(interaction, name, 'Server → Client', 'result', 'rejected');
       return result;
     }
   }
