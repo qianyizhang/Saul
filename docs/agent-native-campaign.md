@@ -1,17 +1,16 @@
 # Agent-native reading and Actions in Saul and EZ
 
-**Revised after Agy's review of `fed006b` · application baseline `e77554b`.** The product
-decisions below are settled. The proposed interfaces and delivery order are
-open to review. Existing [architecture](architecture.md) and
+**Status after review of `b4e2435`.** [1A](#1a-keep-content-out-of-diagnostics)
+landed in source at `1938ed6`. The [1B feasibility investigation](#1b-pair-an-integration)
+is complete. Pairing, grants and article delivery remain unimplemented.
+Existing [architecture](architecture.md) and
 [contracts](../contracts/README.md) govern shipped behavior until each change
 lands. This document grants no access to a browser, account or personal data.
 
-**Ready to start** — isolate diagnostic payloads and test the proposed
-client identity design with synthetic data. **Hold article delivery** until
-the [first four gates](#increment-1-release-gates) pass. The principal open
-question is whether the intended client can prove its identity when another
-program under the same login can launch the same CLI. Reviewers should
-evaluate this before investing in the capture UI.
+**Next** — implement opt-in integration pairing and exercise its grants on
+the real transport with synthetic clients. **Hold article delivery** until
+the [first four gates](#increment-1-release-gates) pass. A proof of concept
+does not authorize changing the installed integration.
 
 ## The first useful outcome
 
@@ -33,8 +32,8 @@ evaluate this before investing in the capture UI.
    Sharing alone never starts work or injects a message into a conversation.
 
 **Scope cut.** Deliver agent access to the apps, including the ability to run
-authorized model-backed Actions. Build and test the typed interface for the
-opposite direction, where an app delegates to an agent. **Leave concrete
+authorized model-backed Actions. Reserve the typed target choice on shared
+Actions and reject unavailable agent targets. **Leave concrete
 delegation design and implementation for the next session.** The article
 journey must work without it.
 
@@ -136,43 +135,39 @@ in the app. Keep access disabled until explicitly enabled. Preserve the
 
 ## Increment 1 release gates
 
-These are proposed changes and tests. Reading Context has a separate gate
-in Increment 2.
+Status below distinguishes evidence from proposed changes and tests.
+Reading Context has a separate gate in Increment 2.
 
 ### 1A. Keep content out of diagnostics
 
-[Board service](../apps/saul/native/board-service.mts) omits History arguments
-and replies but records other payloads, including page text and annotations.
-[Recording](../apps/saul/shared/protocol/diagnostic-events.mts) masks selected
-keys and caps payloads at 64 KiB. [LogStore](../apps/saul/native/diagnostic-store.mts)
-keeps live events and writes metadata to ordinary JSONL logs. Explicit
-`diagnostics_capture` can persist live payloads. This is a retention path,
-not evidence that a personal capture was saved.
+**Implemented and tested in the checkout.** [Diagnostics](../apps/saul/docs/mcp-app.md#standalone-board-and-shared-diagnostics)
+retain operational metadata only. [Board tests](../apps/saul/tests/board-diagnostics.test.mts)
+exercise legacy append, inspection, rotation, explicit captures and HTTP
+authorization. [Transport tests](../apps/saul/tests/native-transport.test.mts)
+cover page, tab, History and annotation calls, including failure text.
+[Disposable browser journeys](../apps/saul/tests/e2e/board-observability.spec.ts)
+check the hosted fixture and standalone board. Existing installations,
+prior exports and real conversations were untouched. Add document and share
+fixtures as those operations land. Keep the same policy for new methods.
 
-- Before recording, allow only fixed operational metadata for sensitive or
-  unknown calls, including failures. Exclude inputs, results, free-form errors,
-  image bytes, URLs, titles, identifiers usable as credentials and cursors.
-  A workspace method can itself carry tab data. Allow specific safe fields
-  instead of exempting a whole method family. Cover app and server observations,
-  nested serialized MCP text, diagnostics append and explicit export.
-- Extend [board tests](../apps/saul/tests/board-diagnostics.test.mts). Put
-  distinctive synthetic values into page, annotation, tab, History, document
-  and share requests, results and errors. Inspect event detail, live buffers,
-  rotated logs and saved captures. No fixture value may remain. Verify
-  permission checks on diagnostic access independently of tool visibility.
-  Preserve useful timing, status and troubleshooting information.
+### 1B. Pair an integration
 
-### 1B. Prove who is calling
+**Feasibility verdict — proceed with integration-level identity.** See
+[ADR 0009](adr/0009-pair-local-integrations.md) for the local launch probe,
+two-key experiment and limits. The macOS login is the outer trust boundary.
+One pairing represents one registration. All programs able to exercise its
+credential share its authority. Display this limitation before consent.
+Never claim that the caller is a verified application or a particular chat.
+An MCP client name, executable path, socket session or request ID alone
+cannot authenticate a registration.
 
-A [socket request ID](../apps/saul/native/hosts/tabs.mts) correlates a
-reply. A browser session locates a profile. Neither identifies the client.
-The following is the proposed minimum proof for the first supported client.
+**Implementation requirements still open**
 
-1. The user confirms the requesting installation, profile and grants in Saul.
-   Register an opaque client ID, a public verification key and a grant
-   revision in trusted profile storage. The client holds its signing key in
-   an OS-protected store restricted to that installation. Use platform
-   libraries. Never put secrets in CLI arguments, shared files or MCP inputs.
+1. The user confirms the requesting integration, profile and grants in Saul.
+   Register an opaque client ID, public verification key and grant revision
+   in trusted profile storage. Give each integration its own credential
+   using platform libraries and protected local storage. Never put secrets
+   in CLI arguments, shared settings, diagnostic events or MCP tool inputs.
    Require trusted-only storage before pairing. The current
    [best-effort restriction](../apps/saul/src/configuration/chrome-storage.ts)
    can warn and continue on failure. A failed restriction must block pairing.
@@ -182,14 +177,11 @@ The following is the proposed minimum proof for the first supported client.
    challenge before dispatch. Reconnect requires fresh proof. Revocation
    invalidates pending requests and outstanding handles. Derive attribution
    from the verified identity, never a supplied author name.
-3. Verify the actual client can restrict both key use and invocation.
-   Another process may be able to launch the same executable or use the
-   same local account. A shared CLI label, per-user file permissions or
-   Keychain storage alone cannot establish per-agent isolation. Require a
-   supported protected client path and a negative same-user test. If this
-   cannot be demonstrated, block paired delivery and report the limitation.
-   Document the supported trust model before implementation. No protection
-   is promised against compromise of the paired client or OS.
+3. Keep grants and shares independent across registrations. A second
+   integration with its own key must fail even with the first integration's
+   name, client ID or share reference. Disable and revoke separately.
+   Do not accept old proofs, cursors or shares after re-pairing. Distinguish
+   a valid registration from a currently connected client in both apps.
 
 Separate [host liveness](../apps/saul/src/native/bridge.ts) from legacy grants.
 Pairing alone never enables the legacy path. Never downgrade failed proof
@@ -228,19 +220,27 @@ only verified readable material with limitations or decline capture.
 Proposed first limits, adjustable against fixtures. The trusted extension
 background owns one bounded cache per profile in memory-backed
 [session storage](https://developer.chrome.com/docs/extensions/reference/api/storage).
-Keep content scripts out. Use a separate key namespace and never clear
+Explicitly require `storage.session.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })`
+before insertion or retrieval. Block on missing API or failure.
+Use a separate key namespace and never clear
 unrelated session data. No page globals, helper files, SQLite or offscreen
 runner startup. Store only article captures and share metadata. Do not cache
 personal joins.
 
-- Cap at eight captures and 2 MiB serialized total. Evict least recently
-  used entries under pressure. Handle competing session quota explicitly.
+- Cap at eight captures and 2 MiB serialized total, subject to available
+  capacity. The generated Chrome manifest has no explicit minimum version
+  at review. Chrome 111 and earlier have a smaller session quota. Check
+  the runtime limit and current usage, handle write rejection and test both
+  the 1 MiB and 10 MiB limits with competing session data. Evict only
+  least recently used capture entries under pressure.
   Expose no share until insertion succeeds. Expire 30 minutes from creation,
   without sliding renewal. Check expiry on every access and sweep on alarm
   and startup. Purge on revoke or access disable. Treat storage loss, browser
   restart and eviction as explicit expiry. Never recapture silently.
-- Bind reference and continuation to client, profile, grant revision, capture,
-  requested view and expiry. Serialize cache operations and recheck authority
+- Bind each cursor to registration, profile, grant revision, capture,
+  requested view and expiry. Keep the ephemeral socket session out of the
+  cursor. Bind each request proof to its current session and fresh challenge.
+  Serialize cache operations and recheck authority
   before handing off bytes. A worker restart or native reconnect may resume
   only after revalidation. Tab closure or focus change cannot alter content.
 - Page by encoded bytes, initially at most 32 KiB per content chunk. Preserve
@@ -444,8 +444,9 @@ Focus on these risks.
 
 - Can article text, private URLs or errors reach diagnostics through a
   second observer, workspace response or saved capture?
-- Can a legacy same-user client bypass pairing or infer private Reading
-  metadata? What proves the recipient's identity across reconnects?
+- Can a client without the registration's credential use legacy grants to
+  access a private share or infer Reading metadata? Can a different paired
+  integration use a copied reference across reconnects?
 - Can we associate work with the right document without widening URL scope,
   guessing at changed text or retaining an extra copy? What survives expiry?
 - Can a shared Action preserve prompt semantics and defaults across both

@@ -44,6 +44,11 @@
 
 ## Optional shared capabilities
 
+For planned agent access, [ADR 0009](adr/0009-pair-local-integrations.md)
+defines the integration trust model. The [campaign](agent-native-campaign.md#1b-pair-an-integration)
+tracks implementation. Current [Saul permissions](../apps/saul/docs/native-messaging.md#local-tool-permissions)
+remain profile-wide.
+
 | Requirement                | Outcome                                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Justification and adoption | Maintenance benefit for two real consumers. Independent installation and per-app opt-in. Other provider routes can coexist.                            |
