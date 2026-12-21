@@ -12,6 +12,8 @@ import { workspaceSender } from '../platform/chrome/sender';
 import { articleFromTab, currentDocument, articleInventory } from './article-source';
 import { listShares, readArticle, saveArticle, sweep } from './article-cache';
 
+import { shareNotice } from './share-notice';
+
 export const INTEGRATIONS = 'saul_integrations_v1';
 const menuPrefix = 'saul-share-';
 const sweepAlarm = 'saul-expire-shares';
@@ -197,7 +199,7 @@ export function integrationChannel() {
         const article = await articleFromTab(ref.tabId, ref.expectedUrl!, ref.documentId!);
         result = await serialize(async () => {
           await active(entry.key, entry.revision);
-          return saveArticle(entry, article, false);
+          return (await saveArticle(entry, article, false)).first;
         });
       } else result = await readArticle(entry, ref);
     } else if (method === 'saul_tabs_list' && entry.articles) {
@@ -215,19 +217,54 @@ export function integrationChannel() {
   };
 }
 
+function badge(tabId: number, text: string, title: string) {
+  void Promise.all([
+    chrome.action.setBadgeText({ tabId, text }),
+    chrome.action.setTitle({ tabId, title }),
+  ]).catch(() => undefined);
+}
+
 async function share(id: string, tab: chrome.tabs.Tab, url: string) {
-  if (tab.id === undefined || tab.incognito || tab.url !== url)
-    throw new Error('Choose a regular article tab.');
-  const document = currentDocument(tab.id, url);
-  const [state, doc] = await Promise.all([settings(), document]);
-  const user = state.entries.find((item) => item.id === id && item.enabled);
-  if (!user) throw new Error('Integration disabled.');
-  const article = await articleFromTab(tab.id, url, doc);
-  await serialize(async () => {
-    await active(user.key, user.revision);
-    await saveArticle(user, article, true);
-  });
-  await activity(user, 'Shared article');
+  const tabId = tab.id;
+  if (tabId === undefined) return;
+  let doc: string | undefined;
+  let user: Registration;
+  let shareId: string;
+  try {
+    if (tab.incognito || tab.url !== url) throw new Error('Choose a regular article tab.');
+    doc = await currentDocument(tabId, url);
+    const entry = (await settings()).entries.find((item) => item.id === id && item.enabled);
+    if (!entry) throw new Error('Integration disabled.');
+    user = entry;
+    const article = await articleFromTab(tabId, url, doc);
+    const saved = await serialize(async () => {
+      await active(user.key, user.revision);
+      return saveArticle(user, article, true);
+    });
+    shareId = saved.shareId;
+  } catch {
+    badge(tabId, '!', 'Article could not be shared. Check the page and integration settings.');
+    if (doc) await shareNotice(tabId, doc, url, 'failed');
+    return;
+  }
+  // A failed activity write or missing page must not turn a committed share into a failure.
+  void activity(user, 'Shared article').catch(() => undefined);
+  badge(
+    tabId,
+    '✓',
+    'Temporary share created. Manage shares in Settings → Preferences → Integrations.',
+  );
+  if (!(await shareNotice(tabId, doc, url, 'shared', user.name))) return;
+  try {
+    await sweep({ owner: id, shareId });
+  } catch {
+    badge(tabId, '!', 'Check this share in Saul Settings → Preferences → Integrations.');
+    await shareNotice(tabId, doc, url, 'uncertain');
+    return;
+  }
+  void activity(user, 'Stopped sharing').catch(() => undefined);
+  badge(tabId, '', 'Sharing stopped for this capture.');
+  await shareNotice(tabId, doc, url, 'stopped', user.name);
 }
 export function initIntegrations(setEnabled: (value: boolean) => void) {
   let menus: Promise<void> = Promise.resolve();
@@ -283,22 +320,7 @@ export function initIntegrations(setEnabled: (value: boolean) => void) {
   chrome.contextMenus.onClicked.addListener((info, tab) => {
     const menu = String(info.menuItemId);
     if (!menu.startsWith(menuPrefix) || !tab) return;
-    const show = async (success: boolean) => {
-      if (tab.id === undefined) return;
-      await chrome.action.setBadgeText({ tabId: tab.id, text: success ? '✓' : '!' });
-      await chrome.action.setTitle({
-        tabId: tab.id,
-        title: success
-          ? 'Temporary share created. Manage shares in Settings → Preferences → Integrations.'
-          : 'Article could not be shared. Check the page and integration settings.',
-      });
-    };
-    void share(menu.slice(menuPrefix.length), tab, info.pageUrl ?? '')
-      .then(
-        () => show(true),
-        () => show(false),
-      )
-      .catch(() => undefined);
+    void share(menu.slice(menuPrefix.length), tab, info.pageUrl ?? '').catch(() => undefined);
   });
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === sweepAlarm) void sweep().catch(() => undefined);

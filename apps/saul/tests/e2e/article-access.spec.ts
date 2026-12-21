@@ -181,6 +181,113 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     const [share] = await shares('alpha');
     expect(await shares('beta')).toEqual([]);
     await expect(read('beta', { shareId: share!.shareId })).rejects.toThrow(/expired/);
+
+    const shareAgain = () =>
+      worker.evaluate(
+        ({ id, tab }) =>
+          (globalThis as unknown as Relay).saulFixtureContextMenu('saul-share-' + id, tab),
+        { id, tab: tab.id },
+      );
+    const notice = (probe = false) =>
+      worker.evaluate(
+        async ({ tabId, probe }) => {
+          const [frame] = await chrome.scripting.executeScript({
+            target: { tabId },
+            args: [probe],
+            func: (probe: boolean) => {
+              const host = document.querySelector<HTMLElement>('saul-share-notice');
+              const root = host && chrome.dom.openOrClosedShadowRoot(host);
+              if (!root) return null;
+              const undo = root.querySelector<HTMLButtonElement>('button.primary');
+              if (probe) {
+                undo?.click(); // A synthetic click cannot revoke a real share.
+                undo?.focus();
+              }
+              const box = root.querySelector<HTMLElement>('.share-notice')!;
+              const rect = box.getBoundingClientRect();
+              return {
+                text: box.textContent,
+                role: box.firstElementChild?.getAttribute('role'),
+                fits:
+                  rect.left >= 0 &&
+                  rect.bottom <= innerHeight &&
+                  box.scrollWidth <= box.clientWidth,
+              };
+            },
+          });
+          return frame?.result;
+        },
+        { tabId: tab.id, probe },
+      );
+    await expect
+      .poll(() => notice())
+      .toMatchObject({ role: 'status', text: expect.stringContaining('Shared with alpha') });
+    // Fail only the first attempt to remove the sole share. A direct
+    // capture is also cached, so the remaining rows use session.set.
+    await worker.evaluate(() => {
+      const store = chrome.storage.session;
+      const set = store.set.bind(store);
+      store.set = ((items: Record<string, unknown>) => {
+        if ('saul_temporary_articles' in items) {
+          store.set = set;
+          return Promise.reject(new Error('fixture write denied'));
+        }
+        return set(items);
+      }) as typeof store.set;
+    });
+    await notice(true);
+    await article.keyboard.press('Enter');
+    await expect
+      .poll(() => notice())
+      .toMatchObject({ role: 'alert', text: expect.stringContaining('Couldn’t confirm Undo') });
+    expect(await shares('alpha')).toEqual([share]);
+    await article.setViewportSize({ width: 760, height: 520 });
+    await article.emulateMedia({ colorScheme: 'light' });
+    await article.evaluate(() => {
+      document.body.style.cssText = 'margin: 8% auto; max-width: 32em; font: 18px/1.6 Georgia';
+      document.body.innerHTML =
+        '<article><h1>How trails take shape</h1><p>A footpath begins with a single walk. Repeated journeys bend the grass, and the next walker can see where others have gone.</p></article>';
+    });
+    await shareAgain();
+    await expect.poll(async () => (await shares('alpha')).length).toBe(2);
+    await expect
+      .poll(() => notice())
+      .toMatchObject({ fits: true, text: expect.stringContaining('Available for 30 minutes') });
+    if (reviewScreenshots)
+      await article.screenshot({ path: info.outputPath('article-share-success-light.png') });
+    const later = (await shares('alpha')).find((s) => s.shareId !== share!.shareId)!;
+    await notice(true);
+    await expect(read('alpha', { shareId: later.shareId })).resolves.toMatchObject({
+      text: expect.stringContaining('footpath'),
+    });
+    await article.keyboard.press('Enter');
+    await expect
+      .poll(() => notice())
+      .toMatchObject({ text: expect.stringContaining('Sharing stopped') });
+    if (reviewScreenshots)
+      await article.screenshot({ path: info.outputPath('article-share-undo-light.png') });
+    await expect(read('alpha', { shareId: later.shareId })).rejects.toThrow(/expired/);
+    expect(await shares('alpha')).toEqual([share]);
+    await article.emulateMedia({ colorScheme: 'dark' });
+    await article.setViewportSize({ width: 340, height: 520 });
+    await article.evaluate(() => {
+      document.documentElement.style.colorScheme = 'dark';
+      document.body.innerHTML = '<article>Loading article…</article>';
+    });
+    await shareAgain();
+    await expect
+      .poll(() => notice())
+      .toMatchObject({
+        fits: true,
+        role: 'alert',
+        text: expect.stringContaining('Couldn’t share'),
+      });
+    if (reviewScreenshots)
+      await article.screenshot({ path: info.outputPath('article-share-failure-narrow-dark.png') });
+    expect(await shares('alpha')).toEqual([share]);
+    await article.keyboard.press('Tab');
+    await article.keyboard.press('Enter');
+    await expect.poll(() => notice()).toBeNull();
     await article.reload();
     await expect(read('alpha', ref)).rejects.toThrow(/changed/);
     // Frozen content must survive a tab switch, reload and close. An unrelated

@@ -19,9 +19,9 @@ export const browserSurfaces = [
   },
   {
     id: 'reading',
-    specs: ['ui-layout', 'browser-annotations', 'illustrate', 'positioning'],
+    specs: ['ui-layout', 'browser-annotations', 'illustrate', 'positioning', 'article-access'],
     images:
-      /^(02-|08-|09-|10-|11-|12-|13-|page-(index-)?card|anchored-note|annotation-typing|corner-dock-|illustrate-|explanation-card-moved)/,
+      /^(02-|08-|09-|10-|11-|12-|13-|page-(index-)?card|anchored-note|annotation-typing|corner-dock-|article-share-|illustrate-|explanation-card-moved)/,
   },
   {
     id: 'summaries',
@@ -95,6 +95,17 @@ const journeys: CaseRule[] = [
     [
       [/^13-incomplete-card$/, 'incomplete', 'Read the incomplete result'],
       [/^12-error-notification$/, 'repair', 'Find the repair action'],
+    ],
+  ],
+  [
+    'reading',
+    'article-share',
+    'Reading',
+    'Share an article',
+    [
+      [/^article-share-success$/, 'shared', 'Confirm the recipient and time limit'],
+      [/^article-share-undo$/, 'undo', 'Stop sharing this capture'],
+      [/^article-share-failure-narrow$/, 'failure', 'Recover from a failed share'],
     ],
   ],
   [
@@ -365,6 +376,8 @@ function nativeViewport(surface: string, stem: string) {
 
 function browserViewport(surface: string, stem: string): Dimensions | null {
   if (surface === 'side-panel') return null; // Current captures report viewport in the CDP sidecar.
+  if (stem.startsWith('article-share-'))
+    return dimensions(stem.endsWith('-narrow') ? 340 : 760, 520);
   if (stem.startsWith('cross-app-reader-')) return dimensions(440, 780);
   if (/^0[1345]-/.test(stem)) return dimensions(440, 600);
   if (/^0[67]-/.test(stem)) return dimensions(1000, 600);

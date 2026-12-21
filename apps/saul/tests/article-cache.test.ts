@@ -45,7 +45,7 @@ afterEach(() => {
 it('does not extend the 30-minute lease or mix a cursor with another recipient or grant', async () => {
   const { data } = storage();
   const original = article();
-  const first = await saveArticle(alpha, original, true);
+  const { first } = await saveArticle(alpha, original, true);
   expect(first.cursor).toBeTruthy();
   const [share] = await listShares(alpha);
   expect(await listShares(beta)).toEqual([]);
@@ -99,7 +99,7 @@ it('fails closed before reading storage, and treats lost session state as expira
   session.setAccessLevel.mockRejectedValueOnce(new Error('not restricted'));
   await expect(saveArticle(alpha, article(), true)).rejects.toThrow(/restricted/);
   expect(session.get).not.toHaveBeenCalled();
-  const first = await saveArticle(alpha, article(), false);
+  const { first } = await saveArticle(alpha, article(), false);
   expect(await listShares(alpha)).toEqual([]);
   delete data[CACHE_KEY];
   await expect(readArticle(alpha, { cursor: first.cursor })).rejects.toThrow(/expired/);

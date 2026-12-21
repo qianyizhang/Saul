@@ -112,7 +112,7 @@ it('binds the caller, method, request and profile, rejecting forgeries and repla
 it('expires challenges and accepts an existing cursor only with fresh proof on a new session', async () => {
   vi.useFakeTimers();
   const { call, request, a, reconnect } = fixture();
-  const first = await saveArticle(
+  const { first } = await saveArticle(
     a.user,
     {
       url: 'https://example.org',

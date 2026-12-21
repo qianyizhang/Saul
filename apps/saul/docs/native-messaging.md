@@ -42,10 +42,18 @@ No authentication failure falls back to profile-wide access.
 ### Share or read an article
 
 - **Share one article.** Right-click the signed-in page and choose
-  **Share article with codex**. A check mark confirms capture. A failure
-  badge means to check the page and integration settings. No chat message
-  or model request is sent. Ask the recipient to use `saul_shares_list`
+  **Share article with codex**. The page confirms who can read the capture
+  for 30 minutes. **Undo** stops future reads of just that share, including
+  continuations. It cannot retract text already read. **Dismiss** hides the
+  notice and keeps the share available. You can also choose **Stop sharing**
+  in Settings → Preferences → Integrations → Agent access.
+  No chat message or model request is sent. Ask the recipient to use `saul_shares_list`
   and pass a returned `shareId` to `saul_document_read`.
+- **Check a failed share.** Make sure the article text is visible and
+  the integration is enabled. If Chrome blocks the notice or you muted
+  error notifications, check Saul’s toolbar icon. A check mark confirms
+  capture and an exclamation mark signals a problem. If Undo cannot be
+  confirmed, check the active shares in Agent access.
 - **Allow direct reading.** Turn on **Read open articles** for that
   integration. It can list regular web tabs and read their rendered
   articles. Pass `id` as `tabId`, `url` as `expectedUrl`, and `documentId`

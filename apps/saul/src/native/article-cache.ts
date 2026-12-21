@@ -100,7 +100,7 @@ export function saveArticle(user: Recipient, article: Article, shared: boolean) 
     rows.push(row);
     return (kept: Entry[]) => {
       if (!kept.includes(row)) throw new Error('Insufficient temporary storage. No capture saved.');
-      return page(row, 0);
+      return { shareId: row.shareId, first: page(row, 0) };
     };
   });
 }
