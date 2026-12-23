@@ -16,7 +16,11 @@ and persistence; [design](design.md) owns presentation.
 - Make meme shares one Sketch draft. The main window owns the canvas; Quick Lookup
   can preview, paste or run, and Edit sketch opens the same draft in the main window.
   After a run, Edit draft shows the canvas again; Hide draft returns to the answer.
-- Selecting another action or New restores its default preset. Unavailable choices
+- [Shared Action input](../../../contracts/presentation.md#shared-action-input) stays
+  in the current draft when switching between Write Actions that take only
+  `{{text}}`. Use **Expand** beside the character count to review long input.
+  **New** clears the draft. Each app supplies its own input.
+- Selecting another Action or New restores its default Model Preset. Unavailable choices
   block; never substitute account, model, billing or tier.
 - **Undo** restores the last cleared draft in either surface without sending.
   EZ keeps one copy in memory, including overrides and image or Sketch edits.

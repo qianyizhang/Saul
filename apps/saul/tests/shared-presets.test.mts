@@ -196,6 +196,10 @@ it('shares edits, migrates once, keeps accounts outside presets, and refuses a s
       },
       sharedPresets,
     );
+    const beforeInspection = readFileSync(store.path);
+    await expect(owner({ action: 'read' }, true)).rejects.toThrow(/finish setup/);
+    expect(readFileSync(store.path)).toEqual(beforeInspection);
+    expect(stored.sharedPresetRevision).toBeUndefined();
     const first = await owner({ action: 'read' });
     if (first.state !== 'ready') throw new Error('Settings unavailable');
     const migrated = first.settings.configuration!.presets.find(
@@ -206,6 +210,8 @@ it('shares edits, migrates once, keeps accounts outside presets, and refuses a s
     expect(store.read().presets[0]).not.toHaveProperty('accountId');
     // Upgrades from the earlier shared-preset migration also persist scope adoption.
     delete stored.scopedConfigRevision;
+    expect((await owner({ action: 'read' }, true)).state).toBe('ready');
+    expect(stored.scopedConfigRevision).toBeUndefined();
     await owner({ action: 'read' });
     expect(stored.scopedConfigRevision).toBeGreaterThan(0);
     const scopedDraft = await sharedPresets.load(stored);

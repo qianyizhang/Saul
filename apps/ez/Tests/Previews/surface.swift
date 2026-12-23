@@ -298,7 +298,7 @@ private struct SurfacePreviewControls: View {
             let surface = arguments[1]
             await model.waitForHistory()
             if surface != "settings" {
-                for fixture in ["Empty", "Answer", "Two inputs", "Meme blank"] {
+                for fixture in ["Empty", "Article draft", "Answer", "Two inputs", "Meme blank"] {
                     await loadFixture(fixture)
                     await model.waitForHistorySelection()
                     if fixture == "Answer", model.lookup.selectedEntry?.status != "completed" {
@@ -589,6 +589,11 @@ private struct SurfacePreviewControls: View {
         config.bindFixtureAccount()
         config.presets[0].name = "lit"
         config.presets.append(ModelPreset(name: "steady", model: "fixture-luna", effort: "high", fast: false))
+        if scenario == "Article draft" {
+            config.actions[0] = Action(
+                name: "Article check", presetID: config.presets[0].id,
+                systemPrompt: "List the claims in English.", template: "{{text}}")
+        }
         if scenario == "Selector hitboxes" {
             config.actions[0].name = "A deliberately long action title for checking the full selector hitbox"
             config.actions[1].name = "S"
@@ -664,6 +669,12 @@ private struct SurfacePreviewControls: View {
         ]
         .contains(scenario) {
             model.lookup.query = "Serendipity"
+        }
+        if scenario == "Article draft" {
+            model.lookup.query =
+                "Technical Debt Quadrant\n14 October 2009\n"
+                + String(repeating: "A team weighs the cost of changing its design.\n", count: 100)
+                + "End of the article."
         }
         if scenario == "Long query" {
             model.lookup.query = """

@@ -85,7 +85,7 @@ export default defineConfig({
       },
       'saul-summarize': {
         suggested_key: { default: 'Alt+Shift+S', mac: 'MacCtrl+S' },
-        description: 'Call Saul',
+        description: 'Run Action…',
       },
     },
   },

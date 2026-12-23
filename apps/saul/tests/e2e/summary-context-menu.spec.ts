@@ -98,7 +98,7 @@ test('full reader links remain compatible and keep single-page reading clear @sm
     (await chrome.commands.getAll()).find((command) => command.name === 'saul-summarize'),
   );
   expect(command?.shortcut).toBeTruthy();
-  await expect(shortcuts.locator('dl > div').filter({ hasText: 'Call Saul' })).toContainText(
+  await expect(shortcuts.locator('dl > div').filter({ hasText: 'Run Action…' })).toContainText(
     command!.shortcut!,
   );
   if (reviewScreenshots)

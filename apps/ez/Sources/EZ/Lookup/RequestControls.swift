@@ -27,12 +27,12 @@ struct LookupChoices: View {
             ) { value in
                 if let id = UUID(uuidString: value) { lookup.chooseAction(id) }
             }
-            .frame(maxWidth: .infinity)
+            .frame(minWidth: 0, maxWidth: .infinity)
             .disabled(lookup.busy)
             LookupChoiceButton(
                 role: "Run with", options: presets, selection: presetSelection
             ) { lookup.chooseLookupPreset(UUID(uuidString: $0)) }
-            .frame(maxWidth: .infinity)
+            .frame(minWidth: 0, maxWidth: .infinity)
             .disabled(lookup.busy || model.credentialBusy)
         }.frame(maxWidth: 368, alignment: .leading).frame(height: AppStyle.rowHeight)
     }
@@ -208,6 +208,7 @@ struct ActionInputs: View {
     var onConfigure: (() -> Void)? = nil
     var onEditSketch: (() -> Void)? = nil
     @FocusState private var focusedField: String?
+    @State private var expandedField: String?
     var body: some View {
         let imageField = lookup.currentAction?.imageInput
         VStack(alignment: .leading, spacing: 8) {
@@ -245,15 +246,34 @@ struct ActionInputs: View {
                         VStack(spacing: 8) {
                             ForEach(lookup.inputFields, id: \.self) { field in
                                 let label = lookup.currentAction?.inputLabel(field) ?? field
+                                let value = lookup.inputValues[field] ?? ""
+                                let expanded = expandedField == field
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(label).font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
+                                    HStack {
+                                        Text(label).font(AppStyle.control).foregroundStyle(
+                                            AppStyle.secondaryText)
+                                        Spacer(minLength: 4)
+                                        if !value.isEmpty || expanded {
+                                            Text(
+                                                value.count == 1
+                                                    ? "1 character" : "\(value.count.formatted()) characters"
+                                            )
+                                            .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                                            Button(expanded ? "Collapse" : "Expand") {
+                                                expandedField = expanded ? nil : field
+                                                focusedField = field
+                                            }.buttonStyle(.plain).foregroundStyle(AppStyle.accent).font(
+                                                AppStyle.control)
+                                        }
+                                    }
                                     TextField(
-                                        "",
+                                        field == "text"
+                                            ? "Type or paste text, or use Look Up in EZ" : "Enter \(label)",
                                         text: Binding(
                                             get: { lookup.inputValues[field] ?? "" },
                                             set: { lookup.setInput($0, for: field) }), axis: .vertical
                                     )
-                                    .lineLimit(compact ? 2 : 4, reservesSpace: true)
+                                    .lineLimit(expanded ? 9 : (compact ? 2 : 4), reservesSpace: true)
                                     .notebookEditor(focused: focusedField == field).accessibilityLabel(label)
                                     .focused($focusedField, equals: field)
                                     .multilineDraftReturn()
@@ -265,16 +285,21 @@ struct ActionInputs: View {
                         if let field { proxy.scrollTo(field) }
                     }
                 }.frame(
-                    height: compact
-                        ? QuickLookupLayout.inputHeight(fieldCount: lookup.inputFields.count)
-                        : min(248, CGFloat(lookup.inputFields.count) * 124)
+                    height: expandedField != nil
+                        ? 252
+                        : compact
+                            ? QuickLookupLayout.inputHeight(fieldCount: lookup.inputFields.count)
+                            : min(248, CGFloat(lookup.inputFields.count) * 124)
                 )
             }
         }
         .disabled(lookup.busy)
         .onAppear { focusInput() }
         .onChange(of: presentation) { _, _ in focusInput() }
-        .onChange(of: lookup.draftRevision) { _, _ in focusInput() }
+        .onChange(of: lookup.draftRevision) { _, _ in
+            expandedField = nil
+            focusInput()
+        }
         .onChange(of: lookup.inputFields) { _, _ in focusInput() }
         .onChange(of: lookup.busy) { _, busy in if !busy { focusInput() } }
     }

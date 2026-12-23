@@ -26,6 +26,12 @@ struct LookupChoiceButton: NSViewRepresentable {
     let choose: (String) -> Void
     @Environment(\.isEnabled) private var enabled
 
+    // A longer role or a Fast badge must fit inside its half of the chooser row.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: ChoiceAnchor, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite else { return nil }
+        return CGSize(width: width, height: AppStyle.rowHeight)
+    }
+
     func makeNSView(context: Context) -> ChoiceAnchor { ChoiceAnchor() }
 
     func updateNSView(_ view: ChoiceAnchor, context: Context) {

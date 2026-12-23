@@ -1,3 +1,4 @@
+import { actionChoiceKey } from '../../shared/model/custom-action.ts';
 import { asSharedAction, sharedWrite } from '../../shared/model/action.ts';
 import { revisionOf } from '../../shared/model/revision.ts';
 import {
@@ -135,18 +136,59 @@ export function createCallAdmission({
     if (saved.state !== 'ready') throw new Error(saved.error);
     const choices = saved.choices;
     const sourceIds = sources.items.map((item) => [item.tabId, item.url]);
-    const selected = choices.selected;
-    const recipe =
-      choices.sharedActionId && settings.state === 'ready'
-        ? configurationFor(settings.settings).recipes.find(
-            (a) => a.sharedTarget && a.id === choices.sharedActionId,
-          )
-        : undefined;
-    if (settings.state === 'ready' && choices.sharedActionId && !recipe)
-      throw Error('Shared Action unavailable. Choose another in Settings → Calls.');
+    const shared =
+      settings.state === 'ready'
+        ? configurationFor(settings.settings).recipes.filter((r) => r.sharedTarget)
+        : [];
+    const scripts = (choices.library ?? []).filter((c) => c.revision.approved === true);
+    const defaultKey = choices.sharedActionId
+      ? 'shared:' + choices.sharedActionId
+      : choices.selected
+        ? actionChoiceKey(choices.selected)
+        : 'summary';
+    const key = !request.pick || request.pick === 'default' ? defaultKey : request.pick;
+    const selected = request.pick
+      ? scripts.find((c) => actionChoiceKey(c) === key)
+      : choices.selected;
+    const sharedId = key.startsWith('shared:') ? key.slice(7) : undefined;
+    const recipe = shared.find((r) => r.id === sharedId);
     const sharedAction = recipe && asSharedAction(recipe);
-    if (sharedAction?.target.kind === 'agent') throw Error('Agent execution is unavailable.');
-    const presetId = sharedAction?.target.presetId ?? selected?.presetId ?? choices.builtinPresetId;
+    const unavailable = key !== 'summary' && !selected && !sharedAction;
+    const issue =
+      sharedAction?.target.kind === 'agent'
+        ? 'Agent execution is unavailable.'
+        : unavailable
+          ? 'Saved Action unavailable. Choose another Action.'
+          : undefined;
+    if (!request.pick && settings.state === 'ready' && issue) throw Error(issue);
+    const presetId =
+      sharedAction?.target.presetId ??
+      selected?.presetId ??
+      (key === 'summary' ? choices.builtinPresetId : undefined);
+    const picker =
+      request.pick && settings.state === 'ready'
+        ? {
+            key,
+            blocked: !!issue,
+            options: [
+              { key: 'summary', name: 'Summarize', kind: 'builtin' as const },
+              ...shared.map((r) => ({
+                key: 'shared:' + r.id,
+                name: r.name,
+                kind: 'shared' as const,
+              })),
+              ...scripts.map((c) => ({
+                key: actionChoiceKey(c),
+                name:
+                  c.revision.name +
+                  ' · ' +
+                  (settings.settings.configuration?.presets.find((p) => p.id === c.presetId)
+                    ?.name ?? 'Missing preset'),
+                kind: 'script' as const,
+              })),
+            ],
+          }
+        : undefined;
     const source =
       sources.items.length === 1
         ? { title: sources.items[0]!.title, url: sources.items[0]!.url }
@@ -158,6 +200,7 @@ export function createCallAdmission({
       revision: settings.state === 'ready' ? settings.revision : undefined,
       sharedAction,
       custom: selected?.revision.revision,
+      ...(request.pick && { key }),
       presetId,
     };
     return {
@@ -165,6 +208,9 @@ export function createCallAdmission({
       source,
       saved,
       settings,
+      picker,
+      issue,
+      sharedId,
       sharedAction,
       selected,
       presetId,
@@ -182,7 +228,7 @@ export function createCallAdmission({
     const presets = settings ? configurationFor(settings).presets : [];
     const preset = presets.find((p) => p.id === view.presetId);
     const availablePresets =
-      view.selected || !settings
+      view.selected || view.issue || !settings
         ? []
         : presets
             .filter((p) => {
@@ -203,11 +249,12 @@ export function createCallAdmission({
       kind: 'setup',
       reason,
       message:
-        view.sharedAction && !availablePresets.length
+        view.issue ??
+        (view.sharedAction && !availablePresets.length
           ? 'Choose an available shared Write Model Preset in Settings.'
           : reason === 'choose' && !availablePresets.length
             ? 'Set up a Write preset in Settings to start summarizing.'
-            : message,
+            : message),
       source: view.source,
       stamp: view.stamp,
       presetId: view.presetId,
@@ -218,8 +265,12 @@ export function createCallAdmission({
           url,
           ...(error && { error }),
         })),
-        operationName: view.sharedAction?.name ?? view.selected?.revision.name,
-        ...(view.sharedAction && { perRun: true }),
+        picker: view.picker,
+        operationName:
+          view.sharedAction?.name ??
+          view.selected?.revision.name ??
+          (view.picker ? 'Summarize' : undefined),
+        ...((view.sharedAction || (view.picker && !view.selected)) && { perRun: true }),
         routeLabel: settings && preset ? describeRoute(settings, preset) : undefined,
       }),
       presets: availablePresets,
@@ -247,16 +298,28 @@ export function createCallAdmission({
         previous.items.length !== view.sources.items.length ||
         previous.items.some((item, i) => item.url !== view.sources.items[i]!.url)
       )
-        throw new Error('A source tab changed or closed. Use Call Saul on the page you want.');
+        throw new Error('A source tab changed or closed. Choose Run Action… on the page you want.');
     }
     if (view.settings.state === 'ready' && request.review && request.review.stamp !== view.stamp)
       return changed(view);
+    if (view.picker && (!request.review || view.issue)) {
+      return prompt(
+        view,
+        'changed',
+        view.selected
+          ? 'This Script uses its approved Model Preset.'
+          : 'Choose an Action and model for this run.',
+      );
+    }
+    if (request.pick && view.settings.state !== 'ready' && view.issue && !view.sharedId)
+      throw new Error(view.settings.error);
     if (!request.previousBatchId) {
       // Route comparison uses saved public choices only. A broken current preset never blocks reuse.
       let currentModel: FrozenModel | null = null;
-      if (view.settings.state === 'ready' && view.presetId) {
+      const comparisonId = request.review?.presetId ?? view.presetId;
+      if (view.settings.state === 'ready' && comparisonId) {
         const preset = configurationFor(view.settings.settings).presets.find(
-          (p) => p.id === view.presetId,
+          (p) => p.id === comparisonId,
         );
         if (preset) {
           try {
@@ -269,11 +332,7 @@ export function createCallAdmission({
       const resolved = await lookup(request.id, {
         items: view.sources.items,
         // A saved choice still identifies its batch when the model settings are offline.
-        sharedAction:
-          view.sharedAction ??
-          (view.saved.choices.sharedActionId
-            ? { id: view.saved.choices.sharedActionId }
-            : undefined),
+        sharedAction: view.sharedAction ?? (view.sharedId ? { id: view.sharedId } : undefined),
         action: view.selected,
         currentModel,
         pdfProcessing:
@@ -292,7 +351,12 @@ export function createCallAdmission({
     const picked = request.review?.presetId;
     if (picked && view.selected) return changed(view);
     const id = picked ?? view.presetId;
-    if (!id) return prompt(view, 'choose', 'Save a default preset for this and future summaries.');
+    if (!id)
+      return prompt(
+        view,
+        view.picker ? 'changed' : 'choose',
+        'Save a default preset for this and future summaries.',
+      );
     let prepared;
     try {
       if (
@@ -305,7 +369,7 @@ export function createCallAdmission({
     } catch (error) {
       return prompt(
         { ...view, presetId: id },
-        view.sharedAction ? 'changed' : 'repair',
+        view.picker || view.sharedAction ? 'changed' : 'repair',
         error instanceof Error ? error.message : 'The saved model preset is unavailable.',
       );
     }
@@ -314,7 +378,7 @@ export function createCallAdmission({
     let latest = await inspect(request);
     if (latest.settings.state !== 'ready') throw new Error(latest.settings.error);
     if (latest.stamp !== view.stamp) return changed(latest);
-    if (!view.sharedAction && picked && picked !== view.presetId) {
+    if (!view.picker && !view.sharedAction && picked && picked !== view.presetId) {
       await saveChoices(latest.saved.source, { ...latest.saved.choices, builtinPresetId: picked });
       latest = await inspect(request);
       if (latest.stamp !== (await revisionOf({ ...view.token, presetId: picked })))

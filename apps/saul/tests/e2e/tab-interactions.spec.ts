@@ -148,7 +148,7 @@ test('Window scopes live selection, edits groups directly, preserves pins and of
     .toBe(true);
   await popup.getByRole('checkbox', { name: 'Select Gamma', exact: true }).check();
   await expect(popup.getByRole('button', { name: 'Group', exact: true })).toBeDisabled();
-  await expect(popup.getByRole('button', { name: 'Summarize', exact: true })).toBeEnabled();
+  await expect(popup.getByRole('button', { name: 'Run Action…', exact: true })).toBeEnabled();
   await popup.getByRole('button', { name: 'Clear selection' }).click();
   await popup.getByRole('checkbox', { name: 'Select Beta', exact: true }).check();
   await popup

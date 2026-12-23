@@ -1,3 +1,6 @@
+import { DEFAULT_CONFIGURATION } from '../src/configuration/definition';
+import { asRecipe } from '../shared/model/action.ts';
+import { sample } from './helpers/shared-action';
 import { afterEach, expect, it, vi } from 'vitest';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { INTEGRATIONS, integrationChannel } from '../src/native/integrations';
@@ -6,7 +9,7 @@ import { handleLocalToolCall } from '../src/native/local-tool-call';
 import { saveArticle } from '../src/native/article-cache';
 import { validateCall } from '../shared/protocol/protocol.mts';
 
-function fixture() {
+function fixture(readSettings?: Parameters<typeof integrationChannel>[0]) {
   const make = () => {
     const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
     return {
@@ -18,6 +21,7 @@ function fixture() {
         revision: crypto.randomUUID(),
         enabled: true,
         articles: false,
+        settings: false,
       },
     };
   };
@@ -47,7 +51,7 @@ function fixture() {
       },
     },
   });
-  let host = integrationChannel();
+  let host = integrationChannel(readSettings);
   let session = 'aaaaaaaaaaaaaaaa';
   const call = (request: Record<string, unknown>) => host(session, request);
   const request = async (method = 'saul_shares_list', params = {}, client = a, signer = client) => {
@@ -70,7 +74,7 @@ function fixture() {
     config,
     reconnect: () => {
       session = 'bbbbbbbbbbbbbbbb';
-      host = integrationChannel();
+      host = integrationChannel(readSettings);
     },
   };
 }
@@ -201,4 +205,40 @@ it('keeps older registrations, local tools, shares and untrusted URLs out of Rea
     { grantRevision: crypto.randomUUID() },
   ])
     expect(() => validateCall('saul_reading_context', { ...query, ...change })).toThrow();
+});
+
+it('keeps settings separate from article grants and drops results revoked during a read', async () => {
+  const settings = structuredClone(DEFAULT_CONFIGURATION);
+  settings.openaiCompatible.apiKey = 'forbidden-secret';
+  settings.openaiCompatible.baseUrl = 'https://private.invalid';
+  settings.chatgptPlan = { accountId: 'private-account', model: 'other' };
+  settings.configuration!.recipes.push(asRecipe(sample.action));
+  const load = vi.fn(async () => ({ state: 'ready' as const, settings, revision: 'test' }));
+  const { call, request, a } = fixture(load);
+  a.user.articles = true;
+  const read = async (params = {}) => call(await request('saul_settings_read', params));
+  await expect(read()).rejects.toThrow(/Read settings/);
+  await expect(handleLocalToolCall('saul_settings_read', {})).rejects.toThrow(/Paired/);
+  expect(load).not.toHaveBeenCalled();
+  a.user.settings = true;
+  const inventory = await read();
+  expect(inventory).toMatchObject({
+    actions: expect.arrayContaining([
+      expect.objectContaining({ id: sample.action.id, scope: 'shared' }),
+    ]),
+    preferences: { minimumMode: true },
+  });
+  expect(JSON.stringify(inventory)).not.toMatch(
+    /forbidden-secret|private.invalid|private-account|apiKey|accountId|baseUrl|List the claims/,
+  );
+  await expect(read({ actionId: sample.action.id })).resolves.toMatchObject({
+    action: { template: sample.action.template, instructions: sample.action.instructions },
+  });
+  await expect(read({ actionId: 'missing' })).rejects.toThrow(/Unknown Action/);
+  load.mockImplementationOnce(async () => {
+    a.user.revision = crypto.randomUUID();
+    a.user.settings = false;
+    return { state: 'ready', settings, revision: 'test' };
+  });
+  await expect(read()).rejects.toThrow(/enable/);
 });

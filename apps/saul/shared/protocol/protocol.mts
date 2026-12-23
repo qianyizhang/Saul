@@ -1,3 +1,4 @@
+import { settingsTools } from './settings-tools.mts';
 import { articleTools } from './articles.mts';
 import {
   historySearch,
@@ -286,6 +287,7 @@ export const TOOL_OPERATIONS = {
     readOnly: false,
   },
   ...articleTools,
+  ...settingsTools,
   saul_tabs_edit: {
     command: null,
     access: 'tabs-write',

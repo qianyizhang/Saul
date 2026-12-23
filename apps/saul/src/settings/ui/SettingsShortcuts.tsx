@@ -45,7 +45,7 @@ export function SettingsShortcuts({ visible }: { visible: boolean }) {
       <summary>Shortcuts</summary>
       <dl>
         <div>
-          <dt>Call Saul</dt>
+          <dt>Run Action…</dt>
           <dd>{summaryShortcut}</dd>
         </div>
         <div>

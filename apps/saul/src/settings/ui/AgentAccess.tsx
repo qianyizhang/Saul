@@ -61,7 +61,9 @@ export function AgentAccess() {
       {entries.length > 0 && (
         <p className="small muted">
           Saved text permissions cover exact URLs, even for closed pages. Annotations include
-          replies. Explanations include follow-up questions.
+          replies. Explanations include follow-up questions. Read settings includes saved Action and
+          Deep Dive instructions, Model Presets and preferences. It excludes credentials and never
+          allows changes or runs.
         </p>
       )}
       {entries.map((entry) => {
@@ -69,6 +71,7 @@ export function AgentAccess() {
         const grants = {
           enabled: entry.enabled,
           articles: entry.articles,
+          settings: entry.settings,
           annotations: entry.annotations,
           explanations: entry.explanations,
         };
@@ -88,6 +91,7 @@ export function AgentAccess() {
             {(
               [
                 ['articles', 'Read open articles'],
+                ['settings', 'Read settings'],
                 ['annotations', 'Read annotations in this Chrome profile'],
                 ['explanations', 'Read explanations on this Mac'],
               ] as const

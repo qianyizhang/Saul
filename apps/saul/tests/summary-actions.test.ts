@@ -52,7 +52,7 @@ it('registers HTTP(S) page actions on installation or update, not on worker wake
   expect(f.removeAll).toHaveBeenCalledOnce();
   expect(f.create.mock.calls[0]![0]).toMatchObject({
     id: SUMMARY_ACTION_ID,
-    title: 'Call Saul',
+    title: 'Run Action…',
     documentUrlPatterns: ['http://*/*', 'https://*/*'],
   });
   expect(f.create.mock.calls[1]![0]).toMatchObject({

@@ -1,29 +1,29 @@
 # Calls and summaries
 
-**Call Saul** is the page command; a **Call preset** selects the work and its
-**Model preset** supplies the connection, model and options. Selected-text
-[Actions](product.md#reading) are distinct. The [custom Call guide](custom-actions.md)
-owns the optional builder, module API and host trust rules.
+**Run Action…** opens the page Action picker. The [custom Call guide](custom-actions.md)
+owns the optional Script builder, module API and host trust rules.
 
 ## Start, stop and reopen
 
-Right-click a page, use the Call Saul shortcut, or select tabs in **Window**
-and choose **Summarize**. The clicked page is the source even over a link or
-selection. A batch preserves tab order and source-window labels. Saul opens
-the side panel on Chrome gestures, keeps the source tab active and retains
-the selected result across tab switches. Native and Tab board commands use
-the full reader because they lack that gesture; existing reader URLs still work.
+Right-click a page, use the **Run Action…** shortcut or select tabs in
+**Window** and choose **Run Action…**. Review the source, Action and model
+in the side panel. The clicked page supplies the input even over a link or
+selection. A batch preserves tab order and produces one result per page.
 
-In **Settings → Calls**, choose a shared Action to process each captured
-article as plain text. **Run with** overrides its Model Preset for this run.
-PDFs require local text. The shared Action cannot send URL attachments.
-Summarize and custom Calls retain their own model choices.
-**Summarize (default)** needs a saved Write preset for new runs and **Run again**.
-If none is set, choose a **Write preset** in the reader and select **Start**.
-The reader identifies when starting also saves the preset. An unavailable or
-incompatible saved preset stays visible for repair.
-Custom Call presets display both their approved revision's name and runtime
-model preset. Switching to Summarize preserves the custom choices.
+- **Summarize** produces the structured bilingual result.
+- A **shared Action** takes the captured text. PDFs need local text processing.
+  Each app supplies its own input. See the [shared draft journey](../../../contracts/presentation.md#shared-action-input).
+- An approved **Script** keeps its saved revision and bound Model Preset.
+
+The picker starts with the saved choice from **Settings → Calls**. Changing
+the Action or **Run with** here affects this run only. Press **Run** to
+look for a saved result or start work. **Run again** uses current settings.
+**Share article with …** gives that integration temporary read access and
+starts no generation.
+
+Native and Tab board commands retain their existing full reader workflow.
+These use the saved Call choice and may open setup to choose a default
+Write Model Preset. The reader identifies when starting also saves a choice.
 
 When Saul opens older settings, it keeps an existing explicit summary preset
 reference. An older connection-only choice migrates only if exactly one Write

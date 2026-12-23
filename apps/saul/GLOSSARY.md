@@ -6,23 +6,22 @@ See the [shared vocabulary](../../GLOSSARY.md) for actions, presets and inspecti
 
 ## Language
 
-**Call Saul**:
-The page-level command, named for _Better Call Saul_. It runs the selected Call
-over captured page context; a selection of tabs runs once per page.
+**Run Action…**:
+Choose Summarize, a shared Action or an approved Script for the current page
+or selected tabs, then review and run once per page.
 
 **Call**:
 A configurable operation over captured context. Summarize is the default page
 Call. A custom Call can prepare text and chain model requests within one run,
 sharing cancellation and producing one final result. For page Calls, coverage
 and truncation remain explicit.
-_Avoid_: Action (when referring to page-level Calls)
 
 **Annotation Call**:
 A Call the annotation editor runs once per selected annotation using that
 annotation's evidence and comment. See [Annotation Calls](docs/custom-actions.md#annotation-calls).
 
 **Action**:
-An operation on a selection. A [shared text Action](../../GLOSSARY.md) also accepts a captured article through Call Saul or text in EZ.
+An operation on a selection. A [shared text Action](../../GLOSSARY.md) also accepts a captured article through Run Action… or text in EZ.
 
 **Call preset**:
 A saved Call choice and its model preset. The model preset selects connection,
@@ -46,7 +45,7 @@ A named collection of tabs within one window.
 _Avoid_: Folder, window group
 
 **Agent access**:
-Opt-in article and Reading Context access for a paired integration in this profile. A pairing
+Opt-in article, Reading Context and settings access for a paired integration in this profile. A pairing
 identifies a registration. Programs that can use its credential share its grants.
 
 **Reading Context**:

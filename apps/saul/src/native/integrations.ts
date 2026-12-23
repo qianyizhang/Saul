@@ -1,3 +1,5 @@
+import type { SettingsState } from '../settings/contract';
+import { inspectSettings } from './settings-inspection';
 import { z } from 'zod';
 import { isRecord } from '../../shared/model/value.mts';
 import {
@@ -7,7 +9,7 @@ import {
   signedRequest,
   type Challenge,
 } from '../../shared/protocol/articles.mts';
-import { validateCall } from '../../shared/protocol/protocol.mts';
+import { validateCall, type ToolResults } from '../../shared/protocol/protocol.mts';
 import { workspaceSender } from '../platform/chrome/sender';
 import { articleFromTab, currentDocument, articleInventory } from './article-source';
 import { listShares, readArticle, saveArticle, sweep } from './article-cache';
@@ -22,6 +24,7 @@ const registration = pairing.extend({
   revision: z.uuid(),
   enabled: z.boolean(),
   articles: z.boolean(),
+  settings: z.boolean().default(false),
   annotations: z.boolean().default(false),
   explanations: z.boolean().default(false),
   last: z.object({ time: z.number(), operation: z.string() }).optional(),
@@ -37,6 +40,7 @@ const action = z.discriminatedUnion('kind', [
     revision: z.uuid(),
     enabled: z.boolean(),
     articles: z.boolean(),
+    settings: z.boolean(),
     annotations: z.boolean(),
     explanations: z.boolean(),
   }),
@@ -108,6 +112,7 @@ async function edit(input: unknown) {
         revision: crypto.randomUUID(),
         enabled: true,
         articles: false,
+        settings: false,
         annotations: false,
         explanations: false,
       });
@@ -123,6 +128,7 @@ async function edit(input: unknown) {
           revision: crypto.randomUUID(),
           enabled: command.enabled,
           articles: command.articles,
+          settings: command.settings,
           annotations: command.annotations,
           explanations: command.explanations,
         });
@@ -148,7 +154,7 @@ async function activity(user: Registration, operation: string) {
     await chrome.storage.local.set({ [INTEGRATIONS]: state }).catch(() => undefined);
   });
 }
-export function integrationChannel() {
+export function integrationChannel(readSettings?: () => Promise<SettingsState>) {
   const challenges = new Map<string, { expires: number; client: string; revision: string }>();
   return async (session: string, message: Record<string, unknown>) => {
     const { method, params } = message;
@@ -194,7 +200,31 @@ export function integrationChannel() {
     )
       throw new Error('Invalid integration proof.');
     let result;
-    if (method === 'saul_shares_list') {
+    if (method === 'saul_capabilities') {
+      validateCall(method, params);
+      const { articles, annotations, explanations, settings } = entry;
+      result = {
+        integration: entry.name,
+        grants: { articles, annotations, explanations, settings },
+        operations: [
+          'saul_sessions',
+          'saul_capabilities',
+          'saul_shares_list',
+          'saul_document_read',
+          ...(articles ? ['saul_tabs_list'] : []),
+          ...(annotations || explanations ? ['saul_reading_context'] : []),
+          ...(settings ? ['saul_settings_read'] : []),
+        ],
+      } satisfies ToolResults['saul_capabilities'];
+    } else if (method === 'saul_settings_read') {
+      const { actionId } = validateCall(method, params);
+      if (!entry.settings)
+        throw new Error('Enable Read settings for this integration in Saul Settings.');
+      const current = await readSettings?.().catch(() => undefined);
+      if (current?.state !== 'ready')
+        throw new Error('Settings unavailable. Open Saul Settings to review setup.');
+      result = await inspectSettings(current.settings, actionId);
+    } else if (method === 'saul_shares_list') {
       validateCall(method, params);
       result = {
         integration: entry.name,
@@ -225,13 +255,17 @@ export function integrationChannel() {
     } else throw new Error('Operation not allowed for this integration.');
     await activity(
       entry,
-      method === 'saul_tabs_list'
-        ? 'Listed web tabs'
-        : method === 'saul_document_read'
-          ? 'Read article'
-          : method === 'saul_reading_context'
-            ? 'Read saved context'
-            : 'Checked shares',
+      method === 'saul_capabilities'
+        ? 'Checked access'
+        : method === 'saul_settings_read'
+          ? 'Read settings'
+          : method === 'saul_tabs_list'
+            ? 'Listed web tabs'
+            : method === 'saul_document_read'
+              ? 'Read article'
+              : method === 'saul_reading_context'
+                ? 'Read saved context'
+                : 'Checked shares',
     );
     return result;
   };

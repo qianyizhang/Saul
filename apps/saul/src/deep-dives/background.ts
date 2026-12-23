@@ -35,7 +35,7 @@ async function records(): Promise<DeepDive[]> {
   return deepDiveRecords.parse(stored[DEEP_DIVE_RECORDS] ?? []);
 }
 
-async function instruction() {
+export async function readDeepDiveInstruction() {
   const stored = await chrome.storage.local.get(DEEP_DIVE_INSTRUCTION);
   return instructionText.parse(stored[DEEP_DIVE_INSTRUCTION] ?? DEFAULT_INSTRUCTION);
 }
@@ -138,7 +138,7 @@ export function initDeepDives() {
       id,
       article,
       title: source.title?.trim().slice(0, 500) || article,
-      prompt: `${await instruction()}\n\nArticle: ${article}`,
+      prompt: `${await readDeepDiveInstruction()}\n\nArticle: ${article}`,
       createdAt: Date.now(),
       handoff: { phase: 'opening' },
     };
@@ -252,9 +252,9 @@ export function initDeepDives() {
       case 'list':
         return { items: await records(), error: launchError } satisfies DeepDiveResults['list'];
       case 'instruction':
-        return instruction() satisfies Promise<DeepDiveResults['instruction']>;
+        return readDeepDiveInstruction() satisfies Promise<DeepDiveResults['instruction']>;
       case 'save-instruction':
-        if ((await instruction()) !== message.expected)
+        if ((await readDeepDiveInstruction()) !== message.expected)
           throw new Error('The instruction changed in another window. Reload it before saving.');
         await chrome.storage.local.set({ [DEEP_DIVE_INSTRUCTION]: message.value });
         return message.value satisfies DeepDiveResults['save-instruction'];

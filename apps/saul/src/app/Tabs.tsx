@@ -323,7 +323,7 @@ export function Tabs() {
             </select>
             <button
               className="btn primary"
-              title="Run the selected Call on these tabs"
+              title="Choose an Action for these tabs"
               disabled={busy}
               onClick={() => {
                 setBusy(true);
@@ -335,7 +335,7 @@ export function Tabs() {
                   .finally(() => setBusy(false));
               }}
             >
-              Summarize
+              Run Action…
             </button>
             <button
               className="btn quiet"

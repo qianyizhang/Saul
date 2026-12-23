@@ -175,6 +175,7 @@ const journeys: CaseRule[] = [
     'Summaries',
     'Summarize a page in the side panel',
     [
+      [/^summary-side-panel-picker$/, 'picker', 'Choose an Action'],
       [/^summary-side-panel-running$/, 'running', 'Watch the summary run'],
       [/^summary-side-panel(?:-ready)?$/, 'answer', 'Read the saved summary'],
       [/^summary-side-panel-inspection$/, 'inspect', 'Inspect the captured source'],
@@ -305,6 +306,7 @@ const journeys: CaseRule[] = [
     'Compose and recover a Quick Lookup',
     [
       [/^empty$/, 'compose', 'Compose a lookup'],
+      [/^article-draft$/, 'article', 'Review a long draft'],
       [/^two-inputs$/, 'inputs', 'Fill multiple inputs'],
       [/^answer$/, 'answer', 'Read the saved answer'],
       [/^retained-draft-(?:minimum|standard)-narrow$/, 'draft', 'Return to a retained draft'],
@@ -320,6 +322,7 @@ const journeys: CaseRule[] = [
     'Compose and review a Notebook lookup',
     [
       [/^empty$/, 'compose', 'Compose a lookup'],
+      [/^article-draft$/, 'article', 'Review a long draft'],
       [/^two-inputs$/, 'inputs', 'Fill multiple inputs'],
       [/^answer$/, 'answer', 'Read the saved answer'],
       [/^long-query-narrow$/, 'long-query', 'Read a long query and its answer'],

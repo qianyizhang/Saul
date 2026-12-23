@@ -169,6 +169,35 @@ import SwiftUI
                     }
                 }
             })
+        for compact in [false, true] {
+            checks.append(
+                CheckCase("draft input: expand and collapse a long \(compact ? "panel" : "notebook") draft") {
+                    directory in
+                    let model = fixtureModel(directory: directory)
+                    defer { model.shutdown() }
+                    let text = String(repeating: "Article paragraph.\n", count: 220) + "End of text 😀"
+                    model.lookup.query = text
+                    var height: CGFloat = 0
+                    let inputs = ActionInputs(model: model, lookup: model.lookup, compact: compact)
+                        .background(
+                            GeometryReader { proxy in
+                                Color.clear.onChange(of: proxy.size.height, initial: true) { _, next in
+                                    height = next
+                                }
+                            })
+                    let host = ClickHost(inputs, width: 390, height: 300, panel: compact)
+                    defer { host.close() }
+                    try await host.ready()
+                    let original = height
+                    try await host.click(.init(x: 364, y: (300 + height) / 2 - 10))
+                    try expect(height > original, "Expand did not grow the input")
+                    try expectEqual(model.lookup.query, text, "Expanded draft truncated")
+                    try await host.click(.init(x: 364, y: (300 + height) / 2 - 10))
+                    try expectEqual(height, original, "Collapse did not shrink the input")
+                    try expectEqual(model.lookup.query, text, "Collapsed draft truncated")
+                    try expect(!model.lookup.busy, "Draft inspection started a request")
+                })
+        }
         return checks
     }
 }

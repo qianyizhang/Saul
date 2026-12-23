@@ -180,8 +180,8 @@ export function ActionSettings({
             )}
             {recipe.sharedTarget && (
               <p className="small muted">
-                Shared with EZ. Instructions control language. Only selections can include extra
-                context.
+                Saul and EZ share instructions. Each app supplies its own text. Instructions control
+                language. Only selections can include extra context.
               </p>
             )}
             <details open={!recipe.sharedTarget || !!templateError}>

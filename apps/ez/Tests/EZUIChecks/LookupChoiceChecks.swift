@@ -120,7 +120,7 @@ import SwiftUI
                     ], selection: "current", choose: choose
                 ).frame(maxWidth: .infinity)
                 LookupChoiceButton(
-                    role: "Preset", options: [LookupChoice(id: "preset", name: "Everyday", badge: "Fast")],
+                    role: "Run with", options: [LookupChoice(id: "preset", name: "Everyday", badge: "Fast")],
                     selection: "preset", choose: choose
                 ).frame(maxWidth: .infinity)
             }.frame(height: AppStyle.rowHeight).padding(14))

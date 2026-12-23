@@ -31,8 +31,11 @@ export function validateCallControl(v: unknown): asserts v is CallControl {
 export function validateCallLaunch(v: unknown): asserts v is CallLaunch {
   if (
     !record(v) ||
-    !Object.keys(v).every((k) => ['id', 'tabIds', 'review', 'previousBatchId'].includes(k)) ||
+    !Object.keys(v).every((k) =>
+      ['id', 'tabIds', 'review', 'previousBatchId', 'pick'].includes(k),
+    ) ||
     !isCallBatchId(v.id) ||
+    (v.pick !== undefined && (typeof v.pick !== 'string' || !v.pick || v.pick.length > 220)) ||
     (v.previousBatchId !== undefined &&
       (!isCallBatchId(v.previousBatchId) || v.previousBatchId === v.id)) ||
     !Array.isArray(v.tabIds) ||

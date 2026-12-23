@@ -7,6 +7,23 @@ import SaulTestSupport
 
 @MainActor func recipeStateChecks() -> [CheckCase] {
     [
+        stateCase("switching single-text Actions carries only the text into the next draft") { f in
+            let lookup = f.model.lookup
+            let actions = f.configuration.actions.filter {
+                $0.capability == .write && (try? $0.validatedTemplate().fields) == ["text"]
+            }
+            try expect(actions.count >= 2, "Missing compatible Actions")
+            lookup.chooseAction(actions[0].id)
+            lookup.chooseLookupPreset(f.alternate.id)
+            let article = "  Beginning\n" + String(repeating: "paragraph\n", count: 100) + "End 😀 "
+            lookup.query = article
+            lookup.chooseAction(actions[1].id)
+            try expectEqual(lookup.query, article, "Changed text")
+            try expect(
+                lookup.overridePresetID == nil && !lookup.busy, "Carried an override or submitted a request")
+            lookup.chooseAction(f.multi.id)
+            try expect(lookup.inputValues.isEmpty, "Guessed an incompatible field")
+        },
         stateCase("preset override preserves draft during unrelated configuration edit") { f in
             f.model.lookup.chooseAction(f.single.id)
             f.model.lookup.query = "word"

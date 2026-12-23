@@ -89,7 +89,9 @@ const captureHandlers: DigestCaptureHandlers = {
 };
 
 export default defineBackground(() => {
-  const refreshAgents = initIntegrations(initNativeBridge());
+  const refreshAgents = initIntegrations(
+    initNativeBridge(() => settingsOwner({ action: 'read' }, true)),
+  );
   initSummaryActions(refreshAgents);
   initDeepDives();
   initAnnotations(currentSettings, actionStore.readLibrary);

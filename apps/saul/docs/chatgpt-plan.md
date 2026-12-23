@@ -24,9 +24,9 @@ If you kept the default name or used a different name, leave the confirmation
 unchecked. Picker labels ending in six characters show the end of the issued
 client ID.
 
-To use a plan connection for built-in **Summarize**, select its saved **Model
-preset** in **Settings → Calls**. If the reader prompts for a Write preset,
-choose one and select **Start**. Custom Call presets retain the runtime
+To save a default for **Summarize**, choose **Default Model Preset** in
+**Settings → Calls**. In the **Run Action…** picker, **Run with** applies
+to the current run. Custom Call presets retain the runtime
 model preset chosen at approval. The preset's connection determines the account.
 A removed, signed-out or permission-disabled account blocks without a fallback.
 See [Calls and summaries](calls.md#start-stop-and-reopen) for migration of older

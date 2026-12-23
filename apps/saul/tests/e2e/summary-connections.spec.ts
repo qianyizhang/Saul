@@ -321,7 +321,7 @@ test('reopening the same native panel restores pending setup after a preset beco
   await popup
     .getByRole('checkbox', { name: 'Select Calculus reading fixture', exact: true })
     .check();
-  await popup.getByRole('button', { name: 'Summarize', exact: true }).click();
+  await popup.getByRole('button', { name: 'Run Action…', exact: true }).click();
   await expect.poll(panelCount).toBe(1);
   let panel = await summaryPanelDriver(context);
   try {
@@ -353,7 +353,13 @@ test('reopening the same native panel restores pending setup after a preset beco
     await popup
       .getByRole('checkbox', { name: 'Select Calculus reading fixture', exact: true })
       .check();
-    await popup.getByRole('button', { name: 'Summarize', exact: true }).click();
+    await popup.getByRole('button', { name: 'Run Action…', exact: true }).click();
+    await expect
+      .poll(() =>
+        panel.evaluate(() => document.querySelector<HTMLSelectElement>('[name="preset"]')?.value),
+      )
+      .toBe(home.id);
+    await panel.click('Run');
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('[role="status"]')?.textContent))
       .toBe('Saved');
@@ -494,4 +500,70 @@ test('a shared Action sends captured text with a one-run model override and reop
   const reopened = await openDigestReader(context, popup, worker, source.url());
   await expect(reopened.getByText(/"lead":/).first()).toBeVisible();
   expect(await generations(worker)).toHaveLength(1);
+});
+
+test('Run Action switches from Summarize to a shared Action without editing the Call default', async ({
+  sandbox,
+  fixtureServer,
+}) => {
+  const { context, popup, worker } = await sandbox.launch();
+  await installSharedSummary(worker, connections, [home, work]);
+  await worker.evaluate(
+    ({ action, presetId }) => {
+      const state = (globalThis as unknown as { summaryConnectionFixture: Fixture })
+        .summaryConnectionFixture;
+      state.library.actions = [action];
+      state.sections.calls = {
+        revision: 1,
+        value: { schema: 2, library: [], builtinPresetId: presetId },
+      };
+    },
+    {
+      action: { ...sample.action, target: { ...sample.action.target, presetId: work.id } },
+      presetId: home.id,
+    },
+  );
+  const source = await context.newPage();
+  await source.goto(fixtureServer.origin + '/article#choose');
+  await popup.getByRole('button', { name: 'Window', exact: true }).click();
+  await popup
+    .getByRole('checkbox', { name: 'Select Calculus reading fixture', exact: true })
+    .check();
+  await popup.getByRole('button', { name: 'Run Action…' }).click();
+  await expect
+    .poll(() =>
+      worker.evaluate(
+        async () => (await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length,
+      ),
+    )
+    .toBe(1);
+  const panel = await summaryPanelDriver(context);
+  try {
+    const preset = () =>
+      panel.evaluate(() => document.querySelector<HTMLSelectElement>('[name="preset"]')?.value);
+    await expect.poll(preset).toBe(home.id);
+    await panel.evaluate((key) => {
+      const field = document.querySelector<HTMLSelectElement>('select[name="action"]')!;
+      field.value = key;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    }, 'shared:' + sample.action.id);
+    await expect.poll(preset).toBe(work.id);
+    expect(await generations(worker)).toHaveLength(0);
+    await panel.click('Run');
+    await expect
+      .poll(() => panel.evaluate(() => document.querySelector('[role="status"]')?.textContent))
+      .toBe('Saved');
+    expect(await generations(worker)).toMatchObject([
+      { model: work.model, systemPrompt: sample.action.instructions },
+    ]);
+    expect(
+      await worker.evaluate(
+        () =>
+          (globalThis as unknown as { summaryConnectionFixture: Fixture }).summaryConnectionFixture
+            .sections.calls,
+      ),
+    ).toEqual({ revision: 1, value: { schema: 2, library: [], builtinPresetId: home.id } });
+  } finally {
+    await panel.detach();
+  }
 });

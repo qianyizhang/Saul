@@ -261,8 +261,8 @@ export function CallSettings({
         </div>
       )}
       <details>
-        <summary aria-label="Customize Call Saul" title="Customize Call Saul">
-          <ActionLabel short="Customize" full="Customize Call Saul" />
+        <summary aria-label="Customize Scripts" title="Customize Scripts">
+          <ActionLabel short="Customize" full="Customize Scripts" />
         </summary>
         <div className="stack settings-disclosure" aria-label="Customize call">
           {(!state || state.blocked) && (

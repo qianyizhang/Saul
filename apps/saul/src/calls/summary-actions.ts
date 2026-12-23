@@ -20,7 +20,7 @@ export function initSummaryActions(refreshAgents: () => void) {
         const items: chrome.contextMenus.CreateProperties[] = [
           {
             id: SUMMARY_ACTION_ID,
-            title: 'Call Saul',
+            title: 'Run Action…',
             contexts: ['page', 'selection', 'link', 'image', 'video', 'audio'],
           },
           {

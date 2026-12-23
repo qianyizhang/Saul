@@ -398,7 +398,13 @@ import SaulNativeValues
         if !showSettings { refreshConfiguration() }
         guard id == nil || configuration.actions.contains(where: { $0.id == id }) else { return }
         guard replayEntry != nil || selectedActionID != id else { return }
+        let next = configuration.actions.first { $0.id == id }
+        let compatible =
+            currentAction?.capability == .write && inputFields == ["text"]
+            && next?.capability == .write && (try? next?.validatedTemplate().fields) == ["text"]
+        let text = compatible ? draft.values["text"] : nil
         resetDraft(actionID: id)
+        if let text { draft.setValue(text, for: "text") }
     }
     func chooseLookupPreset(_ id: UUID?) {
         guard !busy, !credentialBusy else { return }

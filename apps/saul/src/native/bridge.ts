@@ -25,7 +25,7 @@ export function isNativeBridgeStatus(value: unknown): value is NativeBridgeStatu
   );
 }
 
-export function initNativeBridge() {
+export function initNativeBridge(inspectSettings?: Parameters<typeof integrationChannel>[0]) {
   let port: chrome.runtime.Port | undefined;
   let enabled = false;
   let queue = Promise.resolve();
@@ -38,7 +38,7 @@ export function initNativeBridge() {
     void status('connecting');
     const current = chrome.runtime.connectNative(HOST_NAME);
     port = current;
-    const paired = integrationChannel();
+    const paired = integrationChannel(inspectSettings);
     let session = '';
     current.onMessage.addListener((message) => {
       if (message?.type === 'ready') {

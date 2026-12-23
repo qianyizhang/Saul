@@ -108,7 +108,10 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     ) as ToolResults['saul_document_read'];
   const shares = async (name: string) =>
     (JSON.parse(await cli(name, 'shares', 'list')) as ToolResults['saul_shares_list']).shares;
-  const callMcp = async <K extends 'saul_document_read' | 'saul_reading_context'>(
+  const callMcp = async <
+    K extends
+      'saul_document_read' | 'saul_reading_context' | 'saul_capabilities' | 'saul_settings_read',
+  >(
     name: K,
     args: Record<string, unknown>,
   ) => {
@@ -214,6 +217,37 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
       link.relay({ id: 'test', method: 'saul_tabs_list', params: {} }),
     ).resolves.toHaveProperty('error');
     await expect(cli('beta', 'tabs', 'list')).rejects.toThrow(/not allowed/);
+    const settingsGrant = panel
+      .getByRole('group', { name: 'alpha' })
+      .getByLabel('Read settings', { exact: true });
+    await expect(settingsGrant).not.toBeChecked();
+    await expect(cli('alpha', 'settings', 'read')).rejects.toThrow(/Read settings/);
+    expect((await callMcp('saul_capabilities', {})).operations).not.toContain('saul_settings_read');
+    await settingsGrant.click();
+    await expect(settingsGrant).toBeChecked();
+    expect(JSON.parse(await cli('alpha', 'capabilities')).operations).toContain(
+      'saul_settings_read',
+    );
+    const configView = await callMcp('saul_settings_read', {});
+    if (!('actions' in configView)) throw Error('Expected saved settings inventory');
+    expect(configView.modelPresets.length).toBeGreaterThan(0);
+    const detail = JSON.parse(
+      await cli(
+        'alpha',
+        'settings',
+        'read',
+        JSON.stringify({ actionId: configView.defaultActionId }),
+      ),
+    );
+    expect(detail.action.template).toContain('{{text}}');
+    expect(JSON.stringify(configView)).not.toMatch(
+      /apiKey|accountId|baseUrl|credentialOwner|private-key|SECRET/,
+    );
+    await expect(cli('beta', 'settings', 'read')).rejects.toThrow(/Read settings/);
+    await expect(cli('alpha', 'settings', 'read', '{"write":true}')).rejects.toThrow();
+    await settingsGrant.click();
+    await expect(settingsGrant).not.toBeChecked();
+    await expect(cli('alpha', 'settings', 'read')).rejects.toThrow(/Read settings/);
     const personal = (client: string, include: string[]) =>
       cli(client, 'reading', 'context', JSON.stringify({ url: target, include }));
     const notes = panel.getByLabel('Read annotations in this Chrome profile').first();

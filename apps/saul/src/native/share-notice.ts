@@ -34,7 +34,9 @@ function present(url: string, outcome: Outcome, name: string, css: string) {
     {
       shared: [
         'Shared with ' + recipient,
-        'Available for 30 minutes. Ask ' + recipient + ' to read this article.',
+        'Available for 30 minutes. Ask ' +
+          recipient +
+          ' to read this article. Sharing doesn’t run an Action.',
       ],
       failed: [
         'Couldn’t share this article',

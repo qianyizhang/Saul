@@ -52,7 +52,10 @@ it('validates the saved binding when retrying the original Summary route', async
   await expect(retryCredential()).rejects.toThrow('Integrations');
 });
 
-function admissionFixture(action?: typeof sample.action) {
+function admissionFixture(
+  action?: typeof sample.action,
+  library: import('../shared/model/custom-action.ts').ActionChoice[] = [],
+) {
   const settings = managed();
   const preset = {
     ...settings.configuration!.presets[0]!,
@@ -102,7 +105,7 @@ function admissionFixture(action?: typeof sample.action) {
     readChoices: async () => ({
       source: { kind: 'shared', revision: 1 },
       state: 'ready',
-      choices: { builtinPresetId, sharedActionId: action?.id },
+      choices: { builtinPresetId, sharedActionId: action?.id, library },
     }),
     readSources: async () => ({
       windowTitle: 'Research',
@@ -254,4 +257,60 @@ it('looks up a disconnected shared Action by ID and preserves the settings error
   );
   expect(f.checkModel).not.toHaveBeenCalled();
   expect(f.start).not.toHaveBeenCalled();
+});
+
+it('reviews each page choice before running and leaves the saved selection untouched', async () => {
+  const script = {
+    presetId: 'summary',
+    revision: {
+      name: 'Outline',
+      approved: true,
+      revision: 'a'.repeat(64),
+      source: 'saved source',
+      description: '',
+      contractVersion: 1 as const,
+      language: 'javascript' as const,
+      createdAt: 1,
+    },
+  };
+  const f = admissionFixture(sample.action, [
+    script,
+    {
+      ...script,
+      revision: { ...script.revision, approved: false, name: 'Draft', revision: 'b'.repeat(64) },
+    },
+  ]);
+  f.choose();
+  const menu = async (pick: string) => {
+    const result = await f.launch({ ...intent, pick });
+    if (result.kind !== 'setup' || !result.picker) throw Error('Expected Action picker');
+    return result;
+  };
+  const first = await menu('default');
+  expect(first.picker?.key).toBe('shared:' + sample.action.id);
+  expect(first.picker?.options.map((x) => x.kind)).toEqual(['builtin', 'shared', 'script']);
+  expect(JSON.stringify(first)).not.toContain('saved source');
+  const summary = await menu('summary');
+  const key = first.picker!.options[2]!.key;
+  const custom = await menu(key);
+  expect((await menu('shared:missing')).picker?.blocked).toBe(true);
+  await expect(
+    f.launch({ ...intent, pick: key, review: { stamp: summary.stamp } }),
+  ).resolves.toMatchObject({ kind: 'setup' });
+  expect(f.start).not.toHaveBeenCalled();
+  expect(f.lookup).not.toHaveBeenCalled();
+  await expect(
+    f.launch({ ...intent, pick: key, review: { stamp: custom.stamp } }),
+  ).resolves.toMatchObject({ kind: 'started', batch: { action: script } });
+  await expect(
+    f.launch({
+      ...intent,
+      pick: 'summary',
+      review: { stamp: summary.stamp, presetId: sample.action.target.presetId },
+    }),
+  ).resolves.toMatchObject({
+    kind: 'started',
+    batch: { summaryInput: { preset: { id: sample.action.target.presetId } } },
+  });
+  expect(f.saveChoices).not.toHaveBeenCalled();
 });

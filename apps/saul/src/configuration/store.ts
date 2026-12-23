@@ -10,7 +10,7 @@ export const SETTINGS_STORAGE_KEY = 'saul_user_settings';
 const RECOVERY_BACKUP_KEY = 'saul_user_settings_recovery_backup';
 
 interface SharedConfigurationAccess {
-  load(settings: Configuration): Promise<Configuration>;
+  load(settings: Configuration, inspectOnly?: boolean): Promise<Configuration>;
   save(settings: Configuration, fence?: SetupFence): Promise<Configuration>;
 }
 export interface CredentialAccess {
@@ -33,9 +33,9 @@ export function createConfigurationStore(
   shared?: SharedConfigurationAccess,
   credentials?: CredentialAccess,
   callsMigrated?: () => Promise<boolean>,
-): (request: unknown) => Promise<SettingsState> {
+): (request: unknown, inspectOnly?: boolean) => Promise<SettingsState> {
   let pending: Promise<unknown> = Promise.resolve();
-  return (value) => {
+  return (value, inspectOnly = false) => {
     // Freeze direct callers too; Chrome messages already arrive as copies.
     const request: unknown = structuredClone(value);
     const result = pending.then(async (): Promise<SettingsState> => {
@@ -44,12 +44,13 @@ export function createConfigurationStore(
       let loaded: Configuration | undefined;
       try {
         loaded = settingsFromStored(stored);
-        if (shared) loaded = await shared.load(loaded);
+        if (shared) loaded = await shared.load(loaded, inspectOnly);
       } catch (error) {
         if (!(error instanceof InvalidStoredSettingsError)) throw error;
       }
       // Initial shared adoption: retain remapped action IDs and migration revisions.
       if (
+        !inspectOnly &&
         request.action === 'read' &&
         shared &&
         loaded &&

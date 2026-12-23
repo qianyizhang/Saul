@@ -110,7 +110,7 @@ function project(settings: Configuration, library: SharedPresets): Configuration
   };
 }
 export const sharedPresets = {
-  async load(source: Configuration): Promise<Configuration> {
+  async load(source: Configuration, inspectOnly = false): Promise<Configuration> {
     let settings = source;
     const old = definitions(source);
     let library: SharedPresets;
@@ -129,12 +129,14 @@ export const sharedPresets = {
       return local;
     }
     if (source.sharedPresetRevision === undefined && old.length) {
+      if (inspectOnly) throw Error('Open Saul Settings to finish setup.');
       settings = await withSharedIDs(source);
       library = await sharedCall({ action: 'presets-import', presets: definitions(settings) });
     }
     const projected = project(settings, library);
     const config = await scopedCall({ action: 'config-read', section: 'settings' });
     if (!config.value) {
+      if (inspectOnly) return projected;
       const saved = await scopedCall({
         action: 'config-save',
         section: 'settings',

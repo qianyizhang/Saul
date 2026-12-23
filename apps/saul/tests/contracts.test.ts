@@ -71,6 +71,8 @@ it('rejects coercible enum values at the action, preset, catalog and credential 
 });
 const fields = {
   saul_reading_context: ['session', 'url', 'include', 'cursor'],
+  saul_capabilities: ['session'],
+  saul_settings_read: ['session', 'actionId'],
   saul_shares_list: ['session'],
   saul_document_read: ['session', 'shareId', 'cursor', 'tabId', 'expectedUrl'],
   saul_history_search: ['session', 'query', 'limit', 'cursor'],
@@ -120,6 +122,8 @@ const complete: {
       : never;
 } = {
   saul_reading_context: true,
+  saul_capabilities: true,
+  saul_settings_read: true,
   saul_shares_list: true,
   saul_document_read: true,
   saul_history_search: true,
@@ -146,6 +150,8 @@ const complete: {
 const samples = {
   saul_document_read: { tabId: 1, expectedUrl: 'https://example.com/' },
   saul_reading_context: { url: 'https://example.test/', include: ['annotations'] },
+  saul_capabilities: {},
+  saul_settings_read: {},
   saul_shares_list: {},
   saul_history_search: { query: 'topic' },
   saul_history_read: { id: 'record' },

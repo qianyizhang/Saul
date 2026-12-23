@@ -49,6 +49,20 @@ separate captured fields while leaving the literal prompt and response visible.
 Saul Calls retain recorded source coverage and PDF attachments in Inspect.
 **Compare** captures the live page on demand.
 
+## Shared Action input
+
+Saul and EZ share the saved definition. Input stays in the invoking surface.
+Choose another compatible Action before running. Saul retains the captured
+selection or page selection. EZ keeps the literal input between single-field
+Write Actions using `{{text}}`, and resets the model override. A different
+form or image Action starts its own draft. New lookup clears the text.
+For long drafts, check the character count and choose **Expand** to inspect
+and edit. Collapse keeps the input. Services fills a draft and waits for Run.
+There is no automatic browser-to-EZ transfer.
+
+[Saul picker](../apps/saul/tests/e2e/summary-connections.spec.ts) ·
+[EZ draft checks](../apps/ez/Tests/EZStateChecks/RecipeStateChecks.swift)
+
 ## Status and recovery
 
 The [presentation fixture](fixtures/presentation.json) defines equivalent

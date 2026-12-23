@@ -1,3 +1,4 @@
+import { settingsTools } from './settings-tools.mts';
 import { z } from 'zod';
 import { contextQuery, contextResult } from './history-tools.mts';
 import { id, session, wireObject } from './tool-schema.mts';
@@ -31,13 +32,12 @@ export function signedRequest(c: Challenge, requestId: string, method: string, p
   ]);
 }
 export function pairedOperation(name: string) {
-  return [
-    'saul_sessions',
-    'saul_tabs_list',
-    'saul_shares_list',
-    'saul_reading_context',
-    'saul_document_read',
-  ].includes(name);
+  return (
+    name === 'saul_sessions' ||
+    name === 'saul_tabs_list' ||
+    Object.hasOwn(articleTools, name) ||
+    Object.hasOwn(settingsTools, name)
+  );
 }
 const metadata = z.object({
   title: z.string().max(1000),

@@ -104,7 +104,7 @@ export function SummaryHistory({ onOpen }: { onOpen?: (id: string) => void } = {
       )}
       {!loading && !entries.length && (
         <p className="empty">
-          No saved summaries. Right-click a page and choose Call Saul, or select tabs in Window.
+          No saved summaries. Choose Run Action… on a page or selected tabs in Window.
         </p>
       )}
       {loading && <p role="status">Loading…</p>}
@@ -155,6 +155,7 @@ export function SummaryReader({
     setupTabId,
     preset,
     selectPreset,
+    chooseAction,
     confirmSetup,
     cancelSetup,
     error,
@@ -206,7 +207,7 @@ export function SummaryReader({
   const reviewCount =
     setup?.reviewSources?.filter(({ error }) => !error).length ?? tabIds?.length ?? 0;
   const canConfirmSetup = changedSetup
-    ? reviewCount > 0 && (!pickPreset || showPicker)
+    ? !setup?.picker?.blocked && reviewCount > 0 && (!pickPreset || showPicker)
     : showPicker;
   const pageScope = reviewCount === 1 ? '1 page' : `${reviewCount} pages`;
   const reviewedRoute = showPicker
@@ -329,6 +330,38 @@ export function SummaryReader({
             )}
             {setup.message}
           </p>
+          {setup.picker && (
+            <label className="field">
+              Action
+              <select
+                name="action"
+                disabled={busy}
+                value={setup.picker.key}
+                onChange={(e) => void chooseAction(e.target.value)}
+              >
+                {!setup.picker.options.some((o) => o.key === setup.picker!.key) && (
+                  <option value={setup.picker.key} disabled>
+                    Unavailable Action
+                  </option>
+                )}
+                <option value="summary">Summarize</option>
+                {(['shared', 'script'] as const).map((kind) => {
+                  const options = setup.picker!.options.filter((o) => o.kind === kind);
+                  return (
+                    options.length > 0 && (
+                      <optgroup key={kind} label={kind === 'shared' ? 'Shared Actions' : 'Scripts'}>
+                        {options.map((o) => (
+                          <option key={o.key} value={o.key}>
+                            {o.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )
+                  );
+                })}
+              </select>
+            </label>
+          )}
           {changedSetup && setup.reviewSources?.length ? (
             <ol className="call-setup-sources" aria-label="Sources in run order">
               {setup.reviewSources.map((item, index) => {

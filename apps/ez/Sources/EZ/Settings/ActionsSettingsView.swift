@@ -93,7 +93,8 @@ struct ActionsSettingsView: View {
             if let item = action {
                 SettingsFieldRow {
                     HStack {
-                        Text(item.sharedTarget == nil ? "EZ only" : "Shared with Saul")
+                        Text(item.sharedTarget == nil ? "EZ only" : "Shared with Saul").help(
+                            "The Action is shared. Each app supplies its own text.")
                         Button("Duplicate") { copyAction(item, shared: false) }
                         if item.sharedTarget == nil && model.configuration.sharedPresetRevision != nil
                             && item.capability == .write && !item.webSearch

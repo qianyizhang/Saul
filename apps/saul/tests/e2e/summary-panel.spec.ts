@@ -27,7 +27,7 @@ test('summary side panel keeps the source active, survives tab switches and clos
     await popup
       .getByRole('checkbox', { name: 'Select Calculus reading fixture', exact: true })
       .check();
-    await popup.getByRole('button', { name: 'Summarize', exact: true }).click();
+    await popup.getByRole('button', { name: 'Run Action…', exact: true }).click();
   }
   await expect
     .poll(
@@ -46,6 +46,22 @@ test('summary side panel keeps the source active, survives tab switches and clos
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('h2')?.textContent))
       .toBe('Calculus reading fixture');
+    await expect
+      .poll(() =>
+        panel.evaluate(
+          () => document.querySelector<HTMLSelectElement>('select[name="action"]')?.value,
+        ),
+      )
+      .toBe('summary');
+    expect(
+      await worker.evaluate(() =>
+        (
+          globalThis as unknown as { digestFixture: { requests: { action: string }[] } }
+        ).digestFixture.requests.filter((r) => r.action === 'generate'),
+      ),
+    ).toHaveLength(0);
+    await panel.screenshot(info.outputPath('summary-side-panel-picker.png'));
+    await panel.click('Run');
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('[role="status"]')?.textContent))
       .toBe('Running…');
@@ -106,7 +122,11 @@ test('summary side panel keeps the source active, survives tab switches and clos
         ).digestFixture.requests.filter((request) => request.action === 'generate').length,
     );
     // A reused result must replace the temporary action route in session storage.
-    await popup.getByRole('button', { name: 'Summarize', exact: true }).click();
+    await popup.getByRole('button', { name: 'Run Action…', exact: true }).click();
+    await expect
+      .poll(() => panel.evaluate(() => !!document.querySelector('select[name="action"]')))
+      .toBe(true);
+    await panel.click('Run');
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('.summary-reuse')?.textContent))
       .toContain('Saved summary reused');

@@ -1,3 +1,4 @@
+import { actionChoiceKey } from '../../shared/model/custom-action.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { launchCall, sendDigestMessage } from './client';
 import { pendingPanelCallKey, summaryPanelKey, summarySelectionRoute } from './panel-route';
@@ -135,10 +136,20 @@ export function useSummarySession({
       const result = await launchCall(intent);
       if (!current()) return;
       if (result.kind === 'setup') {
-        const next = { outcome: result, intent };
+        const next = {
+          outcome: result,
+          intent: { ...intent, ...(result.picker && { pick: result.picker.key }) },
+        };
         // Reopening can read saved results. Starting from a blocked setup requires review.
         if (!intent.previousBatchId) {
-          const blocked = { outcome: result, intent: { id: intent.id, tabIds: intent.tabIds } };
+          const blocked = {
+            outcome: result,
+            intent: {
+              id: intent.id,
+              tabIds: intent.tabIds,
+              ...(result.picker && { pick: result.picker.key }),
+            },
+          };
           if (panelWindowId === undefined)
             sessionStorage.setItem(pendingSetupKey, JSON.stringify(blocked));
           else {
@@ -154,7 +165,9 @@ export function useSummarySession({
         setPreset((selected) =>
           result.perRun && result.presetId && result.presets.some((p) => p.id === result.presetId)
             ? result.presetId
-            : !result.presetId && result.presets.some((option) => option.id === selected)
+            : !result.picker &&
+                !result.presetId &&
+                result.presets.some((option) => option.id === selected)
               ? selected
               : '',
         );
@@ -184,6 +197,10 @@ export function useSummarySession({
         const pending = restoreSetup(saved[key], id, requestedTabIds);
         restoredSetup.current = Boolean(pending);
         setSetup(pending);
+        if (pending?.outcome.perRun)
+          setPreset(
+            pending.outcome.presets.find((p) => p.id === pending.outcome.presetId)?.id ?? '',
+          );
         setRestoringPanelSetup(false);
       },
       (cause: Error) => {
@@ -204,9 +221,17 @@ export function useSummarySession({
         if (!current()) return;
         if (tab) setSource({ title: tab.title || 'Untitled page', url: tab.url || '' });
       }
-      await launch(current, { id, tabIds: requestedTabIds });
+      await launch(current, {
+        id,
+        tabIds: requestedTabIds,
+        ...(panelWindowId !== undefined && { pick: 'default' }),
+      });
     });
-  }, [id, launch, runCommand, requestedTabIds, restoringPanelSetup, visible]);
+  }, [id, launch, runCommand, requestedTabIds, restoringPanelSetup, visible, panelWindowId]);
+  function chooseAction(pick: string) {
+    if (!setup?.outcome.picker) return;
+    return runCommand((current) => launch(current, { ...setup.intent, pick, review: undefined }));
+  }
   function confirmSetup() {
     if (!setup) return;
     return runCommand((current) =>
@@ -222,7 +247,18 @@ export function useSummarySession({
     setPreset('');
     const selected = sourceTabIds ?? batch.items.map((item) => item.tabId);
     return runCommand((current) =>
-      launch(current, { id: crypto.randomUUID(), tabIds: selected, previousBatchId: batch.id }),
+      launch(current, {
+        id: crypto.randomUUID(),
+        tabIds: selected,
+        previousBatchId: batch.id,
+        ...(panelWindowId !== undefined && {
+          pick: batch.sharedAction
+            ? 'shared:' + batch.sharedAction.id
+            : batch.action
+              ? actionChoiceKey(batch.action)
+              : 'summary',
+        }),
+      }),
     );
   }
   const canObserve = !requestedTabIds?.length || Boolean(batch) || restoredSetup.current;
@@ -292,6 +328,7 @@ export function useSummarySession({
     setupTabId: setup?.intent.tabIds.length === 1 ? setup.intent.tabIds[0] : undefined,
     preset,
     selectPreset: setPreset,
+    chooseAction,
     confirmSetup,
     cancelSetup: () => {
       setSetup(undefined);

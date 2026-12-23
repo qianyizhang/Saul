@@ -158,6 +158,7 @@ export interface CallLaunch {
   id: string;
   tabIds: number[];
   previousBatchId?: string;
+  pick?: string;
   review?: { stamp: string; presetId?: string };
 }
 export type CallLaunchResult =
@@ -172,6 +173,11 @@ export type CallLaunchResult =
       presetName?: string;
       reviewSources?: { title: string; url: string; error?: string }[];
       operationName?: string;
+      picker?: {
+        key: string;
+        options: { key: string; name: string; kind: 'builtin' | 'shared' | 'script' }[];
+        blocked: boolean;
+      };
       perRun?: boolean;
       routeLabel?: string;
       source: { title: string; url: string };

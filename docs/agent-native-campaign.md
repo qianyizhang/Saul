@@ -1,6 +1,6 @@
 # Agent-native reading and Actions in Saul and EZ
 
-**Implemented in source through Increment 3, including 2A and 2B.** Saul supports opt-in pairing,
+**Implemented in source through 3B and 4A, including 2A and 2B.** Saul supports opt-in pairing,
 direct article reads and temporary sharing. See [setup and use](../apps/saul/docs/native-messaging.md#pair-an-integration).
 Saul also supports [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context). One shared text Action can run on selections, articles and EZ drafts. Explicit document saving and agent execution remain planned.
 No existing client receives a grant automatically. Installation and live
@@ -77,7 +77,7 @@ any additional durable copies.
   instructions, capability, result contract and default **Execution Target**.
   The invoking feature owns capture, any form, submission, batching, result
   placement and side effects.
-- Keep **Call Saul** as the page workflow. It may invoke a compatible Action,
+- Keep **Run Action…** as the page workflow. It may invoke a compatible Action,
   a built-in such as structured Summarize or an approved Script. Keep these
   as distinct shapes. An Annotation Call retains its scoped authority and
   attributed reply. Applying an Action to five tabs still means five page
@@ -103,13 +103,14 @@ through a [discoverable CLI from Omarchy](https://github.com/omacom/omarchy/blob
 Expose the same feature rules through native UI, CLI and MCP. Keep Saul and
 EZ independently installable. No shared Agent Bridge daemon.
 
-**Proposed grant rules for review**
+**Grants**
 
 | Intent                                 | Required access                                                                                                              |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Read a live article                    | The selected profile, authenticated client and document read permission. Tab inventory alone is insufficient.                |
 | Consume an explicit share              | The paired recipient and that unexpired share. No permission to enumerate other tabs or request a fresh capture follows.     |
 | Include my prior work                  | Personal context opt-in plus access to each requested collection. A content-only read works without these grants.            |
+| Inspect Saul configuration             | Separate Read settings permission for this pair. Capabilities returns only this caller's grants and operations.              |
 | Edit configuration or organize History | Separate read and write levels per area. Preview under read access. Recheck write authority at apply.                        |
 | Run an Action                          | Execution grant plus permission for the actual input, destination and effects. Reading or editing an Action cannot start it. |
 
@@ -250,7 +251,7 @@ The [shared configuration](../contracts/configuration.md#unified-configuration-s
 and [preparation contract](../contracts/actions-and-attempts.md#action-preparation)
 own the shipped behavior. The [common example](../contracts/fixtures/shared-actions.json)
 runs in [Saul selection](../apps/saul/tests/call-admission.test.ts),
-[Call Saul](../apps/saul/tests/call-execution.test.ts) and
+[Run Action…](../apps/saul/tests/call-execution.test.ts) and
 [EZ](../apps/ez/Tests/EZChecks/ActionContractChecks.swift). The
 [browser journey](../apps/saul/tests/e2e/summary-connections.spec.ts)
 also checks the saved result after a reload.
@@ -263,7 +264,7 @@ Duplicate creates an independent UUID. **Copy to Shared** creates a new definiti
 without changing the local original, defaults or history. Reject unsupported
 fields and specialized behavior for explicit repair. Never auto-promote.
 
-Use the same definition on a selection, an article via Call Saul, and an EZ
+Use the same definition on a selection, an article via Run Action…, and an EZ
 draft. Substitute text once. Instructions own language. No automatic response
 language, secondary placeholders, context negotiation or shared form editor.
 With context enabled, Saul selection may include permitted context under its
@@ -277,7 +278,7 @@ Surface choices remain local. A per-run model override never edits the
 definition. A missing saved choice can be cleared in a picker, but unattended
 execution must stop for repair. Keep Summarize and Script separate from
 ordinary text results. Retain the existing batch, Stop, Retry and Run again
-owners. Call Saul references the Action by UUID.
+owners. Run Action… references the Action by UUID.
 
 **Execution interface deliverable.** Build the smallest typed choice the
 real shared Action needs. Distinguish model and agent references by kind
@@ -302,6 +303,41 @@ show a working-looking delegation control. The next session owns the real
 adapter, runtime configuration, authentication, permissions, approvals and
 conversation lifecycle. Future delegation starts fresh on demand with
 explicit follow-ups. Persistent work and hybrid scripts remain deferred.
+
+## Increment 3B · Make the input and destination clear
+
+- **Run Action…** opens a single picker for Summarize, shared text Actions
+  and saved approved Scripts. Show source and model before Run. Default to
+  the saved Call choice. One-run selections leave saved choices unchanged.
+  Preserve saved-result reuse, explicit Run again and frozen Retry.
+- **Share article with …** grants temporary access to a capture. It starts
+  no generation. A shared Action shares instructions, never the input.
+  Defer automatic Saul → EZ transfer. Services still prepares a draft.
+- Keep primary text when changing between compatible single-text Write
+  Actions. Keep incompatible forms, images and saved attempts separate.
+  In EZ show an empty-field hint, live character count and expand/collapse
+  for long input in Quick Lookup and the main window.
+- Verify a switch without sending, then run the chosen Action. Verify both
+  editors with multi-line input, including the end of the draft.
+
+## Increment 4A · Inspect Saul through a paired integration
+
+[CLI and MCP usage](../apps/saul/docs/native-messaging.md#inspect-settings) · [Browser checks](../apps/saul/tests/e2e/article-access.spec.ts)
+
+Use the existing CLI and MCP registry. **Capabilities** lists this client's
+available operations and grants. **Settings read** has a separate per-pair
+grant, off for existing and new pairings. Expose the saved Action list and
+default, Model Presets and reading, PDF, Min Mode and Deep Dive preferences. Read one Action's
+instructions and template by ID. Include shared definitions visible to Saul.
+Exclude credentials, private connection details, Scripts' source, other
+pairings, drafts, activity, history and standalone EZ settings.
+
+Exercise real paired CLI and MCP discovery, denied access, explicit grant,
+read, invalid input and revocation. An inspection cannot save a change, run
+a model or grant additional access. Retain profile selection and the grant
+revision checks. Next come configuration edits (4B), Library operations
+(4C), explicitly granted execution (4D) and standalone EZ access (4E).
+Actual agent delegation remains a separate decision.
 
 ## Delivery and acceptance
 

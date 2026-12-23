@@ -50,6 +50,23 @@ const replies = {
   saul_tabs_move: { dryRun: true, tabIds: [], windowId: 1, index: -1 },
   saul_groups_update: { dryRun: true, before: group, group },
   saul_reading_context: { url: 'https://example.test/', evidence: 'saved', annotations: [] },
+  saul_capabilities: {
+    integration: 'test',
+    grants: { articles: false, annotations: false, explanations: false, settings: true },
+    operations: ['saul_settings_read'],
+  },
+  saul_settings_read: {
+    action: {
+      id: 'one',
+      name: 'One',
+      scope: 'local',
+      capability: 'write',
+      target: { kind: 'model', presetId: 'preset' },
+      presetAvailable: true,
+      instructions: '',
+      template: '{{text}}',
+    },
+  },
   saul_shares_list: { integration: 'test', readOpenArticles: false, shares: [] },
   saul_document_read: {
     url: '',
@@ -78,7 +95,10 @@ it('checks every operation result without stripping browser extension metadata',
     expect(() => validateToolResult(name, { malformed: true })).toThrow('Invalid browser result');
     if (name !== 'saul_annotations' && value !== null) {
       const extended = { ...value, futureMetadata: { keep: true } };
-      expect(validateToolResult(name, extended)).toBe(extended);
+      if (name === 'saul_settings_read' || name === 'saul_capabilities') {
+        // Only the explicitly public projection may cross the paired settings boundary.
+        expect(() => validateToolResult(name, extended)).toThrow('Invalid browser result');
+      } else expect(validateToolResult(name, extended)).toBe(extended);
       for (const key of Object.keys(value))
         expect(() => validateToolResult(name, { ...value, [key]: null }), `${name}.${key}`).toThrow(
           'Invalid browser result',

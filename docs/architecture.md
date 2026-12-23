@@ -46,6 +46,7 @@
 
 [Paired integrations](../apps/saul/docs/native-messaging.md#pair-an-integration)
 can read temporary articles through Saul under [ADR 0009](adr/0009-pair-local-integrations.md).
+[Settings inspection](../apps/saul/docs/native-messaging.md#inspect-settings) requires its own per-integration grant.
 [Local tool permissions](../apps/saul/docs/native-messaging.md#local-tool-permissions)
 remain independent and profile-wide. See the [campaign](agent-native-campaign.md)
 for [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context) and planned standalone EZ access.
