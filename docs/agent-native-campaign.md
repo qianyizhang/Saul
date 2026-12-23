@@ -3,8 +3,9 @@
 **Implemented in source through 3B and 4A, including 2A and 2B.** Saul supports opt-in pairing,
 direct article reads and temporary sharing. See [setup and use](../apps/saul/docs/native-messaging.md#pair-an-integration).
 Saul also supports [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context). One shared text Action can run on selections, articles and EZ drafts. Explicit document saving and agent execution remain planned.
-No existing client receives a grant automatically. Installation and live
-acceptance are separate from the checkout and disposable browser checks.
+No existing client receives a grant automatically. Use automated checks
+between increments. Reserve installation and production acceptance for the
+[end of the campaign](#delivery-and-acceptance).
 
 ## The first useful outcome
 
@@ -339,11 +340,39 @@ revision checks. Next come configuration edits (4B), Library operations
 (4C), explicitly granted execution (4D) and standalone EZ access (4E).
 Actual agent delegation remains a separate decision.
 
+## Increment 4B · Edit saved configuration
+
+Start with a concrete request such as “Use the lite Model Preset for my
+Article check Action.” Resolve IDs from the saved settings inventory. Tell
+the user which Action will change, whether it is shared with EZ and what
+the current and proposed choices are. A change to Saul's selection default
+affects Saul alone, even when the selected Action is shared.
+
+1. Preview one typed change under Read settings. Cover the selection
+   default, edits to existing text Actions including their Model Preset,
+   and reading preferences. Reuse the [editor rules](../apps/saul/src/settings/draft.ts).
+2. Apply the same change with the reviewed revision and the appropriate
+   edit grant. Recheck permission and commit through the [settings owner](../apps/saul/src/configuration/store.ts).
+   Read back the saved value. On conflict, preview again. If the outcome is
+   uncertain, inspect saved state before attempting another change.
+3. Test with two paired clients. Prove that preview leaves settings intact,
+   read access alone cannot apply a change, stale or altered proposals fail,
+   revocation takes effect and a successful edit survives reload. Verify
+   that editing never runs an Action or changes credentials or grants.
+
 ## Delivery and acceptance
 
-Each increment should work independently. Review the first article journey
-before expanding the content model. Keep runtime-specific implementations
+Each increment should work independently. Advance when its workspace gates
+and relevant automated journeys pass. Use disposable profiles and synthetic
+content for browser and native tests. Keep runtime-specific implementations
 native and share contracts and fixtures.
+
+**Final production acceptance.** After the last increment, install the
+candidate once. Exercise the article journey, the shared Action on the same
+real input in Saul and EZ, and the delivered agent operations with a real
+pairing. Verify denied access, explicit grants, saved changes and revocation.
+Use reversible test edits and restore the original choices. Record installed
+and live outcomes separately from automated results.
 
 **Proof across increments 1 and 2.** Use two synthetic articles and two clients. Put a unique
 sentence near the end of a 60,000-character article and a private comment
