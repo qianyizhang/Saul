@@ -1,3 +1,4 @@
+import { requestPairing } from './pair-request.mts';
 import { pairingCode } from './integration.mts';
 import { addAbortSignal, type Readable } from 'node:stream';
 import { parseArgs } from 'node:util';
@@ -82,7 +83,7 @@ function overview() {
   return [
     'Saul local browser tools',
     'Usage: saul <command> [arguments]',
-    'Pairing\n  saul pair <name>  Create or show a public code for Settings → Integrations. Use SAUL_INTEGRATION=<name> with CLI or MCP.',
+    'Pairing\n  saul pair <name> [--request]  Prepare a 10-minute request or print a public code for Settings → Integrations. Use SAUL_INTEGRATION=<name> with CLI or MCP.',
     ...Array.from(nouns).flatMap((noun) => {
       const entries = catalog.filter(
         ({ command }) => command === noun || command.startsWith(noun + ' '),
@@ -242,6 +243,7 @@ export async function runCli(argv: string[], overrides: Partial<CliIO> = {}): Pr
       options: {
         session: { type: 'string', multiple: true },
         apply: { type: 'boolean' },
+        request: { type: 'boolean' },
         json: { type: 'string', multiple: true },
         compact: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
@@ -250,11 +252,13 @@ export async function runCli(argv: string[], overrides: Partial<CliIO> = {}): Pr
     });
     const [first] = positionals;
     if (first === 'pair' && !values.help) {
-      if (positionals.length !== 2 || Object.keys(values).length)
-        throw new Error('Usage: saul pair <name>');
-      print(pairingCode(positionals[1]!));
+      if (positionals.length !== 2 || Object.keys(values).some((key) => key !== 'request'))
+        throw new Error('Usage: saul pair <name> [--request]');
+      const code = pairingCode(positionals[1]!);
+      print(values.request ? JSON.stringify(requestPairing(code)) : code);
       return 0;
     }
+    if (values.request) throw Error('Use --request with saul pair <name>.');
     const match = matchCommand(positionals);
     if (match) hint = `Run saul help ${match.tool.command}.`;
     if ((values.session?.length ?? 0) > 1) throw new Error('Pass --session only once.');

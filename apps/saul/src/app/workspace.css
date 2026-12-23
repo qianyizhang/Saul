@@ -89,6 +89,27 @@ body {
   display: grid;
   gap: 14px;
 }
+.agent-access > details > summary,
+.pairing-review {
+  font: var(--design-weight-control) var(--design-size-control)/1.5 var(--design-font-control);
+}
+.pairing-review {
+  display: grid;
+  gap: 16px;
+}
+.pairing-review dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 20px;
+  margin: 0;
+}
+.pairing-review dt {
+  color: var(--muted);
+}
+.pairing-review dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .settings-disclosure {
   margin-top: 12px;
 }

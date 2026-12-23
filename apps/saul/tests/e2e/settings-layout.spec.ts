@@ -108,6 +108,7 @@ test('permission effects follow access levels in both modes and helper setup rep
   await expect(localTools.getByRole('status')).toHaveText('Bridge off');
   const agent = popup.getByRole('region', { name: 'Agent access' });
   await agent.getByText('Agent access', { exact: true }).click();
+  await agent.getByText('Pair manually', { exact: true }).click();
   const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   await agent
     .getByLabel('Public pairing code')

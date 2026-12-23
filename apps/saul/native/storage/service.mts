@@ -1,3 +1,4 @@
+import { pendingPairing } from '../pair-request.mts';
 import { isHistoryToolRead } from '../../shared/protocol/history-protocol.mts';
 import { readInstalledHistory, SharedHistory } from './history.mts';
 import type {
@@ -20,6 +21,9 @@ export class HistoryConfigService {
 
   async run(request: StorageHelperRequest, emit: (event: StorageResult) => void) {
     switch (request.action) {
+      case 'pair-request':
+        emit({ type: 'result', invitation: pendingPairing(request.accept) });
+        return;
       case 'history':
         if (isHistoryToolRead(request.request)) {
           emit(readInstalledHistory(request.request));

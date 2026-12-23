@@ -21,6 +21,10 @@ async function configReply<T extends StorageHelperRequest>(request: T) {
     connection.close();
   }
 }
+export async function pairingRequest(accept?: string) {
+  return (await configReply({ action: 'pair-request', accept })).invitation;
+}
+
 export async function scopedCall(request: Request): Promise<ScopedConfig> {
   const event = await configReply(request);
   return event.config;

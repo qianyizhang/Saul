@@ -1,3 +1,5 @@
+import { pendingPairing } from '../../native/pair-request.mts';
+import { validateStorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
 import { SharedHistory } from '../../.build/native/history.mjs';
 import { decodeHistoryRequest } from '../../shared/protocol/history-protocol.mts';
 import type { DbRequest } from '../../shared/protocol/history-types.ts';
@@ -194,6 +196,7 @@ export async function createSandbox(options: SandboxOptions = {}) {
   const profile = path.join(root, 'profile');
   const history = new SharedHistory(path.join(root, 'history'));
   const token = randomUUID();
+  let pairingHome: string | undefined;
   let rejectWrite: ((message: DbRequest) => boolean) | undefined;
   let inspectHistoryRequest: ((request: unknown) => void) | undefined;
   let rewriteHistoryReply: ((request: unknown, reply: unknown) => unknown) | undefined;
@@ -215,7 +218,14 @@ export async function createSandbox(options: SandboxOptions = {}) {
         result = await (
           await import('../history-fixtures.ts')
         ).runHistoryFixture(history, data as import('./database-harness').DatabaseFixtureRequest);
-      else if (request.url === '/' + token) {
+      else if (request.url === '/' + token + '/pairing') {
+        validateStorageHelperRequest(data);
+        if (data.action !== 'pair-request') throw Error('Expected pairing');
+        result = {
+          type: 'result',
+          invitation: pairingHome ? pendingPairing(data.accept, pairingHome) : null,
+        };
+      } else if (request.url === '/' + token) {
         inspectHistoryRequest?.(data);
         if (rejectWrite) {
           const message = decodeHistoryRequest(data).feature?.message;
@@ -359,6 +369,9 @@ export async function createSandbox(options: SandboxOptions = {}) {
     },
     rewriteHistoryReplies(rewrite: NonNullable<typeof rewriteHistoryReply>) {
       rewriteHistoryReply = rewrite;
+    },
+    pairFrom(home: string) {
+      pairingHome = home;
     },
     diagnosticsRoot: path.join(root, 'diagnostics'),
     historyDirectory: path.join(root, 'history'),

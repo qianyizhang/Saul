@@ -34,22 +34,22 @@ Only the user's request authorizes a change or model submission.
 
 ## Pairing and consent
 
-If a required grant is missing, explain what it would expose and why.
-Request only the grant needed for the requested step.
-The user controls pairing and permissions in Settings → Preferences.
-In Saul, open Integrations → Agent access. In EZ, find Agent access directly
-in Preferences. Close Settings before preparing or submitting an EZ draft.
-When asked to connect EZ, run `ez pair codex --request` for the user.
-Give them the short confirmation code. In EZ they choose Connect, match
-the code, then Allow drafts. This covers settings and prompts, draft read
-and preparation and showing windows. Pair only starts without permissions.
-The request expires after ten minutes. Use Manage → Customize for other needs.
-For Saul, run `saul pair codex` when asked and give the user the public code
-for Pair for sharing. Open Customize only if the task needs more access.
-Never request a private key. The name is an example. Programs sharing that registration share access.
-Use the matching integration environment variable for CLI calls.
-Refresh capabilities after the user changes access.
-Changing Saul permissions expires existing temporary shares.
+- Run the matching command when the user asks to connect an app.
+- Give the user the returned agent name and short code. Requests expire in
+  ten minutes. Approval belongs to the user in the intended app or profile.
+- For Saul use `saul pair codex --request`. Open Settings → Preferences →
+  Integrations → Agent access. Match the code and choose Pair for sharing.
+  Only explicitly shared articles are available, for 30 minutes.
+- For EZ use `ez pair codex --request`. Open Settings → Preferences →
+  Agent access → Connect. Match the code and choose Allow drafts for
+  settings and prompt reads, draft preparation and window display.
+  Pair only starts without permissions. Close Settings before draft work.
+- For either app use Check again to refresh a request. If the installed
+  version lacks requests, use `pair codex` and Pair manually with the public
+  code. Never request a private key. Programs using the same key share access.
+- Use the corresponding integration name in the CLI environment. Refresh
+  capabilities after approval. Ask only for missing grants in Customize.
+  Changing Saul permissions expires current shares.
 
 ## Read an article and earlier notes
 

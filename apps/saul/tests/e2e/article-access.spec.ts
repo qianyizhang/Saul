@@ -10,7 +10,7 @@ import { sample } from '../helpers/shared-action.ts';
 import { spawn, execFile } from 'node:child_process';
 import { once } from 'node:events';
 import { promisify } from 'node:util';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Worker } from '@playwright/test';
 import { nativeDecoder, encodeNative } from '../../native/transport.mts';
@@ -145,6 +145,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
   test.setTimeout(90000);
   const { worker, popup, context } = await sandbox.launch();
   const { home, env, cli, read, shares, callMcp, link: initial } = await clients(worker);
+  sandbox.pairFrom(home);
   let link = initial;
   try {
     await configureFixtureProvider(popup, fixtureServer.origin);
@@ -213,17 +214,68 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await popup.getByText('Integrations', { exact: true }).click();
     const panel = popup.getByRole('region', { name: 'Agent access' });
     await expect(panel.getByLabel('Public pairing code')).toBeHidden();
+    const request = async (name: string) =>
+      JSON.parse(await cli(name, 'pair', name, '--request')) as {
+        confirmation: string;
+        expiresInMinutes: number;
+      };
+    const invitation = await request('alpha');
+    expect(invitation.expiresInMinutes).toBe(10);
     await panel.getByText('Agent access', { exact: true }).click();
+    const approve = panel.getByRole('button', { name: 'Pair for sharing' });
+    const refresh = panel.getByRole('button', { name: 'Check again' });
+    await expect(panel.getByText(invitation.confirmation, { exact: true })).toBeVisible();
+    await expect(panel.getByLabel('Public pairing code')).toHaveCount(0);
+    const typography = await panel.locator('summary, dt, dd, button').evaluateAll((elements) =>
+      elements.map((element) => {
+        const style = getComputedStyle(element);
+        return [style.fontFamily, style.fontSize, style.fontWeight].join(' ');
+      }),
+    );
+    expect(new Set(typography).size).toBe(1);
+    await expect(panel.getByRole('checkbox')).toHaveCount(0);
+    await request('beta');
+    await approve.click();
+    await expect(panel.getByRole('alert')).toContainText('changed');
+    await expect(panel.getByRole('checkbox')).toHaveCount(0);
+    await request('alpha');
+    await refresh.click();
+    await expect(approve).toBeVisible();
+    utimesSync(join(home, '.saul', 'integrations', 'pair-request'), 0, 0);
+    await approve.click();
+    await expect(panel.getByRole('alert')).toContainText('expired');
+    await request('alpha');
+    await refresh.click();
+    await expect(panel.getByText(invitation.confirmation, { exact: true })).toBeVisible();
+    if (reviewScreenshots) {
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await popup.setViewportSize({ width: colorScheme === 'light' ? 960 : 390, height: 810 });
+        await popup.emulateMedia({ colorScheme });
+        await expect
+          .poll(() => panel.evaluate((node) => node.scrollWidth <= node.clientWidth))
+          .toBeTruthy();
+        await panel.screenshot({
+          path: info.outputPath('integrations-pair-' + colorScheme + '.png'),
+        });
+      }
+      await popup.emulateMedia({ colorScheme: 'light' });
+    }
     for (const name of ['alpha', 'beta']) {
       if (name === 'beta') await panel.getByRole('button', { name: 'Add agent' }).click();
       const code = await cli(name, 'pair', name);
       expect(code).toBe(await cli(name, 'pair', name));
       expect(statSync(join(home, '.saul', 'integrations', name + '.pem')).mode & 0o777).toBe(0o600);
-      await panel.getByLabel('Public pairing code').fill(code);
+      if (name === 'beta') {
+        await panel.getByText('Pair manually', { exact: true }).click();
+        await panel.getByLabel('Public pairing code').fill(code);
+      }
       await panel.getByRole('button', { name: 'Pair for sharing' }).click();
       await expect(panel.getByRole('checkbox', { name, exact: true })).toBeChecked();
     }
     await link.start();
+    expect(Object.values((await callMcp('saul_capabilities', {})).grants).every((v) => !v)).toBe(
+      true,
+    );
     await expect(
       link.relay({ id: 'test', method: 'saul_tabs_list', params: {} }),
     ).resolves.toHaveProperty('error');
@@ -575,6 +627,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await expect(shares('alpha')).rejects.toThrow(/enable it/);
     expect(await shares('beta')).toEqual([]);
     await panel.getByRole('button', { name: 'Add agent' }).click();
+    await panel.getByText('Pair manually', { exact: true }).click();
     await panel.getByLabel('Public pairing code').fill(await cli('alpha', 'pair', 'alpha'));
     await panel.getByRole('button', { name: 'Pair for sharing' }).click();
     await expect(alpha).toBeChecked();
@@ -615,6 +668,7 @@ test('paired settings edits and authorized model calls use reviewed settings and
     const panel = popup.getByRole('region', { name: 'Agent access' });
     await expect(panel.getByLabel('Public pairing code')).toBeHidden();
     await panel.getByText('Agent access', { exact: true }).click();
+    await panel.getByText('Pair manually', { exact: true }).click();
     await panel.getByLabel('Public pairing code').fill(await cli('alpha', 'pair', 'alpha'));
     await panel.getByRole('button', { name: 'Pair for sharing' }).click();
     await expect(panel.getByRole('checkbox', { name: 'alpha', exact: true })).toBeChecked();

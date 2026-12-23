@@ -1,6 +1,11 @@
 import { pairedGrants } from '../../../shared/protocol/paired-tools.mts';
 import { useEffect, useRef, useState } from 'react';
-import { manage, INTEGRATIONS, type IntegrationView } from '../../native/integrations';
+import {
+  checkPairing,
+  manage,
+  INTEGRATIONS,
+  type IntegrationView,
+} from '../../native/integrations';
 import { CACHE_KEY } from '../../native/article-cache';
 import { CommandCopy } from '../../ui/CommandCopy';
 
@@ -10,6 +15,20 @@ export function AgentAccess() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [invite, setInvite] = useState<Awaited<ReturnType<typeof checkPairing>>>(null);
+  const [checking, setChecking] = useState(false);
+  async function check() {
+    setChecking(true);
+    setError('');
+    try {
+      setInvite(await checkPairing());
+    } catch {
+      setInvite(null);
+      setError('Pairing requests unavailable · Check the storage helper');
+    } finally {
+      setChecking(false);
+    }
+  }
   const revision = useRef(0);
   const load = async () => {
     const current = ++revision.current;
@@ -44,20 +63,32 @@ export function AgentAccess() {
       setEntries(updated);
       if (command.kind === 'pair') {
         setCode('');
+        setInvite(null);
         setAdding(false);
       }
     } catch (e) {
       setError(String(e));
+      if (command.kind === 'pair' && command.requested) setInvite(null);
       void load();
     } finally {
       setBusy(false);
     }
   }
   return (
-    <section className="panel stack" aria-label="Agent access">
-      <details>
+    <section className="panel stack agent-access" aria-label="Agent access">
+      <details
+        onToggle={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.currentTarget.open) void check();
+          else {
+            setInvite(null);
+            setAdding(false);
+            setCode('');
+          }
+        }}
+      >
         <summary>
-          <strong>Agent access</strong> ·{' '}
+          <span>Agent access</span> ·{' '}
           {entries.length
             ? entries
                 .filter((e) => e.enabled)
@@ -126,11 +157,12 @@ export function AgentAccess() {
                         />
                       </label>
                     ))}
-                    <p className="small muted">
-                      Read Library covers both apps. Read settings includes saved prompts. Run
-                      Actions sends articles to a model and saves results in Calls. Charges may
-                      apply. Changes expire existing captures.
-                    </p>
+                    <ul>
+                      <li>Library · Saul and EZ</li>
+                      <li>Settings · Includes saved prompts</li>
+                      <li>Model runs · Possible charges · Saved in Calls</li>
+                      <li>Permission changes · Current captures expire</li>
+                    </ul>
                     <button
                       type="button"
                       className="btn"
@@ -165,40 +197,99 @@ export function AgentAccess() {
               </fieldset>
             );
           })}
-          {entries.length > 0 && !adding ? (
-            <button type="button" className="btn" onClick={() => setAdding(true)}>
+          {entries.length > 0 && !adding && !invite ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setAdding(true);
+                void check();
+              }}
+            >
               Add agent
             </button>
           ) : (
             <div className="stack">
-              <p className="small">
-                Paste the public code from your agent. Only articles you explicitly share are
-                available, for 30 minutes. Programs using the same key share access.
-              </p>
-              <label className="stack">
-                Public pairing code
-                <input
-                  className="input"
-                  type="text"
-                  value={code}
-                  maxLength={200}
-                  autoComplete="off"
-                  onChange={(event) => setCode(event.target.value)}
-                />
-              </label>
-              <button
-                type="button"
-                className="btn"
-                disabled={busy || !code.trim()}
-                onClick={() => void send({ kind: 'pair', code })}
-              >
-                Pair for sharing
-              </button>
-              <details>
-                <summary>Get a code manually</summary>
-                <CommandCopy command="~/.saul/bin/saul pair codex" label="Copy pairing command" />
-              </details>
-              {adding && (
+              {checking ? (
+                <span role="status">Checking…</span>
+              ) : invite ? (
+                <div className="pairing-review">
+                  <dl>
+                    <dt>Agent</dt>
+                    <dd>{invite.code.split('.')[1]}</dd>
+                    <dt>Match code</dt>
+                    <dd>{invite.confirmation}</dd>
+                    <dt>Articles</dt>
+                    <dd>Explicit shares · 30 minutes</dd>
+                    <dt>Blocked</dt>
+                    <dd>Open tabs, notes, settings, Library and model runs</dd>
+                    <dt>Applies to</dt>
+                    <dd>All programs using this key</dd>
+                  </dl>
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="btn primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void send({ kind: 'pair', code: invite.code, requested: true })
+                      }
+                    >
+                      Pair for sharing
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busy}
+                      onClick={() => setInvite(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="row between">
+                    <span>No pending request</span>
+                    <button type="button" className="btn" onClick={() => void check()}>
+                      Check again
+                    </button>
+                  </div>
+                  <details>
+                    <summary>Pair manually</summary>
+                    <div className="stack">
+                      <CommandCopy
+                        command="~/.saul/bin/saul pair codex"
+                        label="Copy pairing command"
+                      />
+                      <label className="stack">
+                        Public pairing code
+                        <input
+                          className="input"
+                          type="text"
+                          value={code}
+                          maxLength={200}
+                          autoComplete="off"
+                          onChange={(event) => setCode(event.target.value)}
+                        />
+                      </label>
+                      <ul>
+                        <li>Explicit shares only · 30 minutes</li>
+                        <li>All programs using this key</li>
+                      </ul>
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={busy || !code.trim()}
+                        onClick={() => void send({ kind: 'pair', code })}
+                      >
+                        Pair for sharing
+                      </button>
+                    </div>
+                  </details>
+                </>
+              )}
+              {adding && !invite && (
                 <button
                   type="button"
                   className="btn"

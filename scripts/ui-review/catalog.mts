@@ -274,6 +274,7 @@ const journeys: CaseRule[] = [
         'context',
         'Choose reading permissions for each integration',
       ],
+      [/^integrations-pair$/, 'pair', 'Approve an article sharing request'],
       [/^integrations-agent-simple$/, 'paired-status', 'Manage paired agents'],
       [/^integrations-permissions$/, 'permissions', 'Review agent edits and model access'],
       [/^integrations-paired-narrow$/, 'paired', 'Reconnect with only a paired integration'],

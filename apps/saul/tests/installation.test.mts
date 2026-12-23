@@ -171,6 +171,29 @@ it('rejects retired credential calls but keeps history and configuration on the 
       expect(await exchange(request)).toMatchObject({
         event: { type: 'error', message: expect.stringMatching(/retired.*signed Saul helper/) },
       });
+    const invoke = (...args: string[]) =>
+      execFileSync(process.execPath, [join(source, 'cli.mjs'), 'pair', 'codex', ...args], {
+        env: { ...process.env, HOME: home, USERPROFILE: home },
+        encoding: 'utf8',
+      }).trim();
+    expect(await exchange({ action: 'pair-request' })).toMatchObject({
+      event: { invitation: null },
+    });
+    const { confirmation } = JSON.parse(invoke('--request'));
+    expect(confirmation).toMatch(/^[0-9A-F]{8}$/);
+    const code = invoke();
+    expect(await exchange({ action: 'pair-request' })).toMatchObject({
+      event: { invitation: { confirmation, code } },
+    });
+    expect(await exchange({ action: 'pair-request', accept: 'other' })).toMatchObject({
+      event: { type: 'error' },
+    });
+    expect(await exchange({ action: 'pair-request', accept: code })).toMatchObject({
+      event: { invitation: { code } },
+    });
+    expect(await exchange({ action: 'pair-request' })).toMatchObject({
+      event: { invitation: null },
+    });
     const value = { annotationAccess: true };
     expect(
       await exchange({ action: 'config-save', section: 'settings', revision: 0, value }),

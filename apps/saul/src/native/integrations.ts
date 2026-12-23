@@ -1,3 +1,5 @@
+import { pairingRequest } from './config-transport';
+import type { PairingRequest } from '../../shared/protocol/storage-protocol.mts';
 import { pairedGrants } from '../../shared/protocol/paired-tools.mts';
 import type { SettingsState } from '../settings/contract';
 import { previewSettings, applySettings, type CommitSettings } from './settings-edit';
@@ -42,7 +44,11 @@ const config = z.object({ profile: z.uuid(), entries: z.array(registration).max(
 type Registration = z.infer<typeof registration>;
 const action = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('list') }),
-  z.strictObject({ kind: z.literal('pair'), code: z.string().max(200) }),
+  z.strictObject({
+    kind: z.literal('pair'),
+    code: z.string().max(200),
+    requested: z.boolean().optional(),
+  }),
   z.strictObject({
     kind: z.literal('change'),
     id: z.uuid(),
@@ -91,6 +97,14 @@ async function inspect() {
   );
 }
 export type IntegrationView = Awaited<ReturnType<typeof inspect>>[number];
+export async function checkPairing(): Promise<PairingRequest | null> {
+  const result = await chrome.runtime.sendMessage({
+    type: INTEGRATIONS,
+    request: { kind: 'invitation' },
+  });
+  if (!result?.success) throw Error('Pairing requests unavailable. Check the storage helper.');
+  return result.invitation;
+}
 export async function manage(request: z.infer<typeof action>): Promise<IntegrationView[]> {
   const result = await chrome.runtime.sendMessage({ type: INTEGRATIONS, request });
   if (!result?.success) throw new Error(result?.error ?? 'Could not read integration settings.');
@@ -112,6 +126,8 @@ async function edit(input: unknown) {
         throw new Error('Already paired. Choose another name or remove the existing pairing.');
       if (state.entries.length >= 12)
         throw new Error('Remove an integration before pairing another.');
+      if (command.requested && (await pairingRequest(command.code))?.code !== command.code)
+        throw Error('Pairing request changed. Check again.');
       state.entries.push(
         registration.parse({
           ...pair.data,
@@ -432,6 +448,13 @@ export function initIntegrations(setEnabled: (value: boolean) => void) {
     if (!workspaceSender(sender)) {
       reply({ success: false, error: 'Extension pages only' });
       return false;
+    }
+    if (isRecord(message.request) && message.request.kind === 'invitation') {
+      void pairingRequest().then(
+        (invitation) => reply({ success: true, invitation }),
+        () => reply({ success: false }),
+      );
+      return true;
     }
     void edit(message.request).then(
       (entries) => reply({ success: true, entries }),

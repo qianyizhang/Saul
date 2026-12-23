@@ -43,11 +43,12 @@ function installHistoryTransport(endpoint: string) {
             const packet = fragments.accept(frame) as
               { id: string; request?: { action: string; request: unknown } } | undefined;
             if (!packet?.request) return;
-            if (packet.request?.action === 'history') {
+            const pairing = packet.request.action === 'pair-request';
+            if (pairing || packet.request.action === 'history') {
               const id = packet.id;
-              void fetch(endpoint, {
+              void fetch(pairing ? endpoint + '/pairing' : endpoint, {
                 method: 'POST',
-                body: JSON.stringify(packet.request.request),
+                body: JSON.stringify(pairing ? packet.request : packet.request.request),
               })
                 .then(async (response) => {
                   const value = (await response.json()) as {

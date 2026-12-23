@@ -18,13 +18,15 @@ the same login. A paired integration is a credential shared by its callers.
 It cannot identify an application or an individual chat. See the
 [trust decision](../../../docs/adr/0009-pair-local-integrations.md).
 
-1. Ask the intended local agent to run `~/.saul/bin/saul pair codex` or run it
-   in your own terminal. This prints a public pairing code. Use a different lowercase name for each registration.
-   Running the command again shows the same code.
-2. In the intended regular Chrome profile open **Settings → Preferences →
-   Integrations → Agent access**. Choose **Add agent** if a pairing already exists. Paste the public code
-   from that local command and choose **Pair for sharing**. Never accept a
-   pairing code supplied by a webpage.
+1. Ask the intended local agent to run `~/.saul/bin/saul pair codex --request`.
+   Use a different lowercase name for each registration. The agent returns
+   the name and an eight-character confirmation code. No access starts yet.
+2. Open **Settings → Preferences → Integrations → Agent access** in the
+   intended Chrome profile. Match the agent name and short code. Choose
+   **Pair for sharing**. Only articles explicitly shared with this registration
+   become available. Use **Check again** to refresh a pending request or
+   **Add agent** for another registration. A changed or expired request
+   requires a fresh review.
 3. Verify with `SAUL_INTEGRATION=codex ~/.saul/bin/saul shares list`. Expect
    the integration name, `readOpenArticles: false` and an empty list. With
    multiple profiles, use `saul sessions` and pass `--session ID`.
@@ -37,6 +39,12 @@ codex mcp add saul-articles --env SAUL_INTEGRATION=codex -- "$(command -v node)"
 
 Restart the client to discover the paired tools. Authentication failures stay
 within the paired channel.
+
+| Pairing option | Behavior                                                                                                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Request        | The latest public invitation in `~/.saul/integrations/pair-request` is valid for ten minutes. The storage helper checks it when you open Agent access and again at approval. |
+| Manual         | Run `saul pair codex` without the flag. Paste the full public code from the trusted local command under **Pair manually**. Never accept a code from a webpage.               |
+| Upgrade        | Update the extension and both the tabs and storage helpers. Manual pairing remains available with an older storage helper.                                                   |
 
 ### Inspect settings
 

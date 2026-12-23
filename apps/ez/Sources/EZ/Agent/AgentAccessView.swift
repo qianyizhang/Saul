@@ -45,9 +45,9 @@ struct AgentManager: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Agent access").font(AppStyle.heading)
+                Text("Agent access")
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(invite == nil ? "Done" : "Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             if let message = access.error { Text(message).foregroundStyle(DesignTokens.warning) }
             ScrollView {
@@ -66,10 +66,10 @@ struct AgentManager: View {
                                         : entry.grants.isEmpty
                                             ? "Paired only"
                                             : entry.grants == AgentAccess.draftGrants ? "Drafts" : "Custom"
-                                ).font(AppStyle.caption)
+                                )
                             }
                             if let activity = access.activity[entry.code] {
-                                Text(activity).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                                Text(activity).foregroundStyle(AppStyle.secondaryText)
                             }
                             DisclosureGroup("Customize") {
                                 VStack(alignment: .leading, spacing: 8) {
@@ -95,13 +95,11 @@ struct AgentManager: View {
                         if let invite {
                             confirmation(invite, requested: true)
                         } else {
-                            Text("Ask your agent to connect to EZ, then check for its request.")
+                            Text("No pending request")
                             Button("Check again") { invite = access.invitation() }
                             DisclosureGroup("Pair manually") {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text(
-                                        "Run ez pair codex in Terminal. Paste only the public code you generated."
-                                    ).font(AppStyle.caption)
+                                    Text("Terminal  ·  ez pair codex").textSelection(.enabled)
                                     TextField("Public pairing code", text: $manual)
                                     if (try? AgentWire.pairing(manual)) != nil {
                                         confirmation(
@@ -119,26 +117,31 @@ struct AgentManager: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
-        }.padding(22).frame(width: 480, height: access.entries.isEmpty ? 310 : 430)
+        }.font(AppStyle.control).padding(22).frame(width: 480, height: access.entries.isEmpty ? 300 : 430)
             .onAppear { invite = access.invitation() }
     }
     @ViewBuilder private func confirmation(_ code: String, requested: Bool) -> some View {
         if let (name, _) = try? AgentWire.pairing(code) {
-            Text("Connect \(name)?").font(AppStyle.heading)
-            if requested {
-                Text("Match this code with your agent  \(AgentWire.confirmation(code))").font(
-                    AppStyle.control)
+            Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 9) {
+                permission("Agent", name)
+                if requested { permission("Match code", AgentWire.confirmation(code)) }
+                Divider().gridCellUnsizedAxes(.horizontal)
+                permission("Drafts", "Read, prepare and show in EZ")
+                permission("Settings", "Read prompts and Model Presets")
+                permission("Blocked", "Model runs, saved edits and Library")
+                permission("Applies to", "All programs using this key")
             }
-            Text(
-                "Allow \(name) to read settings and prompts, read and prepare drafts, and show EZ windows. It can’t run models or change saved data."
-            ).fixedSize(horizontal: false, vertical: true)
-            Text("Programs using the same key share access.").font(AppStyle.caption).foregroundStyle(
-                AppStyle.secondaryText)
             HStack {
                 Button("Allow drafts") { approve(code, requested, true) }.buttonStyle(.borderedProminent)
                 Button("Pair only") { approve(code, requested, false) }.help(
                     "Start without permissions and customize access yourself.")
             }
+        }
+    }
+    private func permission(_ label: String, _ value: String) -> some View {
+        GridRow {
+            Text(label).foregroundStyle(AppStyle.secondaryText)
+            Text(value).fixedSize(horizontal: false, vertical: true)
         }
     }
     private func approve(_ code: String, _ requested: Bool, _ drafts: Bool) {

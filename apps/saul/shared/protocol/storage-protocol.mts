@@ -18,7 +18,9 @@ import {
   type SharedPreset,
   type SharedPresets,
 } from './shared-presets-contract.mts';
+export type PairingRequest = { code: string; confirmation: string };
 export type StorageHelperRequest =
+  | { action: 'pair-request'; accept?: string }
   | { action: 'history'; request: HistoryRequest }
   | { action: 'config-read'; section: 'settings' | 'calls' }
   | {
@@ -48,6 +50,7 @@ export type StorageHelperRequest =
       connections?: ConnectionDefinition[];
     };
 export interface StorageResults {
+  'pair-request': { invitation: PairingRequest | null };
   history: { value: unknown; revision?: number };
   'connection-settings-capabilities': { connectionSettings: 1 };
   'config-read': { config: ScopedConfig };
@@ -73,6 +76,7 @@ export function validateStorageHelperRequest(v: unknown): asserts v is StorageHe
       'Standalone ChatGPT sign-in has retired. Connect to the signed Saul helper in Settings.',
     );
   const operations: Record<StorageHelperRequest['action'], string[]> = {
+    'pair-request': ['accept'],
     history: ['request'],
     'config-read': ['section'],
     'config-save': ['section', 'revision', 'value'],
@@ -97,6 +101,14 @@ export function validateStorageHelperRequest(v: unknown): asserts v is StorageHe
       : undefined;
   if (!keys || Object.keys(v).some((k) => k !== 'action' && !keys.includes(k)))
     throw new Error('Unsupported storage operation');
+  if (v.action === 'pair-request') {
+    if (
+      v.accept !== undefined &&
+      (typeof v.accept !== 'string' || !v.accept.length || v.accept.length > 200)
+    )
+      throw Error('Invalid pairing request.');
+    return;
+  }
   if (v.action === 'history') {
     validateHistoryRequest(v.request);
     return;
@@ -147,6 +159,14 @@ export function validateStorageResult<T extends StorageHelperRequest>(
     StorageHelperRequest['action'],
     (v: Record<string, unknown>) => boolean
   > = {
+    'pair-request': ({ invitation: v }) =>
+      v === null ||
+      (record(v) &&
+        typeof v.code === 'string' &&
+        v.code.startsWith('saul1.') &&
+        v.code.length <= 200 &&
+        typeof v.confirmation === 'string' &&
+        /^[A-F0-9]{8}$/.test(v.confirmation)),
     history: (v) => Object.hasOwn(v, 'value'),
     'connection-settings-capabilities': (v) => v.connectionSettings === 1,
     'config-read': (v) => validScopedConfig(v.config),

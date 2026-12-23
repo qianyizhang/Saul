@@ -429,7 +429,10 @@ a ten-minute public invitation. The user matches the short code and chooses
 **Allow drafts** to grant settings read, draft read, draft preparation and
 window display together. **Pair only** starts with no data grants.
 Keep the separate permissions behind **Customize**. Existing pairings gain
-nothing on upgrade. Saul keeps its explicit share-only pairing flow.
+nothing on upgrade. Both apps support `pair NAME --request` and show a
+compact permission table. Saul checks the public request in the intended
+Chrome profile. **Pair for sharing** keeps all optional grants off. Each
+app retains manual pairing as a fallback.
 
 ### 4E.2 · Work in the live EZ workspace
 
