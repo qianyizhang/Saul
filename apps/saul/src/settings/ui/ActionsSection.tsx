@@ -27,7 +27,7 @@ export function ActionsSection({
   update: (patch: Partial<Pick<SettingsPreferences, 'responseLanguage' | 'contextPolicy'>>) => void;
 }) {
   const responseLanguageField = (
-    <FormField label="Response language">
+    <FormField label="Response language for local Actions">
       <select
         aria-label="Response language"
         value={responseLanguage || ''}
@@ -60,7 +60,7 @@ export function ActionsSection({
           </summary>
           <div className="stack settings-disclosure">
             <p className="small muted standard-only">
-              Checked page information is sent to your model with the selection.
+              Shared Actions include these fields only when you enable context for that Action.
             </p>
             {(
               [

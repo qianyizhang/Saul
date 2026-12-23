@@ -4,6 +4,7 @@ import { validRevision, validateActionModule } from '../../shared/protocol/actio
 import { isRecord as record } from '../../shared/model/value.mts';
 
 export interface CallChoices {
+  sharedActionId?: string;
   builtinPresetId?: string;
   library?: ActionChoice[];
   selected?: ActionChoice;
@@ -44,6 +45,7 @@ export function validateSavedActionState(
       (k) =>
         ![
           'builtinPresetId',
+          'sharedActionId',
           'library',
           'selected',
           'previous',
@@ -56,6 +58,13 @@ export function validateSavedActionState(
     )
   )
     throw new Error('Call settings are invalid. Choose Use Summarize to recover.');
+  if (
+    value.sharedActionId !== undefined &&
+    (typeof value.sharedActionId !== 'string' ||
+      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value.sharedActionId) ||
+      value.selected !== undefined)
+  )
+    throw Error('Invalid shared Action selection.');
   const revision = (v: unknown) => {
     if (
       !record(v) ||

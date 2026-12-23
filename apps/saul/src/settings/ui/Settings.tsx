@@ -264,6 +264,7 @@ export function Settings({
         <section hidden={section !== 'calls'} className="settings-section" aria-label="Calls">
           <h2 className="view-title">Calls</h2>
           <CallSettings
+            sharedActions={configuration.recipes.filter((r) => r.sharedTarget)}
             presets={configuration.presets}
             visible={section === 'calls'}
             settingsDirty={dirty}

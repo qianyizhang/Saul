@@ -15,13 +15,16 @@ struct ActionsSettingsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 SettingsPageHeader(title: "Actions") {
                     Button {
-                        guard let defaultPreset = model.configuration.presets.first else { return }
-                        selectAction(
-                            Action(name: "New action", presetID: defaultPreset.id, template: "{{text}}"))
+                        createAction(shared: model.configuration.sharedPresetRevision != nil)
                     } label: {
                         ControlLabel(symbol: .add, title: "Add action")
                     }.help("Add action").accessibilityLabel("Add action").disabled(
                         model.configurationLocked || model.configuration.presets.isEmpty)
+                    if model.configuration.sharedPresetRevision != nil {
+                        Button("EZ only") { createAction(shared: false) }
+                            .buttonStyle(SettingsButtonStyle())
+                            .disabled(model.configurationLocked || model.configuration.presets.isEmpty)
+                    }
                     Spacer(minLength: 8)
                     SettingsReloadButton { edits.request(.reload, model: model) }
                 }.buttonStyle(SettingsButtonStyle(iconOnly: true))
@@ -32,7 +35,7 @@ struct ActionsSettingsView: View {
                                 selectAction(item)
                             } label: {
                                 Label {
-                                    Text(item.name)
+                                    Text(item.name + (item.sharedTarget == nil ? "" : " · Shared"))
                                 } icon: {
                                     NativeSymbol.actionImage(named: item.symbol)
                                 }
@@ -59,15 +62,63 @@ struct ActionsSettingsView: View {
         }
     }
 
+    private func createAction(shared: Bool) {
+        guard
+            let preset = model.configuration.presets.first(where: { $0.capability == .write })
+                ?? model.configuration.presets.first
+        else { return }
+        var new = Action(name: "New action", presetID: preset.id, template: "{{text}}")
+        if shared && preset.capability == .write {
+            new.sharedTarget = .model
+            new.includeContext = false
+        }
+        selectAction(new)
+    }
+    private func copyAction(_ source: Action, shared: Bool) {
+        var copy = source
+        copy.id = UUID()
+        copy.name += shared ? " (Shared)" : " (Copy)"
+        if shared {
+            copy.sharedTarget = .model
+            copy.includeContext = false
+            copy.legacyMode = nil
+        }
+        selectAction(copy)
+    }
+
     private var actionEditor: some View {
         VStack(alignment: .leading, spacing: 10) {
             SettingsTextField(label: "Action name", text: actionBinding(\.name))
-            SelectorPicker(
-                "Capability",
-                options: ActionCapability.allCases.filter { $0 != .speak }.map {
-                    .init(value: $0, title: $0.name)
-                },
-                selection: actionBinding(\.capability))
+            if let item = action {
+                SettingsFieldRow {
+                    HStack {
+                        Text(item.sharedTarget == nil ? "EZ only" : "Shared with Saul")
+                        Button("Duplicate") { copyAction(item, shared: false) }
+                        if item.sharedTarget == nil && model.configuration.sharedPresetRevision != nil
+                            && item.capability == .write && !item.webSearch
+                        {
+                            Button("Copy to Shared") { copyAction(item, shared: true) }
+                        }
+                    }
+                }
+                if item.sharedTarget != nil {
+                    SettingsFieldRow {
+                        Toggle(
+                            "Include permitted context in Saul",
+                            isOn: Binding(
+                                get: { action?.includeContext == true }, set: { action?.includeContext = $0 })
+                        )
+                    }
+                }
+            }
+            if action?.sharedTarget == nil {
+                SelectorPicker(
+                    "Capability",
+                    options: ActionCapability.allCases.filter { $0 != .speak }.map {
+                        .init(value: $0, title: $0.name)
+                    },
+                    selection: actionBinding(\.capability))
+            }
             let compatible = model.configuration.presets.filter { preset in
                 preset.capability == action?.capability
                     && (action?.webSearch != true
@@ -81,10 +132,18 @@ struct ActionsSettingsView: View {
                         .init(value: action!.presetID, title: "Unavailable preset", enabled: false)
                     ]) + compatible.map { .init(value: $0.id, title: $0.name) }
             SelectorPicker(
-                "Default preset",
+                "Default Model Preset",
                 options: presetOptions,
-                selection: actionBinding(\.presetID))
-            if action?.capability == .write {
+                selection: Binding(
+                    get: { action!.presetID },
+                    set: {
+                        action?.presetID = $0
+                        if action?.sharedTarget == .agent { action?.sharedTarget = .model }
+                    }))
+            if action?.sharedTarget == .agent {
+                AppNotice(message: "Agent execution is unavailable.", tone: .warning)
+            }
+            if action?.capability == .write && action?.sharedTarget == nil {
                 SettingsFieldRow {
                     VStack(alignment: .leading, spacing: DesignTokens.spaceXs) {
                         Toggle("Search the web", isOn: actionBinding(\.webSearch))
@@ -113,10 +172,17 @@ struct ActionsSettingsView: View {
             if action?.capability == .write {
                 SettingsTextEditor(label: "System prompt", text: actionBinding(\.systemPrompt), height: 125)
             }
-            SettingsTextEditor(
-                label: action?.capability == .draw ? "Image prompt template" : "User input template",
-                text: actionBinding(\.template), height: action?.capability == .draw ? 125 : 64)
-            if !model.minimumMode { SettingsFieldRow { templateHint } }
+            if action?.sharedTarget != nil {
+                DisclosureGroup("Prompt template") {
+                    SettingsTextEditor(
+                        label: "Use {{text}} only", text: actionBinding(\.template), height: 64)
+                }
+            } else {
+                SettingsTextEditor(
+                    label: action?.capability == .draw ? "Image prompt template" : "User input template",
+                    text: actionBinding(\.template), height: action?.capability == .draw ? 125 : 64)
+                if !model.minimumMode { SettingsFieldRow { templateHint } }
+            }
             if let template = try? PromptTemplate(action?.template ?? "") {
                 DisclosureGroup(
                     model.minimumMode

@@ -11,6 +11,8 @@ interface FloatingTriggerProps {
   outputFormat: 'png' | 'gif';
   onOutputFormat: (value: 'png' | 'gif') => void;
   recipeId: string;
+  override?: string;
+  onOverride: (value?: string) => void;
   onRecipe: (id: string) => void;
   onChoosePreset: (id: string) => void;
 }
@@ -20,6 +22,8 @@ export const FloatingTrigger: React.FC<FloatingTriggerProps> = ({
   onTrigger,
   onAnnotate,
   recipes,
+  override,
+  onOverride,
   recipeId,
   onRecipe,
   onChoosePreset,
@@ -29,6 +33,7 @@ export const FloatingTrigger: React.FC<FloatingTriggerProps> = ({
   const { ref } = useOverlay(range, 'bottom-end');
   const speedLabel = useId();
   const recipe = recipes.find((item) => item.id === recipeId);
+  const fast = recipe?.runWith?.find((p) => p.id === override)?.fast ?? recipe?.fast;
   const actionLabel = recipe && `${recipe.name} & open`;
 
   return (
@@ -41,7 +46,29 @@ export const FloatingTrigger: React.FC<FloatingTriggerProps> = ({
       <button type="button" onClick={onAnnotate} className="selection-annotate">
         Annotate
       </button>
-      {recipe?.presetAvailable ? (
+      {recipe?.runWith && recipe.runWith.length > 0 && (
+        <select
+          aria-label="Run with"
+          title="Run with"
+          className="selection-format"
+          value={override ?? recipe.presetId ?? ''}
+          onChange={(e) =>
+            onOverride(e.target.value === recipe.presetId ? undefined : e.target.value)
+          }
+        >
+          {!recipe.presetId && (
+            <option value="" disabled>
+              Choose model
+            </option>
+          )}
+          {recipe.runWith.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {recipe && (recipe.presetAvailable || override) ? (
         <>
           {recipe.capability === 'draw' && (
             <select
@@ -61,19 +88,21 @@ export const FloatingTrigger: React.FC<FloatingTriggerProps> = ({
               onTrigger();
             }}
             aria-label={actionLabel}
-            aria-describedby={recipe.fast ? speedLabel : undefined}
+            aria-describedby={fast ? speedLabel : undefined}
             title={actionLabel}
             className="selection-run"
           >
             <ControlIcon symbol="regenerate" />
             <span className="truncate">{actionLabel}</span>
-            {recipe.fast && <span id={speedLabel}>Fast</span>}
+            {fast && <span id={speedLabel}>Fast</span>}
           </button>
         </>
       ) : recipe ? (
         <div className="selection-unavailable">
           <div role="status" className="selection-reason">
-            {recipe.name} needs a preset
+            {recipe.sharedTarget === 'agent'
+              ? 'Agent unavailable'
+              : recipe.name + ' needs a preset'}
           </div>
           <button
             type="button"
@@ -108,6 +137,7 @@ export const FloatingTrigger: React.FC<FloatingTriggerProps> = ({
           {recipes.map((item) => (
             <option className="selection-option" key={item.id} value={item.id}>
               {item.name}
+              {item.sharedTarget ? ' · Shared' : ''}
               {item.presetAvailable ? (item.fast ? ' · Fast' : '') : ' · Needs preset'}
             </option>
           ))}

@@ -1,0 +1,15 @@
+{
+  "action": {
+    "id": "bf161d30-042c-4b7a-98cf-245bf82ae160",
+    "name": "Find claims",
+    "instructions": "List the claims in English.",
+    "template": "Read [{{text}}]",
+    "includeContext": false,
+    "target": {
+      "kind": "model",
+      "presetId": "559977a6-69e5-4014-a562-29b72522780f"
+    }
+  },
+  "text": "  中文 {{text}}\n$& ",
+  "prompt": "Read [  中文 {{text}}\n$& ]"
+}

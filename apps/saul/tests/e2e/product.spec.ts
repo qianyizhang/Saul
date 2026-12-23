@@ -68,7 +68,7 @@ test('provider profiles preserve their own credentials and clear keys across ori
 }) => {
   const { popup } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await apiConnections(popup);
   await popup.getByLabel('Endpoint profile name', { exact: true }).fill('Local test');
   await popup.getByPlaceholder('https://api.openai.com/v1').fill(fixtureServer.origin + '/v1');
@@ -92,13 +92,13 @@ test('provider profiles preserve their own credentials and clear keys across ori
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await apiConnections(popup);
   await popup
     .getByRole('combobox', { name: 'Endpoint profile', exact: true })
     .selectOption({ label: 'Local test' });
   await expect(popup.getByPlaceholder('Optional for local models')).toHaveValue('fixture-key-one');
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup
     .getByRole('combobox', { name: 'API profile', exact: true })
     .selectOption({ label: 'Local test' });
@@ -171,7 +171,7 @@ test('unreadable settings show an error instead of an editable default profile',
     };
   });
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await expect(popup.getByRole('alert')).toContainText('Could not read saved settings');
   await expect(popup.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
   await expect(popup.getByRole('button', { name: 'Back up and reset settings' })).toHaveCount(0);
@@ -187,7 +187,7 @@ test('malformed settings expose their field error and require explicit backup be
     invalid,
   );
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await expect(popup.getByRole('alert')).toContainText(
     'Saved provider temperature must be a finite number',
   );
@@ -290,12 +290,12 @@ test('workspace navigation protects drafts and offers only available connections
 }) => {
   const { popup } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await expect(popup.getByRole('link', { name: 'Open full workspace' })).toHaveAttribute(
     'href',
     /library\.html#settings$/,
   );
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByLabel('Model name', { exact: true }).fill('unsaved-model');
   await popup.evaluate(() => {
     location.hash = 'tabs';
@@ -326,7 +326,7 @@ test('save locks the draft; provider tests lock only provider settings and remai
     await configureFixtureProvider(popup, server.origin);
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
     await apiConnections(popup);
-    await settingsSection(popup, 'Presets');
+    await settingsSection(popup, 'Model Presets');
     await popup.getByLabel('Model options and tests', { exact: true }).click();
     await popup.getByRole('button', { name: 'Test generation', exact: true }).click();
     await expect.poll(() => server.requests.length).toBe(1);

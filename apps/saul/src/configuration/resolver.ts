@@ -185,6 +185,6 @@ function credentialForChoices(settings: Configuration, input: FrozenModel): stri
 
 export function prepareWritePreset(settings: Configuration, presetId: string) {
   const preset = configurationFor(settings).presets.find((p) => p.id === presetId);
-  if (!preset) throw new Error('Choose an existing saved preset in Settings → Presets.');
+  if (!preset) throw new Error('Choose an existing saved preset in Settings → Model Presets.');
   return preparePreset(settings, preset, 'write');
 }

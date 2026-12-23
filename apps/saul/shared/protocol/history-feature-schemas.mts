@@ -1,3 +1,4 @@
+import { sharedAction } from '../model/action.ts';
 import { z } from 'zod';
 import { validPdfUrlAttachment, type PdfUrlAttachment } from './credential-plan.mts';
 import { annotationIdSchema, annotationRecordSchema, pageUrl } from './annotations.ts';
@@ -97,6 +98,7 @@ function callHistorySchemas(strict: boolean) {
     object({
       ...batchFields,
       action: z.undefined().optional(),
+      sharedAction: sharedAction.optional(),
       summaryInput: frozenModel.optional(),
       prompt: text,
     }),
@@ -124,6 +126,7 @@ function callHistorySchemas(strict: boolean) {
       items: batchFields.items,
       pdfProcessing: batchFields.pdfProcessing,
       action: action.optional(),
+      sharedAction: sharedAction.optional(),
       currentModel: frozenModel.nullish(),
     }),
   };

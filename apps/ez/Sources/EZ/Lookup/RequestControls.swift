@@ -30,7 +30,7 @@ struct LookupChoices: View {
             .frame(maxWidth: .infinity)
             .disabled(lookup.busy)
             LookupChoiceButton(
-                role: "Preset", options: presets, selection: presetSelection
+                role: "Run with", options: presets, selection: presetSelection
             ) { lookup.chooseLookupPreset(UUID(uuidString: $0)) }
             .frame(maxWidth: .infinity)
             .disabled(lookup.busy || model.credentialBusy)
@@ -39,7 +39,9 @@ struct LookupChoices: View {
 
     private var actions: [LookupChoice] {
         var choices = model.configuration.actions.map {
-            LookupChoice(id: $0.id.uuidString, name: $0.name, symbol: $0.symbol, detail: $0.capability.name)
+            LookupChoice(
+                id: $0.id.uuidString, name: $0.name + ($0.sharedTarget == nil ? "" : " · Shared"),
+                symbol: $0.symbol, detail: $0.capability.name)
         }
         if let saved = lookup.replayEntry?.actionSnapshot {
             choices.insert(
@@ -144,9 +146,9 @@ struct RequestDetails: View {
                     Text("Next lookup").font(AppStyle.heading)
                     draftDetails
                 }
-                Button(model.minimumMode ? "Settings" : "Presets & actions…", action: onConfigure).help(
-                    "Presets & actions…"
-                ).accessibilityLabel("Presets & actions…")
+                Button(model.minimumMode ? "Settings" : "Model Presets & Actions…", action: onConfigure).help(
+                    "Model Presets & Actions…"
+                ).accessibilityLabel("Model Presets & Actions…")
             }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
         }.frame(width: 380).frame(maxHeight: 520)
             .disclosureGroupStyle(FullRowDisclosureStyle())
@@ -155,7 +157,7 @@ struct RequestDetails: View {
     private var draftDetails: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let preset = lookup.currentPreset {
-                MetadataRow("Preset", value: preset.name)
+                MetadataRow("Model Preset", value: preset.name)
                 MetadataRow("Model", value: preset.model)
                 if let connection = lookup.currentConnection {
                     MetadataRow("Provider", value: connection.providerDisplayName)

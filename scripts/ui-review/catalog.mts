@@ -8,7 +8,7 @@ export const browserSurfaces = [
   },
   {
     id: 'workspace',
-    specs: ['ui-layout', 'settings-layout', 'inspection', 'article-access'],
+    specs: ['ui-layout', 'settings-layout', 'shared-settings', 'inspection', 'article-access'],
     images: /^(06-|07-|settings-|integrations-|inspection-)/,
   },
   {
@@ -284,8 +284,9 @@ const journeys: CaseRule[] = [
     [
       [/^settings-overview-\d+$/, 'overview', 'Overview'],
       [/^settings-connections-\d+$/, 'connections', 'Connections'],
-      [/^settings-presets-\d+$/, 'presets', 'Presets'],
+      [/^settings-presets-\d+$/, 'presets', 'Model Presets'],
       [/^settings-actions-\d+$/, 'actions', 'Actions'],
+      [/^settings-shared-action-\d+$/, 'shared-action', 'Shared Action'],
       [/^settings-calls-\d+$/, 'calls', 'Calls'],
       [/^settings-preferences-\d+$/, 'preferences', 'Preferences'],
     ],
@@ -348,8 +349,9 @@ const journeys: CaseRule[] = [
     [
       [/^overview$/, 'overview', 'Overview'],
       [/^connections$/, 'connections', 'Connections'],
-      [/^presets$/, 'presets', 'Presets'],
+      [/^presets$/, 'presets', 'Model Presets'],
       [/^actions$/, 'actions', 'Actions'],
+      [/^shared-action$/, 'shared-action', 'Shared Action'],
       [/^preferences$/, 'preferences', 'Preferences'],
       [/^shortcuts$/, 'shortcuts', 'Review shortcuts'],
       [/^shortcuts-standard-overridden$/, 'override', 'Override a shortcut'],

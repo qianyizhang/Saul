@@ -35,6 +35,8 @@ export interface ModelPreset {
 }
 
 export interface Recipe {
+  sharedTarget?: 'model' | 'agent';
+  includeContext?: boolean;
   capability?: 'write' | 'draw';
   id: string;
   name: string;

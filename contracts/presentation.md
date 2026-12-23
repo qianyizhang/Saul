@@ -30,7 +30,7 @@ If that answer is unavailable, report it and keep the current draft.
 
 ## Recorded details
 
-Show Action, Preset, Connection, Provider, Capability and Model when available.
+Show Action, Model Preset, Connection, Provider, Capability and Model when available.
 Keep option rows together, show **Requested speed** and **Served tier** as
 separate facts, group times and token counts by unit, and put **Created** after
 the run facts. Show the saved connection's display name when available. For
@@ -70,7 +70,7 @@ Copy in a popover so the reader toolbar keeps its size.
 
 **Save** acts on a dirty draft. **Reload** stays reachable and confirms before
 discarding dirty edits. Failed saves keep the draft. Overview shows loaded
-identity and points to editors. Actions owns Response language. Deep Dives
+identity and points to editors. Local Saul Actions use Response language. For [shared text Actions](actions-and-attempts.md#action-preparation), instructions set language and the selection context switch controls supplementary browser data. Both apps show Default Model Preset in the editor and Run with for an override. Deep Dives
 has its own **Save instruction** in Saul Preferences. Saul uses its shared
 dialog for in-app confirmations. Chrome supplies the prompt when the user
 closes or reloads a document with an unsaved Settings draft.

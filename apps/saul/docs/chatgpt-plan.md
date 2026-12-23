@@ -7,7 +7,7 @@ Saul supports the direct **Sign in with ChatGPT** preview for local and open-sou
 1. Build and install the selected apps and helpers using the [setup guide](../../../docs/setup.md).
 2. Open **Settings → Preferences → Integrations → Connect to Saul** in Chrome. EZ uses the same signed owner by default; reconnect it in Preferences → Integrations if disconnected.
 3. Open **Settings → Connections** in either app. In Chrome’s toolbar popup, choose **Open tab** before plan sign-in. Keep that workspace tab open until authorization finishes. Closing it cancels the pending sign-in. For a saved connection, choose **Sign in**. For a new connection, add **ChatGPT plan** and choose a saved account or **Register app**. Select **Copy & open**, then replace `Saul` with the copied name in ChatGPT before approving. Back in Settings, check **I used … in ChatGPT** if you pasted that name, then save the connection.
-4. In **Presets**, choose the saved connection, an available model, effort and speed, then Save. Catalog checks do not generate. Unavailable saved model options block until explicitly changed.
+4. In **Model Presets**, choose the saved connection, an available model, effort and speed, then Save. Catalog checks do not generate. Unavailable saved model options block until explicitly changed.
 
 See the [connection and preset contract](../../../contracts/configuration.md#connections-and-presets)
 for sharing across apps and the [credential contract](../../../contracts/credentials.md#connection-identity-and-catalogs)
@@ -114,7 +114,7 @@ Protocol sources (sign-in, sessions, and model guidance rechecked 2026-10-18):
 
 ## Speech preview
 
-Settings → Presets uses the saved, explicit Realtime model and voice. The
+Settings → Model Presets uses the saved, explicit Realtime model and voice. The
 [background speech bridge](../src/speech/bridge.ts) admits one request per trusted
 Settings port and checks that the saved Speak preset and official API
 connection still match. The [Realtime session](../src/speech/realtime.ts) obtains

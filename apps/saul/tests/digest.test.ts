@@ -1,3 +1,4 @@
+import { sample } from './helpers/shared-action';
 import { describe, it, expect, vi } from 'vitest';
 import { parseSummary } from '../src/calls/execution/summary';
 import { digestHtml } from '../src/calls/ui/summary-html';
@@ -645,7 +646,7 @@ it('exports custom final text safely with its actual action and preset labels', 
   expect(html).not.toContain('GPT-6 Luna');
 });
 
-it.each(['preset', 'script'] as const)(
+it.each(['preset', 'script', 'shared'] as const)(
   '%s Stop retains partial output; Retry uses frozen input without recapture',
   async (kind) => {
     const f = fixture();
@@ -668,7 +669,16 @@ it.each(['preset', 'script'] as const)(
     });
     const selected = customBatch();
     const saved =
-      kind === 'script' ? selected : { ...batch(), summaryInput: selected.action!.input };
+      kind === 'script'
+        ? selected
+        : {
+            ...batch(),
+            ...(kind === 'shared' && {
+              sharedAction: sample.action,
+              prompt: sample.action.instructions,
+            }),
+            summaryInput: selected.action!.input,
+          };
     const runner = new CallBatchRunner(
       f.db,
       f.capture,

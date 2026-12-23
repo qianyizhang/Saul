@@ -1,3 +1,4 @@
+import { actionSection, type SharedAction } from '../model/action.ts';
 import type { DbOperations, DbType } from './history-types.ts';
 import type { HistoryRequestFor } from './history-protocol.mts';
 import {
@@ -34,6 +35,7 @@ export type StorageHelperRequest =
       revision: number;
       value: Record<string, unknown>;
       presetRevision: number;
+      actions?: SharedAction[];
       setupFence?: SetupFence;
       presets: SharedPreset[];
       connections?: ConnectionDefinition[];
@@ -79,6 +81,7 @@ export function validateStorageHelperRequest(v: unknown): asserts v is StorageHe
       'revision',
       'value',
       'presetRevision',
+      'actions',
       'presets',
       'connections',
       'setupFence',
@@ -107,6 +110,7 @@ export function validateStorageHelperRequest(v: unknown): asserts v is StorageHe
       (v.setupFence !== undefined && !validSetupFence(v.setupFence))
     )
       throw new Error('Invalid configuration transaction.');
+    if (v.actions !== undefined) actionSection.parse({ version: 1, actions: v.actions });
     validateScopedConfigValue(v.value);
     validateSharedPresets(v.presets);
     if (v.connections !== undefined) validateConnections(v.connections);
@@ -169,6 +173,8 @@ function sharedLibrary(value: Record<string, unknown>): boolean {
   )
     return false;
   try {
+    if (value.library.actions !== undefined)
+      actionSection.parse({ version: 1, actions: value.library.actions });
     validateSharedPresets(value.library.presets);
     validateConnections(value.library.connections);
     return true;

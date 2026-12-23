@@ -382,3 +382,36 @@ it('gives a new reading action a Write preset when a Speak preset is being edite
   draft = editSettingsDraft(draft, { type: 'add-recipe', id: 'reading' });
   expect(configurationFor(settingsFromDraft(draft)).recipes.at(-1)?.presetId).toBe(writing);
 });
+
+it('copies to a fresh shared ID only on request and requires explicit field and model repair', () => {
+  const settings = savedChoices();
+  settings.sharedPresetRevision = 1;
+  const preset = settings.configuration!.presets.find((p) => p.id === 'plan-b')!;
+  preset.id = crypto.randomUUID();
+  const original = settings.configuration!.recipes[0]!;
+  original.template = '{{text}} {{heading}}';
+  const source = createSettingsDraft(settings);
+  const id = crypto.randomUUID();
+  let draft = editSettingsDraft(source, { type: 'add-recipe', id, mode: 'copy' });
+  expect(draft.values.configuration.recipes.at(-1)).toMatchObject({
+    id,
+    sharedTarget: 'model',
+    includeContext: false,
+    presetId: '',
+    template: original.template,
+  });
+  expect(() => settingsForSave(draft)).toThrow();
+  draft = editSettingsDraft(draft, {
+    type: 'recipe',
+    patch: { presetId: preset.id, template: '{{text}}' },
+  });
+  const saved = settingsForSave(draft).configuration!;
+  expect(saved.recipes[0]).toEqual(original);
+  expect(saved.selectedRecipeId).toBe(settings.configuration!.selectedRecipeId);
+  const duplicate = editSettingsDraft(draft, {
+    type: 'add-recipe',
+    id: crypto.randomUUID(),
+    mode: 'duplicate',
+  });
+  expect(duplicate.values.configuration.recipes.at(-1)?.id).not.toEqual(id);
+});

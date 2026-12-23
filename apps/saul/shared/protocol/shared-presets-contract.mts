@@ -140,6 +140,7 @@ export function validateConnections(value: unknown): asserts value is Connection
     throw new Error('Connections need unique keys and names and a supported kind.');
 }
 export interface SharedPresets {
+  actions?: import('../model/action.ts').SharedAction[];
   revision: number;
   presets: SharedPreset[];
   connections: ConnectionDefinition[];

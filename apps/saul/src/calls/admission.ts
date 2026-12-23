@@ -1,3 +1,4 @@
+import { asSharedAction, sharedWrite } from '../../shared/model/action.ts';
 import { revisionOf } from '../../shared/model/revision.ts';
 import {
   executionModel,
@@ -51,9 +52,10 @@ export async function retryCallCredential(
   batch: DigestBatch,
   settings: () => Promise<Configuration>,
 ) {
+  if (batch.sharedAction?.target.kind === 'agent') throw Error('Agent execution is unavailable.');
   const input = batch.action ? batch.action.input : batch.summaryInput;
   if (input) return prepareFrozenPreset(await settings(), input).credential;
-  if (batch.action) throw new Error('The saved Call has no model preset.');
+  if (batch.action || batch.sharedAction) throw new Error('The saved Call has no model preset.');
   // Original Summarize batches predate Write presets. Only their recorded route may run.
   const route = originalSummaryPlan(batch);
   const saved = await settings();
@@ -134,7 +136,17 @@ export function createCallAdmission({
     const choices = saved.choices;
     const sourceIds = sources.items.map((item) => [item.tabId, item.url]);
     const selected = choices.selected;
-    const presetId = selected?.presetId ?? choices.builtinPresetId;
+    const recipe =
+      choices.sharedActionId && settings.state === 'ready'
+        ? configurationFor(settings.settings).recipes.find(
+            (a) => a.sharedTarget && a.id === choices.sharedActionId,
+          )
+        : undefined;
+    if (choices.sharedActionId && !recipe)
+      throw Error('Shared Action unavailable. Choose another in Settings → Calls.');
+    const sharedAction = recipe && asSharedAction(recipe);
+    if (sharedAction?.target.kind === 'agent') throw Error('Agent execution is unavailable.');
+    const presetId = sharedAction?.target.presetId ?? selected?.presetId ?? choices.builtinPresetId;
     const source =
       sources.items.length === 1
         ? { title: sources.items[0]!.title, url: sources.items[0]!.url }
@@ -144,6 +156,7 @@ export function createCallAdmission({
       attempt: request.id,
       previousBatch: request.previousBatchId,
       revision: settings.state === 'ready' ? settings.revision : undefined,
+      sharedAction,
       custom: selected?.revision.revision,
       presetId,
     };
@@ -152,6 +165,7 @@ export function createCallAdmission({
       source,
       saved,
       settings,
+      sharedAction,
       selected,
       presetId,
       token,
@@ -173,6 +187,7 @@ export function createCallAdmission({
         : presets
             .filter((p) => {
               try {
+                if (view.sharedAction && !sharedWrite(p)) return false;
                 prepareWritePreset(settings, p.id);
                 return true;
               } catch {
@@ -188,9 +203,11 @@ export function createCallAdmission({
       kind: 'setup',
       reason,
       message:
-        reason === 'choose' && !availablePresets.length
-          ? 'Set up a Write preset in Settings to start summarizing.'
-          : message,
+        view.sharedAction && !availablePresets.length
+          ? 'Choose an available shared Write Model Preset in Settings.'
+          : reason === 'choose' && !availablePresets.length
+            ? 'Set up a Write preset in Settings to start summarizing.'
+            : message,
       source: view.source,
       stamp: view.stamp,
       presetId: view.presetId,
@@ -201,7 +218,8 @@ export function createCallAdmission({
           url,
           ...(error && { error }),
         })),
-        operationName: view.selected?.revision.name,
+        operationName: view.sharedAction?.name ?? view.selected?.revision.name,
+        ...(view.sharedAction && { perRun: true }),
         routeLabel: settings && preset ? describeRoute(settings, preset) : undefined,
       }),
       presets: availablePresets,
@@ -249,6 +267,7 @@ export function createCallAdmission({
       }
       const resolved = await lookup(request.id, {
         items: view.sources.items,
+        ...(view.sharedAction && { sharedAction: view.sharedAction }),
         action: view.selected,
         currentModel,
         pdfProcessing:
@@ -258,18 +277,29 @@ export function createCallAdmission({
         return { kind: 'reused', batch: resolved.batch, comparisons: resolved.comparisons };
     }
     if (view.settings.state !== 'ready') throw new Error(view.settings.error);
+    if (view.sharedAction && !request.review?.presetId)
+      return prompt(
+        view,
+        'changed',
+        'Choose the Model Preset for this run. The shared default stays unchanged.',
+      );
     const picked = request.review?.presetId;
     if (picked && view.selected) return changed(view);
     const id = picked ?? view.presetId;
     if (!id) return prompt(view, 'choose', 'Save a default preset for this and future summaries.');
     let prepared;
     try {
+      if (
+        view.sharedAction &&
+        !configurationFor(view.settings.settings).presets.some((p) => p.id === id && sharedWrite(p))
+      )
+        throw Error('Choose an available shared Write Model Preset.');
       prepared = prepareWritePreset(view.settings.settings, id);
       await checkModel(prepared.choices);
     } catch (error) {
       return prompt(
         { ...view, presetId: id },
-        'repair',
+        view.sharedAction ? 'changed' : 'repair',
         error instanceof Error ? error.message : 'The saved model preset is unavailable.',
       );
     }
@@ -277,7 +307,7 @@ export function createCallAdmission({
     // Review the new inputs before saving a default or handing a frozen batch to the runner.
     let latest = await inspect(request);
     if (latest.stamp !== view.stamp) return changed(latest);
-    if (picked && picked !== view.presetId) {
+    if (!view.sharedAction && picked && picked !== view.presetId) {
       await saveChoices(latest.saved.source, { ...latest.saved.choices, builtinPresetId: picked });
       latest = await inspect(request);
       if (latest.stamp !== (await revisionOf({ ...view.token, presetId: picked })))
@@ -291,7 +321,13 @@ export function createCallAdmission({
       pdfProcessing: view.settings.settings.summaryPdfProcessing ?? 'attachment',
       ...(view.selected
         ? { action: { ...view.selected, input } }
-        : { prompt: SUMMARY_PROMPT, summaryInput: input }),
+        : view.sharedAction
+          ? {
+              sharedAction: view.sharedAction,
+              prompt: view.sharedAction.instructions,
+              summaryInput: input,
+            }
+          : { prompt: SUMMARY_PROMPT, summaryInput: input }),
     };
     const accepted = await start(batch, prepared.credential, !!request.previousBatchId);
     return {

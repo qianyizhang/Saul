@@ -163,6 +163,11 @@ export class CallBatchRunner {
           );
           const comparison = inspected.comparison!;
           if (modelChange) comparison.fields.push(modelChange);
+          if (
+            snapshot.sharedAction &&
+            JSON.stringify(batch.sharedAction) !== JSON.stringify(snapshot.sharedAction)
+          )
+            comparison.fields.push('Action definition');
           comparisons.push(comparison);
         }
       };
@@ -252,6 +257,7 @@ export class CallBatchRunner {
     const urls = snapshot.items.map((item) => item.url);
     for (const { batch } of this.runs.values())
       if (
+        batch.sharedAction?.id === snapshot.sharedAction?.id &&
         batch.action?.revision.revision === snapshot.action?.revision.revision &&
         batch.action?.presetId === snapshot.action?.presetId &&
         batch.items.length === urls.length &&
@@ -262,12 +268,14 @@ export class CallBatchRunner {
       type: 'DB_DIGEST_FIND',
       payload: {
         urls,
-        ...(snapshot.action
-          ? {
-              actionRevision: snapshot.action.revision.revision,
-              actionPresetId: snapshot.action.presetId,
-            }
-          : {}),
+        ...(snapshot.sharedAction
+          ? { actionRevision: 'shared:' + snapshot.sharedAction.id }
+          : snapshot.action
+            ? {
+                actionRevision: snapshot.action.revision.revision,
+                actionPresetId: snapshot.action.presetId,
+              }
+            : {}),
       },
     });
   }
@@ -284,7 +292,8 @@ export class CallBatchRunner {
     });
     if (tabId === undefined) return { saved };
     const comparison: DigestComparison = { index: item.index, fields: [] };
-    if (!batch.action && batch.prompt !== SUMMARY_PROMPT) comparison.fields.push('Instructions');
+    if (!batch.action && !batch.sharedAction && batch.prompt !== SUMMARY_PROMPT)
+      comparison.fields.push('Instructions');
     if (currentItem && currentItem.title !== item.title) comparison.fields.push('Page title');
     try {
       const current = await this.capture({ ...item, tabId }, undefined, currentProcessing);
@@ -431,22 +440,30 @@ export class CallBatchRunner {
     await this.save(batch, item, source);
     if (signal.aborted) return;
     // Translate the existing saved representation; selection remains admission-owned.
-    const call: FrozenCall = batch.action
-      ? { kind: 'script', revision: batch.action.revision.revision, input: batch.action.input }
-      : {
-          kind: 'summarize',
-          instructions: batch.prompt,
-          model: batch.summaryInput
-            ? { kind: 'preset', input: batch.summaryInput }
-            : {
-                kind: 'plan',
-                accountId: batch.accountId,
-                model: batch.model,
-                effort: batch.effort,
-                credentialOwner: batch.credentialOwner ?? 'local',
-                connectionKey: batch.connectionKey,
-              },
-        };
+    if (batch.sharedAction && !batch.summaryInput)
+      throw Error('The saved shared Action has no Model Preset.');
+    const call: FrozenCall = batch.sharedAction
+      ? {
+          kind: 'shared',
+          definition: batch.sharedAction,
+          model: { kind: 'preset', input: batch.summaryInput! },
+        }
+      : batch.action
+        ? { kind: 'script', revision: batch.action.revision.revision, input: batch.action.input }
+        : {
+            kind: 'summarize',
+            instructions: batch.prompt,
+            model: batch.summaryInput
+              ? { kind: 'preset', input: batch.summaryInput }
+              : {
+                  kind: 'plan',
+                  accountId: batch.accountId,
+                  model: batch.model,
+                  effort: batch.effort,
+                  credentialOwner: batch.credentialOwner ?? 'local',
+                  connectionKey: batch.connectionKey,
+                },
+          };
     const project = (output: CallSnapshot) => {
       item.raw = output.raw;
       if (output.calls) item.calls = output.calls;

@@ -218,7 +218,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
   );
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByLabel('Connection', { exact: true }).selectOption('gpt-plan');
   await popup.getByLabel('ChatGPT model', { exact: true }).selectOption('plan-fixture-model');
   await popup
@@ -231,7 +231,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await expect(popup.getByLabel('Connection', { exact: true })).toHaveValue('gpt-plan');
   await expect(popup.getByLabel('ChatGPT model', { exact: true })).toHaveValue(
     'plan-fixture-model',

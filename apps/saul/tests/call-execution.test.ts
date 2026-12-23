@@ -1,3 +1,4 @@
+import { sample } from './helpers/shared-action';
 import { describe, expect, it, vi } from 'vitest';
 import { type CallSnapshot } from '../shared/model/call-output.ts';
 import {
@@ -469,4 +470,34 @@ it('a throwing final publication returns a failed outcome with all buffered outp
   await expect(
     createCallExecutor({ model, script: host }).execute({ call: script, page }, progress),
   ).resolves.toMatchObject({ kind: 'failed', output: { raw: 'partial' } });
+});
+
+it('runs a shared Action on the captured article without the Summary parser or page metadata', async () => {
+  const generate = vi.fn(async function* (): AsyncGenerator<TextEvent> {
+    yield { type: 'delta', text: 'plain answer' };
+    yield { type: 'complete' };
+  });
+  const executor = createCallExecutor({ model: generate });
+  const call: FrozenCall = {
+    kind: 'shared',
+    definition: sample.action,
+    model: { kind: 'preset', input },
+  };
+  const result = await executor.execute(
+    { call, page: { ...page, source: { ...page.source, text: sample.text } } },
+    options(),
+  );
+  expect(generate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      systemPrompt: sample.action.instructions,
+      userPrompt: sample.prompt,
+    }),
+    expect.anything(),
+    expect.anything(),
+    expect.objectContaining({ attachments: undefined }),
+  );
+  expect(result).toMatchObject({
+    kind: 'completed',
+    result: { kind: 'text', text: 'plain answer' },
+  });
 });

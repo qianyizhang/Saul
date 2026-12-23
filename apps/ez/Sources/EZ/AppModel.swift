@@ -9,7 +9,7 @@ enum SettingsSection: String, CaseIterable {
     var title: String {
         switch self {
         case .overview: "Overview"
-        case .configuration: "Presets"
+        case .configuration: "Model Presets"
         case .actions: "Actions"
         case .preferences: "Preferences"
         case .connections: "Connections"

@@ -7,7 +7,7 @@ import type { RunResult } from '../../shared/protocol/history-types.ts';
 export function RunMetadata({ run }: { run: RunResult }) {
   const fields: MetadataField[] = [];
   if (run.recipe) fields.push(['Action', run.recipe.name]);
-  if (run.preset) fields.push(['Preset', run.preset.name]);
+  if (run.preset) fields.push(['Model Preset', run.preset.name]);
   const recorded = run.recordedOptions;
   if (recorded?.connectionName) fields.push(['Connection', recorded.connectionName]);
   if (run.provider) fields.push(['Provider', formatProvider(run.provider)]);

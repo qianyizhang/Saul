@@ -11,6 +11,8 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
     public var capability: ActionCapability
     public var webSearch: Bool
     public var imageInput: String?
+    public var sharedTarget: SharedAction.Target.Kind?
+    public var includeContext: Bool?
 
     public init(
         id: UUID = UUID(), name: String, presetID: UUID, systemPrompt: String = "", template: String,
@@ -29,7 +31,8 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, presetID, systemPrompt, template, legacyMode, capability, webSearch, imageInput
+        case id, name, presetID, systemPrompt, template, legacyMode, capability, webSearch, imageInput,
+            sharedTarget, includeContext
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -42,6 +45,8 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
         capability = try c.decodeIfPresent(ActionCapability.self, forKey: .capability) ?? .write
         webSearch = try c.decodeIfPresent(Bool.self, forKey: .webSearch) ?? false
         imageInput = try c.decodeIfPresent(String.self, forKey: .imageInput)
+        sharedTarget = try c.decodeIfPresent(SharedAction.Target.Kind.self, forKey: .sharedTarget)
+        includeContext = try c.decodeIfPresent(Bool.self, forKey: .includeContext)
     }
 
     public var symbol: String { Self.symbol(capability: capability, legacyMode: legacyMode) }
@@ -58,6 +63,11 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
     public func validateInputs() throws {
         guard systemPrompt.utf8.count <= 32_768 else {
             throw EZError("System prompt is too large (32 KB maximum).")
+        }
+        if sharedTarget != nil {
+            guard capability == .write, !webSearch, imageInput == nil, legacyMode == nil,
+                try PromptTemplate(template).fields == ["text"], name.utf16.count <= 80
+            else { throw EZError("Shared Actions use Write and {{text}} only. Keep other Actions local.") }
         }
         if webSearch && capability != .write { throw EZError("Web search requires Write.") }
         if let imageInput {
@@ -107,6 +117,7 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
         values: [String: String], preset: ModelPreset, models: [ConnectionModel],
         provider: GenerationProviderID
     ) throws -> Compiled {
+        if sharedTarget == .agent { throw EZError("Agent execution is unavailable.") }
         try validateInputs()
         if webSearch && provider == .chatGPTPlan {
             throw EZError("Web search needs an OpenAI API Write preset.")
@@ -253,7 +264,8 @@ public struct Configuration: Codable, Equatable {
 
     /// Match both the original combined templates and unchanged split prompts.
     public mutating func updateStarterPrompts() {
-        for index in actions.indices where actions[index].capability == .write {
+        for index in actions.indices
+        where actions[index].capability == .write && actions[index].sharedTarget == nil {
             let action = actions[index]
             if !action.systemPrompt.isEmpty {
                 guard !action.webSearch else { continue }
@@ -297,12 +309,16 @@ public struct Configuration: Codable, Equatable {
             }
         }
         try checkNames(presets.map(\.name))
-        try checkNames(actions.map(\.name))
+        try checkNames(actions.filter { $0.sharedTarget == nil }.map(\.name))
+        try checkNames(actions.filter { $0.sharedTarget != nil }.map(\.name))
         guard Set(presets.map(\.id)).count == presets.count, Set(actions.map(\.id)).count == actions.count
         else {
             throw EZError("Duplicate configuration IDs. Original file is preserved.")
         }
         for action in actions {
+            if action.sharedTarget != nil && sharedPresetRevision == nil {
+                throw EZError("Reload shared settings before editing shared Actions.")
+            }
             guard sharedPresetRevision != nil || presets.contains(where: { $0.id == action.presetID }) else {
                 throw EZError("Action ‘\(action.name)’ needs an existing default preset.")
             }

@@ -83,7 +83,7 @@ test('compact workspace supports reading, tab controls and reachable settings @s
     .check();
   await expect(popup.getByRole('button', { name: 'Group', exact: true })).toBeEnabled();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   const picker = popup.getByRole('combobox', { name: 'Settings section', exact: true });
   await picker.focus();
   await expect(picker).toBeFocused();
@@ -99,16 +99,16 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   ).toBeVisible();
   await popup.getByLabel('Local tool setup and diagnostics', { exact: true }).click();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await expect(popup.getByLabel('Connection', { exact: true })).toBeVisible();
   const save = popup.getByRole('button', { name: 'Save', exact: true });
   await expect(save).toBeInViewport();
   if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('05-settings.png') });
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByLabel('Model name', { exact: true }).fill('');
   await save.click();
   await expect(popup.getByRole('alert')).toBeInViewport();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByLabel('Model name', { exact: true }).fill('changed-model');
   await popup.getByRole('button', { name: 'Window', exact: true }).click();
   await popup
@@ -350,11 +350,11 @@ test('answer metadata stays aligned and readable in cards and history at compact
   const { popup, context } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   const longModel = 'test-model-with-a-deliberately-long-identifier-for-wrapping';
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByLabel('Model name', { exact: true }).fill(longModel);
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup
     .getByLabel('Preset name', { exact: true })
     .fill('Careful reading with a deliberately long preset name');
@@ -378,7 +378,7 @@ test('answer metadata stays aligned and readable in cards and history at compact
     await expect(details).toBeVisible();
     await expect(details.locator('dt')).toHaveText([
       'Action',
-      'Preset',
+      'Model Preset',
       'Provider',
       'Model',
       'Total time',

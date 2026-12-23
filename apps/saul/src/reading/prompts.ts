@@ -2,7 +2,7 @@ import type { Recipe } from '../../shared/model/presets.ts';
 import { parseTemplate, type TemplateField } from '../configuration/definition';
 import type { ResolvedContext } from '../../shared/model/reading.ts';
 
-function renderReadingContext(context: ResolvedContext): string {
+export function renderReadingContext(context: ResolvedContext): string {
   const parts: string[] = [];
 
   if (context.pageTitle || context.pageUrl) {

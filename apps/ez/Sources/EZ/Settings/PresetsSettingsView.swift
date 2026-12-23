@@ -19,7 +19,7 @@ struct PresetsSettingsView: View {
     var body: some View {
         SettingsCard {
             VStack(alignment: .leading, spacing: 14) {
-                SettingsPageHeader(title: "Presets") {
+                SettingsPageHeader(title: "Model Presets") {
                     Button {
                         var draft = ModelPreset(name: "New preset", model: "", effort: "", fast: false)
                         let options = model.modelsForPreset(draft)

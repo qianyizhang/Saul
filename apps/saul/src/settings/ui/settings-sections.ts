@@ -1,6 +1,6 @@
 export const SETTINGS_SECTIONS = [
   ['overview', 'Overview'],
-  ['models', 'Presets'],
+  ['models', 'Model Presets'],
   ['reading', 'Actions'],
   ['calls', 'Calls'],
   ['preferences', 'Preferences'],

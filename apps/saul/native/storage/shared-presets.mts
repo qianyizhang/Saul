@@ -1,3 +1,4 @@
+import { actionSection, type SharedAction } from '../../shared/model/action.ts';
 import { withConnectionSettingsWrite } from './connection-coordination.ts';
 import type { SetupFence } from '../../shared/protocol/connection-coordination.mts';
 import { upgradeConnectionDocument } from './connection-migration.mts';
@@ -159,6 +160,9 @@ export class SharedPresetsStore {
       throw new Error('Shared presets could not be read. The original file is preserved.');
     validateSharedPresets(value.presets);
     return {
+      ...(document.sharedActions !== undefined && {
+        actions: actionSection.parse(document.sharedActions).actions,
+      }),
       revision: Number(value.revision),
       connections,
       presets: value.presets.map((p) => ({ ...p, id: p.id.toLowerCase() })),
@@ -190,7 +194,23 @@ export class SharedPresetsStore {
     if (removed.size) {
       const reading = this.scope(document, 'settings').value?.configuration;
       const ez = this.scope(document, 'configuration', 'ez').value;
+      const calls = this.scope(document, 'calls').value;
       const references = [
+        {
+          app: 'Shared',
+          recipes: current.actions
+            ?.filter((a) => a.target.kind === 'model')
+            .map((a) => ({ name: a.name, presetId: a.target.presetId })),
+          key: 'presetId',
+        },
+        {
+          app: 'Calls',
+          recipes: [
+            { name: 'Summarize', presetId: calls?.builtinPresetId },
+            ...(Array.isArray(calls?.library) ? calls.library : []),
+          ],
+          key: 'presetId',
+        },
         { app: 'Saul', recipes: isRecord(reading) ? reading.recipes : undefined, key: 'presetId' },
         { app: 'EZ', recipes: ez?.recipes, key: 'presetID' },
       ].flatMap(({ app, recipes, key }) =>
@@ -238,7 +258,7 @@ export class SharedPresetsStore {
       connections: definitions,
     };
     document.modelPresets = saved;
-    return saved;
+    return this.library(document);
   }
   commit(
     section: string,
@@ -248,8 +268,29 @@ export class SharedPresetsStore {
     presets: SharedPreset[],
     connections?: ConnectionDefinition[],
     fence?: SetupFence,
+    actions?: SharedAction[],
   ) {
     return this.update((document) => {
+      if (actions) {
+        const previous = this.library(document).actions ?? [];
+        const section = actionSection.parse({ version: 1, actions });
+        for (const a of section.actions)
+          if (
+            a.target.kind === 'model' &&
+            !presets.some(
+              (p) =>
+                p.id.toLowerCase() === a.target.presetId && (p.capability ?? 'write') === 'write',
+            ) &&
+            !previous.some(
+              (p) =>
+                p.id === a.id &&
+                p.target.kind === 'model' &&
+                p.target.presetId === a.target.presetId,
+            )
+          )
+            throw Error('Choose a shared Write Model Preset for ' + a.name + '.');
+        document.sharedActions = section;
+      }
       const config = this.setScope(document, section, revision, value);
       const library = this.setPresets(document, presetRevision, presets, connections);
       return { config, library };

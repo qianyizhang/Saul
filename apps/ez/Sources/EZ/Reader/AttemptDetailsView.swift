@@ -84,7 +84,7 @@ struct LookupDetails: View {
             VStack(spacing: 8) {
                 MetadataRow("Action", value: entry.actionName)
                 if let preset = entry.presetSnapshot {
-                    MetadataRow("Preset", value: preset.name)
+                    MetadataRow("Model Preset", value: preset.name)
                 }
                 if let connection = entry.connectionSnapshot {
                     MetadataRow("Connection", value: connection.name)

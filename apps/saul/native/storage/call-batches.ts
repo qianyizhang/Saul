@@ -78,7 +78,7 @@ export function digestStore(
       // Source text stays in SQLite until comparison/inspection explicitly needs it.
       const row = db.selectObject(
         `SELECT b.id FROM digest_batch b
-        WHERE ${batchMask('b.id')} IS NULL AND COALESCE(json_extract(b.data,'$.action.revision.revision'),'')=?
+        WHERE ${batchMask('b.id')} IS NULL AND COALESCE('shared:' || json_extract(b.data,'$.sharedAction.id'),json_extract(b.data,'$.action.revision.revision'),'')=?
         AND COALESCE(json_extract(b.data,'$.action.presetId'),'')=?
         AND (SELECT count(*) FROM digest_item i WHERE i.batch_id=b.id)=?
         AND NOT EXISTS (SELECT 1 FROM digest_item i WHERE i.batch_id=b.id

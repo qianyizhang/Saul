@@ -20,8 +20,9 @@ public final class ConfigurationStore {
                 value["connections"] = try JSONSerialization.jsonObject(
                     with: JSONEncoder().encode(library.connections))
                 value["sharedPresetRevision"] = library.revision
-                let result = try JSONDecoder().decode(
+                var result = try JSONDecoder().decode(
                     Configuration.self, from: JSONSerialization.data(withJSONObject: value))
+                result.actions += section.actions
                 try result.validate()
                 scopedRevision = section.revision
                 return result
@@ -61,6 +62,7 @@ public final class ConfigurationStore {
             result.sharedPresetRevision = library.revision
             if migrating { try writeLocal(result) }
             try writeScope(result, shared: shared)
+            return try load()
         }
         return result
     }
@@ -70,6 +72,9 @@ public final class ConfigurationStore {
     {
         try configuration.validate()
         guard let shared else {
+            if configuration.actions.contains(where: { $0.sharedTarget != nil }) {
+                throw EZError("Shared settings are unavailable.")
+            }
             if fence != nil { throw EZError("Shared configuration is unavailable.") }
             try writeLocal(configuration)
             return configuration
@@ -81,6 +86,7 @@ public final class ConfigurationStore {
         saved.connections = committed.library.connections
         saved.presets = committed.library.presets
         saved.sharedPresetRevision = committed.library.revision
+        if configuration.sharedPresetRevision == nil, let adopted = try load() { return adopted }
         return saved
     }
     private func writeScope(_ configuration: Configuration, shared: SharedPresetsStore) throws {

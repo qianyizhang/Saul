@@ -17,7 +17,7 @@ extension AppModel {
         guard lookup.currentAction != nil else { return nil }
         if let configurationError { return .init(message: configurationError, section: .configuration) }
         guard let preset else {
-            return .init(message: "Choose a preset in Settings → Presets.", section: .configuration)
+            return .init(message: "Choose a preset in Settings → Model Presets.", section: .configuration)
         }
         guard let issue = presetIssue(preset) else { return nil }
         return .init(message: issue, section: .configuration, editPreset: true)
@@ -102,7 +102,7 @@ extension LookupSession {
     }
     func lookupPresetChoiceIssue(_ preset: ModelPreset) -> String? {
         guard let action = currentAction else { return "Choose an action first." }
-        guard preset.capability != .speak else { return "Speak previews run in Settings → Presets." }
+        guard preset.capability != .speak else { return "Speak previews run in Settings → Model Presets." }
         guard preset.capability == action.capability else {
             return "This action needs a \(action.capability.name) preset."
         }
@@ -116,7 +116,7 @@ extension LookupSession {
         guard connection.capabilities.contains(preset.capability) else {
             return "This connection does not support \(preset.capability.name)."
         }
-        if preset.model.isEmpty { return "Choose a model in Settings → Presets." }
+        if preset.model.isEmpty { return "Choose a model in Settings → Model Presets." }
         // An unopened connection can load its catalog when selected. Only block on known model evidence.
         if connectionCatalog(preset.connectionKey)?.isFresh == true { return presetIssue(preset) }
         return nil

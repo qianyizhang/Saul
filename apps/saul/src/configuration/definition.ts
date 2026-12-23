@@ -75,49 +75,13 @@ import {
   validSpeechOptions,
 } from '../../shared/protocol/shared-presets-contract.mts';
 
-export const TEMPLATE_FIELDS = [
-  'text',
-  'context',
-  'page title',
-  'page url',
-  'heading',
-  'paragraph',
-] as const;
-export type TemplateField = (typeof TEMPLATE_FIELDS)[number];
-type Part = { text: string } | { field: TemplateField };
-
-/** Literal substitutions only. Inserted page text is never parsed as a template. */
-export function parseTemplate(source: string): { parts: Part[]; fields: TemplateField[] } {
-  if (new TextEncoder().encode(source).length > 32768)
-    throw new Error('Prompt template exceeds 32 KB.');
-  if (source.includes('{%') || source.includes('%}'))
-    throw new Error('Use {{field name}} only; template expressions are not supported.');
-  const parts: Part[] = [];
-  const fields: TemplateField[] = [];
-  let rest = source;
-  while (rest.includes('{{')) {
-    const opening = rest.indexOf('{{');
-    const literal = rest.slice(0, opening);
-    if (literal.includes('}}')) throw new Error('Unmatched }} in prompt template.');
-    parts.push({ text: literal });
-    const closing = rest.indexOf('}}', opening + 2);
-    if (closing < 0) throw new Error('Close each input field with }}.');
-    const name = rest.slice(opening + 2, closing).trim();
-    if (!(TEMPLATE_FIELDS as readonly string[]).includes(name))
-      throw new Error(
-        `Unknown field “${name}”. Use ${TEMPLATE_FIELDS.map((field) => `{{${field}}}`).join(', ')}.`,
-      );
-    const field = name as TemplateField;
-    parts.push({ field });
-    if (!fields.includes(field)) fields.push(field);
-    rest = rest.slice(closing + 2);
-  }
-  if (rest.includes('}}')) throw new Error('Unmatched }} in prompt template.');
-  parts.push({ text: rest });
-  if (!fields.includes('text')) throw new Error('Include {{text}} for the selected text.');
-  return { parts, fields };
-}
-
+export { TEMPLATE_FIELDS, parseTemplate, type TemplateField } from '../../shared/model/action.ts';
+import {
+  parseTemplate,
+  asSharedAction,
+  sharedWrite,
+  targetKind,
+} from '../../shared/model/action.ts';
 export function presetFromSelection(
   settings: ProviderDefaults,
   id: string,
@@ -242,6 +206,7 @@ export function recipePreset(configuration: ReadingConfiguration, recipe: Recipe
   return configuration.presets.find(
     (preset) =>
       preset.id === recipe.presetId &&
+      (!recipe.sharedTarget || (recipe.sharedTarget === 'model' && sharedWrite(preset))) &&
       (preset.capability ?? 'write') === (recipe.capability ?? 'write'),
   );
 }
@@ -336,6 +301,10 @@ export function normalizeConfiguration(
       return {
         ...(recipe.capability === undefined ? {} : { capability: recipe.capability }),
         id: string(recipe.id, 'Action ID', 128),
+        ...(recipe.sharedTarget !== undefined && {
+          sharedTarget: targetKind.parse(recipe.sharedTarget),
+          includeContext: recipe.includeContext === true,
+        }),
         name: string(recipe.name, 'Action name', configurationNameLimit),
         presetId: string(recipe.presetId, 'Default preset ID', 128),
         template: string(recipe.template, 'Prompt template'),
@@ -354,11 +323,15 @@ export function validateConfiguration(configuration: ReadingConfiguration, share
     ['recipes', configuration.recipes, readingActionLimit],
   ] as const) {
     const minimum = shared && label === 'presets' ? 0 : 1;
-    if (items.length < minimum || items.length > limit)
+    if (
+      items.length < minimum ||
+      items.filter((item) => !('sharedTarget' in item && item.sharedTarget)).length > limit
+    )
       throw new Error(`Keep between ${minimum} and ${limit} ${label}.`);
     const names = items.map((item) => item.name.trim().toLocaleLowerCase());
     const identities = items.map(
-      (item) => `${'provider' in item ? item.provider : ''}:${item.name.trim().toLowerCase()}`,
+      (item) =>
+        `${'provider' in item ? item.provider : (item.sharedTarget ?? '')}:${item.name.trim().toLowerCase()}`,
     );
     if (names.some((name) => !name) || new Set(identities).size !== identities.length)
       throw new Error(`Names must be nonempty and unique within ${label}.`);
@@ -366,11 +339,19 @@ export function validateConfiguration(configuration: ReadingConfiguration, share
     if (ids.some((id) => !id) || new Set(ids).size !== ids.length)
       throw new Error(`Duplicate or missing ${label} IDs.`);
   }
-  if (!configuration.recipes.some((recipe) => recipe.id === configuration.selectedRecipeId))
+  if (!configuration.recipes.some((r) => !r.sharedTarget)) throw Error('Keep a local Action.');
+  if (
+    !configuration.recipes.some((recipe) => recipe.id === configuration.selectedRecipeId) &&
+    !(shared && configuration.selectedRecipeId.startsWith('missing:'))
+  )
     throw new Error('Choose an existing default action.');
   for (const recipe of configuration.recipes) {
     if (!shared && !configuration.presets.some((preset) => preset.id === recipe.presetId))
       throw new Error(`Action “${recipe.name}” needs an existing default preset.`);
+    if (recipe.sharedTarget) {
+      if (!shared) throw Error('Shared Actions require shared settings.');
+      asSharedAction(recipe);
+    }
     parseTemplate(recipe.template);
     if (new TextEncoder().encode(recipe.systemPrompt).length > 32768)
       throw new Error(`“${recipe.name}” system prompt exceeds 32 KB.`);

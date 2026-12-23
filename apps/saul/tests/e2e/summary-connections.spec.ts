@@ -1,3 +1,4 @@
+import { sample } from '../helpers/shared-action.ts';
 import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures.ts';
@@ -74,6 +75,7 @@ async function installSharedSummary(
                 revision: r.presetRevision + 1,
                 connections: r.connections ?? state.library.connections,
                 presets: r.presets,
+                actions: r.actions,
               };
             }
             state.sections[r.section] = { revision: r.revision + 1, value: r.value };
@@ -177,7 +179,7 @@ test('changed window setup shows the route and run order before summarizing two 
   await reader.getByRole('combobox', { name: 'Write preset' }).selectOption(home.id);
   const settings = await context.newPage();
   await settings.goto(new URL('/library.html?section=calls#settings', popup.url()).href);
-  const model = settings.getByLabel('Model preset', { exact: true });
+  const model = settings.getByLabel('Default Model Preset', { exact: true });
   await model.selectOption(work.id);
   await expect(model).toHaveValue(work.id);
   await reader.getByRole('button', { name: 'Save and start' }).click();
@@ -269,7 +271,7 @@ test('Write setup retains the choice on save failure and opens the broken preset
   const opened = context.waitForEvent('page');
   await reader.getByRole('link', { name: 'Edit preset' }).click();
   const settings = await opened;
-  await expect(settings.getByRole('region', { name: 'Presets', exact: true })).toBeVisible();
+  await expect(settings.getByRole('region', { name: 'Model Presets', exact: true })).toBeVisible();
   await expect(settings.getByLabel('ChatGPT model', { exact: true })).toHaveValue(work.model);
   await expect(settings.getByLabel('Connection', { exact: true })).toHaveValue(work.connectionKey);
   await worker.evaluate(() => {
@@ -326,7 +328,7 @@ test('reopening the same native panel restores pending setup after a preset beco
 
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
     await settingsSection(popup, 'Calls');
-    const model = popup.getByLabel('Model preset', { exact: true });
+    const model = popup.getByLabel('Default Model Preset', { exact: true });
     await model.selectOption(home.id);
     await expect(model).toHaveValue(home.id);
     await popup.evaluate((windowId) => {
@@ -365,7 +367,7 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
   await settingsSection(popup, 'Calls');
   await expect(popup.getByLabel('Call preset', { exact: true })).toHaveValue('');
   await expect(popup.getByLabel('Summary connection', { exact: true })).toHaveCount(0);
-  const model = popup.getByLabel('Model preset', { exact: true });
+  const model = popup.getByLabel('Default Model Preset', { exact: true });
   await expect(model).toHaveValue('');
   await model.selectOption(home.id);
   await expect(model).toHaveValue(home.id);
@@ -384,7 +386,7 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
   const workspace = await context.newPage();
   await workspace.goto(new URL('/library.html#settings', popup.url()).href);
   await settingsSection(workspace, 'Calls');
-  const workspaceModel = workspace.getByLabel('Model preset', { exact: true });
+  const workspaceModel = workspace.getByLabel('Default Model Preset', { exact: true });
   await expect(workspaceModel).toHaveValue(home.id);
   await workspaceModel.selectOption(work.id);
   await expect(workspaceModel).toHaveValue(work.id);
@@ -428,7 +430,7 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
   }, work.id);
   await workspace.reload();
   await settingsSection(workspace, 'Calls');
-  await expect(workspace.getByLabel('Model preset', { exact: true })).toHaveValue(work.id);
+  await expect(workspace.getByLabel('Default Model Preset', { exact: true })).toHaveValue(work.id);
   await expect(workspace.getByRole('option', { name: 'Unavailable preset' })).toHaveAttribute(
     'disabled',
     '',
@@ -438,4 +440,44 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
   await expect(blocked.getByRole('alert')).toBeVisible();
   await expect(blocked.getByRole('link', { name: 'Open Calls' })).toBeVisible();
   expect(await generations(worker)).toHaveLength(3);
+});
+
+test('a shared Action sends captured text with a one-run model override and reopens the frozen result', async ({
+  sandbox,
+  fixtureServer,
+}) => {
+  const { context, popup, worker } = await sandbox.launch();
+  await installSharedSummary(worker, connections, [home, work]);
+  await worker.evaluate(
+    (action) => {
+      const state = (globalThis as unknown as { summaryConnectionFixture: Fixture })
+        .summaryConnectionFixture;
+      state.library.actions = [action];
+      state.sections.calls = {
+        revision: 1,
+        value: { schema: 2, library: [], sharedActionId: action.id },
+      };
+    },
+    { ...sample.action, target: { ...sample.action.target, presetId: home.id } },
+  );
+  const source = await context.newPage();
+  await source.goto(fixtureServer.origin + '/article#shared');
+  const reader = await openDigestReader(context, popup, worker, source.url());
+  const runWith = reader.getByRole('combobox', { name: 'Run with' });
+  await expect(runWith).toHaveValue(home.id);
+  await runWith.selectOption(work.id);
+  await reader.getByRole('button', { name: 'Run Find claims on 1 page' }).click();
+  await expect
+    .poll(() => generations(worker))
+    .toMatchObject([
+      {
+        model: work.model,
+        systemPrompt: sample.action.instructions,
+        userPrompt: expect.stringMatching(/^Read \[.*Gradient descent.*\]$/s),
+      },
+    ]);
+  await expect(reader.getByText(/"lead":/).first()).toBeVisible();
+  await reader.reload();
+  await expect(reader.getByText(/"lead":/).first()).toBeVisible();
+  expect(await generations(worker)).toHaveLength(1);
 });

@@ -3,7 +3,7 @@ import { isRecord as record } from '../../shared/model/value.mts';
 import { validateSavedActionState, type CallChoices } from './contract';
 
 export const LEGACY_CHOICE_FIELDS = ['library', 'selected', 'previous'] as const;
-const CHOICE_FIELDS = [...LEGACY_CHOICE_FIELDS, 'builtinPresetId'];
+const CHOICE_FIELDS = [...LEGACY_CHOICE_FIELDS, 'builtinPresetId', 'sharedActionId'];
 const STORED_FIELDS = [...CHOICE_FIELDS, 'schema'];
 
 export function validatePart(value: unknown, keys: readonly string[]) {
@@ -31,6 +31,7 @@ export function serializeChoices(choices: CallChoices): Record<string, unknown> 
   const { builtinPresetId, library, selected, previous } = choices;
   const stored = {
     schema: 2,
+    ...(choices.sharedActionId && { sharedActionId: choices.sharedActionId }),
     library: library ?? [],
     ...(builtinPresetId === undefined ? {} : { builtinPresetId }),
     ...(selected && { selected: actionChoiceKey(selected) }),
@@ -49,7 +50,8 @@ export function deserializeChoices(value: unknown): CallChoices {
   )
     throw new Error('Invalid Call data.');
   const { library, builtinPresetId, selected, previous } = value;
-  validateSavedActionState({ library, builtinPresetId });
+  validateSavedActionState({ library, builtinPresetId, sharedActionId: value.sharedActionId });
+  if (selected && value.sharedActionId) throw Error('Ambiguous Call selection.');
   const choices = new Map(
     (library as ActionChoice[]).map((choice) => [actionChoiceKey(choice), choice]),
   );
@@ -61,6 +63,7 @@ export function deserializeChoices(value: unknown): CallChoices {
   };
   return {
     library,
+    ...(value.sharedActionId !== undefined && { sharedActionId: value.sharedActionId as string }),
     builtinPresetId: builtinPresetId as string | undefined,
     selected: resolve(selected),
     previous: resolve(previous),

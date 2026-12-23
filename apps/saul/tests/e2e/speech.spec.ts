@@ -67,8 +67,8 @@ test('Speak preview uses its saved API preset, stops on navigation and retains n
   }, settings);
   await popup.setViewportSize({ width: 390, height: 850 });
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
-  await popup.getByLabel('Preset', { exact: true }).selectOption('speech-preset');
+  await settingsSection(popup, 'Model Presets');
+  await popup.getByLabel('Model Preset', { exact: true }).selectOption('speech-preset');
   const widget = popup.getByRole('region', { name: 'Speech preview' });
   const generate = widget.getByRole('button', { name: 'Generate speech', exact: true });
   await expect(generate).toBeEnabled();
@@ -97,7 +97,7 @@ test('Speak preview uses its saved API preset, stops on navigation and retains n
       ),
     )
     .toBe(2);
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await expect(widget.getByLabel('Speech text')).toHaveValue(
     'Hello from Saul. This is a speech preview.',
   );
@@ -144,9 +144,9 @@ test('Speak preview uses its saved API preset, stops on navigation and retains n
   await expect(generate).toBeEnabled();
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.setViewportSize({ width: 390, height: 850 });
-  await popup.getByLabel('Preset', { exact: true }).selectOption('speech-preset');
+  await popup.getByLabel('Model Preset', { exact: true }).selectOption('speech-preset');
   await expect(popup.getByLabel('Speech voice')).toHaveValue('cedar');
   await expect(widget.locator('audio')).toHaveCount(0);
   expect(await getHistory(popup)).toHaveLength(0);
@@ -166,7 +166,7 @@ test('creates a Speak preset through its editor and keeps API setup in Connectio
   }, DEFAULT_CONFIGURATION);
   await popup.setViewportSize({ width: 390, height: 850 });
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByRole('button', { name: 'Add preset', exact: true }).click();
   await popup.getByLabel('Preset name', { exact: true }).fill('Narration');
   await popup.getByLabel('Connection', { exact: true }).selectOption('openai-api');
@@ -202,15 +202,15 @@ test('creates a Speak preset through its editor and keeps API setup in Connectio
           });
       }
   }
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await expect(popup.getByLabel('Speech voice')).toHaveValue('cedar');
   await expect(popup.getByLabel('Speech model')).toHaveValue('gpt-realtime-2.1-mini');
   await popup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.setViewportSize({ width: 390, height: 850 });
-  await popup.getByLabel('Preset', { exact: true }).selectOption({ label: 'Narration' });
+  await popup.getByLabel('Model Preset', { exact: true }).selectOption({ label: 'Narration' });
   await expect(popup.getByLabel('Speech voice')).toHaveValue('cedar');
 });

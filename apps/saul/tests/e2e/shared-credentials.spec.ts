@@ -228,7 +228,7 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   }, DEFAULT_CONFIGURATION);
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByRole('button', { name: 'Inspect custom', exact: true }).click();
   await settingsSection(popup, 'Preferences');
   if (!(await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).isVisible()))
@@ -254,7 +254,7 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
       false;
   });
   await popup.getByRole('button', { name: 'Reload saved settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByRole('button', { name: 'Inspect custom', exact: true }).click();
   await settingsSection(popup, 'Preferences');
   if (!(await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).isVisible()))
@@ -269,8 +269,8 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   expect(adopted.saul_user_settings.openaiCompatible.apiKey).toBe('fixture-official-key');
   expect(adopted.saul_user_settings.activeProfileId).toBe('official');
   expect(adopted.saul_user_settings.openaiCompatible.baseUrl).toBe('https://api.openai.com/v1');
-  await settingsSection(popup, 'Presets');
-  await expect(popup.getByLabel('Preset', { exact: true })).toHaveValue('inspect-custom');
+  await settingsSection(popup, 'Model Presets');
+  await expect(popup.getByLabel('Model Preset', { exact: true })).toHaveValue('inspect-custom');
   expect(adopted.saul_user_settings.profiles!.find((p) => p.id === 'custom')!.config.apiKey).toBe(
     'fixture-custom-key',
   );

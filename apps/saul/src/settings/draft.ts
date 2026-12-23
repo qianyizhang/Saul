@@ -1,3 +1,4 @@
+import { sharedWrite } from '../../shared/model/action.ts';
 import { inspectPreset } from '../configuration/inspect';
 import { validateConnections } from '../../shared/protocol/shared-presets-contract.mts';
 import { officialOpenAI } from '../../shared/protocol/credentials-contract.mts';
@@ -74,7 +75,7 @@ export type SettingsEdit =
   | { type: 'preset-profile'; id: string }
   | { type: 'remove-preset' }
   | { type: 'select-recipe'; id: string }
-  | { type: 'add-recipe'; id: string }
+  | { type: 'add-recipe'; id: string; mode?: 'local' | 'duplicate' | 'copy' }
   | { type: 'add-illustrate' }
   | { type: 'recipe'; patch: Partial<Recipe> }
   | { type: 'default-recipe'; id: string }
@@ -106,7 +107,9 @@ export function createSettingsDraft(
 ): SettingsDraft {
   const decoded = decodeDraftSettings(source);
   const { configuration } = decoded.values;
-  const recipe = configuration.recipes.find((item) => item.id === configuration.selectedRecipeId)!;
+  const recipe =
+    configuration.recipes.find((item) => item.id === configuration.selectedRecipeId) ??
+    configuration.recipes[0]!;
   const preset =
     configuration.presets.find((item) => item.id === recipe.presetId) ?? configuration.presets[0];
   const selected = previous?.values.configuration.presets.find((p) => p.id === previous.presetId);
@@ -158,7 +161,7 @@ export function settingsOperations(draft: SettingsDraft, locked?: string, connec
   const presetFull =
     presets.length >= presetLimit ? `Keep at most ${presetLimit} presets.` : undefined;
   const actionsFull =
-    recipes.length >= readingActionLimit
+    recipes.filter((r) => !r.sharedTarget).length >= readingActionLimit
       ? `Keep at most ${readingActionLimit} actions.`
       : undefined;
   const available = (issue?: string) => {
@@ -169,12 +172,19 @@ export function settingsOperations(draft: SettingsDraft, locked?: string, connec
     'add-preset': available(presetFull),
     'remove-preset': available(removalIssue(draft)),
     'add-recipe': available(
-      writePreset(draft) ? actionsFull : 'Add a Write preset before adding a reading action.',
+      writePreset(draft)
+        ? draft.retained.sharedPresetRevision !== undefined && presets.some(sharedWrite)
+          ? undefined
+          : actionsFull
+        : 'Add a Write preset before adding a reading action.',
     ),
     'remove-recipe': available(
       draft.recipeId === selectedRecipeId
         ? 'Choose another default action before removing this one.'
-        : undefined,
+        : recipes.filter((r) => !r.sharedTarget).length === 1 &&
+            recipes.some((r) => r.id === draft.recipeId && !r.sharedTarget)
+          ? 'Keep a local Action.'
+          : undefined,
     ),
     'add-illustrate': {
       ...available(
@@ -486,7 +496,43 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
       };
     }
     case 'add-recipe': {
-      const writing = writePreset(draft)!;
+      const portable =
+        draft.retained.sharedPresetRevision !== undefined &&
+        configuration.presets.find(sharedWrite);
+      const shared = edit.mode !== 'local' && portable;
+      const writing = shared || writePreset(draft)!;
+      const original =
+        edit.mode === 'duplicate' || edit.mode === 'copy'
+          ? configuration.recipes.find((r) => r.id === draft.recipeId)
+          : undefined;
+      if (edit.mode === 'copy' && (!shared || !original || original.capability === 'draw'))
+        throw Error('Choose a shared Write Model Preset first.');
+      const created: Recipe = original
+        ? {
+            ...original,
+            id: edit.id,
+            name: nextName(
+              original.name.slice(0, 68) + (edit.mode === 'copy' ? ' (Shared)' : ' (Copy)'),
+              configuration.recipes,
+            ),
+            ...(edit.mode === 'copy' && {
+              sharedTarget: 'model',
+              includeContext: false,
+              presetId: configuration.presets.some(
+                (p) => p.id === original.presetId && sharedWrite(p),
+              )
+                ? original.presetId
+                : '',
+            }),
+          }
+        : {
+            id: edit.id,
+            name: nextName('New action', configuration.recipes),
+            presetId: writing.id,
+            template: '{{text}}',
+            systemPrompt: shared ? '' : DEFAULT_RECIPE_SYSTEM_PROMPT,
+            ...(shared && { sharedTarget: 'model' as const, includeContext: false }),
+          };
       return {
         ...draft,
         recipeId: edit.id,
@@ -494,16 +540,7 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
           ...settings,
           configuration: {
             ...configuration,
-            recipes: [
-              ...configuration.recipes,
-              {
-                id: edit.id,
-                name: nextName('New action', configuration.recipes),
-                presetId: writing.id,
-                template: '{{text}}',
-                systemPrompt: DEFAULT_RECIPE_SYSTEM_PROMPT,
-              },
-            ],
+            recipes: [...configuration.recipes, created],
           },
         },
       };

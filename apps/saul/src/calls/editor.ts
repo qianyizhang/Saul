@@ -134,11 +134,17 @@ export class CallEditor {
   }
 
   private async change(request: Change, saved: SavedCallChoices) {
-    if (request.action === 'builtin' || request.action === 'builtin-preset') {
+    if (
+      request.action === 'shared' ||
+      request.action === 'builtin' ||
+      request.action === 'builtin-preset'
+    ) {
       if (saved.state === 'invalid' && (request.action !== 'builtin' || !saved.recovery))
         throw new Error(saved.error);
       const choices = saved.state === 'ready' ? saved.choices : saved.recovery!;
       const { selected, ...retained } = choices;
+      if (request.action === 'shared') retained.sharedActionId = request.id;
+      else delete retained.sharedActionId;
       if (request.action === 'builtin-preset') {
         if (
           request.baseline.kind !== saved.source.kind ||
@@ -150,7 +156,12 @@ export class CallEditor {
       }
       if (selected) retained.previous = selected;
       // Clear only the view's error; do not pair a selection change with a draft write.
-      if (!selected && saved.state === 'ready' && request.action === 'builtin') {
+      if (
+        !selected &&
+        !choices.sharedActionId &&
+        saved.state === 'ready' &&
+        request.action === 'builtin'
+      ) {
         delete this.draft.error;
         return;
       }
@@ -219,6 +230,7 @@ export class CallEditor {
     const selected = { revision: result.revision, presetId };
     const next = {
       ...choices,
+      sharedActionId: undefined,
       previous: choices.selected ?? choices.previous,
       selected,
       library: existing

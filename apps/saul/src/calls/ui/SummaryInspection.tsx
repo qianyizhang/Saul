@@ -1,3 +1,4 @@
+import { prepareText } from '../../../shared/model/action.ts';
 import { ActionLabel } from '../../ui/ActionLabel';
 import { useCallback, useEffect, useState } from 'react';
 import { Disclosure } from '../../ui/Disclosure';
@@ -194,14 +195,23 @@ export function SummaryInspection({
           <p className="small muted">Revision {batch.action.revision.revision}</p>
         </Disclosure>
       )}
-      {value?.saved?.kind === 'pdf-url' && (
+      {!batch.sharedAction && value?.saved?.kind === 'pdf-url' && (
         <p className="saul-inspection-note standard-only">
           The saved prompt includes the exact text message. The provider’s extracted PDF text was
           not returned.
         </p>
       )}
       {value?.saved && !batch.action && (
-        <InspectionText label="Prompt · user" text={summaryUserPrompt(item, value.saved)} />
+        <InspectionText
+          label="Prompt · user"
+          text={
+            batch.sharedAction
+              ? value.saved.kind === 'pdf-url'
+                ? 'No text sent'
+                : prepareText(batch.sharedAction, value.saved.text).userPrompt
+              : summaryUserPrompt(item, value.saved)
+          }
+        />
       )}
       <InspectionText label="Response · raw text" text={item.raw} />
       {item.calls?.map((call, index) => (
@@ -214,7 +224,7 @@ export function SummaryInspection({
           <InspectionText label="Intermediate output · not the final answer" text={call.output} />
         </Disclosure>
       ))}
-      {batch.action && (
+      {(batch.action || batch.sharedAction) && (
         <InspectionText
           label={item.status === 'completed' ? 'Final action result' : 'No completed action result'}
           text={item.status === 'completed' ? item.finalText || '' : ''}

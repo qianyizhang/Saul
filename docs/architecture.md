@@ -30,7 +30,7 @@
 | Data                       | Owner                                                                                                                                                                                                                      |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Connections and presets    | Shared local settings. Node storage helper for Saul, Swift adapter for EZ. [Configuration scopes](../contracts/configuration.md#unified-configuration-scopes)                                                              |
-| Actions                    | App-scoped configuration. Cross-app import and multi-device sync are outside the shared contract.                                                                                                                          |
+| Actions                    | [Shared text Actions](../contracts/actions-and-attempts.md#action-preparation) use the [settings transaction](adr/0010-share-text-actions.md). Local Actions stay app-scoped.                                              |
 | Managed credentials        | Signed owner. Browser-local API connections keep app-owned keys. [Credential contract](../contracts/credentials.md)                                                                                                        |
 | Connection setup           | Each app retains per-connection public recovery records. The signed owner admits credential use. Both [settings writers](../contracts/configuration.md#unified-configuration-scopes) check the same reservation at commit. |
 | History                    | [Shared SQLite](#shared-history)                                                                                                                                                                                           |
@@ -48,7 +48,7 @@
 can read temporary articles through Saul under [ADR 0009](adr/0009-pair-local-integrations.md).
 [Local tool permissions](../apps/saul/docs/native-messaging.md#local-tool-permissions)
 remain independent and profile-wide. See the [campaign](agent-native-campaign.md)
-for planned Reading Context and EZ access.
+for [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context) and planned standalone EZ access.
 
 | Requirement                | Outcome                                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

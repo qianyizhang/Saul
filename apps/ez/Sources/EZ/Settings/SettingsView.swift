@@ -151,7 +151,7 @@ struct SettingsView: View {
             overviewRow(
                 "Action", value: model.lookup.currentAction?.name ?? "Unavailable", destination: .actions)
             overviewRow(
-                "Preset", value: model.lookup.currentPreset?.name ?? "Unavailable",
+                "Model Preset", value: model.lookup.currentPreset?.name ?? "Unavailable",
                 destination: .configuration)
             overviewRow(
                 "Connection", value: model.lookup.currentConnection?.name ?? "Unavailable",

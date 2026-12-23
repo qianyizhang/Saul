@@ -232,7 +232,7 @@ test('creates and explicitly loads a real local action, renders safely, isolates
     await configureFixtureProvider(popup, fixtureServer.origin);
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
     await settingsSection(popup, 'Calls');
-    const summaryModel = popup.getByLabel('Model preset', { exact: true });
+    const summaryModel = popup.getByLabel('Default Model Preset', { exact: true });
     await summaryModel.selectOption('preset-current');
     await expect
       .poll(async () => (await request(popup, { action: 'status' })).builtinPresetId)

@@ -81,12 +81,14 @@ function PresetField({
 }
 
 export function CallSettings({
+  sharedActions = [],
   presets,
   visible,
   settingsDirty,
   onBuildingChange,
   children,
 }: {
+  sharedActions?: import('../../../shared/model/presets.ts').Recipe[];
   presets: ModelPreset[];
   visible: boolean;
   settingsDirty: boolean;
@@ -178,8 +180,18 @@ export function CallSettings({
           <select
             aria-label="Call preset"
             disabled={!canEditCall}
-            value={state.selected ? actionChoiceKey(state.selected) : ''}
+            value={
+              state.sharedActionId
+                ? 'shared:' + state.sharedActionId
+                : state.selected
+                  ? actionChoiceKey(state.selected)
+                  : ''
+            }
             onChange={(event) => {
+              if (event.target.value.startsWith('shared:')) {
+                void request({ action: 'shared', id: event.target.value.slice(7) });
+                return;
+              }
               const choice = state.library?.find((c) => actionChoiceKey(c) === event.target.value);
               void request(
                 choice
@@ -193,6 +205,20 @@ export function CallSettings({
             }}
           >
             <option value="">Summarize (default)</option>
+            {state.sharedActionId && !sharedActions.some((a) => a.id === state.sharedActionId) && (
+              <option disabled value={'shared:' + state.sharedActionId}>
+                Unavailable Action
+              </option>
+            )}
+            {sharedActions.length > 0 && (
+              <optgroup label="Shared Actions">
+                {sharedActions.map((a) => (
+                  <option key={a.id} value={'shared:' + a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
             {(state.library || []).map((choice) => {
               const model = writePresets.find((p) => p.id === choice.presetId);
               const key = actionChoiceKey(choice);
@@ -205,9 +231,9 @@ export function CallSettings({
           </select>
         </label>
       )}
-      {state && !state.selected && (
+      {state && !state.selected && !state.sharedActionId && (
         <PresetField
-          label="Model preset"
+          label="Default Model Preset"
           value={builtinPresetId ?? ''}
           presets={writePresets}
           onChange={(presetId) => {

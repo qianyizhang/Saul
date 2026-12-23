@@ -190,7 +190,7 @@ export function SummaryReader({
       : tabIds && tabIds.length > 1
         ? `${tabIds.length} selected pages`
         : 'Summary';
-  const custom = Boolean(batch?.action);
+  const custom = Boolean(batch?.action || batch?.sharedAction);
   const completion = custom ? 'complete' : 'summarized';
   const outcomes = (['skipped', 'failed', 'interrupted', 'cancelled'] as const).flatMap(
     (status) => {
@@ -199,7 +199,7 @@ export function SummaryReader({
     },
   );
   const pickPreset = Boolean(
-    setup?.reason === 'choose' || (setup?.reason === 'changed' && !setup.presetId),
+    setup?.perRun || setup?.reason === 'choose' || (setup?.reason === 'changed' && !setup.presetId),
   );
   const showPicker = Boolean(pickPreset && setup?.presets.length);
   const changedSetup = setup?.reason === 'changed';
@@ -223,7 +223,7 @@ export function SummaryReader({
   const confirmLabel = !changedSetup ? 'Start' : setup?.operationName ? 'Run' : 'Summarize';
   const reviewScope =
     changedSetup && canConfirmSetup ? `${setup.operationName ?? 'Summarize'} · ${pageScope}` : '';
-  const savesPreset = showPicker && canConfirmSetup;
+  const savesPreset = showPicker && canConfirmSetup && !setup?.perRun;
   const brokenPreset = setup?.reason === 'repair';
   const editPreset = brokenPreset && setup.presetName ? setup.presetId : undefined;
   const presetSettings = chrome.runtime.getURL(
@@ -359,7 +359,7 @@ export function SummaryReader({
           >
             {showPicker && (
               <label className="field">
-                Write preset
+                {setup.perRun ? 'Run with' : 'Write preset'}
                 <select
                   name="preset"
                   value={preset}
@@ -597,8 +597,8 @@ function SummaryDetails({ batch }: { batch: DigestBatch }) {
   const provider = input?.provider ?? (batch.accountId ? 'chatgpt-plan' : undefined);
   const effort = plan?.effort ?? batch.effort;
   const rows: [string, string | undefined][] = [
-    ['Action', batch.action?.revision.name ?? 'Summarize'],
-    ['Preset', input?.preset?.name],
+    ['Action', batch.sharedAction?.name ?? batch.action?.revision.name ?? 'Summarize'],
+    ['Model Preset', input?.preset?.name],
     ['Provider', provider && formatProvider(provider)],
     ['Capability', 'Write'],
     ['Model', model],

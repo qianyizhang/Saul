@@ -1,3 +1,4 @@
+import { prepareText, type SharedAction } from '../../../shared/model/action.ts';
 import type { CallSnapshot } from '../../../shared/model/call-output.ts';
 import { actionHost, type ActionRunHost } from '../../custom-actions/host-client';
 import { planEvents } from '../../providers/chatgpt-plan';
@@ -7,6 +8,11 @@ import type { DigestSource, Summary } from '../../../shared/model/call-batch.ts'
 import { originalSummaryPlan, type FrozenModel } from '../../../shared/model/execution-route.ts';
 
 export type FrozenCall =
+  | {
+      kind: 'shared';
+      definition: SharedAction;
+      model: { kind: 'preset'; input: FrozenModel };
+    }
   | {
       kind: 'summarize';
       instructions: string;
@@ -210,17 +216,23 @@ export function createCallExecutor(
             };
           }
 
-          const { userPrompt, attachments } = summaryRequestInput(page, source);
+          const { systemPrompt, userPrompt, attachments } = (() => {
+            if (call.kind === 'summarize')
+              return { systemPrompt: call.instructions, ...summaryRequestInput(page, source) };
+            if (source.kind === 'pdf-url')
+              throw Error(
+                'Shared Actions require local PDF text. Choose local parsing and run again.',
+              );
+            return { ...prepareText(call.definition, source.text), attachments: undefined };
+          })();
           const runGeneration = await admitGeneration?.();
           signal.throwIfAborted();
           const events = (() => {
             if (call.model.kind === 'preset')
-              return model(
-                { ...call.model.input, systemPrompt: call.instructions, userPrompt },
-                credential,
-                signal,
-                { attachments, runGeneration },
-              );
+              return model({ ...call.model.input, systemPrompt, userPrompt }, credential, signal, {
+                attachments,
+                runGeneration,
+              });
             const route = originalSummaryPlan(call.model);
             return plan(
               {
@@ -229,7 +241,7 @@ export function createCallExecutor(
                 ...(route.binding.kind === 'connection'
                   ? { connectionKey: route.binding.key }
                   : {}),
-                systemPrompt: call.instructions,
+                systemPrompt,
                 userPrompt,
                 ...(attachments ? { attachments } : {}),
                 ...(runGeneration ? { runGeneration } : {}),
@@ -244,12 +256,23 @@ export function createCallExecutor(
             if (event.type === 'delta') {
               output.raw += event.text;
               publish();
-              if (output.raw.length > 30000) throw new Error('Summary exceeded the output limit.');
+              if (call.kind === 'shared' && output.raw.length > 60000)
+                throw Error('Action exceeded the output limit.');
+              if (call.kind === 'summarize' && output.raw.length > 30000)
+                throw new Error('Summary exceeded the output limit.');
             }
             if (event.type === 'complete') complete = true;
           }
           signal.throwIfAborted();
           if (!complete) throw new Error('Generation ended without a completed response.');
+          if (call.kind === 'shared') {
+            if (!output.raw.trim()) throw Error('The Action returned no text.');
+            return {
+              kind: 'completed',
+              output: terminalSnapshot(),
+              result: { kind: 'text', text: output.raw },
+            };
+          }
           failure = 'summary-format';
           const summary = parseSummary(output.raw);
           return {

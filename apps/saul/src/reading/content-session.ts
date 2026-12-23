@@ -46,6 +46,7 @@ export function useReadingSession(isContextValid: () => boolean) {
   }>();
   const [recipes, setRecipes] = useState<ReadingOperations['policy']['result']['recipes']>([]);
   const [defaultRecipeId, setDefaultRecipeId] = useState(EXPLAIN_RECIPE_ID);
+  const [presetOverride, setPresetOverride] = useState<string>();
   const [recipeChoice, setRecipeChoice] = useState<string | null>(null);
   const [outputFormat, setOutputFormat] = useState<'png' | 'gif' | undefined>();
   const [muting, setMuting] = useState(false);
@@ -371,6 +372,8 @@ export function useReadingSession(isContextValid: () => boolean) {
     presentation: 'queue' | 'open' = 'queue',
   ) {
     if (!selection) return;
+    const presetId = selection === captured ? presetOverride : undefined;
+    if (presetId) regenerate = true;
     const requestedRecipeId = recipeChoice || (recipes.length ? defaultRecipeId : undefined);
     await perform(async (matchesRoute) => {
       const {
@@ -385,7 +388,10 @@ export function useReadingSession(isContextValid: () => boolean) {
       if (location.href !== selection.snapshot.page.url)
         throw new Error('The page changed. Select the passage again.');
       const latestRecipe = latestRecipes.find((recipe) => recipe.id === recipeId);
-      const context = buildResolvedContext(selection.snapshot, selection.range, policy);
+      const context =
+        latestRecipe?.sharedTarget && !latestRecipe.includeContext
+          ? { selection: selection.snapshot.text, pageTitle: '', pageUrl: '' }
+          : buildResolvedContext(selection.snapshot, selection.range, policy);
       async function showReuse(id: string) {
         open(id);
         setReuse({ id, selection: selection! });
@@ -413,6 +419,7 @@ export function useReadingSession(isContextValid: () => boolean) {
         snapshot: selection.snapshot,
         context,
         recipeId,
+        ...(presetId && { presetId }),
         ...(latestRecipe?.capability === 'draw'
           ? {
               outputFormat:
@@ -425,10 +432,12 @@ export function useReadingSession(isContextValid: () => boolean) {
         if (matchesRoute()) {
           setRecipes(latestRecipes);
           setDefaultRecipeId(selectedRecipeId);
+          setPresetOverride(undefined);
           setCaptured(selection);
         }
       });
       if (!result || !matchesRoute() || location.href !== selection.snapshot.page.url) return;
+      setPresetOverride(undefined);
       setCaptured(null);
       window.getSelection()?.removeAllRanges();
       // Opening belongs to the accepted user action, never to a later completion.
@@ -479,6 +488,7 @@ export function useReadingSession(isContextValid: () => boolean) {
       clearTimeout(timeout);
       timeout = setTimeout(() => {
         const selection = captureSelection();
+        setPresetOverride(undefined);
         setCaptured(selection);
       }, 10);
     };
@@ -538,11 +548,14 @@ export function useReadingSession(isContextValid: () => boolean) {
     dismissSelection: () => setCaptured(null),
     busy,
     recipes,
+    presetOverride,
+    setPresetOverride,
     recipeChoice,
     defaultRecipeId,
     outputFormat,
     setOutputFormat,
     chooseRecipe(id: string) {
+      setPresetOverride(undefined);
       setRecipeChoice(id);
       setOutputFormat(undefined);
     },

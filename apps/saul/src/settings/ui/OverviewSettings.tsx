@@ -23,7 +23,7 @@ export function OverviewSettings({
 }) {
   const links = [
     ['Actions', action ?? 'Choose a default action', openAction],
-    ['Presets', preset ?? 'Choose a compatible preset', openPreset],
+    ['Model Presets', preset ?? 'Choose a compatible preset', openPreset],
     ['Connections', connection ?? 'Unavailable until a preset is set', openConnection],
     ['Calls', undefined, () => onSectionChange('calls')],
   ] as const;

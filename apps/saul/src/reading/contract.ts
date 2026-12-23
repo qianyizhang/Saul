@@ -48,6 +48,10 @@ export interface ReadingOperations {
         id: string;
         name: string;
         presetAvailable: boolean;
+        sharedTarget?: 'agent' | 'model';
+        includeContext?: boolean;
+        runWith?: { id: string; name: string; fast: boolean }[];
+        presetId?: string;
         fast: boolean;
         capability?: 'write' | 'draw';
         outputFormat?: 'png' | 'gif';
@@ -75,6 +79,7 @@ export interface ReadingOperations {
       context: ResolvedContext;
       recipeId?: string;
       outputFormat?: 'png' | 'gif';
+      presetId?: string;
       regenerate?: boolean;
     };
     result: { passageId: string; reused: boolean };
@@ -170,6 +175,8 @@ export function validateReading(v: unknown): asserts v is ReadingRequest {
         (v.outputFormat === undefined || v.outputFormat === 'png' || v.outputFormat === 'gif') &&
         validSnapshot(v.snapshot) &&
         validContext(v.context) &&
+        (v.presetId === undefined ||
+          (isId(v.presetId) && isId(v.recipeId) && v.regenerate === true)) &&
         (v.regenerate === undefined || typeof v.regenerate === 'boolean') &&
         (v.recipeId === undefined || isId(v.recipeId));
       break;

@@ -55,6 +55,8 @@ export const readingContext = z.strictObject({
 });
 
 export const frozenReadingRecipe = z.strictObject({
+  sharedTarget: z.enum(['model', 'agent']).optional(),
+  includeContext: z.boolean().optional(),
   capability: z.enum(['write', 'draw']).optional(),
   id: z.string(),
   name: z.string(),

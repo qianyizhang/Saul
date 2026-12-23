@@ -7,7 +7,7 @@ These meanings apply across applications; surface-specific names live in the
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Action                  | A configurable operation with declared inputs, one capability, instructions, a default preset and a result contract. Illustration is a Draw action.                                                   |
 | Capability              | The operation a provider supports and an action requires: `Write` returns text; `Draw` returns an image; `Speak` returns speech in a preset preview. These are domain operations, not endpoint names. |
-| Preset                  | Named choices binding a connection, capability, model and supported options. Credentials are resolved separately.                                                                                     |
+| Model Preset            | Named choices binding a connection, capability, model and supported options. Credentials are resolved separately.                                                                                     |
 | Provider                | A supported service integration: its authentication method, generation protocols and capabilities. Many saved connections can use the same provider.                                                  |
 | Connection              | A saved account or endpoint instance of a provider, with a stable identity. A preset selects one connection; adding another account or endpoint creates another connection.                           |
 | Attempt / run           | One explicit execution with frozen inputs, preset, provider, status and available output. Local types may retain established names.                                                                   |
@@ -19,10 +19,9 @@ These meanings apply across applications; surface-specific names live in the
 | Surface                 | A presentation and input mechanism, such as a browser card or native panel.                                                                                                                           |
 | Input/output inspection | Read-only view of a run's saved instructions, inputs, prompt and literal response.                                                                                                                    |
 
-**Action** is the user-facing name for an operation with instructions and a preset.
-Saul distinguishes local-context Actions from page-level **Calls**; its
-[glossary](apps/saul/GLOSSARY.md) owns Call Saul, Call and Call preset. This does not
-restrict EZ's Action inputs or change the shared Action model.
+A **shared Action** is a [text Action](contracts/actions-and-attempts.md#action-preparation)
+editable in Saul and EZ. An Action can run within a page-level **Call**.
+The [Saul glossary](apps/saul/GLOSSARY.md) describes other Call choices.
 
 Use Settings, History, Details, More, Save, Cancel, Copy and Stop consistently.
 Explain submits a captured passage; Run executes an EZ action; Send submits a

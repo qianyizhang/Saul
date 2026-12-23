@@ -51,6 +51,7 @@ export class HistoryConfigService {
             request.presets,
             request.connections,
             request.setupFence,
+            request.actions,
           ),
         });
         return;

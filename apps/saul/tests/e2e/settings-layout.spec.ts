@@ -164,14 +164,14 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
     `Version ${identity.version} · Build ${identity.build}`,
   );
   await expect(popup.getByLabel('Model name', { exact: true })).toBeHidden();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByRole('button', { name: 'Saul illustration', exact: true }).click();
   await expect(popup.getByLabel('Preset name', { exact: true })).toHaveValue('Saul illustration');
   await settingsSection(popup, 'Overview');
   const overview = popup.getByRole('region', { name: 'Overview' });
-  await expect(overview.getByRole('button', { name: /^Presets Current/ })).toBeVisible();
+  await expect(overview.getByRole('button', { name: /^Model Presets Current/ })).toBeVisible();
   await expect(overview.getByRole('button', { name: /^Connections Default/ })).toBeVisible();
-  await overview.getByRole('button', { name: /^Presets Current/ }).click();
+  await overview.getByRole('button', { name: /^Model Presets Current/ }).click();
   await expect(popup.getByLabel('Preset name', { exact: true })).toHaveValue('Current');
   await popup.getByLabel('Model name', { exact: true }).fill('');
   await popup.getByLabel('Model name', { exact: true }).pressSequentially('draft-model');
@@ -189,14 +189,14 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await expect(popup.getByLabel('Response language', { exact: true })).toBeVisible();
   const actionList = popup.getByRole('list', { name: 'Reading actions', exact: true });
   await expect(actionList).toHaveCSS('list-style-type', 'none');
-  await expect(popup.getByText('Bound preset', { exact: true })).toBeVisible();
+  await expect(popup.getByText('Model Preset', { exact: true })).toBeVisible();
   const edit = popup.getByText('Edit action', { exact: true });
   expect(await edit.innerText()).toBe('Edit action');
   await edit.focus();
   await popup.keyboard.press('Enter');
   await expect(popup.getByLabel('Template syntax', { exact: true })).toBeHidden();
   await popup.getByLabel('Action name', { exact: true }).fill('Careful reading');
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('draft-model');
   await expect(popup.getByLabel('Action name', { exact: true })).toBeHidden();
   await settingsSection(popup, 'Actions');
@@ -206,7 +206,7 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await popup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
   await popup.reload();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await expect(popup.getByRole('combobox', { name: 'Connection', exact: true })).toHaveValue(
     'openai-compatible',
   );
@@ -221,7 +221,7 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await expect(popup.getByLabel('Section heading', { exact: true })).not.toBeChecked();
   for (const section of [
     'Overview',
-    'Presets',
+    'Model Presets',
     'Actions',
     'Calls',
     'Preferences',
@@ -230,8 +230,8 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
     await settingsSection(popup, section);
     for (const width of [390, 640, 1100]) {
       await popup.setViewportSize({ width, height: 720 });
-      if (section === 'Presets') {
-        const heading = popup.getByRole('heading', { name: 'Presets', exact: true });
+      if (section === 'Model Presets') {
+        const heading = popup.getByRole('heading', { name: 'Model Presets', exact: true });
         await expect(heading).toHaveCount(1);
         const picker = popup.getByRole('combobox', { name: 'Settings section', exact: true });
         const compact = await picker.isVisible();
@@ -253,7 +253,9 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
               ),
           );
           await popup.screenshot({
-            path: info.outputPath(`settings-${section}-${width}-${colorScheme}.png`),
+            path: info.outputPath(
+              `settings-${section === 'Model Presets' ? 'Presets' : section}-${width}-${colorScheme}.png`,
+            ),
             animations: 'disabled',
           });
         }
@@ -275,7 +277,7 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await popup.getByLabel('Action capability', { exact: true }).selectOption('draw');
   await settingsSection(popup, 'Overview');
   const missingPreset = overview.getByRole('button', {
-    name: /^Presets Choose a compatible preset/,
+    name: /^Model Presets Choose a compatible preset/,
   });
   await expect(missingPreset).toBeVisible();
   await expect(
@@ -297,7 +299,9 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
     });
   await missingPreset.click();
   await expect(popup.getByRole('region', { name: 'Actions', exact: true })).toBeVisible();
-  await expect(popup.getByLabel(/^Model preset for ReadingWithoutAUsefulBreak/)).toHaveValue('');
+  await expect(
+    popup.getByLabel(/^Default Model Preset for ReadingWithoutAUsefulBreak/),
+  ).toHaveValue('');
 });
 
 test('short workspace keeps the settings navigation reachable and both editors can add preset 33', async ({
@@ -316,7 +320,7 @@ test('short workspace keeps the settings navigation reachable and both editors c
   await expect(last).toBeInViewport({ ratio: 1 });
   expect(await nav.evaluate((el) => el.clientHeight <= innerHeight)).toBe(true);
   await workspace.setViewportSize({ width: 1000, height: 720 });
-  await settingsSection(workspace, 'Presets');
+  await settingsSection(workspace, 'Model Presets');
   const add = workspace.getByRole('button', { name: 'Add preset', exact: true });
   const options = workspace.locator('.compact-preset select option');
   const initial = await options.count();

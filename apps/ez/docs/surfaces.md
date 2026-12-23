@@ -78,6 +78,8 @@ subject to the available screen height.
 
 ## Connections and actions
 
+Add a text Action to share it with Saul when a Write Model Preset is available. Choose **EZ only** for local forms. **Copy to Shared** keeps the local original. A [shared Action](../../../contracts/actions-and-attempts.md#action-preparation) takes one text field. **Run with** overrides its default for the draft. Editing the shared definition affects new runs in both apps.
+
 In **Settings → Connections**, choose **Sign in** on a saved connection
 or **Add connection → ChatGPT plan** to use another account. Follow the shared
 [sign-in and app naming steps](../../saul/docs/chatgpt-plan.md#setup).
@@ -85,7 +87,7 @@ Account eligibility and rollout govern access. **More → Usage**
 opens the plan allowance view; Fast can consume more allowance without guaranteeing
 latency. There is no fallback API billing.
 
-Settings has Overview, Presets, Actions, Preferences, Connections and Shortcuts.
+Settings has Overview, Model Presets, Actions, Preferences, Connections and Shortcuts.
 Connections shows capability, account or endpoint/key suffix, status and Check.
 Add a connection for another identity. Use **More** to rename a connection,
 move presets to another connection, or delete an unused connection. Sign-in
@@ -181,7 +183,7 @@ preset; search-enabled follow-ups search again and add API/search charges.
 
 **Illustration** uses an API key under **Settings → Connections → OpenAI API**.
 Key Save refreshes the model catalog; Check retries discovery without generating.
-Choose the image model and size/quality under **Settings → Presets → Illustration**,
+Choose the image model and size/quality under **Settings → Model Presets → Illustration**,
 then fill Context and Run. The composer offers **PNG** or **GIF · animated**.
 Download preserves the original format. Model/format constraints, defaults,
 cancellation and billing limits belong to [Illustration architecture](architecture.md#connections-and-illustration).

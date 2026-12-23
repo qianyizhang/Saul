@@ -1,3 +1,4 @@
+import { sample } from './helpers/shared-action';
 import { storagePort } from './helpers/storage-port';
 import { it, expect, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
@@ -443,6 +444,31 @@ it('round trips Speak presets and rejects malformed speech options without chang
         'speech preset options',
       );
     }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('commits shared Actions with the preset revision and protects both shared and Call references', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'saul-actions-'));
+  try {
+    const store = new SharedPresetsStore(join(directory, 'settings.json'));
+    const preset = {
+      id: sample.action.target.presetId,
+      name: 'Write',
+      model: 'test',
+      effort: '',
+      fast: false,
+    };
+    const save = (revision: number, actions: (typeof sample.action)[]) =>
+      store.commit('settings', revision, {}, revision, [preset], undefined, undefined, actions);
+    save(0, [sample.action]);
+    expect(store.read().actions).toEqual([sample.action]);
+    expect(() => save(0, [])).toThrow();
+    expect(() => store.save(1, [])).toThrow(/Shared/);
+    save(1, []);
+    store.saveScope('calls', 0, { builtinPresetId: preset.id });
+    expect(() => store.save(2, [])).toThrow(/Calls/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

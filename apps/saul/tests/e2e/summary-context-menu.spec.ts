@@ -152,5 +152,5 @@ test('single-page setup with no usable Write presets keeps the source and Preset
   await setup.getByRole('link', { name: 'Open presets' }).click();
   const settings = await settingsOpened;
   await expect(settings).toHaveURL(/#settings$/);
-  await expect(settings.getByRole('region', { name: 'Presets', exact: true })).toBeVisible();
+  await expect(settings.getByRole('region', { name: 'Model Presets', exact: true })).toBeVisible();
 });

@@ -6,6 +6,62 @@ import SaulTestSupport
 
 @MainActor func actionContractChecks() -> [CheckCase] {
     [
+        CheckCase("action contract: one shared definition, literal input, independent frozen model") {
+            directory in
+            let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(
+                "../../../../contracts/fixtures/shared-actions.json")
+            guard
+                let sample = try JSONSerialization.jsonObject(with: Data(contentsOf: fixture))
+                    as? [String: Any],
+                let raw = sample["action"] as? [String: Any],
+                let target = raw["target"] as? [String: String],
+                let id = target["presetId"].flatMap(UUID.init(uuidString:)),
+                let text = sample["text"] as? String, let prompt = sample["prompt"] as? String
+            else { throw CheckFailure("Invalid shared Action fixture") }
+            let shared = SharedPresetsStore(url: directory.appendingPathComponent("settings.json"))
+            let store = ConfigurationStore(directory: directory, shared: shared)
+            var config = try store.save(Configuration.starters(model: "fixture", effort: "", fast: false))
+            let original = config.actions
+            let preset = ModelPreset(
+                id: id, name: "Test", model: "test", effort: "",
+                fast: false, connectionKey: "openai-api")
+            config.presets.append(preset)
+            try store.save(config)
+            guard
+                var data = try JSONSerialization.jsonObject(with: Data(contentsOf: shared.url))
+                    as? [String: Any]
+            else { throw CheckFailure("Invalid settings") }
+            data["sharedActions"] = ["version": 1, "actions": [raw]]
+            try JSONSerialization.data(withJSONObject: data).write(to: shared.url)
+            var loaded = try store.load()!
+            var item = loaded.actions.last!
+            try expectEqual(item.sharedTarget, .model, "Shared kind")
+            try expectEqual(item.presetID, preset.id, "Shared target")
+            let values = ["text": text]
+            let override = ModelPreset(
+                name: "Override", model: "alternate", effort: "", fast: false, connectionKey: "openai-api")
+            let entry = try item.prepare(values: values, preset: override, models: [], provider: .openAIAPI)
+            try expectEqual(entry.query, prompt, "Literal text")
+            try expectEqual(entry.instructions, raw["instructions"] as? String, "Shared instructions")
+            try expectEqual(entry.presetSnapshot?.id, override.id, "Effective target")
+            try expectEqual(entry.actionSnapshot?.presetID, preset.id, "Changed definition")
+            try expectThrows(EZError.self) {
+                _ = try shared.save(
+                    loaded.presets.filter { $0.id != preset.id }, revision: loaded.sharedPresetRevision!)
+            }
+            item.sharedTarget = .agent
+            try expectThrows(EZError.self) {
+                _ = try item.prepare(values: values, preset: preset, models: [], provider: .openAIAPI)
+            }
+            loaded.actions[original.count].name = "Edited"
+            try store.save(loaded)
+            let edited = try store.load()!
+            try expectEqual(edited.actions.last?.name, "Edited", "Shared edit lost")
+            try expectEqual(Array(edited.actions.dropLast()), original, "Local identities changed")
+            let local = try shared.readAppSection("configuration").value!
+            try expectEqual((local["recipes"] as? [Any])?.count, original.count, "Duplicated shared Actions")
+            try expectThrows(EZError.self) { try store.save(loaded) }
+        },
         CheckCase("action contract: shared connections migrate names and reject stale or invalid saves") {
             directory in
             let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

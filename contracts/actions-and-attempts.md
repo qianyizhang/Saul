@@ -9,9 +9,18 @@ Preparation never sends, changes configuration or silently selects another route
 - Substitute `{{field name}}` literally once. Preserve Unicode and whitespace.
 - Reject blank required values, unavailable fields, malformed delimiters,
   expressions, control blocks and oversized templates.
-- Saul requires `text` and accepts a fixed set of page-context fields; enabled
+- Local Saul Actions require `text` and accept a fixed set of page-context fields; enabled
   source context may be appended once. EZ forms support up to 16 named fields.
-  Actions are app-scoped, with no interchange guarantee.
+- A [shared text Action](fixtures/shared-actions.json) has a UUID, name,
+  instructions, template (initially `{{text}}`), `includeContext` (initially false)
+  and a target with kind and preset UUID. Write and plain text are implicit.
+  A model target takes the default or a per-run Write Model Preset. An agent
+  target stops before generation. Instructions alone determine language.
+- Use only the selected text, captured article or EZ text field in the template.
+  When enabled, Saul selections can prepend context allowed by local preferences.
+  Reading Context and attachments are excluded. Match instructions and prompt
+  bytes given identical resolved values. Save the definition and effective
+  model with the attempt. Shared edits never change previous results.
 - Inspection reads the selected attempt's saved input and output, without
   rebuilding it from current settings.
 

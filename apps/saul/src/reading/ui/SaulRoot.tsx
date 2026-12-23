@@ -23,6 +23,8 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
     dismissSelection,
     busy,
     recipes,
+    presetOverride,
+    setPresetOverride,
     recipeChoice,
     defaultRecipeId,
     outputFormat,
@@ -67,6 +69,8 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
           }}
           onTrigger={() => void explain(captured, false, 'open')}
           recipes={recipes}
+          override={presetOverride}
+          onOverride={setPresetOverride}
           recipeId={recipeChoice || defaultRecipeId}
           onRecipe={chooseRecipe}
           onChoosePreset={(id) => void choosePreset(id)}

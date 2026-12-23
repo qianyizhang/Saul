@@ -22,8 +22,7 @@ A Call the annotation editor runs once per selected annotation using that
 annotation's evidence and comment. See [Annotation Calls](docs/custom-actions.md#annotation-calls).
 
 **Action**:
-In Saul, an operation over local context, such as selected text. It uses the
-[shared Action model](../../GLOSSARY.md), distinct from a page-level Call.
+An operation on a selection. A [shared text Action](../../GLOSSARY.md) also accepts a captured article through Call Saul or text in EZ.
 
 **Call preset**:
 A saved Call choice and its model preset. The model preset selects connection,

@@ -1,3 +1,4 @@
+import { asRecipe, asSharedAction } from '../../shared/model/action.ts';
 import type { SetupFence } from '../../shared/protocol/connection-coordination.mts';
 import { validateScopedConfigValue } from '../../shared/protocol/shared-presets-contract.mts';
 import { portableSettings, restoreSettings } from './scoped';
@@ -81,6 +82,10 @@ function project(settings: Configuration, library: SharedPresets): Configuration
     connections,
     configuration: {
       ...configuration,
+      recipes: [
+        ...configuration.recipes.filter((r) => !r.sharedTarget),
+        ...(library.actions ?? []).map(asRecipe),
+      ],
       presets: [
         ...configuration.presets.filter((p) => p.provider !== 'chatgpt-plan' && !p.shared),
         ...library.presets.map((p): ModelPreset => ({
@@ -157,6 +162,9 @@ export const sharedPresets = {
       section: 'settings',
       revision: settings.scopedConfigRevision,
       presetRevision: settings.sharedPresetRevision,
+      actions: configurationFor(settings)
+        .recipes.filter((r) => r.sharedTarget)
+        .map(asSharedAction),
       presets,
       connections: settings.connections,
       value: portableSettings(settings),

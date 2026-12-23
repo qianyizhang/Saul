@@ -9,6 +9,7 @@ import type { SharedPresets } from '../../shared/protocol/shared-presets-contrac
 // scoped projection and typed library validation stay in the actual extension.
 test('shared provider edits keep stable preset bindings and preserve Draw through unrelated saves', async ({
   sandbox,
+  fixtureServer,
 }, info) => {
   const { popup, worker, context } = await sandbox.launch();
   const connections = JSON.parse(
@@ -33,6 +34,22 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
             capability: 'draw' as const,
             imageOptions: { size: '1536x1024', quality: 'medium' },
           },
+          {
+            id: '559977a6-69e5-4014-a562-29b72522780f',
+            name: 'Shared model',
+            model: 'fixture',
+            effort: '',
+            fast: false,
+            connectionKey: 'openai-api',
+          },
+          {
+            id: 'c71fe86a-97d6-43e4-ad7c-bd1dabf447fd',
+            name: 'Alternate',
+            model: 'alternate',
+            effort: '',
+            fast: false,
+            connectionKey: 'openai-api',
+          },
         ],
       } as SharedPresets,
       sections: {} as Record<string, { revision: number; value?: Record<string, unknown> }>,
@@ -53,6 +70,7 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
           };
           state.library = {
             revision: request.presetRevision + 1,
+            actions: request.actions,
             presets: request.presets,
             connections: request.connections || state.library.connections,
           };
@@ -100,7 +118,7 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
   const page = await context.newPage();
   await page.goto(popup.url().replace('popup.html', 'library.html'));
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(page, 'Presets');
+  await settingsSection(page, 'Model Presets');
   await page.getByRole('button', { name: 'Illustration', exact: true }).click();
   await expect(page.getByLabel('Image model', { exact: true })).toHaveValue('gpt-image-2.5-flare');
   await expect(page.getByLabel('Model name', { exact: true })).toBeHidden();
@@ -147,13 +165,56 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
           animations: 'disabled',
         });
     }
+  await settingsSection(page, 'Actions');
+  await page.getByRole('button', { name: 'Add action', exact: true }).click();
+  await page.getByLabel('Action name', { exact: true }).fill('Find claims');
+  await page
+    .getByLabel('Action system instructions', { exact: true })
+    .fill('List the claims in English.');
+  await expect(page.getByLabel('Include permitted context in Saul')).not.toBeChecked();
+  await page.getByRole('button', { name: 'Make default' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  for (const width of [390, 1100])
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.setViewportSize({ width, height: 720 });
+      await page.emulateMedia({ colorScheme });
+      await page.getByLabel('Action system instructions', { exact: true }).scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      if (reviewScreenshots)
+        await page.screenshot({
+          path: info.outputPath(`settings-shared-action-${width}-${colorScheme}.png`),
+          animations: 'disabled',
+        });
+    }
+  await page.reload();
+  await settingsSection(page, 'Actions');
+  await expect(page.getByLabel('Action name', { exact: true })).toHaveValue('Find claims');
+  const article = await context.newPage();
+  await article.goto(fixtureServer.origin + '/article');
+  await article.locator('#concept').click({ clickCount: 3 });
+  const runWith = article.getByRole('combobox', { name: 'Run with' });
+  await expect(runWith.locator('option:checked')).toHaveText('Shared model');
+  await runWith.selectOption({ label: 'Alternate' });
+  if (reviewScreenshots)
+    await article.screenshot({ path: info.outputPath('shared-selection.png') });
+  await article.close();
+  await settingsSection(page, 'Calls');
+  const picker = page.getByLabel('Call preset', { exact: true });
+  await picker.selectOption({ label: 'Find claims' });
+  await expect(picker).toHaveValue(/^shared:/);
   await worker.evaluate(() => {
     const state = (globalThis as unknown as { sharedSettingsFixture: { library: SharedPresets } })
       .sharedSettingsFixture;
     state.library.connections![1]!.name = 'Renamed in EZ';
+    state.library.actions![0]!.name = 'Edited in EZ';
     state.library.revision++;
   });
   await page.reload();
+  await settingsSection(page, 'Calls');
+  await expect(picker.locator('option:checked')).toHaveText('Edited in EZ');
   await settingsSection(page, 'Connections');
   await page.getByRole('button', { name: 'Renamed in EZ', exact: true }).click();
   await expect(page.getByLabel('Library connection name', { exact: true })).toHaveValue(

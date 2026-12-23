@@ -1,3 +1,6 @@
+import { sample } from './helpers/shared-action';
+import { asRecipe } from '../shared/model/action.ts';
+import { prepareRecipeRun } from '../src/reading/configuration';
 import { expect, it, vi } from 'vitest';
 import { createCallAdmission, retryCallCredential } from '../src/calls/admission';
 import { DEFAULT_CONFIGURATION, type Configuration } from '../src/configuration/definition';
@@ -49,7 +52,7 @@ it('validates the saved binding when retrying the original Summary route', async
   await expect(retryCredential()).rejects.toThrow('Integrations');
 });
 
-function admissionFixture() {
+function admissionFixture(action?: typeof sample.action) {
   const settings = managed();
   const preset = {
     ...settings.configuration!.presets[0]!,
@@ -61,6 +64,14 @@ function admissionFixture() {
     effort: 'low',
   };
   settings.configuration!.presets = [preset];
+  if (action) {
+    settings.configuration!.presets.push({
+      ...preset,
+      id: sample.action.target.presetId,
+      name: 'Default',
+    });
+    settings.configuration!.recipes.push(asRecipe(action));
+  }
   let builtinPresetId: string | undefined;
   let url = 'https://example.test/original';
   let revision = '1';
@@ -91,7 +102,7 @@ function admissionFixture() {
     readChoices: async () => ({
       source: { kind: 'shared', revision: 1 },
       state: 'ready',
-      choices: { builtinPresetId },
+      choices: { builtinPresetId, sharedActionId: action?.id },
     }),
     readSources: async () => ({
       windowTitle: 'Research',
@@ -178,4 +189,52 @@ it('reopens a saved batch with unreadable provider settings without checking the
   expect(await f.launch(intent)).toMatchObject({ kind: 'reused', batch: { id: 'saved' } });
   expect(f.checkModel).not.toHaveBeenCalled();
   expect(f.start).not.toHaveBeenCalled();
+});
+
+it('shares text only by default, honors context policy and freezes the actual model', async () => {
+  const f = admissionFixture(sample.action);
+  const { settings } = await f.readSettings();
+  settings.responseLanguage = 'Chinese';
+  const context = {
+    selection: sample.text,
+    pageTitle: 'Private',
+    pageUrl: 'https://example.org',
+    heading: 'Allowed',
+  };
+  const recipe = settings.configuration!.recipes.at(-1)!;
+  const run = () => prepareRecipeRun(settings, context, recipe.id, false, 'summary').input;
+  expect(run()).toMatchObject({
+    systemPrompt: sample.action.instructions,
+    userPrompt: sample.prompt,
+    preset: { id: 'summary' },
+    recipe: { presetId: sample.action.target.presetId },
+    context: { pageTitle: '', pageUrl: '' },
+  });
+  settings.contextPolicy.includeContainingHeading = true;
+  settings.contextPolicy.includePageMetadata = false;
+  recipe.includeContext = true;
+  expect(run().userPrompt).toBe('Section: Allowed\n' + sample.prompt);
+  recipe.sharedTarget = 'agent';
+  expect(run).toThrow('Agent execution is unavailable');
+  const setup = await f.launch(intent);
+  if (setup.kind !== 'setup') throw Error('Missing review');
+  expect(setup.perRun).toBe(true);
+  const started = await f.launch({
+    ...intent,
+    review: { stamp: setup.stamp, presetId: 'summary' },
+  });
+  expect(started).toMatchObject({
+    kind: 'started',
+    batch: { sharedAction: sample.action, summaryInput: { preset: { id: 'summary' } } },
+  });
+  expect(f.saveChoices).not.toHaveBeenCalled();
+});
+it('rejects agent targets before model validation or starting a Call', async () => {
+  const f = admissionFixture({
+    ...sample.action,
+    target: { ...sample.action.target, kind: 'agent' },
+  });
+  await expect(f.launch(intent)).rejects.toThrow('Agent execution is unavailable');
+  expect(f.start).not.toHaveBeenCalled();
+  expect(f.checkModel).not.toHaveBeenCalled();
 });

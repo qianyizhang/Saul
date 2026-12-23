@@ -23,5 +23,5 @@ _Avoid_: Lite app, quick app, Quick Look
 One independent request and its answer, using an action, input values, and a preset.
 
 
-**Preset override**:
+**Model Preset override**:
 A temporary preset choice for the current lookup, replacing the action's default.

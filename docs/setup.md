@@ -1,5 +1,7 @@
 # Selective setup
 
+For shared Actions update EZ, the Saul extension and its storage helper together. Reload the extension and reopen EZ. An older writer can delete a referenced Model Preset. If a target is unavailable, choose a replacement explicitly in Actions.
+
 - **Both apps** — `make install` copies the unpacked Saul extension to its load path and installs EZ. Select one with `make install APP=saul` or `make install APP=ez`. Use `DRY_RUN=1` to print the plan.
 - **Saul storage helper** — After loading the extension in Chrome, use the actual extension ID. `make install APP=saul EXTENSION_ID=YOUR_ID UPDATE=1 EXTENSION_DIR="$HOME/.saul/extension"` updates that extension and installs its required helper. Use your actual loaded directory if it differs. `APP=all` also installs EZ.
 - **Existing copies** — Quit EZ before installing it. For Saul, pass `UPDATE=1` with the existing `EXTENSION_DIR` and reload Saul in Chrome after installation. See the [identity and recovery rules](#existing-installations-and-repository-migration).

@@ -18,6 +18,15 @@ export function portableSettings(settings: Configuration): Record<string, unknow
     profile.config.apiKey = '';
     delete profile.config.credentialOwner;
   }
+  if (value.configuration) {
+    const config = value.configuration;
+    const selected = config.recipes.find((r) => r.id === config.selectedRecipeId);
+    config.recipes = config.recipes.filter((r) => !r.sharedTarget);
+    if (selected?.sharedTarget || config.selectedRecipeId.startsWith('missing:')) {
+      Object.assign(config, { sharedDefaultId: config.selectedRecipeId.replace(/^missing:/, '') });
+      config.selectedRecipeId = config.recipes[0]!.id;
+    }
+  }
   if (value.configuration)
     value.configuration.presets = value.configuration.presets.filter(
       (p) => p.provider !== 'chatgpt-plan' && !p.shared,
@@ -48,5 +57,13 @@ export function restoreSettings(local: Configuration, config: ScopedConfig): Con
       (p) => p.provider === 'chatgpt-plan' || p.shared,
     ),
   );
+  const configValue = config.value.configuration as { sharedDefaultId?: unknown } | undefined;
+  const sharedId = configValue?.sharedDefaultId;
+  const shared = local.configuration?.recipes.filter((r) => r.sharedTarget) ?? [];
+  value.configuration!.recipes.push(...shared);
+  if (typeof sharedId === 'string')
+    value.configuration!.selectedRecipeId = shared.some((r) => r.id === sharedId)
+      ? sharedId
+      : 'missing:' + sharedId;
   return { ...value, scopedConfigRevision: config.revision };
 }

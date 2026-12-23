@@ -47,7 +47,7 @@ test('bound plan inspection and preset edits preserve the saved account binding'
   ]);
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByRole('button', { name: 'Bound plan preset', exact: true }).click();
   const model = popup.getByLabel('ChatGPT model', { exact: true });
   await expect(model).toHaveValue('gpt-6-luna');
@@ -69,7 +69,7 @@ test('bound plan inspection and preset edits preserve the saved account binding'
   expect((await savedLibrary()).connections).toContainEqual(
     expect.objectContaining({ key: 'bound-plan', accountId: 'bound-B' }),
   );
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByRole('button', { name: 'Bound plan preset', exact: true }).click();
   await model.selectOption('fixture-work-model');
   await popup
@@ -137,7 +137,7 @@ test('preset inspection stays clean through an unrelated save and stale-save rev
   );
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByLabel('Find a preset', { exact: true }).fill('Other');
   await popup.getByRole('button', { name: 'Other preset', exact: true }).click();
   await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('inspected-model');
@@ -158,8 +158,8 @@ test('preset inspection stays clean through an unrelated save and stale-save rev
   await popup.getByRole('button', { name: 'Apply', exact: true }).click();
   await popup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
-  await settingsSection(popup, 'Presets');
-  await expect(popup.getByLabel('Preset', { exact: true })).toHaveValue('other');
+  await settingsSection(popup, 'Model Presets');
+  await expect(popup.getByLabel('Model Preset', { exact: true })).toHaveValue('other');
   await expect(popup.getByLabel('Find a preset', { exact: true })).toHaveValue('Other');
   await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('inspected-model');
   const saved = await worker.evaluate(
@@ -178,10 +178,10 @@ test('two Settings surfaces retain a stale draft until deliberate reload', async
 }, info) => {
   const { popup, context } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   const other = await context.newPage();
   await other.goto(popup.url().replace('popup.html', 'library.html'));
-  await settingsSection(other, 'Presets');
+  await settingsSection(other, 'Model Presets');
   await expect(other.getByLabel('Model name', { exact: true })).toBeVisible();
   await settingsSection(popup, 'Actions');
   await popup.getByText('Edit action', { exact: true }).click();
@@ -323,7 +323,7 @@ test('review latest keeps edits through read failure and cancel, resolves fields
   await other.getByLabel('Action name', { exact: true }).fill('My reading');
   await other.getByLabel('Response language', { exact: true }).selectOption('Chinese');
   await popup.getByLabel('Action name', { exact: true }).fill('Remote name');
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByLabel('Model name', { exact: true }).fill('remote-model');
   await popup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();

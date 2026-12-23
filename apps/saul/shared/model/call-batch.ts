@@ -60,6 +60,7 @@ export interface DigestItem {
   sourceKind?: 'pdf-url';
 }
 export type DigestMeta = {
+  sharedAction?: import('./action.ts').SharedAction;
   id: string;
   windowTitle: string;
   windowId: number;
@@ -148,7 +149,10 @@ export interface DigestOperations {
 export type DigestRequest = DigestOperations[keyof DigestOperations]['request'];
 export type DigestResult<T extends DigestRequest> = DigestOperations[T['action']]['result'];
 export type CallControl = Exclude<DigestRequest, { action: 'start' | 'resolve' }>;
-export type CallLookup = Pick<DigestBatch, 'items' | 'action' | 'pdfProcessing'> & {
+export type CallLookup = Pick<
+  DigestBatch,
+  'items' | 'action' | 'pdfProcessing' | 'sharedAction'
+> & {
   currentModel?: import('./execution-route.ts').FrozenModel | null;
 };
 
@@ -170,6 +174,7 @@ export type CallLaunchResult =
       presetName?: string;
       reviewSources?: { title: string; url: string; error?: string }[];
       operationName?: string;
+      perRun?: boolean;
       routeLabel?: string;
       source: { title: string; url: string };
     };

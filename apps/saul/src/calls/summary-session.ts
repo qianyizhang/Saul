@@ -152,9 +152,11 @@ export function useSummarySession({
         setSource(result.source);
         setSetup(next);
         setPreset((selected) =>
-          !result.presetId && result.presets.some((option) => option.id === selected)
-            ? selected
-            : '',
+          result.perRun && result.presetId && result.presets.some((p) => p.id === result.presetId)
+            ? result.presetId
+            : !result.presetId && result.presets.some((option) => option.id === selected)
+              ? selected
+              : '',
         );
         return;
       }

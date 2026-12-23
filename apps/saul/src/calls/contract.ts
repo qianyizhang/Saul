@@ -22,6 +22,7 @@ export type CallEditRequest =
   | { action: 'load'; revision: string; presetId: string }
   | { action: 'select'; revision: string; presetId: string }
   | { action: 'restore' }
+  | { action: 'shared'; id: string }
   | { action: 'builtin' }
   | { action: 'builtin-preset'; presetId: string; baseline: CallChoiceSource };
 export const CALL_FORM_LIMITS = {
@@ -53,6 +54,7 @@ export function validateCallEditRequest(value: unknown): asserts value is CallEd
     select: ['revision', 'presetId'],
     restore: [],
     builtin: [],
+    shared: ['id'],
     'builtin-preset': ['presetId', 'baseline'],
   };
   if (

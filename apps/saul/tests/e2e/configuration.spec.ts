@@ -122,7 +122,10 @@ test('a missing default preset is repairable from the selected text and does not
   await expect(lookup).toContainText('Default');
   await expect(lookup).toContainText('Choose preset');
   await expect(actions.getByRole('button', { name: /^Nudge/ })).toContainText('Choose preset');
-  const preset = settings.getByRole('combobox', { name: 'Model preset for Lookup', exact: true });
+  const preset = settings.getByRole('combobox', {
+    name: 'Default Model Preset for Lookup',
+    exact: true,
+  });
   await expect(preset).toBeFocused();
   await expect(preset).toHaveValue('');
   if (reviewScreenshots) await settings.screenshot({ path: info.outputPath('lookup-repair.png') });
@@ -152,19 +155,21 @@ test('named presets and recipes save, choose their models, and create a new atte
   const initialRequests = fixtureServer.requests.length;
   await configureFixtureProvider(popup, fixtureServer.origin);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await expect(popup.getByLabel('Preset name', { exact: true })).toHaveValue('Current');
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByLabel('Preset name', { exact: true }).fill('Short');
   await popup.getByRole('button', { name: 'Add preset', exact: true }).click();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByLabel('Preset name', { exact: true }).fill('Careful');
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await popup.getByLabel('Model name', { exact: true }).fill('careful-model');
-  const carefulId = await popup.getByLabel('Preset', { exact: true }).inputValue();
+  const carefulId = await popup.getByLabel('Model Preset', { exact: true }).inputValue();
   await settingsSection(popup, 'Actions');
   await popup.getByRole('button', { name: /^Lookup / }).click();
-  await popup.getByLabel('Model preset for Lookup', { exact: true }).selectOption(carefulId);
+  await popup
+    .getByLabel('Default Model Preset for Lookup', { exact: true })
+    .selectOption(carefulId);
   await popup.getByText('Edit action', { exact: true }).click();
   await popup
     .getByLabel('Prompt template', { exact: true })
@@ -201,7 +206,7 @@ test('named presets and recipes save, choose their models, and create a new atte
   await popup.reload();
   await settingsSection(popup, 'Actions');
   await expect(popup.getByRole('button', { name: /^Lookup .*Default/ })).toBeVisible();
-  await settingsSection(popup, 'Presets');
+  await settingsSection(popup, 'Model Presets');
   await expect(popup.getByLabel('Preset name', { exact: true })).toHaveValue('Careful');
   await article.reload();
   await article.locator('#second').click({ clickCount: 3 });
@@ -216,14 +221,16 @@ test('named presets and recipes save, choose their models, and create a new atte
       await popup.emulateMedia({ colorScheme: scheme });
       await settingsSection(popup, 'Actions');
       await popup.getByRole('button', { name: /^Lookup / }).click();
-      await popup.getByLabel('Model preset for Lookup', { exact: true }).scrollIntoViewIfNeeded();
+      await popup
+        .getByLabel('Default Model Preset for Lookup', { exact: true })
+        .scrollIntoViewIfNeeded();
       expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
       if (reviewScreenshots)
         await popup.screenshot({ path: info.outputPath(`recipes-${width}-${scheme}.png`) });
-      await settingsSection(popup, 'Presets');
-      await popup.getByLabel('Preset', { exact: true }).scrollIntoViewIfNeeded();
+      await settingsSection(popup, 'Model Presets');
+      await popup.getByLabel('Model Preset', { exact: true }).scrollIntoViewIfNeeded();
       if (reviewScreenshots)
         await popup.screenshot({ path: info.outputPath(`presets-${width}-${scheme}.png`) });
       await article.setViewportSize({ width, height: 700 });
@@ -257,7 +264,7 @@ test('failed different-recipe attempts keep shown-answer metadata; Retry and fol
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('completed');
     const saved = await getFirstHistory(popup);
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Presets');
+    await settingsSection(popup, 'Model Presets');
     await popup.getByLabel('Model name', { exact: true }).fill('model-b');
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
@@ -283,7 +290,7 @@ test('failed different-recipe attempts keep shown-answer metadata; Retry and fol
     });
     expect(attempts[0]!.inspection!.userPrompt).toBe(sentRequest(server, 1).messages[1]!.content);
     expect(attempts[1]!.inspection!.userPrompt).toBe(sentRequest(server, 0).messages[1]!.content);
-    await settingsSection(popup, 'Presets');
+    await settingsSection(popup, 'Model Presets');
     await popup.getByLabel('Model name', { exact: true }).fill('model-c');
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(popup.getByText('Saved', { exact: true })).toBeVisible();

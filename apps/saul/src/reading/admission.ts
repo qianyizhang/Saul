@@ -64,7 +64,13 @@ export function createReadingAdmission(
       const source = passage ? savedSource(passage, passage.latest.id) : undefined;
       const prepared = source
         ? await retry(source.selectionId, source.runId, settings)
-        : prepareRecipeRun(settings, context, recipeId || defaultRecipe(settings));
+        : prepareRecipeRun(
+            settings,
+            context,
+            recipeId || defaultRecipe(settings),
+            false,
+            request.presetId,
+          );
       if (outputFormat !== undefined) {
         if (prepared.input.preset?.capability !== 'draw')
           throw new Error('Output format requires a Draw action.');

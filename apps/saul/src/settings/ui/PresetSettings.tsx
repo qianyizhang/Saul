@@ -110,8 +110,8 @@ export function PresetSettings({
     clearTest();
   };
   return (
-    <section hidden={!visible} className="settings-section" aria-label="Presets">
-      <h2 className="view-title">Presets</h2>
+    <section hidden={!visible} className="settings-section" aria-label="Model Presets">
+      <h2 className="view-title">Model Presets</h2>
       <div className="settings-models">
         <div className="preset-browser">
           {presets.length > 6 && (
@@ -160,9 +160,9 @@ export function PresetSettings({
         <div className="stack preset-editor">
           <div className="compact-preset row">
             <label className="field grow">
-              Preset
+              Model Preset
               <select
-                aria-label="Preset"
+                aria-label="Model Preset"
                 value={selectedPresetId}
                 disabled={locked}
                 onChange={(e) => {

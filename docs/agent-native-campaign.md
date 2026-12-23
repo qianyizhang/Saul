@@ -1,8 +1,8 @@
 # Agent-native reading and Actions in Saul and EZ
 
-**Increment 1 and slices 2A–2B implemented in source.** Saul supports opt-in pairing,
+**Implemented in source through Increment 3, including 2A and 2B.** Saul supports opt-in pairing,
 direct article reads and temporary sharing. See [setup and use](../apps/saul/docs/native-messaging.md#pair-an-integration).
-Saul also supports [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context). Explicit document saving and cross-app Actions remain planned.
+Saul also supports [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context). One shared text Action can run on selections, articles and EZ drafts. Explicit document saving and agent execution remain planned.
 No existing client receives a grant automatically. Installation and live
 acceptance are separate from the checkout and disposable browser checks.
 
@@ -31,15 +31,15 @@ Actions and reject unavailable agent targets. **Leave concrete
 delegation design and implementation for the next session.** The article
 journey must work without it.
 
-## What exists today
+## Campaign starting point
 
-| Starting point                                                                                                                                                                                                                                                                                                                                       | Consequence for this campaign                                                                                                                                                                                                             |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Saul's [operation registry](../apps/saul/shared/protocol/protocol.mts) drives CLI and MCP discovery. The [dispatcher](../apps/saul/src/native/local-tool-call.ts) checks profile grants.                                                                                                                                                             | Extend these owners. The current [local socket](../apps/saul/docs/native-messaging.md#access-and-troubleshooting) admits other programs running as the same OS user. A session selects a browser profile. It does not authenticate Codex. |
-| [Page read](../apps/saul/src/native/pages.ts) returns up to 40,000 characters plus controls. [Calls](../apps/saul/src/calls/capture/capture.ts) extract up to 120,000 characters of rendered article or page text and loaded discussion.                                                                                                             | Reuse extraction without starting a Call. Preserve coverage. Keep interactive page references separate from article content. A PDF URL alone does not supply its text.                                                                    |
-| [Reading anchors](../apps/saul/src/reading/anchors.ts), [annotations](../apps/saul/docs/annotations.md#records-and-replies) and [Call inputs](../apps/saul/docs/calls.md#reuse-retry-and-run-again) use different representations and matching rules.                                                                                                | Compose a document view from the existing owners. Never assume equal offsets, or that every record at a URL describes today's content.                                                                                                    |
-| [Saul](../apps/saul/src/reading/prompts.ts) binds fixed fields from browser context. [EZ](../apps/ez/Sources/EZCore/Configuration/Configuration.swift) renders named form fields and supports typed image requirements. [Settings](../contracts/configuration.md#unified-configuration-scopes) share model definitions while Actions are app-scoped. | Share compatible declarative definitions and preserve native input collection. Field names alone cannot establish equivalent meaning.                                                                                                     |
-| EZ's Raycast script and automatic URL submission were removed in `e77554b`.                                                                                                                                                                                                                                                                          | Keep Quick Lookup and macOS Services draft behavior. A future plugin can use authorized operations. No launcher restoration in this campaign.                                                                                             |
+| Starting point                                                                                                                                                                                                                                                                                                                                                              | Consequence for this campaign                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Saul's [operation registry](../apps/saul/shared/protocol/protocol.mts) drives CLI and MCP discovery. The [dispatcher](../apps/saul/src/native/local-tool-call.ts) checks profile grants.                                                                                                                                                                                    | Extend these owners. The current [local socket](../apps/saul/docs/native-messaging.md#access-and-troubleshooting) admits other programs running as the same OS user. A session selects a browser profile. It does not authenticate Codex. |
+| [Page read](../apps/saul/src/native/pages.ts) returns up to 40,000 characters plus controls. [Calls](../apps/saul/src/calls/capture/capture.ts) extract up to 120,000 characters of rendered article or page text and loaded discussion.                                                                                                                                    | Reuse extraction without starting a Call. Preserve coverage. Keep interactive page references separate from article content. A PDF URL alone does not supply its text.                                                                    |
+| [Reading anchors](../apps/saul/src/reading/anchors.ts), [annotations](../apps/saul/docs/annotations.md#records-and-replies) and [Call inputs](../apps/saul/docs/calls.md#reuse-retry-and-run-again) use different representations and matching rules.                                                                                                                       | Compose a document view from the existing owners. Never assume equal offsets, or that every record at a URL describes today's content.                                                                                                    |
+| [Saul](../apps/saul/src/reading/prompts.ts) binds fixed fields from browser context. [EZ](../apps/ez/Sources/EZCore/Configuration/Configuration.swift) renders named form fields and supports typed image requirements. [Settings](../contracts/configuration.md#unified-configuration-scopes) originally shared Model Presets alone. Increment 3 adds shared text Actions. | Share compatible declarative definitions and preserve native input collection. Field names alone cannot establish equivalent meaning.                                                                                                     |
+| EZ's Raycast script and automatic URL submission were removed in `e77554b`.                                                                                                                                                                                                                                                                                                 | Keep Quick Lookup and macOS Services draft behavior. A future plugin can use authorized operations. No launcher restoration in this campaign.                                                                                             |
 
 ## Settled design
 
@@ -82,14 +82,7 @@ any additional durable copies.
   as distinct shapes. An Annotation Call retains its scoped authority and
   attributed reply. Applying an Action to five tabs still means five page
   results. Combining them into one analysis is a different operation.
-- Share compatible Actions across apps. Start with a single required text
-  input. Respect [literal substitution](../contracts/actions-and-attempts.md#action-preparation),
-  language, enabled context, field meaning and output requirements. For
-  example, an EZ form field named `context` can mean an illustration prompt,
-  while Saul's `context` is browser metadata and surrounding text. Preserve
-  local forms, sketches, attachments, search requirements and browser-only
-  context. Missing required values block with a reason or use an existing
-  editable draft. Defer a general form builder.
+- Share the [text Action](../contracts/actions-and-attempts.md#action-preparation) across apps. Keep specialized forms, search, attachments and Draw local. Copy explicitly and repair unsupported fields before saving.
 - Use **Model** for a provider's model and **Model Preset** for a saved
   choice of connection, capability, model and options. Use **Agent Runtime**
   for an available agent implementation and **Agent Preset** for reusable
@@ -253,28 +246,44 @@ matches a whole ordered selection and cannot answer that query.
 
 ## Increment 3 · Keep shared Actions portable
 
-**First shared shape.** A Write Action with a new shared UUID, one required
-`{{text}}` field, literal instructions, a portable plain text result and a
-compatible shared Model Preset. Freeze the exact supplied text. Default to
-no implicit language instruction or surrounding context for this shape.
-An article supplies its captured text, not the [Summary JSON envelope](../apps/saul/src/calls/execution/summary.ts).
-Preserve coverage separately. Add a declarative variant to
-[FrozenCall](../apps/saul/src/calls/execution/executor.ts) alongside Summarize
-and Script. Never pass ordinary text through the bilingual Summary parser.
+The [shared configuration](../contracts/configuration.md#unified-configuration-scopes)
+and [preparation contract](../contracts/actions-and-attempts.md#action-preparation)
+own the shipped behavior. The [common example](../contracts/fixtures/shared-actions.json)
+runs in [Saul selection](../apps/saul/tests/call-admission.test.ts),
+[Call Saul](../apps/saul/tests/call-execution.test.ts) and
+[EZ](../apps/ez/Tests/EZChecks/ActionContractChecks.swift). The
+[browser journey](../apps/saul/tests/e2e/summary-connections.spec.ts)
+also checks the saved result after a reload.
 
-Keep existing local behavior intact. Saul instructions requesting `<term>`
-markup do not automatically qualify for sharing. [EZ rendering](../apps/ez/Sources/EZCore/HistoryEntry.swift)
-handles those tags differently for imported answers. Require matching
-frozen instructions, user prompt, output semantics, capability and defaults
-across all three invocations before promoting a definition. Test Unicode,
-literal braces, context-enabled selections and a missing or incompatible
-preset. Preserve the original and offer explicit repair on mismatch.
+**Shared text Action.** One live UUID, name, instructions, literal template
+(default `{{text}}`), `includeContext` (default false) and typed target. Write and
+plain-text output are implicit. Share compatible new definitions by default
+when a shared Model Preset is available. Keep local creation and editing.
+Duplicate creates an independent UUID. **Copy to Shared** creates a new definition
+without changing the local original, defaults or history. Reject unsupported
+fields and specialized behavior for explicit repair. Never auto-promote.
+
+Use the same definition on a selection, an article via Call Saul, and an EZ
+draft. Substitute text once. Instructions own language. No automatic response
+language, secondary placeholders, context negotiation or shared form editor.
+With context enabled, Saul selection may include permitted context under its
+existing preferences. EZ and whole articles supply only the primary text.
+No personal Reading Context, agent grants or attachments follow. Use local PDF
+text when selected. Reject URL attachments without changing modes.
+Compare frozen requests across native implementations for identical resolved
+inputs, instructions, context and target. Keep provenance separate.
+
+Surface choices remain local. A per-run model override never edits the
+definition. A missing saved choice can be cleared in a picker, but unattended
+execution must stop for repair. Keep Summarize and Script separate from
+ordinary text results. Retain the existing batch, Stop, Retry and Run again
+owners. Call Saul references the Action by UUID.
 
 **Execution interface deliverable.** Build the smallest typed choice the
 real shared Action needs. Distinguish model and agent references by kind
 and preset ID. Model execution is the working caller. Test that an agent
 reference is recognized and rejected as unavailable before any send, charge
-or successful save. Do not create a dummy runtime, a second lifecycle or
+or successful attempt. Do not create a dummy runtime, a second lifecycle or
 a universal event protocol to satisfy a test.
 
 - [Saul Reading](../apps/saul/src/reading/runner.ts) streams directly.
@@ -324,8 +333,8 @@ Check that the read alone leaves Library, Calls and unread state unchanged.
    screenshot availability without returning images or starting generation.
 3. **Declarative reuse and the execution interface.** Run one shared text
    Action on a Saul selection, a whole article and an EZ draft. Preserve
-   each result destination. Compare frozen prompts on identical supplied
-   text. Declare language and context explicitly for shared Actions.
+   each result destination. Compare frozen prompts on identical resolved
+   inputs and test explicitly enabled and omitted context.
    [Saul's language instruction](../apps/saul/src/reading/configuration.ts)
    and automatic context must never silently change an EZ prompt or disclose
    extra material. Verify existing Summarize, Script, annotation,
@@ -348,34 +357,18 @@ Check that the read alone leaves Library, Calls and unread state unchanged.
    Keep this gate open until demonstrated. It does not block the article journey.
 
 **Migration across all increments.** Preserve saved identities, templates,
-history, defaults, credentials and working local-only installs. Migrate only
-unambiguous compatible Actions. Leave ambiguous records intact and repairable.
+history, defaults, credentials and working local-only installs. Copy only on explicit request. Leave local records intact.
 Test collisions, repeated migration, stale sibling writers, older readers,
 missing helpers and interrupted saves. Never expand an existing local grant.
 Retry uses the original input and route. Run again uses current choices.
 
-**Mixed-version release gate.** Propose a separate versioned
-`sharedActions` section, with a checked revision and UUID references to shared
-Model Presets. Keep local definitions and historical IDs readable. Do not
-add essential fields to [Saul's local recipes](../apps/saul/src/configuration/definition.ts)
-where old saves can discard them, or put Saul string IDs into
-[EZ UUID fields](../apps/ez/Sources/EZCore/Configuration/Configuration.swift).
-Never empty Saul's required local Action list during promotion.
-
-1. First teach both [Node](../apps/saul/native/storage/shared-presets.mts)
-   and [Swift](../apps/ez/Sources/EZCore/Configuration/SharedPresetsStore.swift)
-   to preserve the section and check references inside the same settings
-   transaction. Current [removal rules](../contracts/configuration.md#connections-and-presets)
-   protect the two local recipe lists. Include shared Actions and shared
-   references in `apps.saul.calls` in the new checks. Keep app-local preset
-   IDs distinct. Old helpers must not silently rewrite shared definitions.
-2. Enable shared writes only when protection is enforceable. A new section
-   alone cannot stop an older writer from deleting a referenced preset.
-   Prove a compatible-writer gate including downgrade, or retain effective
-   references visible to both legacy guards. Otherwise block promotion
-   without changing existing settings. Test an older sibling deleting the
-   sole referenced preset in both directions, simultaneous rebind and
-   removal, and restart between phases.
+**Coordinated upgrade.** Update Saul and EZ together. Keep a versioned
+`sharedActions` section checked by the existing Model Preset revision under
+the settings lock. Both current writers check shared references, local
+recipes and saved Call presets before removing a Model Preset. An older
+writer may delete a referenced preset after downgrade. Preserve the Action
+and report a missing target for repair. No downgrade fence, mirrored recipes
+or silent substitution. Exercise stale saves, removal, repair and restart.
 
 **Verification.** Follow [workspace gates](../README.md#develop),
 [Saul browser checks](../apps/saul/docs/testing.md) and

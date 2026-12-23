@@ -14,7 +14,10 @@ the side panel on Chrome gestures, keeps the source tab active and retains
 the selected result across tab switches. Native and Tab board commands use
 the full reader because they lack that gesture; existing reader URLs still work.
 
-In **Settings → Calls**, select a Call preset and its runtime Write preset.
+In **Settings → Calls**, choose a shared Action to process each captured
+article as plain text. **Run with** overrides its Model Preset for this run.
+PDFs require local text. The shared Action cannot send URL attachments.
+Summarize and custom Calls retain their own model choices.
 **Summarize (default)** needs a saved Write preset for new runs and **Run again**.
 If none is set, choose a **Write preset** in the reader and select **Start**.
 The reader identifies when starting also saves the preset. An unavailable or

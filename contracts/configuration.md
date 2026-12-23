@@ -57,7 +57,7 @@ execution and retry.
 - **Delete connection** removes the definition after its saved preset references
   have been moved or removed, including browser-local preset references in Saul’s
   settings. Sign-out and API key removal are separate credential operations.
-- **Remove shared preset** checks saved Saul Reading and EZ Action references under
+- **Remove shared preset** checks saved local and shared model Actions, Summarize and custom Call model references under
   the settings write lock. The save lists any actions that still need a replacement.
   An action rebind staged in the same save counts toward the check. Existing missing
   references stay visible for explicit repair.
@@ -84,17 +84,18 @@ for mixed-version guarantees and coordinated upgrades.
 Chrome-local commits are separate. Saul reports uncertain
 effects without replay and offers [Settings review](../apps/saul/docs/product.md#settings-and-models).
 
-Shared definitions come only from `modelPresets`. Saul's scope owns local
+The root `sharedActions` section contains version 1 and an `actions` array of up to 32 [shared text Actions](actions-and-attempts.md#action-preparation). Absence means an empty library. Both writers check and advance the `modelPresets` revision for edits in [one transaction](../docs/adr/0010-share-text-actions.md). Local defaults and Calls reference shared UUIDs. Deleting an Action leaves missing references visible for explicit repair. A downgraded writer can also remove a referenced Model Preset. Never substitute another model.
+
+Shared model definitions come from `modelPresets`. Saul's scope owns local
 settings, actions, bindings and app-local presets. Its `connectionProfiles`
 maps shared keys to local profiles without copying secrets, adopting only an
 already selected official endpoint or an explicit profile choice; a credential
 remains bound to its connection and endpoint. The Calls scope owns the current
-Summarize Write preset reference and the custom Call library. Selection and
-previous choice reference entries in that library. Preset definitions stay
+Summarize Write preset reference and the custom Call library. A custom selection and previous choice reference entries in that library. A shared selection uses `sharedActionId` instead. Preset definitions stay
 with their shared or app-local owner. Builder drafts and active execution stay
 in the browser runtime. API-only Saul can use local settings without the
 configuration helper; after adoption, helper loss blocks saves. EZ's scope owns
-its actions and configuration choices. Min Mode, native shortcuts, window
+its local actions and configuration choices. Min Mode, native shortcuts, window
 placement and board layout use app-local stores. History and credentials are
 separate owners.
 

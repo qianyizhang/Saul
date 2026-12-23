@@ -1,3 +1,7 @@
+import { sample } from './helpers/shared-action.ts';
+import { asRecipe } from '../shared/model/action.ts';
+import { createSettingsDraft, editSettingsDraft, settingsForSave } from '../src/settings/draft';
+import { prepareRecipeRun } from '../src/reading/configuration';
 import { expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -134,4 +138,28 @@ it('restores an omitted scoped profile as the default and does not borrow a same
     apiKey: '',
     credentialOwner: undefined,
   });
+});
+
+it('keeps the shared default by reference, blocks after deletion and permits explicit local repair', () => {
+  const local = structuredClone(DEFAULT_CONFIGURATION);
+  local.sharedPresetRevision = 1;
+  const selected = structuredClone(local);
+  selected.configuration!.recipes.push(asRecipe(sample.action));
+  selected.configuration!.selectedRecipeId = sample.action.id;
+  const value = portableSettings(selected);
+  expect(JSON.stringify(value)).not.toContain(sample.action.instructions);
+  const restored = restoreSettings(local, { revision: 2, value });
+  const current = restored.configuration!;
+  expect(() =>
+    prepareRecipeRun(
+      restored,
+      { selection: 'Test', pageTitle: '', pageUrl: '' },
+      current.selectedRecipeId,
+    ),
+  ).toThrow('no longer exists');
+  const draft = createSettingsDraft(restored);
+  const repaired = settingsForSave(
+    editSettingsDraft(draft, { type: 'default-recipe', id: current.recipes[0]!.id }),
+  );
+  expect(portableSettings(repaired).configuration).not.toHaveProperty('sharedDefaultId');
 });

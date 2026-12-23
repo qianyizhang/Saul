@@ -1,3 +1,4 @@
+import { sharedWrite } from '../../shared/model/action.ts';
 import { isId, isRecord } from '../../shared/model/value.mts';
 import type { Passage } from '../../shared/protocol/history-types.ts';
 import { configurationFor, recipePreset, type Configuration } from '../configuration/definition';
@@ -89,6 +90,14 @@ export function initReadingHost(db: RunnerDbCall, currentSettings: () => Promise
             return {
               id: recipe.id,
               name: recipe.name,
+              sharedTarget: recipe.sharedTarget,
+              includeContext: recipe.includeContext,
+              ...(recipe.sharedTarget === 'model' && {
+                runWith: configuration.presets
+                  .filter(sharedWrite)
+                  .map(({ id, name, fast }) => ({ id, name, fast: !!fast })),
+                presetId: preset?.id,
+              }),
               capability: recipe.capability,
               outputFormat: preset?.imageOptions?.outputFormat,
               presetAvailable: !!preset,

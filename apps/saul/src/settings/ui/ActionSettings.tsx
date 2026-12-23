@@ -1,3 +1,4 @@
+import { sharedWrite } from '../../../shared/model/action.ts';
 import { configurationNameLimit } from '../../../shared/model/presets.ts';
 import { useEffect, useRef, useState } from 'react';
 import { ControlIcon } from '../../ui/ControlIcon';
@@ -40,7 +41,9 @@ export function ActionSettings({
   }, [focusPresetFor, recipe.id]);
   let templateError = '';
   try {
-    parseTemplate(recipe.template);
+    const parsed = parseTemplate(recipe.template);
+    if (recipe.sharedTarget && parsed.fields.length !== 1)
+      templateError = 'Shared Actions accept {{text}} only. Edit the copy or keep it local.';
   } catch (error) {
     templateError = (error as Error).message;
   }
@@ -52,7 +55,7 @@ export function ActionSettings({
       <div>
         <div className="action-binding-columns small muted">
           <span>Action</span>
-          <span>Bound preset</span>
+          <span>Model Preset</span>
         </div>
         <ul aria-label="Reading actions" className="action-bindings">
           {configuration.recipes.map((item) => {
@@ -70,6 +73,7 @@ export function ActionSettings({
                 >
                   <span>
                     {item.name}
+                    {item.sharedTarget && <span className="badge">Shared</span>}
                     {item.id === configuration.selectedRecipeId && (
                       <span className="badge">Default</span>
                     )}
@@ -94,14 +98,25 @@ export function ActionSettings({
             </button>
           )}
         </div>
+        {configuration.selectedRecipeId.startsWith('missing:') && (
+          <p role="alert">The shared default was deleted. Choose a new default Action.</p>
+        )}
+        {recipe.sharedTarget === 'agent' && (
+          <p role="alert">Agent execution is unavailable. Choose a model to repair this Action.</p>
+        )}
         <label className="field">
-          Model preset
+          Default Model Preset
           <select
             ref={presetField}
-            aria-label={`Model preset for ${recipe.name}`}
+            aria-label={`Default Model Preset for ${recipe.name}`}
             aria-describedby={!preset ? 'action-preset-required' : undefined}
             value={preset?.id ?? ''}
-            onChange={(event) => update({ presetId: event.target.value })}
+            onChange={(event) =>
+              update({
+                presetId: event.target.value,
+                ...(recipe.sharedTarget && { sharedTarget: 'model' }),
+              })
+            }
           >
             {!preset && (
               <option value="" disabled>
@@ -109,7 +124,11 @@ export function ActionSettings({
               </option>
             )}
             {configuration.presets
-              .filter((item) => (item.capability ?? 'write') === (recipe.capability ?? 'write'))
+              .filter(
+                (item) =>
+                  (!recipe.sharedTarget || sharedWrite(item)) &&
+                  (item.capability ?? 'write') === (recipe.capability ?? 'write'),
+              )
               .map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -122,7 +141,7 @@ export function ActionSettings({
             Choose a model preset to use {recipe.name}.
           </p>
         )}
-        <details key={recipe.id}>
+        <details key={recipe.id} open={!!recipe.sharedTarget}>
           <summary>Edit action</summary>
           <div className="stack settings-disclosure">
             <label className="field">
@@ -133,45 +152,70 @@ export function ActionSettings({
                 onChange={(event) => update({ name: event.target.value })}
               />
             </label>
-            <label className="field">
-              Capability
-              <select
-                aria-label="Action capability"
-                value={recipe.capability ?? 'write'}
-                onChange={(event) => update({ capability: event.target.value as 'write' | 'draw' })}
-              >
-                <option value="write">Write</option>
-                <option value="draw">Draw</option>
-              </select>
-            </label>
-            <label className="field">
-              Prompt template
-              <textarea
-                aria-label="Prompt template"
-                rows={5}
-                value={recipe.template}
-                onChange={(event) => update({ template: event.target.value })}
-              />
-            </label>
-            {templateError && (
-              <p className="notice error" role="alert">
-                {templateError}
+            {!recipe.sharedTarget && (
+              <label className="field">
+                Capability
+                <select
+                  aria-label="Action capability"
+                  value={recipe.capability ?? 'write'}
+                  onChange={(event) =>
+                    update({ capability: event.target.value as 'write' | 'draw' })
+                  }
+                >
+                  <option value="write">Write</option>
+                  <option value="draw">Draw</option>
+                </select>
+              </label>
+            )}
+            {recipe.sharedTarget && (
+              <label className="toggle">
+                Include permitted context in Saul
+                <input
+                  type="checkbox"
+                  checked={!!recipe.includeContext}
+                  onChange={(e) => update({ includeContext: e.target.checked })}
+                />
+              </label>
+            )}
+            {recipe.sharedTarget && (
+              <p className="small muted">
+                Shared with EZ. Instructions control language. Only selections can include extra
+                context.
               </p>
             )}
-            <details className="standard-only">
-              <summary aria-label="Template syntax" title="Template syntax">
-                <ActionLabel short="Syntax" full="Template syntax" />
-              </summary>
-              <p className="small muted">
-                {TEMPLATE_FIELDS.map((field) => `{{${field}}}`).join(' · ')}
-              </p>
-              <p className="small muted">
-                Text is required. Other fields use enabled page context and must be available when
-                referenced. Values are inserted literally. Context already used in the template is
-                not repeated.
-              </p>
+            <details open={!recipe.sharedTarget || !!templateError}>
+              <summary>Prompt template</summary>
+              <label className="field">
+                Use {recipe.sharedTarget ? '{{text}} only' : 'enabled fields'}
+                <textarea
+                  aria-label="Prompt template"
+                  rows={5}
+                  value={recipe.template}
+                  onChange={(event) => update({ template: event.target.value })}
+                />
+              </label>
+              {templateError && (
+                <p className="notice error" role="alert">
+                  {templateError}
+                </p>
+              )}
             </details>
-            <details>
+            {!recipe.sharedTarget && (
+              <details className="standard-only">
+                <summary aria-label="Template syntax" title="Template syntax">
+                  <ActionLabel short="Syntax" full="Template syntax" />
+                </summary>
+                <p className="small muted">
+                  {TEMPLATE_FIELDS.map((field) => `{{${field}}}`).join(' · ')}
+                </p>
+                <p className="small muted">
+                  Text is required. Other fields use enabled page context and must be available when
+                  referenced. Values are inserted literally. Context already used in the template is
+                  not repeated.
+                </p>
+              </details>
+            )}
+            <details open={!!recipe.sharedTarget}>
               <summary aria-label="System instructions" title="System instructions">
                 <ActionLabel short="Instructions" full="System instructions" />
               </summary>
@@ -188,6 +232,28 @@ export function ActionSettings({
             <div className="row">
               <button
                 type="button"
+                className="btn"
+                onClick={() =>
+                  onEdit({ type: 'add-recipe', mode: 'duplicate', id: crypto.randomUUID() })
+                }
+              >
+                Duplicate
+              </button>
+              {!recipe.sharedTarget &&
+                recipe.capability !== 'draw' &&
+                configuration.presets.some(sharedWrite) && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() =>
+                      onEdit({ type: 'add-recipe', mode: 'copy', id: crypto.randomUUID() })
+                    }
+                  >
+                    Copy to Shared
+                  </button>
+                )}
+              <button
+                type="button"
                 className="btn danger"
                 disabled={!actions['remove-recipe'].enabled}
                 onClick={() => onEdit({ type: 'remove-recipe' })}
@@ -201,6 +267,16 @@ export function ActionSettings({
         </details>
       </section>
       <div className="row">
+        {configuration.presets.some(sharedWrite) && (
+          <button
+            type="button"
+            className="btn"
+            disabled={!actions['add-recipe'].enabled}
+            onClick={() => onEdit({ type: 'add-recipe', mode: 'local', id: crypto.randomUUID() })}
+          >
+            Add local
+          </button>
+        )}
         {actions['add-illustrate'].visible && (
           <button
             className="btn"

@@ -39,10 +39,15 @@ public final class SharedPresetsStore {
     public func readAppSection(_ section: String) throws -> (revision: Int, value: [String: Any]?) {
         try appSection(readDocument(), section)
     }
-    func configurationSnapshot() throws -> (revision: Int, value: [String: Any]?, library: SharedPresets) {
+    func configurationSnapshot() throws -> (
+        revision: Int, value: [String: Any]?, library: SharedPresets, actions: [Action]
+    ) {
         let document = try readDocument()
         let scope = try appSection(document, "configuration")
-        return (scope.revision, scope.value, try SharedSettingsDocument.library(document))
+        return (
+            scope.revision, scope.value, try SharedSettingsDocument.library(document),
+            try ActionSection.read(document).map(\.action)
+        )
     }
 
     private func appSection(_ document: [String: Any], _ section: String, app: String = "ez") throws -> (
@@ -117,7 +122,13 @@ public final class SharedPresetsStore {
             let saul = try appSection(document, "settings", app: "saul").value
             let reading = saul?["configuration"] as? [String: Any]
             let ez = try appSection(document, "configuration").value
-            let references = [
+            let calls = try appSection(document, "calls", app: "saul").value
+            let callRefs =
+                (calls?["library"] as? [Any] ?? []) + [
+                    ["name": "Summarize", "presetId": calls?["builtinPresetId"] as? String ?? ""]
+                ]
+            var references = [
+                (app: "Calls", recipes: callRefs as Any?, key: "presetId"),
                 (app: "Saul", recipes: reading?["recipes"], key: "presetId"),
                 (app: "EZ", recipes: ez?["recipes"], key: "presetID"),
             ].flatMap { source in
@@ -129,6 +140,9 @@ public final class SharedPresetsStore {
                     return "\(recipe["name"] as? String ?? "Action") (\(source.app))"
                 }
             }
+            references += try ActionSection.read(document).filter {
+                $0.target.kind == .model && removed.contains($0.target.presetId)
+            }.map { $0.name + " (Shared)" }
             if !references.isEmpty {
                 throw EZError(
                     "Choose a replacement preset for \(references.joined(separator: ", ")) before removing the shared preset."
@@ -203,8 +217,10 @@ public final class SharedPresetsStore {
         )
     {
         try update(fence: fence) { document in
+            var local = configuration
+            local.actions.removeAll { $0.sharedTarget != nil }
             guard
-                var value = try JSONSerialization.jsonObject(with: JSONEncoder().encode(configuration))
+                var value = try JSONSerialization.jsonObject(with: JSONEncoder().encode(local))
                     as? [String: Any]
             else {
                 throw EZError("Configuration must be an object.")
@@ -214,6 +230,7 @@ public final class SharedPresetsStore {
                 &document, "configuration", value: value, revision: scopedRevision)
             let library: SharedPresets
             if let revision = configuration.sharedPresetRevision {
+                try ActionSection.save(configuration, in: &document)
                 library = try setPresets(
                     &document, configuration.presets, revision: revision,
                     connections: configuration.connections)

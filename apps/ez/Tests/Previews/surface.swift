@@ -382,9 +382,31 @@ private struct SurfacePreviewControls: View {
                 for section in SettingsSection.allCases {
                     model.settingsSection = section
                     try await capture(
-                        SettingsView(model: model), surface: "settings", name: section.title.lowercased(),
+                        SettingsView(model: model), surface: "settings",
+                        name: section == .configuration ? "presets" : section.title.lowercased(),
                         size: NSSize(width: 900, height: 750), root: root)
                 }
+                let directory = model.directory.appendingPathComponent("shared-preview")
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let preview = fixtureModel(
+                    directory: directory,
+                    sharedSettings: SharedPresetsStore(url: directory.appendingPathComponent("settings.json"))
+                )
+                var configuration = preview.configuration
+                configuration.presets[0].name = "Shared model"
+                configuration.presets[0].model = "fixture"
+                var item = Action(
+                    name: "Find claims", presetID: configuration.presets[0].id,
+                    systemPrompt: "List the claims in English.", template: "{{text}}")
+                item.sharedTarget = .model
+                item.includeContext = false
+                configuration.actions = [item]
+                try preview.saveConfiguration(configuration)
+                preview.settingsSection = .actions
+                try await capture(
+                    SettingsView(model: preview), surface: "settings", name: "shared-action",
+                    size: NSSize(width: 900, height: 750), root: root)
+                preview.shutdown()
                 model.settingsSection = .shortcuts
                 model.minimumMode = false
                 try model.saveShortcut(.init(key: "1", modifiers: 5), for: .recipe1)

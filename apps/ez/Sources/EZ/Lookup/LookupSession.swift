@@ -336,7 +336,9 @@ import SaulNativeValues
         guard let action = currentAction else {
             throw EZError("Add an action in Settings → Actions to start a run.")
         }
-        guard let preset = currentPreset else { throw EZError("Choose a preset in Settings → Presets.") }
+        guard let preset = currentPreset else {
+            throw EZError("Choose a preset in Settings → Model Presets.")
+        }
         guard action.capability == preset.capability else {
             throw EZError("Choose a \(action.capability.name) preset for this action.")
         }
