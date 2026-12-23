@@ -86,6 +86,18 @@ async function captures(user: Recipient) {
     (row) => live(row) && row.owner === user.id && row.revision === user.revision,
   );
 }
+export async function capturedArticle(user: Recipient, captureId: string, shareOnly = false) {
+  const row = (await captures(user)).find(
+    (r) => r.shareId === captureId && (!shareOnly || r.shared),
+  );
+  if (!row) throw expired();
+  const { title, url, capturedAt, expiresAt, truncated, coverage } = row;
+  return {
+    source: { title, url, capturedAt, expiresAt, truncated, coverage },
+    shared: row.shared,
+    text: row.chunks.map((c) => c.text).join(''),
+  };
+}
 export async function readArticle(user: Recipient, ref: { shareId?: string; cursor?: string }) {
   for (const row of await captures(user)) {
     if (ref.shareId && row.shared && row.shareId === ref.shareId) return page(row, 0);

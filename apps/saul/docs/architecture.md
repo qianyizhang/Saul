@@ -50,6 +50,12 @@ workspace route.
 [Paired access](native-messaging.md#pair-an-integration) has its own
 [registration and challenge verifier](../src/native/integrations.ts) on the same
 native host. [Settings inspection](native-messaging.md#inspect-settings) uses a separate grant and a public projection of saved settings. The host stays connected while either access mode is enabled.
+[Paired edits and runs](native-messaging.md#authorize-edits-and-runs) have separate grants.
+Settings use the existing draft and revision-checked commit. Library reads
+use the read-only path and changes use the reading runner with a reviewed
+revision. A model run uses the Call runner with one frozen article saved
+atomically with the new batch. Its ID is scoped to the grant revision and
+reviewed input, so an unrelated saved result cannot be opened by URL.
 [Reading Context](native-messaging.md#read-saved-context) checks each requested
 collection at the paired boundary and uses the read-only History path above.
 The [host](../native/hosts/tabs.mts) checks a fresh, per-session board capability

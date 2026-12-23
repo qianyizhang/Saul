@@ -4,12 +4,12 @@ import { sample } from './helpers/shared-action';
 import { afterEach, expect, it, vi } from 'vitest';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { INTEGRATIONS, integrationChannel } from '../src/native/integrations';
-import { challengeSchema, signedRequest } from '../shared/protocol/articles.mts';
+import { challengeSchema, signedRequest, pairedOperation } from '../shared/protocol/articles.mts';
 import { handleLocalToolCall } from '../src/native/local-tool-call';
 import { saveArticle } from '../src/native/article-cache';
-import { validateCall } from '../shared/protocol/protocol.mts';
+import { TOOLS, validateCall } from '../shared/protocol/protocol.mts';
 
-function fixture(readSettings?: Parameters<typeof integrationChannel>[0]) {
+function fixture(...settings: Parameters<typeof integrationChannel>) {
   const make = () => {
     const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
     return {
@@ -51,7 +51,7 @@ function fixture(readSettings?: Parameters<typeof integrationChannel>[0]) {
       },
     },
   });
-  let host = integrationChannel(readSettings);
+  let host = integrationChannel(...settings);
   let session = 'aaaaaaaaaaaaaaaa';
   const call = (request: Record<string, unknown>) => host(session, request);
   const request = async (method = 'saul_shares_list', params = {}, client = a, signer = client) => {
@@ -74,7 +74,7 @@ function fixture(readSettings?: Parameters<typeof integrationChannel>[0]) {
     config,
     reconnect: () => {
       session = 'bbbbbbbbbbbbbbbb';
-      host = integrationChannel(readSettings);
+      host = integrationChannel(...settings);
     },
   };
 }
@@ -241,4 +241,115 @@ it('keeps settings separate from article grants and drops results revoked during
     return { state: 'ready', settings, revision: 'test' };
   });
   await expect(read()).rejects.toThrow(/enable/);
+});
+
+it('requires reviewed edits per pairing and never admits a local write through legacy access', async () => {
+  const settings = structuredClone(DEFAULT_CONFIGURATION);
+  const load = vi.fn(async () => ({ state: 'ready' as const, settings, revision: 'v1' }));
+  const { a, b, call, request } = fixture(load);
+  const edit = { kind: 'responseLanguage', value: 'Japanese' };
+  const caps = (await call(await request('saul_capabilities'))) as {
+    grants: Record<string, boolean>;
+  };
+  expect(caps.grants).toMatchObject({
+    editSharedActions: false,
+    editSettings: false,
+    library: false,
+    organizeLibrary: false,
+    runActions: false,
+  });
+  a.user.settings = b.user.settings = true;
+  const { review } = (await call(await request('saul_settings_preview', { edit }))) as {
+    review: string;
+  };
+  expect(settings.responseLanguage).toBeUndefined();
+  await expect(call(await request('saul_settings_apply', { edit, review }, b))).rejects.toThrow(
+    /Edit Saul settings/,
+  );
+  await expect(handleLocalToolCall('saul_settings_apply', { edit, review })).rejects.toThrow(
+    /Paired/,
+  );
+  await expect(call(await request('saul_actions_status', { runId: review }))).rejects.toThrow(
+    /Run Actions/,
+  );
+  expect(() =>
+    validateCall('saul_library_preview', { edit: { id: 'one', change: 'purge' } }),
+  ).toThrow();
+  expect(() =>
+    validateCall('saul_settings_preview', {
+      edit: { kind: 'action', actionId: 'one', patch: { apiKey: 'no' } },
+    }),
+  ).toThrow();
+  expect(() =>
+    validateCall('saul_actions_preview', {
+      actionId: 'one',
+      shareId: crypto.randomUUID(),
+      tabId: 1,
+      expectedUrl: 'https://example.org',
+    }),
+  ).toThrow();
+});
+
+it('matches all paired operations to grants and rejects a copied or revoked preview before commit', async () => {
+  const settings = structuredClone(DEFAULT_CONFIGURATION);
+  const state = { state: 'ready' as const, settings, revision: 'v1' };
+  const read = vi.fn(async () => state);
+  const commit = vi.fn(async () => state);
+  const { a, b, call, request } = fixture(read, commit);
+  Object.assign(a.user, {
+    articles: true,
+    settings: true,
+    annotations: true,
+    explanations: true,
+    library: true,
+    organizeLibrary: true,
+    editSettings: true,
+    editSharedActions: true,
+    runActions: true,
+  });
+  Object.assign(b.user, { settings: true, editSettings: true });
+  const capabilities = (await call(await request('saul_capabilities'))) as { operations: string[] };
+  expect(capabilities.operations.sort()).toEqual(
+    TOOLS.map((t) => t.name)
+      .filter(pairedOperation)
+      .sort(),
+  );
+  const edit = { kind: 'context', field: 'includePageMetadata', value: false };
+  const { review } = (await call(await request('saul_settings_preview', { edit }))) as {
+    review: string;
+  };
+  await expect(call(await request('saul_settings_apply', { edit, review }, b))).rejects.toThrow(
+    /changed/,
+  );
+  read.mockImplementationOnce(async () => {
+    a.user.revision = crypto.randomUUID();
+    return state;
+  });
+  await expect(call(await request('saul_settings_apply', { edit, review }))).rejects.toThrow(
+    /enable/,
+  );
+  expect(commit).not.toHaveBeenCalled();
+});
+
+it('checks the saved edit after a success reply and never replays an uncertain commit', async () => {
+  const settings = structuredClone(DEFAULT_CONFIGURATION);
+  const state = { state: 'ready' as const, settings, revision: 'v1' };
+  const commit = vi.fn(async () => state);
+  const { a, call, request } = fixture(async () => state, commit);
+  Object.assign(a.user, { settings: true, editSettings: true });
+  const edit = {
+    kind: 'action',
+    actionId: settings.configuration!.selectedRecipeId,
+    patch: { name: 'A local edit' },
+  };
+  const { review } = (await call(await request('saul_settings_preview', { edit }))) as {
+    review: string;
+  };
+  const apply = async () => call(await request('saul_settings_apply', { edit, review }));
+  await expect(apply()).rejects.toThrow(/verify saved settings/);
+  commit.mockRejectedValueOnce(new Error('Shared configuration may already be saved'));
+  await expect(apply()).rejects.toThrow(/Inspect both/);
+  commit.mockRejectedValueOnce(new Error('sensitive endpoint'));
+  await expect(apply()).rejects.toThrow(/save not confirmed/);
+  expect(commit).toHaveBeenCalledTimes(3);
 });

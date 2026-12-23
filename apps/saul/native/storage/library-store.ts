@@ -340,7 +340,13 @@ export class LibraryStore {
       offset = 0,
       searchQuery = '',
       bookmarksOnly = false,
-    }: DbOperations['DB_HISTORY_PAGE']['payload'] & { offset?: number },
+      id,
+      deletedAfter,
+    }: DbOperations['DB_HISTORY_PAGE']['payload'] & {
+      offset?: number;
+      id?: string;
+      deletedAfter?: number;
+    },
     before?: { createdAt: number; id: string; app: string },
   ): HistoryItem[] {
     const bind: SqlValue[] = [],
@@ -382,12 +388,16 @@ export class LibraryStore {
         ${this.visibility === 'visible' ? `AND ${nativeEntryMask('ez_entry.id')} IS NULL` : ''}` +
         (bookmarksOnly ? ' AND bookmarked=1' : '') +
         nativeQuery +
-        ')' +
-        (before ? ' WHERE (created_at,id,app) < (?,?,?)' : '') +
+        ') WHERE 1' +
+        (id ? ' AND id=? AND app=?' : '') +
+        (deletedAfter !== undefined ? ' AND masked_at>?' : '') +
+        (before ? ' AND (created_at,id,app) < (?,?,?)' : '') +
         ' ORDER BY created_at DESC,id DESC,app DESC LIMIT ? OFFSET ?',
       [
         ...bind,
         ...(query ? [pattern, pattern, pattern] : []),
+        ...(id ? [id.replace(/^ez:/, ''), id.startsWith('ez:') ? 'ez' : 'saul'] : []),
+        ...(deletedAfter !== undefined ? [deletedAfter] : []),
         ...(before ? [before.createdAt, before.id, before.app] : []),
         Math.max(1, Math.min(5000, Math.trunc(limit))),
         Math.max(0, Math.trunc(offset)),

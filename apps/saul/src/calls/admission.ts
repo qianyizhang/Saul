@@ -13,6 +13,7 @@ import type {
   CallLaunchResult,
   CallLookup,
   DigestBatch,
+  DigestTextSource,
   DigestRequest,
   DigestResolution,
 } from '../../shared/model/call-batch.ts';
@@ -33,7 +34,11 @@ import { SUMMARY_PROMPT } from './execution/summary';
 type Start = Extract<DigestRequest, { action: 'start' }>;
 type Lookup = Extract<DigestRequest, { action: 'resolve' }>;
 export type AdmittedCall =
-  | { message: Start; snapshot: DigestBatch; credential: string }
+  | {
+      message: Start;
+      snapshot: DigestBatch & { initialSource?: DigestTextSource };
+      credential: string;
+    }
   | { message: Lookup; snapshot: CallLookup; credential?: never }
   | { message: CallControl; snapshot?: never; credential?: string };
 
@@ -70,7 +75,7 @@ export async function retryCallCredential(
   }
 }
 
-async function checkCallModel(input: FrozenModel) {
+export async function checkCallModel(input: FrozenModel) {
   const route = executionModel(input);
   if (route.provider === 'chatgpt-plan') {
     const accounts = await nativeCredentialCall({ action: 'accounts' });

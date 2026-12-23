@@ -5,7 +5,7 @@ Saul uses its history/configuration helper to access it. Each app reads saved se
 load/reload and for new work; EZ also reloads on activation outside Settings.
 An open editor retains its draft until explicit save or recovery.
 
-Saul keeps [paired reading permissions](../apps/saul/docs/native-messaging.md#read-saved-context)
+Saul keeps [paired permissions](../apps/saul/docs/native-messaging.md#authorize-edits-and-runs)
 in the granting Chrome profile, outside shared settings. Each permission
 defaults off, including for registrations created before it existed.
 

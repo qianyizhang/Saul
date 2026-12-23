@@ -1,6 +1,6 @@
 # Native browser access
 
-- **Goal** — [Paired article access](#pair-an-integration) and independent [profile-wide tools](#local-tool-permissions) for tabs, pages, annotations and History.
+- **Goal** — [Paired article access](#pair-an-integration), [settings edits, Library operations and model runs](#authorize-edits-and-runs) and independent [profile-wide tools](#local-tool-permissions) for tabs, pages, annotations and History.
 - **Boundary** — Chrome native messaging and a private Unix socket. The MCP server uses stdio. No daemon, TCP listener or API key.
 - **Support** — Google Chrome on macOS and Linux. Chromium, Edge and Brave registration paths lack live verification. Windows and Firefox are unsupported.
 
@@ -62,6 +62,73 @@ API keys, endpoints, drafts, other pairings, history and EZ-only settings.
 Turn off **Read settings** and repeat the read to verify denial. This permission
 authorizes no configuration changes, model runs or article reads.
 [Paired CLI and MCP test](../tests/e2e/article-access.spec.ts)
+
+### Authorize edits and runs
+
+In **Agent access** choose an integration. Each added permission starts off.
+Only grant access you want that registration to use directly. A preview lets
+the caller inspect one change. Once authorized, applying it needs no further
+click in Saul. Turning off a read permission clears its associated edit
+permissions. Changing any permission invalidates existing previews, captures
+and access to prior run results through this pairing.
+
+| Permission          | Scope                                                                                                                                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read settings       | Inspect configuration and preview changes.                                                                                                                                                                      |
+| Edit Saul settings  | Change the selection default, an existing local text Action, local response language, reading context switches or PDF processing.                                                                               |
+| Edit shared Actions | Change the name, instructions, template or Model Preset of an existing model-backed shared Action in both apps. Independent of Edit Saul settings.                                                              |
+| Read Library        | List and search the Mac-wide Saul and EZ Library, including Recently deleted. Read visible saved prompts and answers without marking them viewed. This is broader than [exact-URL access](#read-saved-context). |
+| Organize Library    | Requires Read Library. Bookmark, unbookmark, move one entry to Recently deleted or restore it within 365 days. Active work must first finish or stop.                                                           |
+| Run Actions         | Submit a captured article to a shared text Action’s configured model and save a Call. Model usage may be billed. Open tabs additionally require Read open articles.                                             |
+
+**Preview and apply.** Use the paired environment and replace the example
+values with IDs and review tokens returned by Saul. Use stdin (`-`) for
+sensitive edit JSON to keep it out of shell history.
+
+```sh
+export SAUL_INTEGRATION=codex
+saul settings preview '{"edit":{"kind":"action","actionId":"ID","patch":{"presetId":"PRESET_ID"}}}'
+saul settings apply '{"edit":{"kind":"action","actionId":"ID","patch":{"presetId":"PRESET_ID"}},"review":"TOKEN"}'
+saul library list '{"query":"technical debt","limit":10}'
+saul library read '{"id":"ID"}'
+saul library preview '{"edit":{"id":"ID","change":"bookmark"}}'
+saul library apply '{"edit":{"id":"ID","change":"bookmark"},"review":"TOKEN"}'
+saul library list '{"deleted":true}'
+```
+
+Check the affected scope and values. Apply the identical edit with its
+`review`. A change to the record, settings or permissions can require a
+new preview. If a save is uncertain, read back before trying again.
+Check both apps if a shared save succeeded but the local save failed.
+Library list supports `id`, `query`, `bookmarksOnly`, `deleted`, `limit`
+and `cursor`. Use the returned cursors with the same filters.
+
+**Run a model.** Choose the shared Action ID from settings. Preview with
+one share ID or a tab ID and its exact URL. Review the article, coverage,
+model and destination. Run with the returned IDs and review token.
+
+```sh
+saul actions preview '{"actionId":"ID","shareId":"SHARE_ID"}'
+saul actions preview '{"actionId":"ID","tabId":42,"expectedUrl":"https://example.org/article"}'
+saul actions run '{"actionId":"ID","captureId":"CAPTURE_ID","review":"TOKEN"}'
+saul actions status '{"runId":"TOKEN"}'
+saul actions stop '{"runId":"TOKEN"}'
+```
+
+Preview freezes the text in the [temporary cache](#scope-and-retention).
+Run uses that capture even if the page changes or closes. Start before it
+expires. The review token doubles as the run ID, so a lost reply can be
+checked with status. Repeating the same request reuses its saved Call.
+Status includes up to 32,000 characters of completed output and flags
+truncation. Open Calls for the full result or failure details. Stop
+cancels active work. Revocation blocks future access through that pairing,
+including Stop. Use Saul to stop already admitted work. Removing a share
+cannot recall sent text or remove a saved Call.
+
+For MCP use the same arguments and replace spaces with underscores after
+`saul_`, as in `saul_settings_preview`, `saul_library_apply` and
+`saul_actions_run`. See the [operation schemas](../shared/protocol/paired-tools.mts)
+and [paired browser tests](../tests/e2e/article-access.spec.ts).
 
 ### Share or read an article
 
@@ -142,7 +209,7 @@ The [CLI](../native/integration.mts) creates a private P-256 key under
 directory. Revoking in Saul removes browser authorization and leaves the
 local key available for other profiles. The extension stores the public
 registration, revision, grants and last activity in trusted profile storage.
-Every paired read requires a fresh signed challenge. The session, profile,
+Every paired operation in the profile requires a fresh signed challenge. The session, profile,
 grant revision, registration, request ID, method and arguments are bound
 to that proof. See [verification](../src/native/integrations.ts).
 

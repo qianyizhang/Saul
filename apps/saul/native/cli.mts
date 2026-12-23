@@ -45,6 +45,7 @@ const sectionTitles = new Map<string, string>([
 ]);
 
 const accessHelp = {
+  'paired-write': 'Requires a paired integration with the corresponding edit or run grant.',
   'paired-read': 'Requires a paired integration. Set SAUL_INTEGRATION to its name.',
   discovery: 'Lists bridge sessions without reading browser content.',
   'tabs-read': 'Requires Local tool access.',

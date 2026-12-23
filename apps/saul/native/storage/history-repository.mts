@@ -102,14 +102,22 @@ export class HistoryRepository {
             return this.reply(validateResult, savedReadingContext(this.db, owner, message.payload));
           if (message.type === 'DB_LIBRARY_MASK_SNAPSHOT')
             return this.reply(validateResult, this.libraryMaskSnapshot());
-          const browser = new SaulDatabase(
-            this.db,
-            owner,
-            toolRead ? 'visible' : command.visibility,
-          );
-          if (message.type === 'DB_TOOL_HISTORY_SEARCH') {
-            const { query, limit = 20, cursor } = message.payload;
-            const page = this.list(browser, request, { searchQuery: query, limit, cursor });
+          if (
+            message.type === 'DB_TOOL_HISTORY_SEARCH' ||
+            message.type === 'DB_TOOL_LIBRARY_LIST'
+          ) {
+            const paired = message.type === 'DB_TOOL_LIBRARY_LIST' ? message.payload : undefined;
+            const deleted = paired?.deleted ?? false;
+            const { query = '', cursor, limit = 20 } = message.payload;
+            const visibility = deleted ? 'masked' : 'visible';
+            const page = this.list(new SaulDatabase(this.db, owner, visibility), request, {
+              searchQuery: query,
+              limit,
+              cursor,
+              visibility,
+              id: paired?.id,
+              bookmarksOnly: paired?.bookmarksOnly,
+            });
             return this.reply(validateResult, {
               items: page.items.map((item) => ({
                 id: item.selectionId,
@@ -117,10 +125,16 @@ export class HistoryRepository {
                 createdAt: item.createdAt,
                 title: item.pageTitle.slice(0, 200),
                 excerpt: searchExcerpt(item, query),
+                ...(paired && { bookmarked: item.bookmarked, revision: item.revision, deleted }),
               })),
               ...(page.cursor && { cursor: page.cursor }),
             });
           }
+          const browser = new SaulDatabase(
+            this.db,
+            owner,
+            toolRead ? 'visible' : command.visibility,
+          );
           const value =
             message.type === 'DB_HISTORY_PAGE'
               ? this.list(browser, request, message.payload)
@@ -234,14 +248,17 @@ export class HistoryRepository {
       limit = 50,
       searchQuery = '',
       bookmarksOnly = false,
-    }: DbRequest<'DB_HISTORY_PAGE'>['payload'],
+      id,
+      visibility,
+    }: DbRequest<'DB_HISTORY_PAGE'>['payload'] & { id?: string },
   ) {
     if (!('view' in request.command)) throw new Error('Invalid History view.');
     const pageSize = Math.max(1, Math.min(100, limit));
     const scope = hash([
       request.owner,
       request.command.view,
-      request.command.visibility ?? 'visible',
+      visibility ?? request.command.visibility ?? 'visible',
+      ...(id ? [id] : []),
       searchQuery,
       bookmarksOnly,
     ]);
@@ -259,7 +276,16 @@ export class HistoryRepository {
         throw new Error('History cursor does not belong to this view and filter.');
       before = { createdAt: parsed[1] as number, id: parsed[2], app: parsed[3] };
     }
-    const items = browser.library.list({ limit: pageSize + 1, searchQuery, bookmarksOnly }, before);
+    const items = browser.library.list(
+      {
+        limit: pageSize + 1,
+        searchQuery,
+        bookmarksOnly,
+        id,
+        deletedAfter: visibility === 'masked' ? Date.now() - retention : undefined,
+      },
+      before,
+    );
     const next = items.length > pageSize;
     if (next) items.pop();
     const last = items.at(-1);

@@ -1,4 +1,8 @@
+import { pairedGrants } from '../../shared/protocol/paired-tools.mts';
 import type { SettingsState } from '../settings/contract';
+import { previewSettings, applySettings, type CommitSettings } from './settings-edit';
+import { articleRun, controlRun } from './paired-actions';
+import { changeLibrary } from './paired-library';
 import { inspectSettings } from './settings-inspection';
 import { z } from 'zod';
 import { isRecord } from '../../shared/model/value.mts';
@@ -25,6 +29,11 @@ const registration = pairing.extend({
   enabled: z.boolean(),
   articles: z.boolean(),
   settings: z.boolean().default(false),
+  editSettings: z.boolean().default(false),
+  editSharedActions: z.boolean().default(false),
+  library: z.boolean().default(false),
+  organizeLibrary: z.boolean().default(false),
+  runActions: z.boolean().default(false),
   annotations: z.boolean().default(false),
   explanations: z.boolean().default(false),
   last: z.object({ time: z.number(), operation: z.string() }).optional(),
@@ -39,10 +48,7 @@ const action = z.discriminatedUnion('kind', [
     id: z.uuid(),
     revision: z.uuid(),
     enabled: z.boolean(),
-    articles: z.boolean(),
-    settings: z.boolean(),
-    annotations: z.boolean(),
-    explanations: z.boolean(),
+    ...pairedGrants.shape,
   }),
   z.strictObject({ kind: z.literal('remove'), id: z.uuid(), revision: z.uuid() }),
   z.strictObject({
@@ -106,16 +112,15 @@ async function edit(input: unknown) {
         throw new Error('Already paired. Choose another name or remove the existing pairing.');
       if (state.entries.length >= 12)
         throw new Error('Remove an integration before pairing another.');
-      state.entries.push({
-        ...pair.data,
-        id: crypto.randomUUID(),
-        revision: crypto.randomUUID(),
-        enabled: true,
-        articles: false,
-        settings: false,
-        annotations: false,
-        explanations: false,
-      });
+      state.entries.push(
+        registration.parse({
+          ...pair.data,
+          id: crypto.randomUUID(),
+          revision: crypto.randomUUID(),
+          enabled: true,
+          articles: false,
+        }),
+      );
     } else {
       const entry = state.entries.find(
         (item) => item.id === command.id && item.revision === command.revision,
@@ -127,10 +132,10 @@ async function edit(input: unknown) {
         Object.assign(entry, {
           revision: crypto.randomUUID(),
           enabled: command.enabled,
-          articles: command.articles,
-          settings: command.settings,
-          annotations: command.annotations,
-          explanations: command.explanations,
+          ...pairedGrants.parse(command),
+          editSettings: command.settings && command.editSettings,
+          editSharedActions: command.settings && command.editSharedActions,
+          organizeLibrary: command.library && command.organizeLibrary,
         });
     }
     await chrome.storage.local.set({ [INTEGRATIONS]: state });
@@ -154,7 +159,16 @@ async function activity(user: Registration, operation: string) {
     await chrome.storage.local.set({ [INTEGRATIONS]: state }).catch(() => undefined);
   });
 }
-export function integrationChannel(readSettings?: () => Promise<SettingsState>) {
+export function integrationChannel(
+  readSettings?: () => Promise<SettingsState>,
+  commit?: CommitSettings,
+) {
+  const read = async () => {
+    const current = await readSettings?.().catch(() => undefined);
+    if (current?.state !== 'ready')
+      throw Error('Settings unavailable. Open Saul Settings to review setup.');
+    return current;
+  };
   const challenges = new Map<string, { expires: number; client: string; revision: string }>();
   return async (session: string, message: Record<string, unknown>) => {
     const { method, params } = message;
@@ -199,13 +213,37 @@ export function integrationChannel(readSettings?: () => Promise<SettingsState>) 
       ))
     )
       throw new Error('Invalid integration proof.');
+    const check = async () => {
+      await active(entry.key, entry.revision);
+    };
+    const capture = async (tabId: number, url: string) => {
+      if (!entry.articles) throw Error('Allow open articles in Saul Settings.');
+      const doc = await currentDocument(tabId, url);
+      const article = await articleFromTab(tabId, url, doc);
+      return serialize(async () => {
+        await check();
+        return saveArticle(entry, article, false);
+      });
+    };
     let result;
+    let activityLabel: string;
     if (method === 'saul_capabilities') {
+      activityLabel = 'Checked access';
       validateCall(method, params);
-      const { articles, annotations, explanations, settings } = entry;
+      const {
+        articles,
+        annotations,
+        explanations,
+        settings,
+        editSettings,
+        editSharedActions,
+        library,
+        organizeLibrary,
+        runActions,
+      } = entry;
       result = {
         integration: entry.name,
-        grants: { articles, annotations, explanations, settings },
+        grants: pairedGrants.parse(entry),
         operations: [
           'saul_sessions',
           'saul_capabilities',
@@ -213,18 +251,89 @@ export function integrationChannel(readSettings?: () => Promise<SettingsState>) 
           'saul_document_read',
           ...(articles ? ['saul_tabs_list'] : []),
           ...(annotations || explanations ? ['saul_reading_context'] : []),
-          ...(settings ? ['saul_settings_read'] : []),
+          ...(settings ? ['saul_settings_read', 'saul_settings_preview'] : []),
+          ...(settings && (editSettings || editSharedActions) ? ['saul_settings_apply'] : []),
+          ...(library ? ['saul_library_list', 'saul_library_read', 'saul_library_preview'] : []),
+          ...(library && organizeLibrary ? ['saul_library_apply'] : []),
+          ...(runActions
+            ? [
+                'saul_actions_preview',
+                'saul_actions_run',
+                'saul_actions_status',
+                'saul_actions_stop',
+              ]
+            : []),
         ],
       } satisfies ToolResults['saul_capabilities'];
     } else if (method === 'saul_settings_read') {
       const { actionId } = validateCall(method, params);
       if (!entry.settings)
         throw new Error('Enable Read settings for this integration in Saul Settings.');
-      const current = await readSettings?.().catch(() => undefined);
-      if (current?.state !== 'ready')
-        throw new Error('Settings unavailable. Open Saul Settings to review setup.');
-      result = await inspectSettings(current.settings, actionId);
+      activityLabel = 'Read settings';
+      result = await inspectSettings((await read()).settings, actionId);
+    } else if (method === 'saul_settings_preview' || method === 'saul_settings_apply') {
+      if (!entry.settings) throw Error('Enable Read settings for this integration.');
+      const args = validateCall(method, params);
+      const current = await read();
+      const plan = await previewSettings(current, args.edit, entry.revision);
+      if ('review' in args) {
+        const shared = plan.preview.scope === 'shared';
+        if (!(shared ? entry.editSharedActions : entry.editSettings) || !commit)
+          throw Error(shared ? 'Enable Edit shared Actions.' : 'Enable Edit Saul settings.');
+        await check();
+        result = await applySettings(current, args.edit, plan, args.review, commit, read);
+        activityLabel = shared ? 'Edited shared Action' : 'Edited Saul settings';
+      } else {
+        result = plan.preview;
+        activityLabel = 'Previewed settings';
+      }
+    } else if (method === 'saul_library_list' || method === 'saul_library_read') {
+      if (!entry.library) throw Error('Enable Read Library.');
+      if (method === 'saul_library_list') {
+        const { session, ...payload } = validateCall(method, params);
+        void session;
+        result = await readToolHistory({ type: 'DB_TOOL_LIBRARY_LIST', payload });
+      } else {
+        const { session, ...payload } = validateCall(method, params);
+        void session;
+        result = await readToolHistory({ type: 'DB_TOOL_HISTORY_READ', payload });
+      }
+      activityLabel = 'Read Library';
+    } else if (method === 'saul_library_preview' || method === 'saul_library_apply') {
+      if (!entry.library) throw Error('Enable Read Library.');
+      const args = validateCall(method, params);
+      if ('review' in args && !entry.organizeLibrary) throw Error('Enable Organize Library.');
+      result = await changeLibrary(
+        args.edit,
+        entry.revision,
+        'review' in args ? args.review : undefined,
+        check,
+      );
+      activityLabel = 'review' in args ? 'Organized Library' : 'Previewed Library change';
+    } else if (method === 'saul_actions_preview' || method === 'saul_actions_run') {
+      if (!entry.runActions) throw Error('Enable Run Actions.');
+      const args = validateCall(method, params);
+      const captureId =
+        'captureId' in args
+          ? args.captureId
+          : (args.shareId ?? (await capture(args.tabId!, args.expectedUrl!)).shareId);
+      result = await articleRun(
+        entry,
+        args.actionId,
+        captureId,
+        'review' in args ? args.review : undefined,
+        read,
+        check,
+      );
+      activityLabel = 'review' in args ? 'Ran Action' : 'Previewed Action';
+    } else if (method === 'saul_actions_status' || method === 'saul_actions_stop') {
+      if (!entry.runActions) throw Error('Enable Run Actions.');
+      const { runId } = validateCall(method, params);
+      await check();
+      result = await controlRun(entry, runId, method === 'saul_actions_stop');
+      activityLabel = method === 'saul_actions_stop' ? 'Stopped Action' : 'Checked Action';
     } else if (method === 'saul_shares_list') {
+      activityLabel = 'Checked shares';
       validateCall(method, params);
       result = {
         integration: entry.name,
@@ -232,6 +341,7 @@ export function integrationChannel(readSettings?: () => Promise<SettingsState>) 
         shares: await listShares(entry),
       };
     } else if (method === 'saul_reading_context') {
+      activityLabel = 'Read saved context';
       const { url, include, cursor } = validateCall(method, params);
       if (!include.every((collection) => entry[collection]))
         throw new Error('Enable the requested reading permissions in Saul Settings.');
@@ -240,33 +350,16 @@ export function integrationChannel(readSettings?: () => Promise<SettingsState>) 
         payload: { url, include, ...(cursor && { cursor }), grantRevision: entry.revision },
       });
     } else if (method === 'saul_document_read') {
+      activityLabel = 'Read article';
       const ref = validateCall(method, params);
       if (ref.tabId !== undefined) {
-        if (!entry.articles) throw new Error('Allow open articles in Saul Settings.');
-        const doc = await currentDocument(ref.tabId, ref.expectedUrl!);
-        const article = await articleFromTab(ref.tabId, ref.expectedUrl!, doc);
-        result = await serialize(async () => {
-          await active(entry.key, entry.revision);
-          return (await saveArticle(entry, article, false)).first;
-        });
+        result = (await capture(ref.tabId, ref.expectedUrl!)).first;
       } else result = await readArticle(entry, ref);
     } else if (method === 'saul_tabs_list' && entry.articles) {
+      activityLabel = 'Listed web tabs';
       result = await articleInventory(validateCall(method, params));
     } else throw new Error('Operation not allowed for this integration.');
-    await activity(
-      entry,
-      method === 'saul_capabilities'
-        ? 'Checked access'
-        : method === 'saul_settings_read'
-          ? 'Read settings'
-          : method === 'saul_tabs_list'
-            ? 'Listed web tabs'
-            : method === 'saul_document_read'
-              ? 'Read article'
-              : method === 'saul_reading_context'
-                ? 'Read saved context'
-                : 'Checked shares',
-    );
+    await activity(entry, activityLabel);
     return result;
   };
 }

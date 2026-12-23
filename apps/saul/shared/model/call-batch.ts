@@ -195,7 +195,10 @@ export interface DigestDbOperations {
     payload: { urls: string[]; actionRevision?: string; actionPresetId?: string };
     result: DigestBatch | undefined;
   };
-  DB_DIGEST_CREATE: { payload: DigestBatch; result: DigestBatch };
+  DB_DIGEST_CREATE: {
+    payload: DigestBatch & { initialSource?: DigestTextSource };
+    result: DigestBatch;
+  };
   DB_DIGEST_GET: { payload: { id: string }; result: DigestBatch };
   DB_DIGEST_RETRY: { payload: { id: string }; result: DigestBatch };
   DB_DIGEST_INTERRUPT: { payload: { id: string; error: string }; result: DigestBatch };

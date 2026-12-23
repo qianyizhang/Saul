@@ -48,7 +48,8 @@ export function handleLocalToolCall(name: string, input: unknown = {}, board = f
     if (policy === 'summary' && 'tabIds' in args && args.tabIds?.length && access.pages !== 'write')
       throw new Error(summaryPermission);
 
-    if (policy === 'paired-read') throw new Error('Paired integration required.');
+    if (policy === 'paired-read' || policy === 'paired-write')
+      throw new Error('Paired integration required.');
     if (TOOL_OPERATIONS[name as ToolName].command === null && !board)
       throw new Error('Board authorization required.');
     if (name === 'saul_tabs_list') {

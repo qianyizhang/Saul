@@ -1,3 +1,12 @@
+import {
+  installSharedSummary,
+  home as preset,
+  work,
+  connections,
+  generations,
+  type Fixture,
+} from './summary-connection-fixture.ts';
+import { sample } from '../helpers/shared-action.ts';
 import { spawn, execFile } from 'node:child_process';
 import { once } from 'node:events';
 import { promisify } from 'node:util';
@@ -82,12 +91,7 @@ async function connect(worker: Worker, env: NodeJS.ProcessEnv) {
     },
   };
 }
-test('paired CLI and MCP read an immutable article, isolate shares and stop on revoke', async ({
-  sandbox,
-  fixtureServer,
-}, info) => {
-  test.setTimeout(90000);
-  const { worker, popup, context } = await sandbox.launch();
+async function clients(worker: Worker) {
   const home = mkdtempSync('/tmp/saul-pair-');
   const env = {
     ...process.env,
@@ -95,7 +99,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     SAUL_RUNTIME_DIR: join(home, 'run'),
     MCP_APP_LOG_ROOT: join(home, 'logs'),
   };
-  let link = await connect(worker, env);
+  const link = await connect(worker, env);
   const cli = async (name: string, ...args: string[]) =>
     (
       await promisify(execFile)(process.execPath, ['.build/native/cli.mjs', ...args], {
@@ -108,13 +112,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     ) as ToolResults['saul_document_read'];
   const shares = async (name: string) =>
     (JSON.parse(await cli(name, 'shares', 'list')) as ToolResults['saul_shares_list']).shares;
-  const callMcp = async <
-    K extends
-      'saul_document_read' | 'saul_reading_context' | 'saul_capabilities' | 'saul_settings_read',
-  >(
-    name: K,
-    args: Record<string, unknown>,
-  ) => {
+  const callMcp = async <K extends keyof ToolResults>(name: K, args: Record<string, unknown>) => {
     const mcp = spawn(process.execPath, ['.build/native/mcp.mjs'], {
       env: { ...env, SAUL_INTEGRATION: 'alpha' },
     });
@@ -137,6 +135,17 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     expect(response.isError).toBeFalsy();
     return response.structuredContent as ToolResults[K];
   };
+  return { home, env, cli, read, shares, callMcp, link };
+}
+
+test('paired CLI and MCP read an immutable article, isolate shares and stop on revoke', async ({
+  sandbox,
+  fixtureServer,
+}, info) => {
+  test.setTimeout(90000);
+  const { worker, popup, context } = await sandbox.launch();
+  const { home, env, cli, read, shares, callMcp, link: initial } = await clients(worker);
+  let link = initial;
   try {
     await configureFixtureProvider(popup, fixtureServer.origin);
     const article = await context.newPage();
@@ -521,6 +530,41 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await alpha.click();
     await expect(alpha).toBeChecked();
     await expect(read('alpha', { cursor: first.cursor })).rejects.toThrow(/expired/);
+    const library = panel.getByLabel(/Read Library/).first();
+    await expect(cli('alpha', 'library', 'list')).rejects.toThrow(/Read Library/);
+    await library.click();
+    await expect(library).toBeChecked();
+    const record = await callMcp('saul_library_list', { query: 'Signed-in reader' });
+    expect(record.items).toMatchObject([{ id: saved.selectionId, bookmarked: false }]);
+    const libraryId = saved.selectionId;
+    expect((await callMcp('saul_library_read', { id: libraryId })).answer).toBe(saved.responseRaw);
+    await expect(cli('beta', 'library', 'list')).rejects.toThrow(/Read Library/);
+    const proposal = async (change: string) => {
+      const edit = { change, id: libraryId };
+      const { review } = await callMcp('saul_library_preview', { edit });
+      return JSON.stringify({ edit, review });
+    };
+    const apply = (args: string) => cli('alpha', 'library', 'apply', args);
+    await expect(apply(await proposal('delete'))).rejects.toThrow(/Organize Library/);
+    const organize = panel.getByLabel(/Organize Library/).first();
+    await organize.click();
+    await expect(organize).toBeChecked();
+    const stale = await proposal('delete');
+    expect(JSON.parse(await apply(await proposal('bookmark')))).toMatchObject({ bookmarked: true });
+    await expect(apply(stale)).rejects.toThrow(/changed/);
+    expect((await callMcp('saul_library_list', { bookmarksOnly: true })).items).toHaveLength(1);
+    expect(JSON.parse(await apply(await proposal('delete'))).deleted).toBe(true);
+    expect((await callMcp('saul_library_list', {})).items).toHaveLength(0);
+    expect((await callMcp('saul_library_list', { deleted: true })).items).toHaveLength(1);
+    await expect(
+      cli('alpha', 'library', 'read', JSON.stringify({ id: libraryId })),
+    ).rejects.toThrow();
+    expect(JSON.parse(await apply(await proposal('restore'))).deleted).toBe(false);
+    await apply(await proposal('unbookmark'));
+    expect((await getFirstHistory(popup)).unread).toBe(true);
+    await library.click();
+    await expect(library).not.toBeChecked();
+    await expect(cli('alpha', 'library', 'list')).rejects.toThrow(/Read Library/);
     await panel.getByText('Manage pairing').first().click();
     await panel.getByText('Revoke pairing').first().click();
     await expect(panel.getByRole('checkbox', { name: 'alpha', exact: true })).toHaveCount(0);
@@ -536,6 +580,160 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await expect(
       link.relay({ id: 'legacy', method: 'saul_tabs_list', params: {} }),
     ).resolves.toHaveProperty('result');
+  } finally {
+    link.child.kill();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('paired settings edits and authorized model calls use reviewed settings and immutable text', async ({
+  sandbox,
+  fixtureServer,
+}, info) => {
+  test.setTimeout(90000);
+  const { worker, popup, context } = await sandbox.launch();
+  await installSharedSummary(worker, connections, [preset, work]);
+  const actionId = sample.action.id;
+  await worker.evaluate(
+    (action) => {
+      const state = (globalThis as unknown as { summaryConnectionFixture: Fixture })
+        .summaryConnectionFixture;
+      state.library.actions = [action];
+    },
+    { ...sample.action, target: { ...sample.action.target, presetId: preset.id } },
+  );
+  const { home, link, cli, callMcp, shares } = await clients(worker);
+  try {
+    await popup.goto(popup.url().replace('popup.html', 'library.html') + '#settings');
+    await settingsSection(popup, 'Preferences');
+    await popup.getByText('Integrations', { exact: true }).click();
+    const panel = popup.getByRole('region', { name: 'Agent access' });
+    await panel.getByText('Pair an integration', { exact: true }).click();
+    await panel.getByLabel('Public pairing code').fill(await cli('alpha', 'pair', 'alpha'));
+    await panel.getByRole('button', { name: 'Pair for sharing' }).click();
+    await expect(panel.getByRole('checkbox', { name: 'alpha', exact: true })).toBeChecked();
+    await link.start();
+    const grant = async (label: RegExp, on = true) => {
+      const field = panel.getByLabel(label);
+      await field.click();
+      await expect(field).toBeChecked({ checked: on });
+    };
+    const edit = {
+      kind: 'action',
+      actionId,
+      patch: { presetId: work.id, instructions: 'Compare two claims.' },
+    };
+    const proposal = async () => callMcp('saul_settings_preview', { edit });
+    const apply = (review: string, change = edit) =>
+      cli('alpha', 'settings', 'apply', JSON.stringify({ edit: change, review }));
+    await grant(/^Read settings$/);
+    await grant(/^Edit Saul settings$/);
+    const shared = await proposal();
+    expect(shared.scope).toBe('shared');
+    await expect(apply(shared.review)).rejects.toThrow(/Edit shared Actions/);
+    await grant(/^Edit shared Actions/);
+    const stale = await proposal();
+    const local = { kind: 'responseLanguage', value: 'French' };
+    const localProposal = await callMcp('saul_settings_preview', { edit: local });
+    expect(
+      (await callMcp('saul_settings_apply', { edit: local, review: localProposal.review })).saved,
+    ).toBe(true);
+    await expect(apply(stale.review)).rejects.toThrow(/changed/);
+    const current = await proposal();
+    await expect(
+      apply(current.review, { ...edit, patch: { ...edit.patch, instructions: 'Changed' } }),
+    ).rejects.toThrow(/changed/);
+    expect(JSON.parse(await apply(current.review))).toMatchObject({ scope: 'shared', saved: true });
+    await popup.reload();
+    await settingsSection(popup, 'Preferences');
+    await popup.getByText('Integrations', { exact: true }).click();
+    expect(await callMcp('saul_settings_read', { actionId })).toMatchObject({
+      action: { target: { presetId: work.id }, instructions: edit.patch.instructions },
+    });
+    expect(await generations(worker)).toHaveLength(0);
+    const source = await context.newPage();
+    await source.goto(fixtureServer.origin + '/article#paired');
+    const tabId = await worker.evaluate(
+      async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)!.id!,
+      source.url(),
+    );
+    const input = { tabId, expectedUrl: source.url(), actionId };
+    const denied = () => cli('alpha', 'actions', 'preview', JSON.stringify(input));
+    await expect(denied()).rejects.toThrow(/Run Actions/);
+    await grant(/^Run Actions$/);
+    await expect(denied()).rejects.toThrow(/open articles/);
+    await worker.evaluate(async (tabId) => {
+      const entries = (await chrome.storage.local.get('saul_integrations_v1'))
+        .saul_integrations_v1 as { entries: [{ id: string }] };
+      await (globalThis as unknown as Relay).saulFixtureContextMenu(
+        'saul-share-' + entries.entries[0].id,
+        tabId,
+      );
+    }, tabId);
+    await expect.poll(async () => (await shares('alpha')).length).toBe(1);
+    const sharedPreview = await callMcp('saul_actions_preview', {
+      shareId: (await shares('alpha'))[0]!.shareId,
+      actionId,
+    });
+    const runArgs = ({ review, captureId }: ToolResults['saul_actions_preview']) => ({
+      review,
+      captureId,
+      actionId,
+    });
+    expect(await generations(worker)).toHaveLength(0);
+    const run = await callMcp('saul_actions_run', runArgs(sharedPreview));
+    await expect
+      .poll(() => callMcp('saul_actions_status', { runId: run.runId }))
+      .toMatchObject({ status: 'completed', output: expect.stringContaining('lead') });
+    await callMcp('saul_actions_run', runArgs(sharedPreview));
+    expect(await generations(worker)).toHaveLength(1);
+    await grant(/^Read open articles$/);
+    await expect(
+      cli('alpha', 'actions', 'run', JSON.stringify(runArgs(sharedPreview))),
+    ).rejects.toThrow(/changed/);
+    await grant(/^Read Library/);
+    await grant(/^Organize Library/);
+    if (reviewScreenshots) {
+      await popup.bringToFront();
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await popup.setViewportSize({ width: colorScheme === 'light' ? 390 : 1024, height: 850 });
+        await popup.emulateMedia({ colorScheme });
+        await expect.poll(() => panel.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBeTruthy();
+        await panel.screenshot({
+          path: info.outputPath('integrations-permissions-' + colorScheme + '.png'),
+        });
+      }
+    }
+    const preview = await callMcp('saul_actions_preview', input);
+    await expect(
+      cli(
+        'alpha',
+        'actions',
+        'run',
+        JSON.stringify({ ...runArgs(preview), captureId: crypto.randomUUID() }),
+      ),
+    ).rejects.toThrow(/changed/);
+    expect(await generations(worker)).toHaveLength(1);
+    await source.close();
+    await worker.evaluate(() => {
+      (globalThis as unknown as { digestFixture: { hold: boolean } }).digestFixture.hold = true;
+    });
+    const started = await callMcp('saul_actions_run', runArgs(preview));
+    await expect
+      .poll(() => generations(worker))
+      .toMatchObject([
+        {},
+        {
+          model: work.model,
+          systemPrompt: edit.patch.instructions,
+          userPrompt: expect.stringContaining('Gradient descent'),
+        },
+      ]);
+    expect((await callMcp('saul_actions_stop', { runId: started.runId })).status).toBe('cancelled');
+    await grant(/^Run Actions$/, false);
+    await expect(
+      cli('alpha', 'actions', 'status', JSON.stringify({ runId: started.runId })),
+    ).rejects.toThrow(/Run Actions/);
   } finally {
     link.child.kill();
     rmSync(home, { recursive: true, force: true });

@@ -611,6 +611,16 @@ describe('native transport', () => {
       'saul_shares_list',
       'saul_capabilities',
       'saul_settings_read',
+      'saul_settings_preview',
+      'saul_settings_apply',
+      'saul_library_list',
+      'saul_library_read',
+      'saul_library_preview',
+      'saul_library_apply',
+      'saul_actions_preview',
+      'saul_actions_run',
+      'saul_actions_status',
+      'saul_actions_stop',
     ]);
 
     const mcp = await subprocess(

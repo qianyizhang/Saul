@@ -27,7 +27,12 @@ function historyProfileId() {
 
 // Local tool reads bypass the offscreen runner, whose startup recovers unfinished jobs.
 export async function readToolHistory(
-  message: DbRequest<'DB_TOOL_HISTORY_SEARCH' | 'DB_TOOL_HISTORY_READ' | 'DB_TOOL_READING_CONTEXT'>,
+  message: DbRequest<
+    | 'DB_TOOL_LIBRARY_LIST'
+    | 'DB_TOOL_HISTORY_SEARCH'
+    | 'DB_TOOL_HISTORY_READ'
+    | 'DB_TOOL_READING_CONTEXT'
+  >,
 ) {
   const request = createHistoryRequest(await historyProfileId(), crypto.randomUUID(), message);
   const connection = new StorageConnection();

@@ -2,6 +2,8 @@ import { MAX_IMAGE_BASE64_LENGTH, IMAGE_CHUNK_LENGTH } from '../model/image.ts';
 import {
   contextRead,
   contextResult,
+  libraryList,
+  libraryPage,
   historySearch,
   historyRead,
   historySearchResult,
@@ -373,6 +375,7 @@ const OPERATIONS = {
     contextResult,
     noTargets,
   ),
+  DB_TOOL_LIBRARY_LIST: read('list', 'library.paired-list', libraryList, libraryPage, noTargets),
   DB_TOOL_HISTORY_SEARCH: read(
     'list',
     'library.tool-search',
@@ -627,6 +630,7 @@ export function isHistoryToolRead({ command }: HistoryRequest): boolean {
   return (
     'view' in command &&
     (command.view === OPERATIONS.DB_TOOL_READING_CONTEXT.name ||
+      command.view === OPERATIONS.DB_TOOL_LIBRARY_LIST.name ||
       command.view === OPERATIONS.DB_TOOL_HISTORY_SEARCH.name ||
       command.view === OPERATIONS.DB_TOOL_HISTORY_READ.name)
   );

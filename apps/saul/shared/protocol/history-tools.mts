@@ -91,7 +91,29 @@ export const contextResult = z.object({
     .optional(),
   cursor: cursor.optional(),
 });
+export const libraryList = wireObject({
+  query: historySearch.shape.query.optional(),
+  bookmarksOnly: z.boolean().optional(),
+  deleted: z.boolean().optional(),
+  id: recordId.optional(),
+  limit: z.number().int().min(1).max(50).optional(),
+  cursor: cursor.optional(),
+});
+export const libraryItem = z.strictObject({
+  ...historySearchResult.shape.items.element.shape,
+  bookmarked: z.boolean(),
+  deleted: z.boolean(),
+  revision: z.number().int().nonnegative(),
+});
+export const libraryPage = z.strictObject({
+  items: z.array(libraryItem).max(50),
+  cursor: cursor.optional(),
+});
 export interface LibraryToolOperations {
+  DB_TOOL_LIBRARY_LIST: {
+    payload: z.infer<typeof libraryList>;
+    result: z.infer<typeof libraryPage>;
+  };
   DB_TOOL_READING_CONTEXT: {
     payload: z.infer<typeof contextRead>;
     result: z.infer<typeof contextResult>;

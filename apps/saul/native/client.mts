@@ -152,7 +152,10 @@ async function invokeTool<K extends ToolName>(
       args,
     );
   }
-  if (TOOL_OPERATIONS[name].access === 'paired-read')
+  if (
+    TOOL_OPERATIONS[name].access === 'paired-read' ||
+    TOOL_OPERATIONS[name].access === 'paired-write'
+  )
     throw new Error('Set SAUL_INTEGRATION to a paired integration name.');
   if (TOOL_OPERATIONS[name].command === null) {
     const board = readFileSync(join(runtimeDirectory(), session + '.board'), 'utf8');

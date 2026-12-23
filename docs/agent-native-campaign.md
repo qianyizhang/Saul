@@ -1,8 +1,8 @@
 # Agent-native reading and Actions in Saul and EZ
 
-**Implemented in source through 3B and 4A, including 2A and 2B.** Saul supports opt-in pairing,
+**Implemented in source through 4D.** Saul supports opt-in pairing,
 direct article reads and temporary sharing. See [setup and use](../apps/saul/docs/native-messaging.md#pair-an-integration).
-Saul also supports [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context). One shared text Action can run on selections, articles and EZ drafts. Explicit document saving and agent execution remain planned.
+Saul also supports [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context). One shared text Action can run on selections, articles and EZ drafts. Paired integrations can [preview and apply edits, organize the Library and run shared text Actions](../apps/saul/docs/native-messaging.md#authorize-edits-and-runs). Standalone EZ access, explicit document saving and delegation to another agent remain planned.
 No existing client receives a grant automatically. Use automated checks
 between increments. Reserve installation and production acceptance for the
 [end of the campaign](#delivery-and-acceptance).
@@ -336,9 +336,8 @@ pairings, drafts, activity, history and standalone EZ settings.
 Exercise real paired CLI and MCP discovery, denied access, explicit grant,
 read, invalid input and revocation. An inspection cannot save a change, run
 a model or grant additional access. Retain profile selection and the grant
-revision checks. Next come configuration edits (4B), Library operations
-(4C), explicitly granted execution (4D) and standalone EZ access (4E).
-Actual agent delegation remains a separate decision.
+revision checks. Configuration edits, Library operations and model runs
+each require separate grants.
 
 ## Increment 4B · Edit saved configuration
 
@@ -359,6 +358,50 @@ affects Saul alone, even when the selected Action is shared.
    read access alone cannot apply a change, stale or altered proposals fail,
    revocation takes effect and a successful edit survives reload. Verify
    that editing never runs an Action or changes credentials or grants.
+
+The two edit grants depend on Read settings. **Edit Saul settings** applies
+to local text Actions, the selection default and supported preferences.
+**Edit shared Actions** independently covers existing shared text Actions
+in both apps. Preview and apply are separate calls. After opt-in there is
+no additional approval click per edit. Removing Read settings clears both.
+
+## Increment 4C · Organize the shared Library
+
+**Read Library** covers Saul and EZ on this Mac, independently of exact-URL
+Reading Context. List and filter saved text by query, bookmark, record ID
+and visibility. Page visible prompts and answers without marking them viewed.
+List Recently deleted separately. Require **Organize Library** to bookmark,
+unbookmark, delete or restore one reviewed entry. Use the existing revision
+check and [retention rules](../contracts/history.md#deletion-and-retention).
+Reject active deletion, stale reviews, bulk changes and permanent deletion.
+
+## Increment 4D · Run shared text Actions
+
+**Run Actions** lets the client preview and submit an article explicitly
+shared with that client. A live tab also requires **Read open articles**
+and the expected URL. Capture at preview. Report the Action, model, source,
+coverage, expiry and Calls destination before submission. Run the same
+capture through the existing model and Call owners. No extra click is
+required. The saved Call keeps the source after the temporary copy expires.
+Use the returned run ID to check status, read completed text and stop work.
+A repeated start for that review uses the same Call. Changed permissions
+invalidate prior handles. They cannot recall an admitted model request.
+
+[Paired operation registry](../apps/saul/shared/protocol/paired-tools.mts) ·
+[Paired CLI and MCP journeys](../apps/saul/tests/e2e/article-access.spec.ts) ·
+[Shared storage checks](../apps/saul/tests/storage.test.ts)
+
+## Remaining access decisions
+
+| Area                                              | Current boundary                                                                                                                                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pairing, grants, sign-in, connections and secrets | Human-controlled. An integration can inspect its own grants.                                                                                                                                |
+| Settings                                          | Edit existing model-backed text Actions and select existing compatible Model Presets. Creation, removal, Model Preset definitions, Min Mode and Deep Dive instruction edits stay in the UI. |
+| Shared Library                                    | Individual reversible changes only. Bulk deletion, purge, media and exports stay in the UI.                                                                                                 |
+| Reading, annotations and tabs                     | Paired reads retain their original scope. Existing profile-wide tools stay independent. No implicit annotation writes or tab organization.                                                  |
+| Calls                                             | Run one shared text Action on one rendered article. Use the UI for Scripts, Summarize, PDFs, multi-page runs, retry, other users’ results and deletion.                                     |
+| EZ                                                | Shared definitions and Library entries are available through Saul. Standalone EZ access is 4E.                                                                                              |
+| Agent delegation                                  | Separate design decision. Model runs here do not start a delegated agent.                                                                                                                   |
 
 ## Delivery and acceptance
 

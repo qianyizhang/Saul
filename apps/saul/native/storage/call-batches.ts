@@ -95,7 +95,9 @@ export function digestStore(
       return row ? get(String(row.id)) : undefined;
     }
     case 'DB_DIGEST_CREATE': {
-      const { items, ...meta } = request.payload;
+      const { items, initialSource, ...meta } = request.payload;
+      if (initialSource && (items.length !== 1 || !meta.sharedAction))
+        throw Error('A frozen article requires one shared Action.');
       db.transaction(() => {
         if (db.selectValue('SELECT id FROM digest_batch WHERE id=?', [meta.id])) return;
         db.exec({
@@ -104,8 +106,13 @@ export function digestStore(
         });
         for (const item of items)
           db.exec({
-            sql: 'INSERT INTO digest_item(batch_id,position,data) VALUES (?,?,?)',
-            bind: [meta.id, item.index, JSON.stringify(item)],
+            sql: 'INSERT INTO digest_item(batch_id,position,data,source) VALUES (?,?,?,?)',
+            bind: [
+              meta.id,
+              item.index,
+              JSON.stringify(item),
+              initialSource ? JSON.stringify(initialSource) : null,
+            ],
           });
       });
       return get(meta.id);

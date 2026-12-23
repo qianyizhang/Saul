@@ -88,6 +88,13 @@ function callHistorySchemas(strict: boolean) {
     items: item.array(),
   };
   const action = object({ revision: callRevision, presetId: id, input: frozenModel.optional() });
+  const sourceFields = {
+    title: text.optional(),
+    capturedAt: integer,
+    truncated: bool,
+    coverage: text,
+  };
+  const textSource = object({ ...sourceFields, kind: z.literal('text').optional(), text });
   const batch = z.union([
     object({
       ...batchFields,
@@ -99,23 +106,18 @@ function callHistorySchemas(strict: boolean) {
       ...batchFields,
       action: z.undefined().optional(),
       sharedAction: sharedAction.optional(),
+      initialSource: textSource.optional(),
       summaryInput: frozenModel.optional(),
       prompt: text,
     }),
   ]);
-  const sourceFields = {
-    title: text.optional(),
-    capturedAt: integer,
-    truncated: bool,
-    coverage: text,
-  };
   const source = z.discriminatedUnion('kind', [
     object({
       ...sourceFields,
       kind: z.literal('pdf-url'),
       attachment: z.custom<PdfUrlAttachment>(validPdfUrlAttachment),
     }),
-    object({ ...sourceFields, kind: z.literal('text').optional(), text }),
+    textSource,
   ]);
   return {
     item,

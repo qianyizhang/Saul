@@ -1,3 +1,4 @@
+import { pairedGrants } from '../../../shared/protocol/paired-tools.mts';
 import { useEffect, useRef, useState } from 'react';
 import { manage, INTEGRATIONS, type IntegrationView } from '../../native/integrations';
 import { CACHE_KEY } from '../../native/article-cache';
@@ -60,20 +61,16 @@ export function AgentAccess() {
       </p>
       {entries.length > 0 && (
         <p className="small muted">
-          Saved text permissions cover exact URLs, even for closed pages. Annotations include
-          replies. Explanations include follow-up questions. Read settings includes saved Action and
-          Deep Dive instructions, Model Presets and preferences. It excludes credentials and never
-          allows changes or runs.
+          Annotations and explanations are read by exact URL. Read Library covers saved text across
+          both apps. Read settings includes saved prompts, Model Presets and preferences.
+          Credentials stay private.
         </p>
       )}
       {entries.map((entry) => {
         const ref = { id: entry.id, revision: entry.revision };
         const grants = {
           enabled: entry.enabled,
-          articles: entry.articles,
-          settings: entry.settings,
-          annotations: entry.annotations,
-          explanations: entry.explanations,
+          ...pairedGrants.parse(entry),
         };
         const toggle = (key: keyof typeof grants) =>
           void send({ ...ref, kind: 'change', ...grants, [key]: !grants[key] });
@@ -91,9 +88,20 @@ export function AgentAccess() {
             {(
               [
                 ['articles', 'Read open articles'],
-                ['settings', 'Read settings'],
                 ['annotations', 'Read annotations in this Chrome profile'],
                 ['explanations', 'Read explanations on this Mac'],
+                ['library', 'Read Library on this Mac (Saul and EZ)'],
+                ...(entry.library
+                  ? [['organizeLibrary', 'Organize Library (bookmark, delete, restore)'] as const]
+                  : []),
+                ['settings', 'Read settings'],
+                ...(entry.settings
+                  ? [
+                      ['editSettings', 'Edit Saul settings'] as const,
+                      ['editSharedActions', 'Edit shared Actions (Saul and EZ)'] as const,
+                    ]
+                  : []),
+                ['runActions', 'Run Actions'],
               ] as const
             ).map(([key, label]) => (
               <label key={key} className="toggle">
@@ -106,6 +114,11 @@ export function AgentAccess() {
                 />
               </label>
             ))}
+            <p className="small muted">
+              Run Actions lets this integration send{' '}
+              {entry.articles ? 'shared and open articles' : 'articles you share with it'} to a
+              shared Action’s model and save results in Calls. Model charges may apply.
+            </p>
             <p className="small muted">
               {!entry.enabled
                 ? 'Disabled'

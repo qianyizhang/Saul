@@ -11,7 +11,12 @@ import { requestHistory } from '../src/native/storage-client';
 import { storagePort } from './helpers/storage-port';
 import type { StorageHelperRequest } from '../shared/protocol/storage-protocol.mts';
 import { createHistoryRequest } from '../shared/protocol/history-protocol.mts';
-import type { DbRequest, RunInput, Submission } from '../shared/protocol/history-types.ts';
+import type {
+  DbOperations,
+  DbRequest,
+  RunInput,
+  Submission,
+} from '../shared/protocol/history-types.ts';
 const roots: string[] = [];
 const open: SharedHistory[] = [];
 async function valueOf(store: SharedHistory, request: unknown) {
@@ -263,6 +268,15 @@ it('projects native entries into the same ordered/searchable library, including 
   )) as { items: { selectedText: string; latest: { latencyMs?: number } }[] };
   expect(page.items.map((row) => row.selectedText)).toEqual(['native input', '你好 gradient']);
   expect(page.items[0]?.latest.latencyMs).toBeCloseTo(1123.4567);
+  const paired = (payload: DbOperations['DB_TOOL_LIBRARY_LIST']['payload']) =>
+    executeHistory(store, { type: 'DB_TOOL_LIBRARY_LIST', payload });
+  const head = await paired({ limit: 1 });
+  expect(head.items).toMatchObject([
+    { id: 'ez:' + id, source: 'ez', deleted: false, bookmarked: false },
+  ]);
+  expect(JSON.stringify(head)).not.toMatch(/Native instructions|AQID/);
+  expect((await paired({ cursor: head.cursor })).items).toMatchObject([{ source: 'saul' }]);
+  await expect(paired({ deleted: true, cursor: head.cursor })).rejects.toThrow(/cursor/);
   expect(
     await executeHistory(store, { type: 'DB_IMAGE', payload: { selectionId: 'ez:' + id } }),
   ).toEqual({ data: 'AQID', mediaType: 'image/png' });
@@ -281,12 +295,21 @@ it('projects native entries into the same ordered/searchable library, including 
     payload: { selectionId: 'ez:' + id },
   });
   expect(store.connection.selectValue('SELECT count(*) FROM ez_entry')).toBe(1);
+  const removed = await paired({ id: 'ez:' + id, deleted: true });
+  expect(removed.items).toMatchObject([{ source: 'ez', deleted: true, bookmarked: true }]);
   expect(
     await executeHistory(store, {
       type: 'DB_HISTORY_PAGE',
       payload: { searchQuery: 'Native prompt' },
     }),
   ).toEqual({ items: [] });
+  await executeHistory(store, {
+    type: 'DB_RESTORE_SELECTION',
+    payload: { selectionId: 'ez:' + id, expectedRevision: removed.items[0]!.revision },
+  });
+  expect((await paired({ id: 'ez:' + id })).items).toMatchObject([
+    { source: 'ez', deleted: false, bookmarked: true },
+  ]);
 });
 it('labels partial EZ answers in the shared Markdown export', async () => {
   const store = history();

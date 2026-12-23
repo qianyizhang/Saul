@@ -12,6 +12,19 @@ import { appRequest } from '../shared/protocol/app-protocol.mts';
 import { validateDiagnosticCall } from '../shared/protocol/diagnostic-protocol.mts';
 import { eventSchema } from '../shared/protocol/diagnostic-events.mts';
 
+const review = 'a'.repeat(64);
+const change = { subject: 'Action', scope: 'local' as const, changes: [] };
+const entry = {
+  id: 'one',
+  source: 'saul',
+  createdAt: 1,
+  title: 'Page',
+  excerpt: 'Quote',
+  bookmarked: false,
+  deleted: false,
+  revision: 1,
+} as const;
+const run = { runId: review, status: 'queued' };
 const group = { id: 2, windowId: 1, color: 'blue' as const, collapsed: false };
 const snapshot = { windows: [{ id: 1, focused: true }], tabs: [], groups: [group] };
 // Independent wire examples retained across the refactor, not generated from its schemas.
@@ -52,9 +65,46 @@ const replies = {
   saul_reading_context: { url: 'https://example.test/', evidence: 'saved', annotations: [] },
   saul_capabilities: {
     integration: 'test',
-    grants: { articles: false, annotations: false, explanations: false, settings: true },
+    grants: {
+      articles: false,
+      annotations: false,
+      explanations: false,
+      settings: true,
+      editSettings: false,
+      editSharedActions: false,
+      library: false,
+      organizeLibrary: false,
+      runActions: false,
+    },
     operations: ['saul_settings_read'],
   },
+  saul_settings_preview: { ...change, review },
+  saul_settings_apply: { ...change, saved: true },
+  saul_library_list: { items: [entry] },
+  saul_library_read: {
+    id: 'one',
+    source: 'ez',
+    attemptId: 'one',
+    createdAt: 1,
+    status: 'completed',
+    prompt: '',
+    answer: '',
+  },
+  saul_library_preview: { item: entry, change: 'bookmark', review },
+  saul_library_apply: entry,
+  saul_actions_preview: {
+    review,
+    actionName: 'One',
+    modelPreset: 'lite',
+    model: 'model',
+    source: { title: 'Page', url: '', capturedAt: 1, expiresAt: 2, coverage: '', truncated: false },
+    destination: 'Calls',
+    actionId: 'x',
+    captureId: crypto.randomUUID(),
+  },
+  saul_actions_run: run,
+  saul_actions_stop: run,
+  saul_actions_status: run,
   saul_settings_read: {
     action: {
       id: 'one',
@@ -95,7 +145,12 @@ it('checks every operation result without stripping browser extension metadata',
     expect(() => validateToolResult(name, { malformed: true })).toThrow('Invalid browser result');
     if (name !== 'saul_annotations' && value !== null) {
       const extended = { ...value, futureMetadata: { keep: true } };
-      if (name === 'saul_settings_read' || name === 'saul_capabilities') {
+      if (
+        name.startsWith('saul_settings_') ||
+        name.startsWith('saul_actions_') ||
+        (name.startsWith('saul_library_') && name !== 'saul_library_read') ||
+        name === 'saul_capabilities'
+      ) {
         // Only the explicitly public projection may cross the paired settings boundary.
         expect(() => validateToolResult(name, extended)).toThrow('Invalid browser result');
       } else expect(validateToolResult(name, extended)).toBe(extended);

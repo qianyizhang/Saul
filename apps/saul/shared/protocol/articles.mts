@@ -1,4 +1,4 @@
-import { settingsTools } from './settings-tools.mts';
+import { pairedTools } from './paired-tools.mts';
 import { z } from 'zod';
 import { contextQuery, contextResult } from './history-tools.mts';
 import { id, session, wireObject } from './tool-schema.mts';
@@ -36,7 +36,7 @@ export function pairedOperation(name: string) {
     name === 'saul_sessions' ||
     name === 'saul_tabs_list' ||
     Object.hasOwn(articleTools, name) ||
-    Object.hasOwn(settingsTools, name)
+    Object.hasOwn(pairedTools, name)
   );
 }
 const metadata = z.object({
