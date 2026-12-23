@@ -9,7 +9,7 @@ label="EZ Surface Preview"
 executable="EZSurfacePreview"
 source scripts/lib/swift-build.sh
 ez_build_product EZ
-ez_link_modules EZ EZApplication EZCore SaulCredentialClient SaulNativeValues SaulConnectionCoordination
+ez_link_modules EZ EZApplication EZAgent EZCore SaulCredentialClient SaulNativeValues SaulConnectionCoordination
 mkdir -p dist
 preview="$PWD/dist/$label.app"
 staging=$(mktemp -d "$PWD/dist/.ez-preview.XXXXXX")

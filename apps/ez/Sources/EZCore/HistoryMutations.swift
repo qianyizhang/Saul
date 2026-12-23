@@ -93,6 +93,26 @@ extension HistoryStore {
         }
     }
 
+    public func bookmark(_ record: RecordID, enabled: Bool, write: HistoryWrite) throws
+        -> HistoryAcknowledgement
+    {
+        try mutation("bookmark", fields: [record.collection.rawValue, record.key, enabled], write: write) {
+            guard let current = try recordMetadata(record, visibility: .visible) else {
+                throw EZError("Entry unavailable.")
+            }
+            try validateRevision(current.revision, write)
+            switch record {
+            case .native:
+                try execute(
+                    "UPDATE ez_entry SET bookmarked=? WHERE id=?", [Int64(enabled ? 1 : 0), record.key])
+            case .browser:
+                try execute(
+                    "UPDATE selection SET bookmarked_at=? WHERE id=?",
+                    [enabled ? HistoryVisibility.milliseconds(Date()) : nil, record.key])
+            }
+            return current.revision + 1
+        }
+    }
     public func mask(_ target: HistoryTarget, write: HistoryWrite) throws -> HistoryAcknowledgement {
         try changeVisibility(target, action: "mask", write: write)
     }

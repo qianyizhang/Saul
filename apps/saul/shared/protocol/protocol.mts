@@ -197,6 +197,14 @@ export const TOOL_OPERATIONS = {
     output: z.object({ dryRun: z.boolean(), tabId: integer, url: z.string() }),
     readOnly: false,
   },
+  saul_status: {
+    command: 'status',
+    access: 'discovery',
+    description: 'Check browser runtime availability without reading a profile or granting access.',
+    input: wireObject({}),
+    output: z.object({ connected: z.boolean(), sessionCount: z.number().int().nonnegative() }),
+    readOnly: true,
+  },
   saul_sessions: {
     command: 'sessions',
     access: 'discovery',
@@ -337,7 +345,7 @@ type Arguments<Schema extends z.ZodType> = keyof z.output<Schema> extends never
   : z.output<Schema>;
 export type ToolArgs = { [K in ToolName]: Arguments<(typeof TOOL_OPERATIONS)[K]['input']> };
 export type ToolResults = { [K in ToolName]: z.infer<(typeof TOOL_OPERATIONS)[K]['output']> };
-export type BrowserTool = Exclude<ToolName, 'saul_sessions'>;
+export type BrowserTool = Exclude<ToolName, 'saul_sessions' | 'saul_status'>;
 export type ToolCaller = <K extends ToolName>(
   name: K,
   ...input: Record<string, never> extends ToolArgs[NoInfer<K>]

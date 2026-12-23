@@ -32,6 +32,15 @@ store and publishes accepted settings. An explicit continuation checks the origi
 account or endpoint.
 [Setup contract](../../../contracts/credentials.md#connection-identity-and-catalogs)
 
+## Agent access
+
+[AgentAccess](../Sources/EZ/Agent/AgentAccess.swift) owns the app listener,
+authorization and shutdown. [Workspace](../Sources/EZ/Agent/Workspace.swift)
+uses the existing LookupSession. Settings edits go through AppModel and
+Library operations use the existing reader and writer. The
+[CLI](../Sources/EZCLI/main.swift) and its stdio MCP mode own no app data.
+[Pairing decision](adr/0004-pair-the-running-app.md) · [Usage](agent-access.md)
+
 ## Direct plan-backed requests
 
 EZ sends plan, official API and bound custom endpoint requests through a pipe

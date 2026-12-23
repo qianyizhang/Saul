@@ -204,6 +204,7 @@ struct SettingsView: View {
                     }
                 }.padding(.top, 8)
             }
+            if let agents = model.agents { AgentAccessView(access: agents) }
             Spacer()
         }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

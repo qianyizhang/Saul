@@ -35,6 +35,11 @@ public struct EZApp: App {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         quickLookup.start()
+        if model.ownsSession {
+            model.agents = AgentAccess(model: model) { [weak self] window in
+                if window == "main" { self?.quickLookup.showMain() } else { self?.quickLookup.show() }
+            }
+        }
         model.refreshHistory()
         connectionTask = Task {
             await model.waitForHistory()

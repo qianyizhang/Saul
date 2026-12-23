@@ -38,12 +38,12 @@ extension HistoryStore {
               SELECT 'native' AS kind,e.id AS key,upper(json_extract(e.data,'$.id')) AS stable_id,
                 CAST(strftime('%s',json_extract(e.data,'$.createdAt')) AS INTEGER)*1000 AS time,
                 json_extract(e.data,'$.query') AS query,json_extract(e.data,'$.response') AS answer,
-                \(effectiveMask) AS masked_at, h.revision, NULL AS run_id
+                \(effectiveMask) AS masked_at, h.revision, NULL AS run_id,e.bookmarked AS bookmarked
               FROM \(Self.nativeFrom)
               WHERE \(visibility.predicate("h.masked_at")) AND \(Self.nativeEntryFilter(visibility))
               UNION ALL
               SELECT 'browser',s.id,ez_history_uuid(s.id),r.created_at,
-                COALESCE(json_extract(\(input),'$.userPrompt'),s.text),r.response_raw,h.masked_at,h.revision,r.id
+                COALESCE(json_extract(\(input),'$.userPrompt'),s.text),r.response_raw,h.masked_at,h.revision,r.id,s.bookmarked_at IS NOT NULL
               FROM \(Self.browserFrom(visibility))
               WHERE \(visibility.predicate("h.masked_at")) AND (
                 ?1='' OR EXISTS (
@@ -60,7 +60,7 @@ extension HistoryStore {
                 )
               )
             ), matches AS (
-              SELECT kind,key,stable_id,time,masked_at,revision,run_id FROM records
+              SELECT kind,key,stable_id,time,masked_at,revision,run_id,bookmarked FROM records
               WHERE kind='browser' OR ?1='' OR ez_history_contains(query,?1) OR ez_history_contains(answer,?1)
             )
             """
@@ -197,7 +197,8 @@ extension HistoryStore {
 
     public func list(
         _ view: HistoryListView, search: String = "", visibility: HistoryVisibility = .visible,
-        after cursor: HistoryCursor? = nil
+        after cursor: HistoryCursor? = nil, limit: Int = 100, record: HistoryStore.RecordID? = nil,
+        bookmarksOnly: Bool = false
     ) throws -> HistoryPage {
         if let cursor, cursor.search != search || cursor.visibility != visibility {
             throw EZError("History search changed. Reload the results.")
@@ -208,18 +209,22 @@ extension HistoryStore {
             try requireCurrentSchema()
             let records = Self.matchesSQL(visibility)
             var values: [Any?] = [search]
-            let whereCursor: String
+            let countLimit = max(1, min(100, limit))
+            var whereCursor = "WHERE 1"
+            if bookmarksOnly { whereCursor += " AND bookmarked=1" }
+            if let record {
+                whereCursor += " AND key=? AND kind=?"
+                values += [record.key, record.collection == .libraryNative ? "native" : "browser"]
+            }
             if let cursor {
-                whereCursor = "WHERE (time,stable_id,kind) < (?,?,?)"
+                whereCursor += " AND (time,stable_id,kind) < (?,?,?)"
                 values += [cursor.milliseconds, cursor.id, cursor.kind]
-            } else {
-                whereCursor = ""
             }
             let keys = try rows(
                 records + """
                     , selected AS MATERIALIZED (
                         SELECT *, (SELECT count(*) FROM matches) AS total FROM matches \(whereCursor)
-                        ORDER BY time DESC,stable_id DESC,kind DESC LIMIT 101
+                        ORDER BY time DESC,stable_id DESC,kind DESC LIMIT \(countLimit+1)
                     )
                     SELECT selected.*,
                       CASE WHEN kind='native' THEN ez_history_label(json_extract(e.data,'$.query'),
@@ -238,7 +243,7 @@ extension HistoryStore {
                     ORDER BY time DESC,stable_id DESC,kind DESC
                     """, values)
             try Task.checkCancellation()
-            let page = Array(keys.prefix(100))
+            let page = Array(keys.prefix(countLimit))
             let items = try page.map { row -> HistoryRow in
                 guard let uuid = (row["stable_id"] as? String).flatMap(UUID.init(uuidString:)),
                     let time = row["time"] as? Int64, let kind = row["kind"] as? String,
@@ -257,11 +262,11 @@ extension HistoryStore {
                         ActionCapability.init(rawValue:)),
                     actionLegacyMode: (row["legacy_mode"] as? String).flatMap(QueryMode.init(rawValue:)),
                     status: status, maskedAt: (row["masked_at"] as? Int64).map(HistoryVisibility.date),
-                    revision: row["revision"] as? Int64)
+                    revision: row["revision"] as? Int64, bookmarked: (row["bookmarked"] as? Int64) == 1)
             }
             let last = page.last
             let next =
-                keys.count > 100
+                keys.count > countLimit
                 ? last.flatMap { row -> HistoryCursor? in
                     guard let time = row["time"] as? Int64, let id = row["stable_id"] as? String,
                         let kind = row["kind"] as? String

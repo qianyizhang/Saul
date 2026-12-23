@@ -1,0 +1,209 @@
+import EZAgent
+import EZCore
+import Foundation
+import SaulTestSupport
+
+@testable import EZApplication
+
+@MainActor private struct Client {
+    let home: URL
+    func run(_ arguments: [String], stdin: Data = Data(), success: Bool = true) async throws -> Data {
+        let cli = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
+            .appendingPathComponent("ez-cli")
+        let directory = home.path
+        return try await Task.detached {
+            let process = Process()
+            process.executableURL = cli
+            process.environment = [
+                "EZ_AGENT_HOME": directory, "EZ_INTEGRATION": "fixture", "PATH": "/usr/bin:/bin",
+            ]
+            process.arguments = arguments
+            let input = Pipe()
+            let output = Pipe()
+            process.standardInput = input
+            process.standardOutput = output
+            process.standardError = output
+            try process.run()
+            input.fileHandleForWriting.write(stdin)
+            input.fileHandleForWriting.closeFile()
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            if (process.terminationStatus == 0) != success {
+                throw CheckFailure(
+                    "Unexpected \(arguments) outcome: \(String(decoding:data.prefix(350),as:UTF8.self))")
+            }
+            return data
+        }.value
+    }
+    func request(_ op: String, _ args: Object = [:], error: String? = nil) async throws -> Object {
+        let data = try await run(
+            op.components(separatedBy: " ") + ["-"], stdin: encoded(args), success: error == nil)
+        let result = try object(data)
+        if let error { try expectEqual(result["code"] as? String, error, op) }
+        return result
+    }
+}
+@MainActor func agentChecks() -> [CheckCase] {
+    [
+        CheckCase("agent: shared command examples agree with Saul") { _ in
+            let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(
+                "../../../../contracts/fixtures/agent-operations.json")
+            guard let examples = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [Object]
+            else { throw CheckFailure("No examples") }
+            for example in examples {
+                guard let op = AgentOperation(rawValue: try example.string("command")),
+                    let input = example["input"] as? Object
+                else { throw CheckFailure("Missing command") }
+                try expectEqual(
+                    (try? op.validate(input)) == nil, example["reject"] as? Bool ?? false, op.rawValue)
+            }
+        },
+        CheckCase("agent: signed native CLI, protected draft, edits, run and Library without Chrome") {
+            directory in
+            let home = URL(fileURLWithPath: "/tmp/ez-" + UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: home) }
+            let cli = Client(home: home)
+            _ = try await cli.run(["tools"])
+            _ = try await cli.request("status", error: "app_not_running")
+            let code = String(decoding: try await cli.run(["pair", "fixture"]), as: UTF8.self)
+            let store = try HistoryStore(directory: directory)
+            var config = Configuration.starters(model: "fixture", effort: "low", fast: false)
+            config.bindFixtureAccount()
+            try ConfigurationStore(directory: directory).save(config)
+            var count = 0
+            let execution = AttemptExecution(
+                generate: { _, _ in
+                    count += 1
+                    if count > 1 { try await Task.sleep(for: .seconds(20)) }
+                    var result = ResponseAccumulator()
+                    try result.consume(
+                        Data(#"{"type":"response.output_text.delta","delta":"Synthetic result"}"#.utf8),
+                        elapsedSeconds: 0.2)
+                    try result.consume(
+                        Data(#"{"type":"response.completed","response":{"status":"completed"}}"#.utf8),
+                        elapsedSeconds: 0.3)
+                    return .text(result)
+                }, append: { try store.append($0) }, delete: { try store.discardPending($0) })
+            let model = fixtureModel(directory: directory, attemptExecution: execution, includesLibrary: true)
+            var shown: [String] = []
+            let access = AgentAccess(model: model, home: home) { shown.append($0) }
+            model.agents = access
+            defer { model.shutdown() }
+            access.pair(code)
+            @MainActor func toggle(_ grant: Grant) throws {
+                guard let pair = access.entries.first else {
+                    throw CheckFailure(access.error ?? "Pairing unavailable")
+                }
+                access.toggle(pair, grant)
+            }
+            try expect(access.listening, access.error ?? "No listener")
+            _ = try await cli.request("status")
+            let incompatible = try AgentSocket(home: home)
+            try await incompatible.sendAsync(encoded(["protocol": 0]))
+            let error = try object(await incompatible.readAsync())
+            try expectEqual(error["code"] as? String, "version_mismatch", "Wrong protocol")
+            let invalid = try AgentSocket(home: home)
+            try await invalid.sendAsync(
+                encoded(["protocol": AgentWire.version, "name": "fixture"] as Object))
+            _ = try await invalid.readAsync()
+            try await invalid.sendAsync(Data(repeating: 1, count: 68))
+            let denied = try object(await invalid.readAsync())
+            try expectEqual(denied["code"] as? String, "permission_denied", "Invalid proof")
+            _ = try await cli.request("draft read", error: "permission_denied")
+            try toggle(.settings)
+            let inventory = try await cli.request("settings read")
+            guard let actions = inventory["actions"] as? [Object],
+                let first = actions.first(where: { $0["fields"] as? [String] == ["text"] })
+            else { throw CheckFailure("Missing text Action") }
+            let id = try first.string("id")
+            let edit: Object = ["kind": "action", "actionId": id, "patch": ["name": "Reviewed edit"]]
+            let preview = try await cli.request("settings preview", ["edit": edit])
+            _ = try await cli.request(
+                "settings apply", ["edit": edit, "review": try preview.string("review")],
+                error: "permission_denied")
+            try toggle(.editSettings)
+            _ = try await cli.request(
+                "settings apply", ["edit": edit, "review": try preview.string("review")], error: "conflict")
+            let plan = try await cli.request("settings preview", ["edit": edit])
+            _ = try await cli.request("settings apply", ["edit": edit, "review": try plan.string("review")])
+            try toggle(.draft)
+            try toggle(.prepareDraft)
+            try toggle(.showWindow)
+            try toggle(.runActions)
+            try toggle(.library)
+            try toggle(.organizeLibrary)
+            let draft = try await cli.request("draft read")
+            let text = String(repeating: "literal {{text}} 读\n", count: 1200)
+            var prepare: Object = [
+                "actionId": id, "values": ["text": text], "revision": try draft.string("revision"),
+            ]
+            let ready = try await cli.request("draft prepare", prepare)
+            try expectEqual(ready["inputBytes"] as? Int, text.utf8.count, "Input length")
+            try expectEqual(ready["submitted"] as? Bool, false, "Prepared only")
+            _ = try await cli.request("draft prepare", prepare, error: "conflict")
+            prepare["revision"] = ready["revision"]
+            _ = try await cli.request("draft prepare", prepare, error: "busy")
+            for window in ["quick", "main"] { _ = try await cli.request("window show", ["window": window]) }
+            try expectEqual(shown, ["quick", "main"], "Window requests")
+            try expectEqual(model.lookup.query, text, "Window handoff")
+            try expectEqual(count, 0, "Unexpected automatic send")
+            let action = try await cli.request("actions preview")
+            let review = try action.string("review")
+            try expect(
+                action["ready"] as? Bool == true,
+                model.lookup.requestIssue ?? model.lookup.connectionIssue ?? "Draft not ready")
+            let run = try await cli.request("actions run", ["review": review])
+            await model.lookup.waitForPersistence()
+            let saved = try await cli.request("actions status", ["runId": review])
+            try expectEqual(saved["output"] as? String, "Synthetic result", "Saved answer")
+            _ = try await cli.request("actions run", ["review": review])
+            try expectEqual(count, 1, "Duplicate request")
+            let key = try run.string("id")
+            _ = try await cli.request("library read", ["id": key])
+            for change in ["bookmark", "delete", "restore", "unbookmark"] {
+                let changeRequest = ["id": key, "change": change]
+                let preview = try await cli.request("library preview", ["edit": changeRequest])
+                _ = try await cli.request(
+                    "library apply", ["edit": changeRequest, "review": try preview.string("review")])
+            }
+            let json = try encoded(
+                [
+                    "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": ["name": "ez_capabilities", "arguments": Object()] as Object,
+                ] as Object)
+            let reply = try await cli.run(["mcp"], stdin: json + Data([10]))
+            try expect(String(decoding: reply, as: UTF8.self).contains("ez_draft_prepare"), "MCP discovery")
+            let submitted = try await cli.request("draft read")
+            try expectEqual(submitted["submitted"] as? Bool, true, "Draft was submitted")
+            model.lookup.query = "Stop test"
+            let next = try await cli.request("actions preview")
+            let nextReview = try next.string("review")
+            model.lookup.query = "Unsent change"
+            _ = try await cli.request("actions run", ["review": nextReview], error: "conflict")
+            let latest = try await cli.request("actions preview")
+            let newReview = try latest.string("review")
+            _ = try await cli.request("actions run", ["review": newReview])
+            let stopped = try await cli.request("actions stop", ["runId": newReview])
+            try expectEqual(stopped["status"] as? String, "cancelled", "Saved cancellation")
+            try toggle(.draft)
+            _ = try await cli.request("draft read", error: "permission_denied")
+            if let pair = access.entries.first { access.revoke(pair) }
+            _ = try await cli.request("status", error: "app_not_running")
+            let pending = try object(await cli.run(["pair", "fixture", "--request"]))
+            try expect(!access.listening, "Request silently enabled access")
+            guard let invite = access.invitation() else { throw CheckFailure("Missing public request") }
+            try expectEqual(
+                pending["confirmation"] as? String, AgentWire.confirmation(invite), "Mismatched confirmation")
+            access.pair(invite, allowDrafts: true, requested: true)
+            try expect(access.invitation() == nil, "Approved invitation retained")
+            _ = try await cli.request("draft read")
+            _ = try await cli.request("actions preview", error: "permission_denied")
+            _ = try await cli.request("library list", error: "permission_denied")
+            guard let granted = access.entries.first else { throw CheckFailure("No registration") }
+            try expectEqual(
+                granted.grants, Set([Grant.draft, .prepareDraft, .settings, .showWindow]), "Excess authority")
+            model.shutdown()
+            _ = try await cli.request("status", error: "app_not_running")
+        },
+    ]
+}

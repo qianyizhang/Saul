@@ -484,3 +484,44 @@ test('subprocess execution preserves literal arguments and rejects unsuccessful 
     /failed \(3\).*fixture error/,
   );
 });
+
+test('skill-only setup follows the skills root, checks ownership on update and removal and leaves sibling skills alone', async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'skill-setup-'));
+  try {
+    const home = join(repo, 'home');
+    const root = join(home, '.mirasim', 'skills');
+    await mkdir(root, { recursive: true });
+    await mkdir(join(home, '.agents'));
+    await symlink(root, join(home, '.agents', 'skills'));
+    const source = join(repo, '.agents', 'skills', 'saul-ez');
+    await mkdir(source, { recursive: true });
+    await writeFile(join(root, 'other'), 'untouched');
+    const plan = createPlan({ components: 'skill' }, { ...environment, repo, home });
+    const path = join(root, 'saul-ez', 'SKILL.md');
+    const run = async (p = plan) =>
+      executePlan(p, {
+        log() {},
+        run: async () => {
+          throw Error('Unexpected app install');
+        },
+      });
+    const remove = { ...plan, removeSkill: true };
+    for (const body of ['first', 'next']) {
+      await writeFile(join(source, 'SKILL.md'), body);
+      await run();
+      await run({ ...plan, mode: 'verify' });
+      assert.equal(await readFile(path, 'utf8'), body);
+    }
+    await writeFile(path, 'mine');
+    await assert.rejects(run(), /Preserving/);
+    await assert.rejects(run(remove), /Preserving/);
+    await writeFile(path, 'next');
+    await run(remove);
+    await assert.rejects(readFile(path), { code: 'ENOENT' });
+    await symlink(source, join(root, 'saul-ez'));
+    await assert.rejects(run(remove), /Preserving/);
+    assert.equal(await readFile(join(root, 'other'), 'utf8'), 'untouched');
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
+});

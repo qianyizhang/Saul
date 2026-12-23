@@ -102,6 +102,14 @@ import SwiftUI
                 try expectEqual(
                     try store.get(entry.recordID, visibility: .masked)?.maskedAt, firstMask,
                     "Bulk move changed the existing restore window")
+                // Finish the native sheet transition before the next case opens its own alert.
+                if window.attachedSheet === librarySheet {
+                    window.endSheet(librarySheet)
+                }
+                for _ in 0..<50 where librarySheet.isVisible {
+                    try await Task.sleep(for: .milliseconds(20))
+                }
+                try expect(!librarySheet.isVisible, "Recently deleted did not close")
             }
         }
         return readerTabs + bulkMove + [

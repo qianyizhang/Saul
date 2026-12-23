@@ -245,6 +245,7 @@ export function integrationChannel(
         integration: entry.name,
         grants: pairedGrants.parse(entry),
         operations: [
+          'saul_status',
           'saul_sessions',
           'saul_capabilities',
           'saul_shares_list',

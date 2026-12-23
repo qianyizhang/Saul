@@ -26,6 +26,11 @@ public actor HistoryWriter {
     {
         try connection().commit(id, snapshot: snapshot, write: write)
     }
+    public func bookmark(_ record: HistoryStore.RecordID, enabled: Bool, write: HistoryWrite) throws
+        -> HistoryAcknowledgement
+    {
+        try connection().bookmark(record, enabled: enabled, write: write)
+    }
     public func mask(_ target: HistoryTarget, write: HistoryWrite) throws -> HistoryAcknowledgement {
         try connection().mask(target, write: write)
     }

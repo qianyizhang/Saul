@@ -12,6 +12,7 @@ public struct HistoryRow: Identifiable, Equatable, Sendable {
     public let status: String
     public let maskedAt: Date?
     public let revision: Int64?
+    public let bookmarked: Bool
 
     public init(_ entry: HistoryEntry) {
         let time = entry.createdAt.timeIntervalSince1970
@@ -27,7 +28,8 @@ public struct HistoryRow: Identifiable, Equatable, Sendable {
     init(
         id: UUID, recordID: HistoryStore.RecordID, createdAt: Date, displayQuery: String,
         mode: QueryMode, actionName: String?, actionCapability: ActionCapability?,
-        actionLegacyMode: QueryMode?, status: String, maskedAt: Date? = nil, revision: Int64? = nil
+        actionLegacyMode: QueryMode?, status: String, maskedAt: Date? = nil, revision: Int64? = nil,
+        bookmarked: Bool = false
     ) {
         self.id = id
         self.recordID = recordID
@@ -41,6 +43,7 @@ public struct HistoryRow: Identifiable, Equatable, Sendable {
         self.status = status
         self.maskedAt = maskedAt
         self.revision = revision
+        self.bookmarked = bookmarked
     }
 
     static func boundedLabel(_ label: String) -> String { String(label.prefix(512)) }

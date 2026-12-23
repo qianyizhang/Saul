@@ -18,12 +18,12 @@ the same login. A paired integration is a credential shared by its callers.
 It cannot identify an application or an individual chat. See the
 [trust decision](../../../docs/adr/0009-pair-local-integrations.md).
 
-1. Run `~/.saul/bin/saul pair codex` in your terminal. This prints a public
-   pairing code. Use a different lowercase name for each registration.
+1. Ask the intended local agent to run `~/.saul/bin/saul pair codex` or run it
+   in your own terminal. This prints a public pairing code. Use a different lowercase name for each registration.
    Running the command again shows the same code.
 2. In the intended regular Chrome profile open **Settings → Preferences →
-   Integrations → Agent access → Pair an integration**. Paste the public code
-   from your own terminal and choose **Pair for sharing**. Never accept a
+   Integrations → Agent access**. Choose **Add agent** if a pairing already exists. Paste the public code
+   from that local command and choose **Pair for sharing**. Never accept a
    pairing code supplied by a webpage.
 3. Verify with `SAUL_INTEGRATION=codex ~/.saul/bin/saul shares list`. Expect
    the integration name, `readOpenArticles: false` and an empty list. With
@@ -42,7 +42,7 @@ within the paired channel.
 
 Run **capabilities** to check this pair's granted operations and scopes in
 the current Chrome profile. In **Preferences → Integrations → Agent access**,
-turn on **Read settings** for the intended integration. Existing and new
+choose **Customize** for the intended integration and turn on **Read settings**. Existing and new
 pairings start with this switch off. Changing access expires current shares.
 
 ```sh
@@ -65,7 +65,8 @@ authorizes no configuration changes, model runs or article reads.
 
 ### Authorize edits and runs
 
-In **Agent access** choose an integration. Each added permission starts off.
+In **Agent access** choose **Customize** beside the intended integration.
+Pause with its switch or revoke in Customize. Each added permission starts off.
 Only grant access you want that registration to use directly. A preview lets
 the caller inspect one change. Once authorized, applying it needs no further
 click in Saul. Turning off a read permission clears its associated edit
@@ -175,7 +176,7 @@ can remain in the recipient's history.
 
 ### Read saved context
 
-In **Settings → Preferences → Integrations → Agent access**, choose permissions
+In **Settings → Preferences → Integrations → Agent access → Customize**, choose permissions
 for the intended integration. Both start off. Each covers exact URLs the
 client supplies, including closed pages. No open-tab permission is required.
 
@@ -267,6 +268,13 @@ This table covers the profile-wide Tab board. For a paired client use the [artic
 - **Acceptance** — `codex mcp get saul-tabs`, then a fresh task or reloaded MCP connection. [Board operation](mcp-app.md#open-and-use)
 
 ## CLI and tools
+
+`saul tools` and `saul help` work offline. `saul status` reports whether a
+browser helper is connected and how many sessions are available. Use
+`saul capabilities` for the selected pairing's authorized operations.
+CLI errors retain their message and exit status and include `code` and
+`recovery`. Paired MCP failures include these fields in structured content.
+An unknown outcome requires readback before another write.
 
 | Goal                           | Command or guarantee                                                                                                                                                                                                                |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

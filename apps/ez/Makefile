@@ -1,5 +1,6 @@
 .PHONY: build check check-scripts test-tooling test-credentials test test-core test-state test-services test-ui test-install lint lint-swift lint-shell lint-workflows check-credential-boundary format tools app run install signing-setup clean surface-preview credentials-app credentials-install
 build:
+	./scripts/swift.sh build --product ez-cli
 	./scripts/swift.sh build --product EZ
 test:
 	bash scripts/check.sh all $(CHECK_ARGS)

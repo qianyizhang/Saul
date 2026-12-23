@@ -329,8 +329,8 @@ export function Settings({
               change={draft.setCredentialOwner}
             />
           </section>
-          <NativeBridge />
           <AgentAccess />
+          <NativeBridge />
           <details>
             <summary>History and configuration helper setup</summary>
             <CommandCopy

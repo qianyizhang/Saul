@@ -34,6 +34,16 @@ source_app="$PWD/dist/EZ.app"
 applications="${EZ_APPLICATIONS_DIR:-$HOME/Applications}"
 app="$applications/EZ.app"
 mkdir -p "$applications"
+bin_dir="${EZ_BIN_DIR:-$HOME/.local/bin}"
+cli="$bin_dir/ez"
+target="$app/Contents/MacOS/ez-cli"
+if [[ -e "$cli" || -L "$cli" ]]; then
+    if [[ ! -L "$cli" || "$(readlink "$cli")" != "$target" ]]; then
+        printf 'Keep the existing %s. Choose a different EZ_BIN_DIR.\n' "$cli" >&2
+        exit 1
+    fi
+fi
+mkdir -p "$bin_dir"
 if [[ -L "$app" || ( -e "$app" && ! -d "$app" ) ]]; then
     printf 'Refusing to replace a symlink or non-directory at %s\n' "$app" >&2
     exit 1
@@ -76,6 +86,8 @@ require_stopped
 bash scripts/install-credentials.sh
 if [[ -e "$app" ]]; then mv "$app" "$staging/previous.app"; fi
 mv "$staging/EZ.app" "$app"
+if [[ ! -L "$cli" ]]; then ln -s "$target" "$cli"; fi
+printf 'EZ CLI: %s (add %s to PATH if needed)\n' "$cli" "$bin_dir"
 printf 'Installed %s\nSigning identity: %s\n' "$app" "$pinned"
 if [[ -e "$staging/previous.app" ]]; then
     printf 'Previous app retained at %s\n' "$staging/previous.app"

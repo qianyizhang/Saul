@@ -1,7 +1,7 @@
 # Roadmap
 
-The [agent-native campaign draft](../../../docs/agent-native-campaign.md)
-covers shared Actions, authorized access to EZ and the execution interface.
+The [agent-native campaign](../../../docs/agent-native-campaign.md)
+includes [independent EZ access](agent-access.md) and shared Actions.
 Concrete agent delegation is deferred.
 
 Candidates, not commitments:

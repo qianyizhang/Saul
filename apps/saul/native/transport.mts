@@ -83,3 +83,46 @@ export function lineDecoder(onMessage: (message: unknown) => void) {
     if (buffer.length > MAX_MESSAGE) throw new Error('Message exceeds 1 MiB');
   };
 }
+
+// The CLI retains its original error text and exit status for existing callers.
+export function operationFailure(error: string) {
+  const cases = [
+    [
+      /No Saul browser connected|ENOENT.*sock/i,
+      'app_not_running',
+      'Open Chrome and check Saul’s integration status.',
+    ],
+    [
+      /version mismatch|incompatible protocol/i,
+      'version_mismatch',
+      'Update the extension and helpers together.',
+    ],
+    [
+      /multiple browsers|changed|preview again|conflict/i,
+      'conflict',
+      'Read the current state and review the selection again.',
+    ],
+    [
+      /permission|not allowed|enable |allow open|pair this|integration key|paired integration|SAUL_INTEGRATION/i,
+      'permission_denied',
+      'Check the intended pairing and grants in Saul.',
+    ],
+    [/busy|work is active|already running/i, 'busy', 'Wait for active work to finish.'],
+    [
+      /unknown action|expired or unavailable|entry unavailable|run unavailable|not found/i,
+      'not_found',
+      'Refresh the authorized inventory or request a new share.',
+    ],
+    [
+      /invalid|choose |unknown tool|^saul_\w+:/i,
+      'invalid_input',
+      'Inspect the command input schema with saul help.',
+    ],
+  ] as const;
+  const [, code, recovery] = cases.find(([pattern]) => pattern.test(error)) ?? [
+    null,
+    'outcome_unknown',
+    'Read back the affected state before retrying.',
+  ];
+  return { error, code, recovery };
+}

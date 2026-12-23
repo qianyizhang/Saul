@@ -49,7 +49,7 @@ can read temporary articles through Saul under [ADR 0009](adr/0009-pair-local-in
 [Settings inspection](../apps/saul/docs/native-messaging.md#inspect-settings), [edits, Library access and model runs](../apps/saul/docs/native-messaging.md#authorize-edits-and-runs) have separate per-integration grants.
 [Local tool permissions](../apps/saul/docs/native-messaging.md#local-tool-permissions)
 remain independent and profile-wide. See the [campaign](agent-native-campaign.md)
-for [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context) and planned standalone EZ access.
+for [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context) and [independent EZ access](../apps/ez/docs/agent-access.md).
 
 | Requirement                | Outcome                                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

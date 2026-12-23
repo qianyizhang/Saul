@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mcpTools } from '../shared/protocol/app-protocol.mts';
 import { createWorkspace } from './workspace.mts';
 import { callToolFromInput } from './client.mts';
-import { errorMessage } from './transport.mts';
+import { errorMessage, operationFailure } from './transport.mts';
 import { validateDiagnosticCall } from '../shared/protocol/diagnostic-protocol.mts';
 import { isRecord } from '../shared/model/value.mts';
 import { Recorder, eventSchema } from '../shared/protocol/diagnostic-events.mts';
@@ -118,7 +118,13 @@ export function createBoardService(options: {
       log.record(interaction, name, 'Server → Client', 'result', 'returned');
       return result;
     } catch (error) {
-      const result = { isError: true, content: [{ type: 'text', text: errorMessage(error) }] };
+      const result = {
+        isError: true,
+        ...(process.env.SAUL_INTEGRATION !== undefined && {
+          structuredContent: operationFailure(errorMessage(error)),
+        }),
+        content: [{ type: 'text', text: errorMessage(error) }],
+      };
       log.record(interaction, name, 'Server → Client', 'result', 'rejected');
       return result;
     }

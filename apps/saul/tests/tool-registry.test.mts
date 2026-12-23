@@ -55,6 +55,7 @@ const replies = {
   },
   saul_page_act: { dryRun: true, action: 'click', elementId: 0, url: '' },
   saul_page_navigate: { dryRun: true, tabId: 1, url: '' },
+  saul_status: { connected: true, sessionCount: 1 },
   saul_sessions: { sessions: [{ session: '', extensionId: '', pid: 1, connectedAt: '' }] },
   saul_tabs_list: snapshot,
   saul_tabs_sort: { dryRun: true, tabIds: [], windowId: 1 },

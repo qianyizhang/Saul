@@ -214,7 +214,9 @@ describe('CLI input and failures', () => {
   ])('returns usage exit 2 for %j', async (argv, message) => {
     const result = await invoke(argv);
     expect(result).toMatchObject({ code: 2, stdout: '' });
-    expect(JSON.parse(result.stderr)).toEqual({
+    expect(JSON.parse(result.stderr)).toMatchObject({
+      code: 'invalid_input',
+      recovery: expect.any(String),
       error: expect.stringContaining(message),
       hint: expect.stringMatching(/^Run saul help/),
     });
@@ -229,7 +231,8 @@ describe('CLI input and failures', () => {
       },
     });
     expect(stdin).toMatchObject({ code: 2, stdout: '' });
-    expect(JSON.parse(stdin.stderr)).toEqual({
+    expect(JSON.parse(stdin.stderr)).toMatchObject({
+      code: 'invalid_input',
       error: 'Timed out waiting for EOF on stdin.',
       hint: 'Run saul help tabs list.',
     });
@@ -241,7 +244,11 @@ describe('CLI input and failures', () => {
       },
     });
     expect(runtime).toMatchObject({ code: 1, stdout: '' });
-    expect(JSON.parse(runtime.stderr)).toEqual({ error: 'Bridge disconnected' });
+    expect(JSON.parse(runtime.stderr)).toMatchObject({
+      error: 'Bridge disconnected',
+      code: 'outcome_unknown',
+      recovery: expect.any(String),
+    });
 
     const ambiguous = await invoke(['tabs', 'list'], {
       callTool: async () => {
@@ -249,7 +256,8 @@ describe('CLI input and failures', () => {
       },
     });
     expect(ambiguous).toMatchObject({ code: 1, stdout: '' });
-    expect(JSON.parse(ambiguous.stderr)).toEqual({
+    expect(JSON.parse(ambiguous.stderr)).toMatchObject({
+      code: 'conflict',
       error:
         'Multiple browsers/profiles connected. Run saul sessions and pass --session <id> (or set SAUL_SESSION).',
     });

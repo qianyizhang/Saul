@@ -405,7 +405,8 @@ describe('native transport', () => {
       keepStdinOpen: true,
     });
     expect(ambiguous).toMatchObject({ code: 1, stdout: '' });
-    expect(JSON.parse(ambiguous.stderr)).toEqual({
+    expect(JSON.parse(ambiguous.stderr)).toMatchObject({
+      code: 'conflict',
       error:
         'Multiple browsers/profiles connected. Run saul sessions and pass --session <id> (or set SAUL_SESSION).',
     });
@@ -599,6 +600,7 @@ describe('native transport', () => {
       'saul_page_read',
       'saul_page_act',
       'saul_page_navigate',
+      'saul_status',
       'saul_sessions',
       'saul_tabs_list',
       'saul_tabs_sort',

@@ -10,6 +10,10 @@ and persistence; [design](design.md) owns presentation.
 
 ## Shared workspace
 
+[Agent access](agent-access.md) in Preferences shows the current listener
+state. Open Connect or Manage for pairing and individual permissions. The
+agent uses the same lookup session and can show a draft without running it.
+
 - Both surfaces share inputs, image, action, preset override, selected answer,
   history, account, per-answer follow-up draft and one active request. Handoff
   preserves work. Switching surfaces never sends.

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, it, vi, afterEach } from 'vitest';
 import {
   CLI_COMMANDS,
@@ -69,6 +70,19 @@ it('rejects coercible enum values at the action, preset, catalog and credential 
     ).toThrow();
   }
 });
+it('accepts the shared settings, Library and run examples on both sibling CLIs', () => {
+  const cases = JSON.parse(
+    readFileSync(
+      new URL('../../../contracts/fixtures/agent-operations.json', import.meta.url),
+      'utf8',
+    ),
+  ) as { command: string; input: unknown; reject?: boolean }[];
+  for (const example of cases) {
+    const invoke = () => validateCall(CLI_COMMANDS[example.command]!, example.input);
+    if (example.reject) expect(invoke).toThrow();
+    else expect(invoke()).toEqual(example.input);
+  }
+});
 const fields = {
   saul_reading_context: ['session', 'url', 'include', 'cursor'],
   saul_capabilities: ['session'],
@@ -116,6 +130,7 @@ const fields = {
     'dryRun',
   ],
   saul_page_navigate: ['session', 'tabId', 'expectedUrl', 'url', 'dryRun'],
+  saul_status: [],
   saul_sessions: [],
   saul_tabs_list: ['session', 'windowId'],
   saul_tabs_sort: ['session', 'windowId', 'by', 'descending', 'dryRun'],
@@ -125,7 +140,7 @@ const fields = {
   saul_groups_update: ['session', 'groupId', 'title', 'color', 'collapsed', 'dryRun'],
 } as const satisfies { [K in ToolName]: readonly (keyof ToolArgs[K])[] };
 const complete: {
-  [K in ToolName]: K extends 'saul_sessions'
+  [K in ToolName]: K extends 'saul_sessions' | 'saul_status'
     ? true
     : Exclude<keyof ToolArgs[K], (typeof fields)[K][number]> extends never
       ? true
@@ -159,6 +174,7 @@ const complete: {
   saul_page_read: true,
   saul_page_act: true,
   saul_page_navigate: true,
+  saul_status: true,
   saul_sessions: true,
   saul_tabs_list: true,
   saul_tabs_sort: true,
@@ -215,6 +231,7 @@ const samples = {
     expectedUrl: 'https://example.com/',
     url: 'https://example.com/next',
   },
+  saul_status: {},
   saul_sessions: {},
   saul_tabs_list: {},
   saul_tabs_sort: { windowId: 1, by: 'title' },

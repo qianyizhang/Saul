@@ -1,0 +1,89 @@
+# Use an agent with EZ
+
+Ask your agent to connect to EZ. In **Settings → Preferences → Agent access**,
+choose **Connect…**. Match the name and short code with the agent's request
+and choose **Allow drafts**. Close Settings. To try it, ask the agent to
+prepare a short piece of text for review and leave it unsent.
+
+**Allow drafts** lets the integration read saved settings and prompts, inspect
+and prepare the live draft and show either window. It cannot submit, edit
+saved settings or read the Library. **Pair only** starts with no content or
+write grants. Choose **Manage… → Customize** for individual grants. The switch
+pauses one client. Revoke removes its registration. Last activity shows one
+operation and time per integration for the current app session.
+
+Choosing **Run Actions** allows billable requests using the current model.
+**Edit shared Actions** changes the same definition in Saul. **Read Library**
+covers saved Saul and EZ text across this Mac. Organizing requires an
+additional grant. Removing a read grant also removes its dependent permissions.
+Changing permissions invalidates previews and run handles. A running request
+can still be stopped in EZ. Quitting closes access and follows the normal
+[attempt shutdown](architecture.md) path.
+
+## Command discovery
+
+The [installer](../../../docs/setup.md#ez-agent-access-and-skill) exposes
+`ez`. CLI and MCP use the same per-user registration. No Chrome or Node
+process is required.
+
+```sh
+ez tools
+ez help draft prepare
+ez pair codex --request
+export EZ_INTEGRATION=codex
+ez status
+ez capabilities
+ez draft read
+```
+
+The request stores one public invitation under `~/.ez`. EZ checks it when you
+open Connect or click Check again. It expires after ten minutes. Manual
+pairing uses the public code printed by `ez pair codex`. Keep the private key
+in that directory private. Programs that can use the key share permissions.
+Register `ez mcp` as a stdio server with the same environment if desired.
+Use names such as `ez_draft_read` and `ez_settings_preview`.
+
+Tools and help work offline. Status checks the listener. Capabilities lists
+the operations actually authorized for this key. When no socket is available,
+check the app, registration and local sandbox access. A disabled listener and
+a closed app both return `app_not_running`. No command launches the app.
+
+## Prepare and verify
+
+1. Inspect `settings read` for text Action IDs and field names. Inspect
+   `draft read` for the current revision and occupied state.
+2. Pass a JSON object to `ez draft prepare -` on stdin. Include `revision`,
+   `actionId`, a `values` object keyed by the Action's fields and optionally
+   `presetId`. Preserve existing input. Use `replace: true` only with explicit
+   authority to replace an occupied text draft. Resolve images in EZ.
+3. Verify the actual values, summed UTF-8 `inputBytes`, `missing`, `ready` and
+   `submitted`. A prepared draft can wait for a working connection. Use
+   `ez window show '{"window":"quick"}'` or choose `main` to display it.
+   Neither operation sends a model request.
+
+## Changes and model requests
+
+Settings and Library changes follow the [paired preview and apply workflow](../../saul/docs/native-messaging.md#authorize-edits-and-runs).
+Inspect the scope and changes. Apply the same edit with the returned review
+token. EZ edits existing local or shared text Actions and selects existing
+Model Presets. It preserves the app's own preferences and credential controls.
+Library listing supports query, ID, bookmark and Recently deleted filters.
+Use returned cursors with the same filters. Reading returns the visible
+lookup text. Bookmark, unbookmark, delete and restore are per record.
+Permanent deletion stays in the UI.
+
+For an authorized model request use `actions preview` on the current draft.
+Check readiness and the effective model. Pass its `review` to `actions run`.
+Use the same token as `runId` for `actions status` or `actions stop`. The
+most recent run handle per pairing lasts for this app session. Completed
+text is capped at 32,000 characters with a truncation flag. Inspect the saved
+Library entry for the full result. Search, image work and frozen replay stay
+in the native UI.
+
+Follow the returned error code and recovery guidance. For `conflict` reread
+and preview again. For `busy` preserve current work. For `outcome_unknown`
+verify the saved state or run status before considering another request.
+Never automatically resend a model request.
+
+[Protocol and lifecycle](adr/0004-pair-the-running-app.md) ·
+[Offline socket checks](../Tests/EZStateChecks/AgentChecks.swift)

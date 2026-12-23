@@ -1,3 +1,5 @@
+import CryptoKit
+import EZAgent
 import EZCore
 import SaulNativeValues
 import SwiftUI
@@ -379,6 +381,14 @@ private struct SurfacePreviewControls: View {
             }
             if surface == "all" || surface == "settings" {
                 await loadFixture("Empty")
+                let socketHome = URL(fileURLWithPath: "/tmp/ez-preview-" + UUID().uuidString)
+                let agent = AgentAccess(model: model, home: socketHome) { _ in }
+                model.agents = agent
+                defer {
+                    agent.close()
+                    model.agents = nil
+                    try? FileManager.default.removeItem(at: socketHome)
+                }
                 for section in SettingsSection.allCases {
                     model.settingsSection = section
                     try await capture(
@@ -386,6 +396,19 @@ private struct SurfacePreviewControls: View {
                         name: section == .configuration ? "presets" : section.title.lowercased(),
                         size: NSSize(width: 900, height: 750), root: root)
                 }
+                try AgentWire.ensureDirectory(socketHome)
+                let invitation =
+                    "ez1.codex."
+                    + P256.Signing.PrivateKey().publicKey.x963Representation.base64EncodedString()
+                try Data(invitation.utf8).write(to: AgentWire.pairingRequest(in: socketHome))
+                try await capture(
+                    AgentManager(access: agent), surface: "settings", name: "agent-pair",
+                    size: NSSize(width: 480, height: 310), root: root, settles: true)
+                agent.pair(invitation, allowDrafts: true, requested: true)
+                model.settingsSection = .preferences
+                try await capture(
+                    SettingsView(model: model), surface: "settings", name: "agent-access",
+                    size: NSSize(width: 900, height: 750), root: root)
                 let directory = model.directory.appendingPathComponent("shared-preview")
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 let preview = fixtureModel(

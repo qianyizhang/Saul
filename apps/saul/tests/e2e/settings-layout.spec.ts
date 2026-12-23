@@ -53,7 +53,7 @@ test('permission effects follow access levels in both modes and helper setup rep
   const pages = popup.getByRole('combobox', { name: 'Pages', exact: true });
   const annotations = popup.getByRole('combobox', { name: 'Annotations', exact: true });
   await expect(master).not.toBeChecked();
-  await expect(pages).toBeDisabled();
+  await expect(pages).toBeHidden();
   await master.check();
   await expect(organize).not.toBeChecked();
   await expect(pages).toHaveValue('off');
@@ -79,7 +79,7 @@ test('permission effects follow access levels in both modes and helper setup rep
   }
   await pages.selectOption('read');
   await master.uncheck();
-  await expect(pages).toBeDisabled();
+  await expect(pages).toBeHidden();
   await master.check();
   await expect(pages).toHaveValue('read');
   await expect(annotations).toHaveValue('write');
@@ -107,7 +107,7 @@ test('permission effects follow access levels in both modes and helper setup rep
   await master.uncheck();
   await expect(localTools.getByRole('status')).toHaveText('Bridge off');
   const agent = popup.getByRole('region', { name: 'Agent access' });
-  await agent.getByText('Pair an integration', { exact: true }).click();
+  await agent.getByText('Agent access', { exact: true }).click();
   const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   await agent
     .getByLabel('Public pairing code')

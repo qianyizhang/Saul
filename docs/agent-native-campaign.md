@@ -1,8 +1,8 @@
 # Agent-native reading and Actions in Saul and EZ
 
-**Implemented in source through 4D.** Saul supports opt-in pairing,
+**Implemented in source through 4F.** Saul supports opt-in pairing,
 direct article reads and temporary sharing. See [setup and use](../apps/saul/docs/native-messaging.md#pair-an-integration).
-Saul also supports [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context). One shared text Action can run on selections, articles and EZ drafts. Paired integrations can [preview and apply edits, organize the Library and run shared text Actions](../apps/saul/docs/native-messaging.md#authorize-edits-and-runs). Standalone EZ access, explicit document saving and delegation to another agent remain planned.
+Saul also supports [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context). One shared text Action can run on selections, articles and EZ drafts. Paired integrations can [preview and apply edits, organize the Library and run shared text Actions](../apps/saul/docs/native-messaging.md#authorize-edits-and-runs). [Standalone EZ access](../apps/ez/docs/agent-access.md) and the [agent skill](../.agents/skills/saul-ez/SKILL.md) are available in source. Explicit document saving and delegation to another agent remain planned.
 No existing client receives a grant automatically. Use automated checks
 between increments. Reserve installation and production acceptance for the
 [end of the campaign](#delivery-and-acceptance).
@@ -391,6 +391,91 @@ invalidate prior handles. They cannot recall an admitted model request.
 [Paired CLI and MCP journeys](../apps/saul/tests/e2e/article-access.spec.ts) ·
 [Shared storage checks](../apps/saul/tests/storage.test.ts)
 
+## Increment 4E · Standalone EZ agent access
+
+[Native decision](../apps/ez/docs/adr/0004-pair-the-running-app.md) · [Socket tests](../apps/ez/Tests/EZStateChecks/AgentChecks.swift)
+
+Keep two independently installed commands,
+`saul` and `ez`. Share domain names, IDs, JSON conventions, recovery behavior
+and fixtures for operations with the same meaning. Each app owns its grants,
+runtime and transport. Keep CLI and MCP adapters thin over the same typed
+operations. Preserve existing Saul callers. Defer a router, generic API or
+surface commands, field projection, event streams and a global dry-run flag.
+
+### 4E.1 · Connect to EZ without Chrome
+
+- Bundle a signed Swift `ez-cli` helper with EZ and expose it as `ez` on
+  PATH. Keep its filename distinct from the existing `EZ` executable on
+  case-insensitive volumes. Check protocol compatibility with the running app.
+- The running app owns the local Unix socket, even with its windows hidden.
+  Start listening only with access enabled. Stop accepting work on disable
+  or quit and close the listener. No Node, daemon, automatic app launch or
+  direct database fallback. Keep help and static discovery available offline.
+- Use independent EZ pairing and revocation under the [local trust
+  boundary](adr/0009-pair-local-integrations.md). Use a signed challenge
+  bound to the caller, request and grant revision. Show controls, connection
+  status and bounded activity in EZ. No inherited Saul permissions.
+- Distinguish `tools` and `help` (supported commands and inputs),
+  `capabilities` (authorized operations) and `status` (runtime state).
+  Use machine-readable errors with recovery guidance for `app_not_running`,
+  `permission_denied`, `not_found`, `invalid_input`, `conflict`, `busy`,
+  version mismatch and `outcome_unknown`. Inspect uncertain effects before retry.
+- With Chrome closed and Saul helpers absent, verify discovery, pairing,
+  saved settings and Library reads, denied writes, revocation and shutdown.
+  Record the entry point, caller verification and lifecycle decision in EZ.
+
+Keep the normal settings view to one status row. The agent can prepare
+a ten-minute public invitation. The user matches the short code and chooses
+**Allow drafts** to grant settings read, draft read, draft preparation and
+window display together. **Pair only** starts with no data grants.
+Keep the separate permissions behind **Customize**. Existing pairings gain
+nothing on upgrade. Saul keeps its explicit share-only pairing flow.
+
+### 4E.2 · Work in the live EZ workspace
+
+Use the [shared workspace](../apps/ez/docs/surfaces.md#shared-workspace) and
+[native owners](../apps/ez/docs/architecture.md). `draft read` should identify
+the current Action, Model Preset, authorized input, revision and readiness.
+`draft prepare -` accepts typed JSON on stdin. Check the expected revision,
+protect occupied drafts and report missing fields, input length and submission
+state. Preparation never sends. Showing Quick Lookup or the main window is a
+separate `window show` operation.
+
+Use `actions preview/run/status/stop` for explicitly authorized model runs.
+Reuse 4B and 4C preview/apply conventions for common settings and Library
+changes. Verify that both windows see the same draft, stale edits preserve
+the user's work, an unavailable target blocks, and Stop and saved outcomes
+match native behavior. Sharing an Action alone never moves user input.
+
+## Increment 4F · Agent skill and onboarding
+
+Ship one user-facing `saul-ez` skill from `.agents/skills/saul-ez/SKILL.md`
+in this repository. Keep the developer browser-testing skill separate.
+Include an independently selectable, reversible install and update in setup.
+Verify discovery from outside the checkout under `~/.agents/skills/saul-ez`.
+Respect existing user files and the resolved skills directory.
+
+Keep the main skill short, roughly 100–150 lines. Put detailed pairing and
+workflows in references as needed. Teach discovery, least-privilege pairing,
+human grant approval, routing, preview, verification and recovery. Discover
+the actual schemas at runtime. Saul owns browser context, EZ owns the live
+draft, and both understand shared Actions and Library records. Respect a
+denial on the chosen route. Never use another app to bypass it.
+
+**Acceptance.** Give a fresh agent the installed skill and a request in an
+unrelated workspace, with no repository context or implementation hints.
+Ask it to read an authorized article and earlier notes, prepare a critique
+draft in EZ and leave it for review. Verify complete input or explicit
+limits, the intended Action, preservation of existing work and no submission.
+Exercise missing access and recovery. Use isolated fixtures during development
+and reserve the installed production journey for final acceptance.
+
+**Offline evidence.** A fresh agent used the installed skill outside the checkout
+to read a synthetic night bus article and earlier annotation and prepare a
+1,246-byte critique in the named EZ Action. The fixture reported ready,
+unsubmitted and zero saved lookups. Library and run access were denied.
+Production acceptance remains separate.
+
 ## Remaining access decisions
 
 | Area                                              | Current boundary                                                                                                                                                                            |
@@ -400,7 +485,7 @@ invalidate prior handles. They cannot recall an admitted model request.
 | Shared Library                                    | Individual reversible changes only. Bulk deletion, purge, media and exports stay in the UI.                                                                                                 |
 | Reading, annotations and tabs                     | Paired reads retain their original scope. Existing profile-wide tools stay independent. No implicit annotation writes or tab organization.                                                  |
 | Calls                                             | Run one shared text Action on one rendered article. Use the UI for Scripts, Summarize, PDFs, multi-page runs, retry, other users’ results and deletion.                                     |
-| EZ                                                | Shared definitions and Library entries are available through Saul. Standalone EZ access is 4E.                                                                                              |
+| EZ                                                | EZ owns live drafts and uses an independent pairing. Shared Actions and Library changes affect both apps.                                                                                   |
 | Agent delegation                                  | Separate design decision. Model runs here do not start a delegated agent.                                                                                                                   |
 
 ## Delivery and acceptance
@@ -456,13 +541,8 @@ Check that the read alone leaves Library, Calls and unread state unchanged.
    status. Check registry coverage and grants in CI. A feature with an
    unaccounted operation is a gap. Retain CLI/MCP compatibility.
 
-   **Standalone EZ access is a separate design and delivery slice.** After
-   Saul proves the interaction, record an EZ decision on native entry point,
-   client registration, local transport, caller verification and shutdown.
-   Require independent controls, connection status and bounded activity.
-   Prove discovery, read, denied write and revocation with Chrome closed
-   and Saul's browser helpers absent. No implicit Node dependency or daemon.
-   Keep this gate open until demonstrated. It does not block the article journey.
+   Verify standalone access in 4E and fresh-agent onboarding in 4F before
+   final production acceptance. Neither blocks the first article journey.
 
 **Migration across all increments.** Preserve saved identities, templates,
 history, defaults, credentials and working local-only installs. Copy only on explicit request. Leave local records intact.

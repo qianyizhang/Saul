@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import EZAgent
 import EZCore
 import SaulNativeValues
 
@@ -101,8 +102,12 @@ import SaulNativeValues
         let needsRecovery: Bool
     }
     @Published private var clearedDraft: ClearedDraft?
+    private(set) var inputRevision = UUID()
+    private var submittedRevision: UUID?
+    var draftSubmitted: Bool { submittedRevision == inputRevision }
     @Published private var draft = LookupDraft() {
         didSet {
+            inputRevision = UUID()
             if clearedDraft != nil { clearedDraft = nil }
         }
     }
@@ -387,6 +392,7 @@ import SaulNativeValues
         submitting = (entry.id, selection, source)
         do {
             try attemptExecution.start(entry)
+            if case .lookup = source { submittedRevision = inputRevision }
             error = nil
         } catch {
             submitting = nil
@@ -455,6 +461,27 @@ import SaulNativeValues
         resetDraft(actionID: action.id)
         draft.setValues([fields[0]: text])
         // Services prepares only a draft, even for single-field actions and after sign-in.
+    }
+
+    func prepareAgentDraft(action: Action, presetID: UUID?, values: [String: String], replace: Bool) throws {
+        guard !busy, !credentialBusy, !showSettings, !restoringSavedImage, !hasImageInput, !quitting,
+            retryPreparingID == nil, !needsSavedImageRecovery, !sketch.canUndo, !sketch.canRedo,
+            replace || !hasRetainedDraft
+        else { throw AgentError.busy }
+        guard action.capability == .write, action.imageInput == nil, action.sharedTarget != .agent,
+            let preset = configuration.presets.first(where: { $0.id == (presetID ?? action.presetID) }),
+            preset.capability == .write,
+            let connection = configuration.connections.first(where: { $0.key == preset.connectionKey }),
+            connection.capabilities.contains(.write),
+            !action.webSearch || connection.kind == .openAIAPI
+        else { throw AgentError.missing }
+        let fields = try action.validatedTemplate().fields
+        guard !values.isEmpty, Set(values.keys).isSubset(of: fields) else { throw AgentError.invalid }
+        resetDraft(actionID: action.id)
+        draft.choosePreset(presetID)
+        draft.setValues(values)
+        showsMainComposer = true
+        refreshActiveConnection(preferred: currentConnection)
     }
 
     func send() {

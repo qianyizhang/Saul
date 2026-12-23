@@ -9,17 +9,42 @@ For shared Actions update EZ, the Saul extension and its storage helper together
 - **Preview or prepare** — `--dry-run` shows the plan. `--prepare` builds without installing. `--skip-build` uses prepared browser artifacts.
 - **Partial failure** — Completed components may remain installed. Check them with `--verify` before retrying.
 
-| Component   | Outcome                                                                 | Requires                                                                                               |
-| ----------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `extension` | Saul Chrome UI                                                          | Chrome, Node 24 and pinned pnpm to build, `chatgpt` helper to use shared storage                       |
-| `chatgpt`   | History, configuration and presets for all browser providers            | Actual extension ID, Node 24 and native host registration                                              |
-| `tabs`      | Paired article access, Local tool access and native Chrome window names | Actual extension ID and Node 24. Codex only for MCP registration                                       |
-| `actions`   | Optional [custom Calls](../apps/saul/docs/custom-actions.md)            | Actual extension ID, Node 24 and a saved model preset                                                  |
-| `ez`        | Native EZ and its signed credential owner                               | macOS 14+, Swift 6.3+ and [Apple signing](../apps/ez/docs/releasing.md#local-signing-and-installation) |
+| Component   | Outcome                                                                               | Requires                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `extension` | Saul Chrome UI                                                                        | Chrome, Node 24 and pinned pnpm to build, `chatgpt` helper to use shared storage                       |
+| `chatgpt`   | History, configuration and presets for all browser providers                          | Actual extension ID, Node 24 and native host registration                                              |
+| `tabs`      | Paired article access, Local tool access and native Chrome window names               | Actual extension ID and Node 24. Codex only for MCP registration                                       |
+| `actions`   | Optional [custom Calls](../apps/saul/docs/custom-actions.md)                          | Actual extension ID, Node 24 and a saved model preset                                                  |
+| `skill`     | Install or update the independent [saul-ez skill](../.agents/skills/saul-ez/SKILL.md) | Node 24 for setup only                                                                                 |
+| `ez`        | Native EZ and its signed credential owner                                             | macOS 14+, Swift 6.3+ and [Apple signing](../apps/ez/docs/releasing.md#local-signing-and-installation) |
 
 - **ChatGPT plan** — [Signed macOS owner](#shared-saul-credentials-on-macos) in addition to the storage helper.
 - **API routes** — Browser-owned connections keep local keys. Compatible endpoints work without ChatGPT sign-in. See [provider choices](../apps/saul/docs/product.md#settings-and-models).
 - **Native-only setup** — EZ builds and installs through Make and Apple tools without Node. [Toolchain](../apps/ez/CONTRIBUTING.md#development-setup-and-gates)
+
+## EZ agent access and skill
+
+EZ installation includes the signed `Contents/MacOS/ez-cli` executable and
+creates `~/.local/bin/ez`. Add that directory to PATH if needed. Set
+`EZ_BIN_DIR` to use another directory. A conflicting command blocks replacement.
+Verify with `ez tools` offline and `ez status` after [pairing](../apps/ez/docs/agent-access.md).
+An agent can run `ez pair codex --request` to prepare the connection for you.
+Choose **Connect…** in EZ Preferences, match the code and choose **Allow drafts**.
+This leaves model runs and saved edits off.
+
+The optional skill installs independently. Rerun the first command to update.
+
+```sh
+node scripts/setup.mts --components skill
+node scripts/setup.mts --components skill --verify
+node scripts/setup.mts --components skill --remove-skill
+```
+
+The installer follows the user skills root at `~/.agents/skills` and manages
+only a real `saul-ez` directory with its own checksum. It refuses to replace
+a symlink, an unrecognized copy, modified content or additional files. Removing
+the skill leaves both apps, pairings and other skills alone. Restart the agent
+client to refresh discovery. No skill install grants app access.
 
 ## First installation
 

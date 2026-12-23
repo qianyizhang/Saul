@@ -85,6 +85,7 @@ enum SettingsSection: String, CaseIterable {
     private var shortcutsLoaded = false
     let directory: URL
     private let historyURL: URL
+    @Published var agents: AgentAccess?
     let lookup: LookupSession
     let allowsExternalServices: Bool
     let speak: (@MainActor (ModelPreset, String) async throws -> Data)?
@@ -95,6 +96,7 @@ enum SettingsSection: String, CaseIterable {
     var canMaintainLibrary: Bool {
         !quitting && !lookup.busy && historyCollection.ready && lock != nil
     }
+    var ownsSession: Bool { lock != nil }
     private var lock: SessionLock?
     private var configurationStore: ConfigurationStore?
     private var configurationLoaded = false
@@ -380,7 +382,7 @@ enum SettingsSection: String, CaseIterable {
         try await session.discardSetup(id, phase: phase, in: directory)
     }
 
-    private func readCurrentConfiguration() throws -> Configuration {
+    func readCurrentConfiguration() throws -> Configuration {
         guard let store = configurationStore, let latest = try store.load() else {
             throw EZError("Configuration is unavailable. Reload saved settings first.")
         }
@@ -427,6 +429,7 @@ enum SettingsSection: String, CaseIterable {
     /// Cancels producers immediately and leaves any decided storage outcome to settle.
     @discardableResult func shutdown() -> Bool {
         if !quitting {
+            agents?.close()
             quitting = true
             session.close()
             historyCollection.cancelRead()

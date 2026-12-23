@@ -212,8 +212,10 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await settingsSection(popup, 'Preferences');
     await popup.getByText('Integrations', { exact: true }).click();
     const panel = popup.getByRole('region', { name: 'Agent access' });
-    await panel.getByText('Pair an integration', { exact: true }).click();
+    await expect(panel.getByLabel('Public pairing code')).toBeHidden();
+    await panel.getByText('Agent access', { exact: true }).click();
     for (const name of ['alpha', 'beta']) {
+      if (name === 'beta') await panel.getByRole('button', { name: 'Add agent' }).click();
       const code = await cli(name, 'pair', name);
       expect(code).toBe(await cli(name, 'pair', name));
       expect(statSync(join(home, '.saul', 'integrations', name + '.pem')).mode & 0o777).toBe(0o600);
@@ -226,6 +228,8 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
       link.relay({ id: 'test', method: 'saul_tabs_list', params: {} }),
     ).resolves.toHaveProperty('error');
     await expect(cli('beta', 'tabs', 'list')).rejects.toThrow(/not allowed/);
+    await expect(panel.getByLabel('Read settings').first()).toBeHidden();
+    await panel.getByText('Customize', { exact: true }).first().click();
     const settingsGrant = panel
       .getByRole('group', { name: 'alpha' })
       .getByLabel('Read settings', { exact: true });
@@ -565,11 +569,12 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await library.click();
     await expect(library).not.toBeChecked();
     await expect(cli('alpha', 'library', 'list')).rejects.toThrow(/Read Library/);
-    await panel.getByText('Manage pairing').first().click();
+
     await panel.getByText('Revoke pairing').first().click();
     await expect(panel.getByRole('checkbox', { name: 'alpha', exact: true })).toHaveCount(0);
     await expect(shares('alpha')).rejects.toThrow(/enable it/);
     expect(await shares('beta')).toEqual([]);
+    await panel.getByRole('button', { name: 'Add agent' }).click();
     await panel.getByLabel('Public pairing code').fill(await cli('alpha', 'pair', 'alpha'));
     await panel.getByRole('button', { name: 'Pair for sharing' }).click();
     await expect(alpha).toBeChecked();
@@ -608,11 +613,13 @@ test('paired settings edits and authorized model calls use reviewed settings and
     await settingsSection(popup, 'Preferences');
     await popup.getByText('Integrations', { exact: true }).click();
     const panel = popup.getByRole('region', { name: 'Agent access' });
-    await panel.getByText('Pair an integration', { exact: true }).click();
+    await expect(panel.getByLabel('Public pairing code')).toBeHidden();
+    await panel.getByText('Agent access', { exact: true }).click();
     await panel.getByLabel('Public pairing code').fill(await cli('alpha', 'pair', 'alpha'));
     await panel.getByRole('button', { name: 'Pair for sharing' }).click();
     await expect(panel.getByRole('checkbox', { name: 'alpha', exact: true })).toBeChecked();
     await link.start();
+    await panel.getByText('Customize', { exact: true }).click();
     const grant = async (label: RegExp, on = true) => {
       const field = panel.getByLabel(label);
       await field.click();
@@ -647,6 +654,8 @@ test('paired settings edits and authorized model calls use reviewed settings and
     await popup.reload();
     await settingsSection(popup, 'Preferences');
     await popup.getByText('Integrations', { exact: true }).click();
+    await panel.getByText('Agent access', { exact: true }).click();
+    await panel.getByText('Customize', { exact: true }).click();
     expect(await callMcp('saul_settings_read', { actionId })).toMatchObject({
       action: { target: { presetId: work.id }, instructions: edit.patch.instructions },
     });
@@ -695,6 +704,9 @@ test('paired settings edits and authorized model calls use reviewed settings and
     await grant(/^Organize Library/);
     if (reviewScreenshots) {
       await popup.bringToFront();
+      await panel.getByText('Customize', { exact: true }).click();
+      await panel.screenshot({ path: info.outputPath('integrations-agent-simple-light.png') });
+      await panel.getByText('Customize', { exact: true }).click();
       for (const colorScheme of ['light', 'dark'] as const) {
         await popup.setViewportSize({ width: colorScheme === 'light' ? 390 : 1024, height: 850 });
         await popup.emulateMedia({ colorScheme });

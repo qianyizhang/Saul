@@ -52,6 +52,13 @@ import SwiftUI
                     directory in
                     let model = fixtureModel(directory: directory)
                     let controller = QuickLookupController(model: model)
+                    guard
+                        let action = model.configuration.actions.first(where: {
+                            (try? $0.validatedTemplate().fields) == ["text"]
+                        })
+                    else { throw CheckFailure("Missing text Action") }
+                    try model.lookup.prepareAgentDraft(
+                        action: action, presetID: nil, values: ["text": "Article for review"], replace: false)
                     defer {
                         controller.shutdown()
                         model.shutdown()
@@ -74,6 +81,7 @@ import SwiftUI
                     }
                     let host = ChoiceCheckWindow(window: window)
                     defer { host.close() }
+                    try await host.expectDraft("Article for review")
                     let anchor = try await host.open()
                     let search = try await host.searchField()
                     try host.key(12, "q", in: search.window)
@@ -140,6 +148,13 @@ import SwiftUI
         window.close()
     }
 
+    func expectDraft(_ text: String) async throws {
+        _ = try await waitFor("The prepared draft is not visible in the lookup editor") {
+            self.descendants(of: self.window.contentView).first {
+                ($0 as? NSTextView)?.string == text || ($0 as? NSTextField)?.stringValue == text
+            }
+        }
+    }
     func open() async throws -> ChoiceAnchor {
         let anchors = try await waitFor("The chooser host did not finish presenting its controls") {
             guard self.window.isVisible else { return nil as [ChoiceAnchor]? }

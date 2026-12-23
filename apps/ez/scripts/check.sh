@@ -12,18 +12,18 @@ case "$kind" in
         exit "$status"
         ;;
     core) exec ./scripts/swift.sh run EZChecks "$@" ;;
-    state) exec ./scripts/swift.sh run EZStateChecks "$@" ;;
+    state) ez_build_product ez-cli; exec ./scripts/swift.sh run EZStateChecks "$@" ;;
     services)
         ez_build_product EZ
         ez_build_product EZStateChecks
-        ez_link_modules EZStateChecks EZApplication EZCore SaulCredentialClient SaulNativeValues SaulConnectionCoordination SaulTestSupport EZCheckSupport
+        ez_link_modules EZStateChecks EZApplication EZAgent EZCore SaulCredentialClient SaulNativeValues SaulConnectionCoordination SaulTestSupport EZCheckSupport
         ez_compile_library Tests/EZStateChecks/{FixtureComposition,StateFixture}.swift \
             Tests/Services/check.swift "${ez_objects[@]}" -o "$ez_bin_dir/EZServicesChecks"
         exec "$ez_bin_dir/EZServicesChecks" "$@"
         ;;
     ui)
         ez_build_product EZStateChecks
-        ez_link_modules EZStateChecks EZApplication EZCore SaulCredentialClient SaulNativeValues SaulConnectionCoordination SaulTestSupport EZCheckSupport
+        ez_link_modules EZStateChecks EZApplication EZAgent EZCore SaulCredentialClient SaulNativeValues SaulConnectionCoordination SaulTestSupport EZCheckSupport
         ez_compile_library Tests/EZStateChecks/FixtureComposition.swift Tests/EZUIChecks/*.swift \
             "${ez_objects[@]}" -o "$ez_bin_dir/EZUIChecks"
         exec "$ez_bin_dir/EZUIChecks" "$@"

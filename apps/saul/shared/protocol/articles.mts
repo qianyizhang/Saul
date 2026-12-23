@@ -33,6 +33,7 @@ export function signedRequest(c: Challenge, requestId: string, method: string, p
 }
 export function pairedOperation(name: string) {
   return (
+    name === 'saul_status' ||
     name === 'saul_sessions' ||
     name === 'saul_tabs_list' ||
     Object.hasOwn(articleTools, name) ||

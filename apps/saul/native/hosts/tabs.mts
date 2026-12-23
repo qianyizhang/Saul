@@ -81,7 +81,7 @@ const server = net.createServer((socket) => {
       if (!isRecord(request.params) || !publicKey.safeParse(request.params.clientId).success)
         throw new Error('Invalid challenge request.');
     } else validateCall(request.method, request.params);
-    if (request.method === 'saul_sessions')
+    if (request.method === 'saul_sessions' || request.method === 'saul_status')
       throw new Error('Session discovery is a client operation');
     if (pending.size >= 32) throw new Error('Bridge busy; wait for outstanding requests');
     requestId = randomUUID();

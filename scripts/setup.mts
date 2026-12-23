@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { createHash } from 'node:crypto';
+import { writeFile, readdir, unlink, rmdir } from 'node:fs/promises';
 import { errorCode } from '../apps/saul/shared/model/value.mts';
 import { errorMessage } from '../apps/saul/native/transport.mts';
 import { spawn } from 'node:child_process';
@@ -20,6 +22,7 @@ import {
 
 interface SetupOptions {
   components?: string;
+  removeSkill?: boolean;
   prepare?: boolean;
   skipBuild?: boolean;
   verify?: boolean;
@@ -36,7 +39,7 @@ interface SetupOptions {
 type Command = { command: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv };
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const choices = ['extension', 'chatgpt', 'tabs', 'actions', 'ez'];
+const choices = ['extension', 'chatgpt', 'tabs', 'actions', 'ez', 'skill'];
 export const help = `Selective setup (run from any directory)
 
   node scripts/setup.mts --components extension --dry-run
@@ -50,8 +53,10 @@ Components:
   tabs       Optional Node helper for external tab tools and native window names
   actions    Optional Node helper for custom Summarize actions
   ez         Independent native macOS app (no Node runtime dependency)
+  skill      Install or update the saul-ez skill under ~/.agents/skills
 
 Options:
+  --remove-skill           Remove only an unchanged managed skill (--components skill)
   --dry-run                Show the complete plan without checks or writes
   --prepare                Install build dependencies and build selected artifacts only
   --skip-build             Install already prepared artifacts
@@ -87,6 +92,11 @@ export function createPlan(
         .filter(Boolean),
     ),
   ];
+  if (
+    options.removeSkill &&
+    (components.join(',') !== 'skill' || options.prepare || options.verify || options.skipBuild)
+  )
+    throw Error('Use --remove-skill with --components skill alone.');
   if (!components.length || components.some((v) => !choices.includes(v)))
     throw new Error(`Select --components from ${choices.join(',')}.`);
   if (
@@ -161,7 +171,7 @@ export function createPlan(
   const add = (command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}) =>
     commands.push({ command, args, cwd, env });
   if (!options.verify) {
-    if (!options.skipBuild && components.some((v) => v !== 'ez'))
+    if (!options.skipBuild && components.some((v) => v !== 'ez' && v !== 'skill'))
       add('pnpm', ['install', '--frozen-lockfile'], repo);
     if (!options.skipBuild && components.includes('extension')) add('pnpm', ['build'], browser);
     else if (!options.skipBuild && hasHelper) add('pnpm', ['build:native'], browser);
@@ -204,6 +214,10 @@ export function createPlan(
   return {
     mode: options.verify ? 'verify' : options.prepare ? 'prepare' : 'install',
     components,
+    ...(components.includes('skill') && {
+      skillRoot: join(home, '.agents', 'skills'),
+      removeSkill: !!options.removeSkill,
+    }),
     repo,
     browser,
     native,
@@ -320,10 +334,66 @@ export async function installExtension(source: string, destination: string, upda
   }
 }
 
+async function skill(plan: ReturnType<typeof createPlan>) {
+  const root = plan.skillRoot!;
+  const source = join(plan.repo, '.agents/skills/saul-ez/SKILL.md');
+  const body = await readFile(source);
+  const digest = (data: Buffer) => createHash('sha256').update(data).digest('hex');
+  if (plan.mode === 'prepare') return source;
+  if (plan.mode === 'install' && !plan.removeSkill) await mkdir(root, { recursive: true });
+  const base = await realpath(root);
+  const dir = join(base, 'saul-ez');
+  const file = join(dir, 'SKILL.md');
+  const stamp = join(dir, '.installed-sha256');
+  const existing = await lstat(dir).catch((error: unknown) => {
+    if (errorCode(error) !== 'ENOENT') throw error;
+    return null;
+  });
+  if (existing) {
+    const stop = Error('Preserving unmanaged or edited saul-ez skill. Review ' + dir);
+    if (!existing.isDirectory() || (await readdir(dir)).length !== 2) throw stop;
+    for (const path of [file, stamp]) {
+      const info = await lstat(path);
+      if (!info.isFile() || info.nlink !== 1) throw stop;
+    }
+    const previous = await readFile(file);
+    if (digest(previous) !== (await readFile(stamp, 'utf8'))) throw stop;
+    if (plan.removeSkill) {
+      await unlink(file);
+      await unlink(stamp);
+      await rmdir(dir);
+      return dir;
+    }
+    if (previous.equals(body)) return dir;
+    if (plan.mode === 'verify') throw Error('Update the installed saul-ez skill.');
+  } else {
+    if (plan.mode === 'verify' || plan.removeSkill)
+      throw Error('No managed saul-ez skill installed.');
+    await mkdir(dir);
+  }
+  await writeFile(file, body, { flag: existing ? 'w' : 'wx' });
+  await writeFile(stamp, digest(body), { flag: existing ? 'w' : 'wx' });
+  return dir;
+}
 export async function executePlan(
   plan: ReturnType<typeof createPlan>,
   { run = runCommand, log = console.log } = {},
 ) {
+  if (plan.components.includes('skill')) {
+    const path = await skill(plan);
+    log(
+      (plan.removeSkill
+        ? 'Removed'
+        : plan.mode === 'verify'
+          ? 'Verified'
+          : plan.mode === 'prepare'
+            ? 'Prepared'
+            : 'Installed') +
+        ' saul-ez skill at ' +
+        path,
+    );
+    if (plan.components.length === 1) return;
+  }
   if (plan.mode === 'verify') {
     if (plan.components.includes('extension')) {
       const manifest = JSON.parse(await readFile(join(plan.extensionDir, 'manifest.json'), 'utf8'));
@@ -390,7 +460,7 @@ export async function executePlan(
       }
     }
   }
-  if (plan.components.some((v) => v !== 'ez')) {
+  if (plan.components.some((v) => v !== 'ez' && v !== 'skill')) {
     const version = await run(plan.node, ['--version'], { capture: true });
     if (!version.startsWith('v24.')) throw new Error(`Use Node 24; found ${version}.`);
     if (plan.commands.some((c) => c.command === 'pnpm')) {
@@ -441,6 +511,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const { values } = parseArgs({
       options: {
         components: { type: 'string' },
+        'remove-skill': { type: 'boolean' },
         'extension-id': { type: 'string' },
         'extension-dir': { type: 'string' },
         'update-extension': { type: 'boolean' },

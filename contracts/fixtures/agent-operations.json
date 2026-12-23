@@ -1,0 +1,73 @@
+[
+  {
+    "command": "settings read",
+    "input": {
+      "actionId": "00000000-0000-4000-8000-000000000001"
+    }
+  },
+  {
+    "command": "settings preview",
+    "input": {
+      "edit": {
+        "kind": "action",
+        "actionId": "00000000-0000-4000-8000-000000000001",
+        "patch": {
+          "name": "Critique",
+          "template": "{{text}}"
+        }
+      }
+    }
+  },
+  {
+    "command": "library list",
+    "input": {
+      "limit": 12,
+      "query": "notes",
+      "bookmarksOnly": true
+    }
+  },
+  {
+    "command": "library read",
+    "input": {
+      "id": "ez:00000000-0000-4000-8000-000000000001"
+    }
+  },
+  {
+    "command": "library preview",
+    "input": {
+      "edit": {
+        "change": "restore",
+        "id": "browser-id"
+      }
+    }
+  },
+  {
+    "command": "library preview",
+    "input": {
+      "edit": {
+        "change": "purge",
+        "id": "browser-id"
+      }
+    },
+    "reject": true
+  },
+  {
+    "command": "settings preview",
+    "input": {
+      "edit": {
+        "kind": "action",
+        "actionId": "00000000-0000-4000-8000-000000000001",
+        "patch": {
+          "apiKey": "invalid"
+        }
+      }
+    },
+    "reject": true
+  },
+  {
+    "command": "actions status",
+    "input": {
+      "runId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  }
+]

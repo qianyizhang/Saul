@@ -12,7 +12,8 @@ fingerprint=1111111111111111111111111111111111111111
 cat > "$fixture/scripts/build-app.sh" <<'SH'
 #!/bin/bash
 set -eu
-mkdir -p dist/EZ.app
+mkdir -p dist/EZ.app/Contents/MacOS
+touch dist/EZ.app/Contents/MacOS/ez-cli
 printf new > dist/EZ.app/marker
 SH
 cat > "$fixture/scripts/install-credentials.sh" <<'SH'
@@ -75,6 +76,7 @@ exec /bin/mv "$@"
 SH
 chmod +x "$fixture/bin/"*
 export PATH="$fixture/bin:$PATH"
+export EZ_BIN_DIR="$fixture/commands"
 export EZ_APPLICATIONS_DIR="$fixture/Applications"
 export SAUL_CREDENTIALS_DIR="$fixture/Credentials"
 unset EZ_SIGNING_IDENTITY
@@ -143,6 +145,7 @@ reset_install
 bash scripts/install-app.sh > result.log 2>&1
 [[ "$(cat "$EZ_APPLICATIONS_DIR/EZ.app/marker")" == new ]]
 [[ "$(cat .build/credentials-installed)" == installed ]]
+[[ "$(readlink "$EZ_BIN_DIR/ez")" == "$EZ_APPLICATIONS_DIR/EZ.app/Contents/MacOS/ez-cli" ]]
 backups=("$EZ_APPLICATIONS_DIR"/.ez-upgrade.*/previous.app)
 [[ ${#backups[@]} == 1 && "$(cat "${backups[0]}/marker")" == old ]]
 
@@ -177,6 +180,7 @@ set -eu
 mkdir -p .build/release/EZ_EZCore.bundle
 printf schema > .build/release/EZ_EZCore.bundle/history.sql
 printf fixture > .build/release/EZ
+printf fixture > .build/release/ez-cli
 printf '%s\n' "$PWD/.build/release"
 SH
 cat > "$fixture/bin/swift" <<'SH'

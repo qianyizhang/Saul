@@ -7,7 +7,7 @@ import SaulTestSupport
     @MainActor static func main() async {
         exit(
             await CheckRunner.run(
-                recipeStateChecks() + historyStateChecks() + historyPagingStateChecks()
+                agentChecks() + recipeStateChecks() + historyStateChecks() + historyPagingStateChecks()
                     + presentationStateChecks()
                     + configurationStateChecks()
                     + shortcutStateChecks() + selectedTextChecks() + quickLookupStateChecks()

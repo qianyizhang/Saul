@@ -12,7 +12,7 @@ import {
   type ToolName,
 } from '../shared/protocol/protocol.mts';
 import { callToolFromInput, MultipleBrowserSessionsError } from './client.mts';
-import { errorMessage } from './transport.mts';
+import { errorMessage, operationFailure } from './transport.mts';
 
 export interface CliIO {
   callTool: (name: ToolName, args: unknown) => Promise<unknown>;
@@ -284,7 +284,10 @@ export async function runCli(argv: string[], overrides: Partial<CliIO> = {}): Pr
       io,
     );
   } catch (error) {
-    io.stderr(JSON.stringify({ error: errorMessage(error), hint }) + '\n');
+    io.stderr(
+      JSON.stringify({ error: errorMessage(error), hint, code: 'invalid_input', recovery: hint }) +
+        '\n',
+    );
     return 2;
   }
 
@@ -296,7 +299,7 @@ export async function runCli(argv: string[], overrides: Partial<CliIO> = {}): Pr
       error instanceof MultipleBrowserSessionsError
         ? 'Multiple browsers/profiles connected. Run saul sessions and pass --session <id> (or set SAUL_SESSION).'
         : errorMessage(error);
-    io.stderr(JSON.stringify({ error: message }) + '\n');
+    io.stderr(JSON.stringify(operationFailure(message)) + '\n');
     return 1;
   }
 }

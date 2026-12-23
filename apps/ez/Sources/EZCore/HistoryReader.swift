@@ -22,11 +22,13 @@ public actor HistoryReader {
 
     public func list(
         _ view: HistoryListView, search: String = "", visibility: HistoryVisibility = .visible,
-        after cursor: HistoryCursor? = nil
+        after cursor: HistoryCursor? = nil, limit: Int = 100, record: HistoryStore.RecordID? = nil,
+        bookmarksOnly: Bool = false
     ) throws -> HistoryPage {
         try Task.checkCancellation()
         return try HistoryStore(reading: directory).list(
-            view, search: search, visibility: visibility, after: cursor)
+            view, search: search, visibility: visibility, after: cursor, limit: limit, record: record,
+            bookmarksOnly: bookmarksOnly)
     }
 
     public func get(

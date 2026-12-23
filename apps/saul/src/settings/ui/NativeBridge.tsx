@@ -131,52 +131,54 @@ export function NativeBridge() {
         The CLI, Codex and other programs under your OS user can read tab titles, URLs, windows and
         groups. Incognito tabs are excluded. Saul’s Window view works independently.
       </p>
-      <fieldset className="stack settings-fields" disabled={!access?.enabled || saving}>
-        <section className="stack" aria-labelledby="local-tools-tabs">
-          <strong id="local-tools-tabs">Tabs</strong>
+      {access?.enabled && (
+        <fieldset className="stack settings-fields" disabled={saving}>
+          <section className="stack" aria-labelledby="local-tools-tabs">
+            <strong id="local-tools-tabs">Tabs</strong>
+            <label className="toggle">
+              Organize tabs and windows
+              <input
+                type="checkbox"
+                checked={access?.organize ?? false}
+                onChange={(event) => void save('organize', event.target.checked)}
+              />
+            </label>
+          </section>
           <label className="toggle">
-            Organize tabs and windows
+            <span>
+              <strong>History Read</strong>
+              <span className="small muted"> · Saved Saul passages and EZ lookups</span>
+            </span>
             <input
               type="checkbox"
-              checked={access?.organize ?? false}
-              onChange={(event) => void save('organize', event.target.checked)}
+              checked={access?.history ?? false}
+              onChange={(event) => void save('history', event.target.checked)}
             />
           </label>
-        </section>
-        <label className="toggle">
-          <span>
-            <strong>History Read</strong>
-            <span className="small muted"> · Saved Saul passages and EZ lookups</span>
-          </span>
-          <input
-            type="checkbox"
-            checked={access?.history ?? false}
-            onChange={(event) => void save('history', event.target.checked)}
-          />
-        </label>
-        {permissions.map(({ key, name, effects }) => {
-          const selectedLevel = access?.[key] ?? 'off';
-          return (
-            <div key={key} className="permission-setting">
-              <label className="toggle">
-                <strong>{name}</strong>
-                <select
-                  value={selectedLevel}
-                  aria-describedby={`local-tools-${key}`}
-                  onChange={(event) => void save(key, accessLevel.parse(event.target.value))}
-                >
-                  <option value="off">Off</option>
-                  <option value="read">Read</option>
-                  <option value="write">Write</option>
-                </select>
-              </label>
-              <p id={`local-tools-${key}`} className="small muted">
-                {effects[selectedLevel]}
-              </p>
-            </div>
-          );
-        })}
-      </fieldset>
+          {permissions.map(({ key, name, effects }) => {
+            const selectedLevel = access?.[key] ?? 'off';
+            return (
+              <div key={key} className="permission-setting">
+                <label className="toggle">
+                  <strong>{name}</strong>
+                  <select
+                    value={selectedLevel}
+                    aria-describedby={`local-tools-${key}`}
+                    onChange={(event) => void save(key, accessLevel.parse(event.target.value))}
+                  >
+                    <option value="off">Off</option>
+                    <option value="read">Read</option>
+                    <option value="write">Write</option>
+                  </select>
+                </label>
+                <p id={`local-tools-${key}`} className="small muted">
+                  {effects[selectedLevel]}
+                </p>
+              </div>
+            );
+          })}
+        </fieldset>
+      )}
       <div className="row between">
         <span className="badge" role="status">
           {status.state === 'connected'
@@ -247,8 +249,8 @@ export function NativeBridge() {
             </div>
           )}
           <p className="small muted standard-only">
-            2. Pair an integration below or enable Local tool access. Use Reconnect if the helper
-            was just installed and access was already on.
+            2. Connect an agent above or enable Local tool access. Use Reconnect if the helper was
+            just installed and access was already on.
           </p>
           <p className="small muted standard-only">
             3. After current work finishes, fully quit and reopen Codex to load the installed tools.

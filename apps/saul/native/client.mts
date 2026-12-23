@@ -120,6 +120,10 @@ async function invokeTool<K extends ToolName>(
   input: unknown = {},
 ): Promise<ToolResults[K]> {
   const args = validateCall(name, input);
+  if (name === 'saul_status') {
+    const sessionCount = (await sessions()).length;
+    return validateToolResult(name, { connected: sessionCount > 0, sessionCount }, args);
+  }
   if (name === 'saul_sessions')
     return validateToolResult(name, { sessions: await sessions() }, args);
   let session = 'session' in args ? args.session : undefined;
