@@ -406,6 +406,16 @@ private struct SurfacePreviewControls: View {
                 try await capture(
                     SettingsView(model: preview), surface: "settings", name: "shared-action",
                     size: NSSize(width: 900, height: 750), root: root)
+                var edits = ConfigurationEditor()
+                var copy = configuration.actions[0]
+                copy.id = UUID()
+                copy.name = "Lookup (Shared)"
+                copy.template = "Candidate term: {{fuzzy term}}\nContext: {{fuzzy context}}"
+                edits.request(.action(copy), model: preview)
+                try await capture(
+                    ConfigurationView(model: preview, edits: .constant(edits)), surface: "settings",
+                    name: "shared-action-repair", size: NSSize(width: 900, height: 750), root: root,
+                    settles: true)
                 preview.shutdown()
                 model.settingsSection = .shortcuts
                 model.minimumMode = false

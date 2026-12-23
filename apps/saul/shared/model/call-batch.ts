@@ -149,10 +149,8 @@ export interface DigestOperations {
 export type DigestRequest = DigestOperations[keyof DigestOperations]['request'];
 export type DigestResult<T extends DigestRequest> = DigestOperations[T['action']]['result'];
 export type CallControl = Exclude<DigestRequest, { action: 'start' | 'resolve' }>;
-export type CallLookup = Pick<
-  DigestBatch,
-  'items' | 'action' | 'pdfProcessing' | 'sharedAction'
-> & {
+export type CallLookup = Pick<DigestBatch, 'items' | 'action' | 'pdfProcessing'> & {
+  sharedAction?: DigestBatch['sharedAction'] | { id: string };
   currentModel?: import('./execution-route.ts').FrozenModel | null;
 };
 

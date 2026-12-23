@@ -126,7 +126,7 @@ function callHistorySchemas(strict: boolean) {
       items: batchFields.items,
       pdfProcessing: batchFields.pdfProcessing,
       action: action.optional(),
-      sharedAction: sharedAction.optional(),
+      sharedAction: sharedAction.or(sharedAction.pick({ id: true })).optional(),
       currentModel: frozenModel.nullish(),
     }),
   };

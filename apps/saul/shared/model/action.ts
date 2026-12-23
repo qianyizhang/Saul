@@ -67,8 +67,9 @@ export const sharedAction = z.strictObject({
   target: z.strictObject({ kind: targetKind, presetId: uuid }),
 });
 export type SharedAction = z.infer<typeof sharedAction>;
+export const sharedActionLimit = 32;
 export const actionSection = z
-  .strictObject({ version: z.literal(1), actions: z.array(sharedAction).max(32) })
+  .strictObject({ version: z.literal(1), actions: z.array(sharedAction).max(sharedActionLimit) })
   .refine(
     ({ actions }) =>
       new Set(actions.map((a) => a.id)).size === actions.length &&

@@ -165,6 +165,7 @@ export class CallBatchRunner {
           if (modelChange) comparison.fields.push(modelChange);
           if (
             snapshot.sharedAction &&
+            'target' in snapshot.sharedAction &&
             JSON.stringify(batch.sharedAction) !== JSON.stringify(snapshot.sharedAction)
           )
             comparison.fields.push('Action definition');

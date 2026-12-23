@@ -1,4 +1,4 @@
-import { sharedWrite } from '../../shared/model/action.ts';
+import { sharedWrite, sharedActionLimit } from '../../shared/model/action.ts';
 import { inspectPreset } from '../configuration/inspect';
 import { validateConnections } from '../../shared/protocol/shared-presets-contract.mts';
 import { officialOpenAI } from '../../shared/protocol/credentials-contract.mts';
@@ -160,24 +160,34 @@ export function settingsOperations(draft: SettingsDraft, locked?: string, connec
   const { recipes, presets, selectedRecipeId } = configuration;
   const presetFull =
     presets.length >= presetLimit ? `Keep at most ${presetLimit} presets.` : undefined;
-  const actionsFull =
-    recipes.filter((r) => !r.sharedTarget).length >= readingActionLimit
-      ? `Keep at most ${readingActionLimit} actions.`
+  const sharedCount = recipes.filter((r) => r.sharedTarget).length;
+  const localFull =
+    recipes.length - sharedCount >= readingActionLimit
+      ? `Keep at most ${readingActionLimit} local Actions.`
+      : undefined;
+  const sharedFull =
+    sharedCount >= sharedActionLimit
+      ? `Keep at most ${sharedActionLimit} shared Actions.`
       : undefined;
   const available = (issue?: string) => {
     const reason = locked ?? issue;
     return { enabled: !reason, reason };
   };
+  const portable = draft.retained.sharedPresetRevision !== undefined && presets.some(sharedWrite);
+  const local = available(
+    writePreset(draft) ? localFull : 'Add a Write preset before adding a reading action.',
+  );
+  const shared = available(portable ? sharedFull : 'Choose a shared Write Model Preset first.');
+  const selected = recipes.find((r) => r.id === draft.recipeId);
   return {
     'add-preset': available(presetFull),
     'remove-preset': available(removalIssue(draft)),
-    'add-recipe': available(
-      writePreset(draft)
-        ? draft.retained.sharedPresetRevision !== undefined && presets.some(sharedWrite)
-          ? undefined
-          : actionsFull
-        : 'Add a Write preset before adding a reading action.',
-    ),
+    'add-recipe': {
+      ...(portable ? shared : local),
+      local,
+      copy: shared,
+      duplicate: available(selected?.sharedTarget ? sharedFull : localFull),
+    },
     'remove-recipe': available(
       draft.recipeId === selectedRecipeId
         ? 'Choose another default action before removing this one.'
@@ -188,7 +198,7 @@ export function settingsOperations(draft: SettingsDraft, locked?: string, connec
     ),
     'add-illustrate': {
       ...available(
-        actionsFull ?? (presets.some((p) => p.capability === 'draw') ? undefined : presetFull),
+        localFull ?? (presets.some((p) => p.capability === 'draw') ? undefined : presetFull),
       ),
       visible: !recipes.some((r) => r.id === 'recipe-illustrate'),
     },
@@ -215,11 +225,15 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
   const settings = draft.values;
   const configuration = settings.configuration;
   // Recompute against the current draft even if a caller holds an older snapshot.
+  const choices = settingsOperations(draft);
   const operations: Partial<
     Record<SettingsEdit['type'], { enabled: boolean; reason?: string; visible?: boolean }>
-  > = settingsOperations(draft);
-  const operation = operations[edit.type];
-  if (operation?.visible === false) return draft;
+  > = choices;
+  const operation =
+    edit.type === 'add-recipe' && edit.mode
+      ? choices['add-recipe'][edit.mode]
+      : operations[edit.type];
+  if (operation && 'visible' in operation && operation.visible === false) return draft;
   if (operation && !operation.enabled) throw new Error(operation.reason);
   switch (edit.type) {
     case 'add-connection': {

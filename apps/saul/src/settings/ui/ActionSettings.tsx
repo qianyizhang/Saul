@@ -23,6 +23,7 @@ export function ActionSettings({
 }) {
   const recipe =
     configuration.recipes.find((item) => item.id === recipeId) || configuration.recipes[0]!;
+  const add = actions['add-recipe'];
   const preset = recipePreset(configuration, recipe);
   const presetField = useRef<HTMLSelectElement>(null);
   const openedLink = useRef(false);
@@ -233,6 +234,8 @@ export function ActionSettings({
               <button
                 type="button"
                 className="btn"
+                disabled={!add.duplicate.enabled}
+                title={add.duplicate.reason}
                 onClick={() =>
                   onEdit({ type: 'add-recipe', mode: 'duplicate', id: crypto.randomUUID() })
                 }
@@ -245,6 +248,8 @@ export function ActionSettings({
                   <button
                     type="button"
                     className="btn"
+                    disabled={!add.copy.enabled}
+                    title={add.copy.reason}
                     onClick={() =>
                       onEdit({ type: 'add-recipe', mode: 'copy', id: crypto.randomUUID() })
                     }
@@ -271,7 +276,8 @@ export function ActionSettings({
           <button
             type="button"
             className="btn"
-            disabled={!actions['add-recipe'].enabled}
+            disabled={!add.local.enabled}
+            title={add.local.reason}
             onClick={() => onEdit({ type: 'add-recipe', mode: 'local', id: crypto.randomUUID() })}
           >
             Add local
@@ -289,10 +295,10 @@ export function ActionSettings({
         )}
         <button
           className="btn"
-          disabled={!actions['add-recipe'].enabled}
+          disabled={!add.enabled}
           onClick={() => onEdit({ type: 'add-recipe', id: crypto.randomUUID() })}
           aria-label="Add action"
-          title={actions['add-recipe'].reason ?? 'Add action'}
+          title={add.reason ?? 'Add action'}
         >
           <ControlIcon symbol="add" /> Add action
         </button>

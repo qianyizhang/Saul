@@ -25,6 +25,7 @@ interface Fixture {
   library: SharedPresets;
   sections: Record<string, { revision: number; value?: Record<string, unknown> }>;
   failChoiceSave: boolean;
+  failSettingsRead?: boolean;
 }
 async function installSharedSummary(
   worker: Worker,
@@ -57,6 +58,11 @@ async function installSharedSummary(
         async (_host: string, packet: { id: string; request: StorageHelperRequest }) => {
           const r = packet.request;
           let result: Record<string, unknown>;
+          if (r.action === 'presets-read' && state.failSettingsRead)
+            return {
+              id: packet.id,
+              event: { type: 'error', message: 'Model settings disconnected' },
+            };
           if (r.action === 'presets-read') result = { library: state.library };
           else if (r.action === 'config-read')
             result = { config: state.sections[r.section] ?? { revision: 0 } };
@@ -479,5 +485,13 @@ test('a shared Action sends captured text with a one-run model override and reop
   await expect(reader.getByText(/"lead":/).first()).toBeVisible();
   await reader.reload();
   await expect(reader.getByText(/"lead":/).first()).toBeVisible();
+  await reader.close();
+  await worker.evaluate(() => {
+    (
+      globalThis as unknown as { summaryConnectionFixture: Fixture }
+    ).summaryConnectionFixture.failSettingsRead = true;
+  });
+  const reopened = await openDigestReader(context, popup, worker, source.url());
+  await expect(reopened.getByText(/"lead":/).first()).toBeVisible();
   expect(await generations(worker)).toHaveLength(1);
 });

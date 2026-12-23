@@ -209,7 +209,10 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
     const state = (globalThis as unknown as { sharedSettingsFixture: { library: SharedPresets } })
       .sharedSettingsFixture;
     state.library.connections![1]!.name = 'Renamed in EZ';
-    state.library.actions![0]!.name = 'Edited in EZ';
+    const actions = state.library.actions!;
+    actions[0]!.name = 'Edited in EZ';
+    while (actions.length < 32)
+      actions.push({ ...actions[0]!, id: crypto.randomUUID(), name: 'Shared ' + actions.length });
     state.library.revision++;
   });
   await page.reload();
@@ -220,4 +223,11 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
   await expect(page.getByLabel('Library connection name', { exact: true })).toHaveValue(
     'Renamed in EZ',
   );
+  await settingsSection(page, 'Actions');
+  await expect(page.getByRole('button', { name: 'Add action', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Add local', exact: true }).click();
+  await page.getByText('Edit action', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Copy to Shared', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeEnabled();
 });

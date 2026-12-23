@@ -78,6 +78,7 @@ import {
 export { TEMPLATE_FIELDS, parseTemplate, type TemplateField } from '../../shared/model/action.ts';
 import {
   parseTemplate,
+  sharedActionLimit,
   asSharedAction,
   sharedWrite,
   targetKind,
@@ -318,22 +319,24 @@ export function normalizeConfiguration(
 
 export function validateConfiguration(configuration: ReadingConfiguration, shared = false): void {
   if (configuration.schemaVersion !== 1) throw new Error('Unsupported configuration version.');
-  for (const [label, items, limit] of [
-    ['presets', configuration.presets, presetLimit],
-    ['recipes', configuration.recipes, readingActionLimit],
+  const { recipes, presets } = configuration;
+  const minimum = shared ? 0 : 1;
+  if (presets.length < minimum || presets.length > presetLimit)
+    throw new Error(`Keep between ${minimum} and ${presetLimit} presets.`);
+  const sharedCount = recipes.filter((r) => r.sharedTarget).length;
+  if (sharedCount > sharedActionLimit)
+    throw new Error(`Keep at most ${sharedActionLimit} shared Actions.`);
+  if (recipes.length - sharedCount > readingActionLimit)
+    throw new Error(`Keep at most ${readingActionLimit} local Actions.`);
+  for (const [label, items] of [
+    ['presets', presets],
+    ['recipes', recipes],
   ] as const) {
-    const minimum = shared && label === 'presets' ? 0 : 1;
-    if (
-      items.length < minimum ||
-      items.filter((item) => !('sharedTarget' in item && item.sharedTarget)).length > limit
-    )
-      throw new Error(`Keep between ${minimum} and ${limit} ${label}.`);
-    const names = items.map((item) => item.name.trim().toLocaleLowerCase());
     const identities = items.map(
       (item) =>
-        `${'provider' in item ? item.provider : (item.sharedTarget ?? '')}:${item.name.trim().toLowerCase()}`,
+        `${'provider' in item ? item.provider : item.sharedTarget ? 'shared' : 'local'}:${item.name.trim().toLowerCase()}`,
     );
-    if (names.some((name) => !name) || new Set(identities).size !== identities.length)
+    if (items.some((item) => !item.name.trim()) || new Set(identities).size !== identities.length)
       throw new Error(`Names must be nonempty and unique within ${label}.`);
     const ids = items.map((item) => item.id);
     if (ids.some((id) => !id) || new Set(ids).size !== ids.length)

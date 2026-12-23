@@ -60,13 +60,22 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
         capability == .draw ? "photo" : legacyMode?.symbol ?? "text.badge.plus"
     }
 
-    public func validateInputs() throws {
+    public func validatedTemplate() throws -> PromptTemplate {
+        let parsed = try PromptTemplate(template)
+        if sharedTarget != nil && parsed.fields != ["text"] {
+            throw EZError(
+                "Shared Actions accept only {{text}}. Replace the other fields or keep this Action local.")
+        }
+        return parsed
+    }
+
+    @discardableResult public func validateInputs() throws -> PromptTemplate {
         guard systemPrompt.utf8.count <= 32_768 else {
             throw EZError("System prompt is too large (32 KB maximum).")
         }
         if sharedTarget != nil {
             guard capability == .write, !webSearch, imageInput == nil, legacyMode == nil,
-                try PromptTemplate(template).fields == ["text"], name.utf16.count <= 80
+                name.utf16.count <= 80
             else { throw EZError("Shared Actions use Write and {{text}} only. Keep other Actions local.") }
         }
         if webSearch && capability != .write { throw EZError("Web search requires Write.") }
@@ -75,6 +84,7 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
                 imageInput.count <= 80
             else { throw EZError("Name the image input on a Draw action (up to 80 characters).") }
         }
+        return try validatedTemplate()
     }
 
     public func prepare(
@@ -118,7 +128,7 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
         provider: GenerationProviderID
     ) throws -> Compiled {
         if sharedTarget == .agent { throw EZError("Agent execution is unavailable.") }
-        try validateInputs()
+        let parsed = try validateInputs()
         if webSearch && provider == .chatGPTPlan {
             throw EZError("Web search needs an OpenAI API Write preset.")
         }
@@ -126,7 +136,7 @@ public struct Action: Codable, Equatable, Identifiable, Sendable {
             throw EZError("Choose a \(capability.name) preset for this action.")
         }
         if let message = preset.availabilityError(in: models, provider: provider) { throw EZError(message) }
-        let prompt = try PromptTemplate(template).render(values, fieldLabel: inputLabel(_:))
+        let prompt = try parsed.render(values, fieldLabel: inputLabel(_:))
         if capability == .draw {
             let options = preset.imageOptions ?? ImageOptions()
             if options.outputFormat == "gif" && imageInput != nil {
@@ -323,7 +333,6 @@ public struct Configuration: Codable, Equatable {
                 throw EZError("Action ‘\(action.name)’ needs an existing default preset.")
             }
             try action.validateInputs()
-            _ = try PromptTemplate(action.template)
         }
         for preset in presets {
             guard preset.connectionKey.range(of: "^[a-z][a-z0-9-]{0,63}$", options: .regularExpression) != nil

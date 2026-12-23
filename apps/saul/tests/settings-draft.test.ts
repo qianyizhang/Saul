@@ -1,3 +1,5 @@
+import { sample } from './helpers/shared-action';
+import { asRecipe } from '../shared/model/action.ts';
 import { expect, it } from 'vitest';
 import {
   createSettingsDraft,
@@ -7,7 +9,7 @@ import {
   inspectDraftPreset,
 } from '../src/settings/draft';
 import { DEFAULT_CONFIGURATION } from '../src/configuration/definition';
-import { configurationFor } from '../src/configuration/definition';
+import { configurationFor, validateConfiguration } from '../src/configuration/definition';
 import type { Configuration } from '../src/configuration/definition';
 
 function savedChoices(): Configuration {
@@ -414,4 +416,50 @@ it('copies to a fresh shared ID only on request and requires explicit field and 
     mode: 'duplicate',
   });
   expect(duplicate.values.configuration.recipes.at(-1)?.id).not.toEqual(id);
+});
+
+function actionLibrary(local: number, shared: number) {
+  const settings = savedChoices();
+  settings.sharedPresetRevision = 1;
+  const config = settings.configuration!;
+  config.presets.find((p) => p.id === 'plan-b')!.id = sample.action.target.presetId;
+  const first = config.recipes[0]!;
+  config.recipes = [
+    first,
+    ...Array.from({ length: local - 1 }, (_, i) => ({
+      ...first,
+      id: crypto.randomUUID(),
+      name: 'Local ' + i,
+    })),
+    ...Array.from({ length: shared }, (_, i) =>
+      asRecipe({ ...sample.action, id: crypto.randomUUID(), name: 'Shared ' + i }),
+    ),
+  ];
+  return settings;
+}
+it.each(['shared', 'local'] as const)(
+  'blocks adding or copying into a full %s list but allows the other scope',
+  (scope) => {
+    const shared = scope === 'shared';
+    const settings = actionLibrary(shared ? 1 : 32, shared ? 32 : 1);
+    const draft = createSettingsDraft(settings);
+    const add = (mode?: 'local' | 'copy' | 'duplicate') =>
+      editSettingsDraft(draft, { type: 'add-recipe', id: crypto.randomUUID(), mode });
+    expect(() => add(shared ? undefined : 'local')).toThrow(/32/);
+    expect(() => add(shared ? 'copy' : 'duplicate')).toThrow(/32/);
+    expect(add(shared ? 'local' : undefined).values.configuration.recipes).toHaveLength(34);
+    const config = settings.configuration!;
+    const source = config.recipes.find((r) => !!r.sharedTarget === shared)!;
+    config.recipes.push({ ...source, id: crypto.randomUUID(), name: 'Extra' });
+    expect(() => validateConfiguration(config, true)).toThrow(/32/);
+  },
+);
+it('shares one name scope across target kinds and allows 32 local plus 32 shared Actions', () => {
+  const config = actionLibrary(32, 32).configuration!;
+  const agent = config.recipes.at(-1)!;
+  agent.sharedTarget = 'agent';
+  agent.name = config.recipes[0]!.name;
+  expect(() => validateConfiguration(config, true)).not.toThrow();
+  agent.name = '  SHARED 0  ';
+  expect(() => validateConfiguration(config, true)).toThrow(/unique/);
 });

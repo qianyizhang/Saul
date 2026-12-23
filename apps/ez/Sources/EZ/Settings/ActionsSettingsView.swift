@@ -5,6 +5,7 @@ import SwiftUI
 struct ActionsSettingsView: View {
     @ObservedObject var model: AppModel
     @Binding var edits: ConfigurationEditor
+    @State private var showTemplate = false
     private var action: Action? {
         get { edits.action }
         nonmutating set { edits.action = newValue }
@@ -49,8 +50,8 @@ struct ActionsSettingsView: View {
                         }
                     }.frame(width: 145)
                     Divider()
-                    if action != nil {
-                        actionEditor
+                    if let item = action {
+                        actionEditor(item)
                     } else if !model.minimumMode {
                         Text("Add an action with a prompt and a default preset.").foregroundStyle(.secondary)
                     }
@@ -86,7 +87,7 @@ struct ActionsSettingsView: View {
         selectAction(copy)
     }
 
-    private var actionEditor: some View {
+    private func actionEditor(_ item: Action) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             SettingsTextField(label: "Action name", text: actionBinding(\.name))
             if let item = action {
@@ -172,10 +173,14 @@ struct ActionsSettingsView: View {
             if action?.capability == .write {
                 SettingsTextEditor(label: "System prompt", text: actionBinding(\.systemPrompt), height: 125)
             }
+            let parsed = Result { try item.validatedTemplate() }
             if action?.sharedTarget != nil {
-                DisclosureGroup("Prompt template") {
+                DisclosureGroup("Prompt template", isExpanded: $showTemplate) {
                     SettingsTextEditor(
                         label: "Use {{text}} only", text: actionBinding(\.template), height: 64)
+                }
+                .onChange(of: item.id, initial: true) { _, _ in
+                    if case .failure = parsed { showTemplate = true } else { showTemplate = false }
                 }
             } else {
                 SettingsTextEditor(
@@ -183,7 +188,8 @@ struct ActionsSettingsView: View {
                     text: actionBinding(\.template), height: action?.capability == .draw ? 125 : 64)
                 if !model.minimumMode { SettingsFieldRow { templateHint } }
             }
-            if let template = try? PromptTemplate(action?.template ?? "") {
+            switch parsed {
+            case .success(let template):
                 DisclosureGroup(
                     model.minimumMode
                         ? "Preview"
@@ -196,8 +202,8 @@ struct ActionsSettingsView: View {
                         }
                     }.padding(.top, 8)
                 }.font(AppStyle.caption)
-            } else {
-                AppNotice(message: templateError, tone: .warning)
+            case .failure(let error):
+                AppNotice(message: error.localizedDescription, tone: .warning)
             }
             SettingsEditButtons(
                 item: "action", minimum: model.minimumMode, dirty: edits.actionIsDirty,
@@ -213,12 +219,6 @@ struct ActionsSettingsView: View {
 
     private func selectAction(_ item: Action) { edits.request(.action(item), model: model) }
 
-    private var templateError: String {
-        do {
-            _ = try PromptTemplate(action?.template ?? "")
-            return ""
-        } catch { return error.localizedDescription }
-    }
     private func actionBinding<Value>(_ path: WritableKeyPath<Action, Value>) -> Binding<Value> {
         let original = action![keyPath: path]
         return Binding(get: { action?[keyPath: path] ?? original }, set: { action?[keyPath: path] = $0 })

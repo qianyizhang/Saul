@@ -142,7 +142,7 @@ export function createCallAdmission({
             (a) => a.sharedTarget && a.id === choices.sharedActionId,
           )
         : undefined;
-    if (choices.sharedActionId && !recipe)
+    if (settings.state === 'ready' && choices.sharedActionId && !recipe)
       throw Error('Shared Action unavailable. Choose another in Settings → Calls.');
     const sharedAction = recipe && asSharedAction(recipe);
     if (sharedAction?.target.kind === 'agent') throw Error('Agent execution is unavailable.');
@@ -249,7 +249,8 @@ export function createCallAdmission({
       )
         throw new Error('A source tab changed or closed. Use Call Saul on the page you want.');
     }
-    if (request.review && request.review.stamp !== view.stamp) return changed(view);
+    if (view.settings.state === 'ready' && request.review && request.review.stamp !== view.stamp)
+      return changed(view);
     if (!request.previousBatchId) {
       // Route comparison uses saved public choices only. A broken current preset never blocks reuse.
       let currentModel: FrozenModel | null = null;
@@ -267,7 +268,12 @@ export function createCallAdmission({
       }
       const resolved = await lookup(request.id, {
         items: view.sources.items,
-        ...(view.sharedAction && { sharedAction: view.sharedAction }),
+        // A saved choice still identifies its batch when the model settings are offline.
+        sharedAction:
+          view.sharedAction ??
+          (view.saved.choices.sharedActionId
+            ? { id: view.saved.choices.sharedActionId }
+            : undefined),
         action: view.selected,
         currentModel,
         pdfProcessing:
@@ -306,6 +312,7 @@ export function createCallAdmission({
     // A catalog check or live page comparison may yield to navigation or a settings edit.
     // Review the new inputs before saving a default or handing a frozen batch to the runner.
     let latest = await inspect(request);
+    if (latest.settings.state !== 'ready') throw new Error(latest.settings.error);
     if (latest.stamp !== view.stamp) return changed(latest);
     if (!view.sharedAction && picked && picked !== view.presetId) {
       await saveChoices(latest.saved.source, { ...latest.saved.choices, builtinPresetId: picked });

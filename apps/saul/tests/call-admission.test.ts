@@ -238,3 +238,20 @@ it('rejects agent targets before model validation or starting a Call', async () 
   expect(f.start).not.toHaveBeenCalled();
   expect(f.checkModel).not.toHaveBeenCalled();
 });
+
+it('looks up a disconnected shared Action by ID and preserves the settings error on a miss', async () => {
+  const f = admissionFixture(sample.action);
+  f.readSettings.mockRejectedValue(new Error('Settings disconnected'));
+  f.lookup.mockResolvedValueOnce({ batch: { id: 'saved' } as DigestBatch, comparisons: [] });
+  await expect(f.launch(intent)).resolves.toMatchObject({ kind: 'reused', batch: { id: 'saved' } });
+  expect(f.lookup).toHaveBeenCalledWith(
+    intent.id,
+    expect.objectContaining({ sharedAction: { id: sample.action.id } }),
+  );
+  await expect(f.launch(intent)).rejects.toThrow('Settings disconnected');
+  await expect(f.launch({ ...intent, review: { stamp: 'old' } })).rejects.toThrow(
+    'Settings disconnected',
+  );
+  expect(f.checkModel).not.toHaveBeenCalled();
+  expect(f.start).not.toHaveBeenCalled();
+});

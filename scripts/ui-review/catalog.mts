@@ -352,6 +352,7 @@ const journeys: CaseRule[] = [
       [/^presets$/, 'presets', 'Model Presets'],
       [/^actions$/, 'actions', 'Actions'],
       [/^shared-action$/, 'shared-action', 'Shared Action'],
+      [/^shared-action-repair$/, 'shared-action-repair', 'Repair a shared copy'],
       [/^preferences$/, 'preferences', 'Preferences'],
       [/^shortcuts$/, 'shortcuts', 'Review shortcuts'],
       [/^shortcuts-standard-overridden$/, 'override', 'Override a shortcut'],
