@@ -112,8 +112,17 @@ Copy in a popover so the reader toolbar keeps its size.
 
 **Save** acts on a dirty draft. **Reload** stays reachable and confirms before
 discarding dirty edits. Failed saves keep the draft. Overview shows loaded
-identity and points to editors. Local Saul Actions use Response language. For [shared text Actions](actions-and-attempts.md#action-preparation), instructions set language and the selection context switch controls supplementary browser data. Both apps show Default Model Preset in the editor and Run with for an override. Deep Dives
-has its own **Save instruction** in Saul Preferences. Saul uses its shared
+identity and points to editors. Local Saul Actions use Response language. For
+[shared text Actions](actions-and-attempts.md#action-preparation), instructions
+set language and the selection context switch controls supplementary browser data.
+Use **Run with** for an override. The Action editor identifies the **Default
+Model Preset**. Saul shortens the visible field label to **Default preset**
+and includes the full name and selected Action in its accessible name.
+
+Deep dives has its own **Save instruction** in Saul Preferences. A pending
+instruction stays marked **Unsaved** when collapsed, even after the main
+Settings draft is saved. [Browser check](../apps/saul/tests/e2e/settings-layout.spec.ts).
+Saul uses its shared
 dialog for in-app confirmations. Chrome supplies the prompt when the user
 closes or reloads a document with an unsaved Settings draft.
 
