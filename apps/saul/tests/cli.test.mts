@@ -224,6 +224,22 @@ describe('CLI input and failures', () => {
     expect(result.readStdin).not.toHaveBeenCalled();
   });
 
+  it('distinguishes a redundant bookmark from an uncertain write', async () => {
+    const edit = { id: 'test-entry', change: 'unbookmark' };
+    const error = 'Bookmark already in the requested state.';
+    const result = await invoke(['library', 'preview', JSON.stringify({ edit })], {
+      callTool: async () => {
+        throw new Error(error);
+      },
+    });
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stderr)).toMatchObject({
+      error,
+      code: 'invalid_input',
+      recovery: 'No change needed.',
+    });
+  });
+
   it('exposes stdin failure as usage and client failures as runtime errors', async () => {
     const stdin = await invoke(['tabs', 'list', '-'], {
       readStdin: async () => {

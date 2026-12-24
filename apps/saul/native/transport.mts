@@ -108,6 +108,7 @@ export function operationFailure(error: string) {
       'Check the intended pairing and grants in Saul.',
     ],
     [/busy|work is active|already running/i, 'busy', 'Wait for active work to finish.'],
+    [/^Bookmark already in the requested state\.$/, 'invalid_input', 'No change needed.'],
     [
       /unknown action|expired or unavailable|entry unavailable|run unavailable|not found/i,
       'not_found',
