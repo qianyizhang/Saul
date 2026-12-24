@@ -426,9 +426,9 @@ surface commands, field projection, event streams and a global dry-run flag.
 
 Keep the normal settings view to one status row. The agent can prepare
 a ten-minute public invitation. The user matches the short code and chooses
-**Allow drafts** to grant settings read, draft read, draft preparation and
+**Allow draft access** to grant settings read, draft read, draft preparation and
 window display together. **Pair only** starts with no data grants.
-Keep the separate permissions behind **Customize**. Existing pairings gain
+Keep the separate permissions behind **Permissions**. Existing pairings gain
 nothing on upgrade. Both apps support `pair NAME --request` and show a
 compact permission table. Saul checks the public request in the intended
 Chrome profile. **Pair for sharing** keeps all optional grants off. Each

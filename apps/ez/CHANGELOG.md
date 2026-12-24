@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Review each pairing under **Permissions**. **Allow draft access** includes
+  settings and prompts. Shared sign-in controls are under **Credential helper**.
+
 - Agent access now rejects web search drafts and redundant bookmark changes.
   Settings previews ignore differences in preset ID capitalization. If permissions
   change after a Library write, verify the entry before retrying.

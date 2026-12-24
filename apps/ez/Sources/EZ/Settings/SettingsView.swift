@@ -189,10 +189,10 @@ struct SettingsView: View {
             }
             Toggle("Min Mode", isOn: $model.minimumMode).toggleStyle(.switch)
                 .help("Hide secondary labels and descriptions.")
-            DisclosureGroup("Integrations") {
+            DisclosureGroup("Credential helper") {
                 VStack(alignment: .leading, spacing: 10) {
                     if !model.minimumMode {
-                        Text("The signed credential helper manages shared sign-in and keys.")
+                        Text("Manages shared sign-in and API keys.")
                             .font(AppStyle.caption)
                     }
                     Button(model.sharedCredentialsConnected ? "Disconnect helper" : "Connect helper") {

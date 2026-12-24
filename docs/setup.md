@@ -29,7 +29,7 @@ creates `~/.local/bin/ez`. Add that directory to PATH if needed. Set
 `EZ_BIN_DIR` to use another directory. A conflicting command blocks replacement.
 Verify with `ez tools` offline and `ez status` after [pairing](../apps/ez/docs/agent-access.md).
 An agent can run `ez pair codex --request` to prepare the connection for you.
-Choose **Connect…** in EZ Preferences, match the code and choose **Allow drafts**.
+Choose **Connect…** in EZ Preferences, match the code and choose **Allow draft access**.
 This leaves model runs and saved edits off.
 
 The optional skill installs independently. Rerun the first command to update.

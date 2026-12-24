@@ -72,7 +72,7 @@ struct AgentManager: View {
                             if let activity = access.activity[entry.code] {
                                 Text(activity).foregroundStyle(AppStyle.secondaryText)
                             }
-                            DisclosureGroup("Customize") {
+                            DisclosureGroup("Permissions") {
                                 VStack(alignment: .leading, spacing: 8) {
                                     ForEach(Grant.allCases, id: \.self) { grant in
                                         if grant.parent.map({ entry.grants.contains($0) }) ?? true {
@@ -133,7 +133,8 @@ struct AgentManager: View {
                 permission("Applies to", "All programs using this key")
             }
             HStack {
-                Button("Allow drafts") { approve(code, requested, true) }.buttonStyle(.borderedProminent)
+                Button("Allow draft access") { approve(code, requested, true) }.buttonStyle(
+                    .borderedProminent)
                 Button("Pair only") { approve(code, requested, false) }.help(
                     "Start without permissions and customize access yourself.")
             }

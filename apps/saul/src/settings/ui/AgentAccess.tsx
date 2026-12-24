@@ -127,7 +127,7 @@ export function AgentAccess() {
                   />
                 </label>
                 <details>
-                  <summary>Customize</summary>
+                  <summary>Permissions</summary>
                   <div className="stack">
                     {(
                       [

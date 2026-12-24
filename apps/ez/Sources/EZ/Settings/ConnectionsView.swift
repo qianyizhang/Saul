@@ -317,7 +317,7 @@ struct ConnectionsView: View {
                 .font(.callout).foregroundStyle(problem != nil ? DesignTokens.danger : .primary)
                 Spacer()
                 if !model.sharedCredentialsConnected {
-                    Button("Open Integrations") { model.settingsSection = .preferences }
+                    Button(AppModel.setupLabel(for: .preferences)) { model.settingsSection = .preferences }
                 } else if canCheck {
                     Button("Check") { Task { await model.refreshConnection(connection, intent: .check) } }
                         .disabled(checkingExplicitly || busy)

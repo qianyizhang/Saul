@@ -303,7 +303,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     ).resolves.toHaveProperty('error');
     await expect(cli('beta', 'tabs', 'list')).rejects.toThrow(/not allowed/);
     await expect(panel.getByLabel('Read settings').first()).toBeHidden();
-    await panel.getByText('Customize', { exact: true }).first().click();
+    await panel.getByText('Permissions', { exact: true }).first().click();
     const settingsGrant = panel
       .getByRole('group', { name: 'alpha' })
       .getByLabel('Read settings and prompts', { exact: true });
@@ -696,7 +696,7 @@ test('paired settings edits and authorized model calls use reviewed settings and
     await panel.getByRole('button', { name: 'Pair for sharing' }).click();
     await expect(panel.getByRole('checkbox', { name: 'alpha', exact: true })).toBeChecked();
     await link.start();
-    await panel.getByText('Customize', { exact: true }).click();
+    await panel.getByText('Permissions', { exact: true }).click();
     const grant = async (label: RegExp, on = true) => {
       const field = panel.getByLabel(label);
       await field.click();
@@ -732,7 +732,7 @@ test('paired settings edits and authorized model calls use reviewed settings and
     await settingsSection(popup, 'Preferences');
     await popup.getByText('Integrations', { exact: true }).click();
     await panel.getByText('Agent access', { exact: true }).click();
-    await panel.getByText('Customize', { exact: true }).click();
+    await panel.getByText('Permissions', { exact: true }).click();
     expect(await callMcp('saul_settings_read', { actionId })).toMatchObject({
       action: { target: { presetId: work.id }, instructions: edit.patch.instructions },
     });
@@ -784,9 +784,9 @@ test('paired settings edits and authorized model calls use reviewed settings and
     await grant(/^Organize Library/);
     if (reviewScreenshots) {
       await popup.bringToFront();
-      await panel.getByText('Customize', { exact: true }).click();
+      await panel.getByText('Permissions', { exact: true }).click();
       await panel.screenshot({ path: info.outputPath('integrations-agent-simple-light.png') });
-      await panel.getByText('Customize', { exact: true }).click();
+      await panel.getByText('Permissions', { exact: true }).click();
       for (const colorScheme of ['light', 'dark'] as const) {
         await popup.setViewportSize({ width: colorScheme === 'light' ? 390 : 1024, height: 850 });
         await popup.emulateMedia({ colorScheme });

@@ -41,14 +41,14 @@ Only the user's request authorizes a change or model submission.
   Integrations → Agent access. Match the code and choose Pair for sharing.
   Only explicitly shared articles are available, for 30 minutes.
 - For EZ use `ez pair codex --request`. Open Settings → Preferences →
-  Agent access → Connect. Match the code and choose Allow drafts for
+  Agent access → Connect. Match the code and choose Allow draft access for
   settings and prompt reads, draft preparation and window display.
   Pair only starts without permissions. Close Settings before draft work.
 - For either app use Check again to refresh a request. If the installed
   version lacks requests, use `pair codex` and Pair manually with the public
   code. Never request a private key. Programs using the same key share access.
 - Use the corresponding integration name in the CLI environment. Refresh
-  capabilities after approval. Ask only for missing grants in Customize.
+  capabilities after approval. Ask only for missing grants in Permissions.
   Changing Saul permissions expires current shares.
 
 ## Read an article and earlier notes

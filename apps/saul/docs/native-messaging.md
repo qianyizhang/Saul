@@ -50,7 +50,7 @@ within the paired channel.
 
 Run **capabilities** to check this pair's granted operations and scopes in
 the current Chrome profile. In **Preferences → Integrations → Agent access**,
-choose **Customize** for the intended integration and turn on **Read settings and prompts**. Existing and new
+choose **Permissions** for the intended integration and turn on **Read settings and prompts**. Existing and new
 pairings start with this switch off. Changing access expires current shares.
 
 ```sh
@@ -73,8 +73,8 @@ authorizes no configuration changes, model runs or article reads.
 
 ### Authorize edits and runs
 
-In **Agent access** choose **Customize** beside the intended integration.
-Pause with its switch or revoke in Customize. Each added permission starts off.
+In **Agent access** choose **Permissions** beside the intended integration.
+Pause with its switch or revoke in Permissions. Each added permission starts off.
 Only grant access you want that registration to use directly. A preview lets
 the caller inspect one change. Once authorized, applying it needs no further
 click in Saul. Turning off a read permission clears its associated edit
@@ -184,8 +184,8 @@ can remain in the recipient's history.
 
 ### Read saved context
 
-In **Settings → Preferences → Integrations → Agent access → Customize**, choose permissions
-for the intended integration. Both start off. Each covers exact URLs the
+Under **Agent access**, open **Permissions** for the intended pairing.
+Both reading permissions start off. Each covers exact URLs the
 client supplies, including closed pages. No open-tab permission is required.
 
 - **Read annotations in this Chrome profile** includes saved quotes, comments,

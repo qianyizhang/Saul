@@ -105,7 +105,7 @@ discovery for its connection; a successful plan Check clears only that
 account's pause and leaves Retry to the user. A sign-out warning about remote
 revocation stays beside the locally signed-out account.
 **History file** in Preferences reveals the file in Finder. Open **History** to read saved answers.
-Helper and app-binding controls live in Preferences → Integrations. See the
+Connect or disconnect the shared helper in Preferences → Credential helper. See the
 [shared contract](../../../contracts/configuration.md#connections-and-presets) for identity,
 catalog and preset guarantees.
 

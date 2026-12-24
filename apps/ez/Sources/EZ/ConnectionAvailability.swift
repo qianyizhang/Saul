@@ -5,7 +5,7 @@ import SaulNativeValues
 
 extension AppModel {
     static func setupLabel(for section: SettingsSection) -> String {
-        section == .preferences ? "Open Integrations" : "Open \(section.title)"
+        "Open \(section.title)"
     }
 
     var lookupGuidance: LookupSession.ConnectionGuidance? {
@@ -133,7 +133,7 @@ extension LookupSession {
         }
         if !connections.connected {
             return ConnectionGuidance(
-                message: "Connect to Saul in Settings → Preferences → Integrations.",
+                message: "Choose Connect helper in Settings → Preferences → Credential helper.",
                 section: .preferences)
         }
         guard let preset else { return nil }

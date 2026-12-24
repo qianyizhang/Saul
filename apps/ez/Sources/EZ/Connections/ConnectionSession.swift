@@ -99,7 +99,9 @@ import SaulNativeValues
     }
 
     private func begin(_ operation: Operation, blocked: Bool) throws {
-        guard connected, !closed else { throw EZError("Connect to Saul before changing credentials.") }
+        guard connected, !closed else {
+            throw EZError("Connect the credential helper before changing credentials.")
+        }
         guard !blocked, !connecting, self.operation == nil else {
             throw EZError("Wait for the current operation before changing connections.")
         }

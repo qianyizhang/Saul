@@ -2,13 +2,13 @@
 
 Ask your agent to connect to EZ. In **Settings → Preferences → Agent access**,
 choose **Connect…**. Match the name and short code with the agent's request
-and choose **Allow drafts**. Close Settings. To try it, ask the agent to
+and choose **Allow draft access**. Close Settings. To try it, ask the agent to
 prepare a short piece of text for review and leave it unsent.
 
-**Allow drafts** lets the integration read saved settings and prompts, inspect
+**Allow draft access** lets the integration read saved settings and prompts, inspect
 and prepare the live draft and show either window. It cannot submit, edit
 saved settings or read the Library. **Pair only** starts with no content or
-write grants. Choose **Manage… → Customize** for individual grants. The switch
+write grants. Choose **Manage… → Permissions** for individual grants. The switch
 pauses one pairing. **Revoke pairing** removes it. Last activity shows one
 operation and time per integration for the current app session.
 
