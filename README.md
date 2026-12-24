@@ -9,15 +9,16 @@
 
 ## Find the right guide
 
-| Goal                                  | Owner                                                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Install, upgrade or recover an app    | [Setup](docs/setup.md)                                                                                       |
-| Understand runtime and data ownership | [Architecture](docs/architecture.md)                                                                         |
-| Check cross-app guarantees            | [Shared contracts](contracts/README.md)                                                                      |
-| Use consistent terms and controls     | [Glossary](GLOSSARY.md), [design](DESIGN.md)                                                                 |
-| Verify a change                       | [Saul testing](apps/saul/docs/testing.md), [EZ verification](apps/ez/docs/verification.md), [CI](docs/ci.md) |
-| Review or retain evidence             | [Feature review](design/SKILL.md), [artifact policy](docs/artifacts.md)                                      |
-| Review planned agent access           | [Agent-native reading and Actions campaign draft](docs/agent-native-campaign.md)                             |
+| Goal                                  | Owner                                                                                                                                                         |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install, upgrade or recover an app    | [Setup](docs/setup.md)                                                                                                                                        |
+| Understand runtime and data ownership | [Architecture](docs/architecture.md)                                                                                                                          |
+| Check cross-app guarantees            | [Shared contracts](contracts/README.md)                                                                                                                       |
+| Use consistent terms and controls     | [Glossary](GLOSSARY.md), [design](DESIGN.md)                                                                                                                  |
+| Verify a change                       | [Saul testing](apps/saul/docs/testing.md), [EZ verification](apps/ez/docs/verification.md), [CI](docs/ci.md)                                                  |
+| Review or retain evidence             | [Feature review](design/SKILL.md), [artifact policy](docs/artifacts.md)                                                                                       |
+| Use an agent                          | [Saul](apps/saul/docs/native-messaging.md#pair-an-integration), [EZ](apps/ez/docs/agent-access.md), [scope and remaining work](docs/agent-native-campaign.md) |
+| Explore prior art and research notes  | [Research](docs/research/README.md)                                                                                                                           |
 
 ## Develop
 
