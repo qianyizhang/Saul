@@ -19,6 +19,13 @@ These meanings apply across applications; surface-specific names live in the
 | Surface                 | A presentation and input mechanism, such as a browser card or native panel.                                                                                                                           |
 | Input/output inspection | Read-only view of a run's saved instructions, inputs, prompt and literal response.                                                                                                                    |
 
+**Agent access** is the Settings area for authorizing local tools. A **pairing request**
+is a temporary invitation. Approving it creates a **pairing** in one Chrome profile
+or in EZ. The displayed name identifies the pairing. [Any program using its key](docs/adr/0009-pair-local-integrations.md)
+shares its **permissions** (called `grants` in the API). Pause keeps the pairing.
+Revoke removes it. See [Saul](apps/saul/docs/native-messaging.md#pair-an-integration)
+and [EZ](apps/ez/docs/agent-access.md) for the permissions each starts with.
+
 A **shared Action** is a [text Action](contracts/actions-and-attempts.md#action-preparation)
 editable in Saul and EZ. An Action can run within a page-level **Call**.
 The [Saul glossary](apps/saul/GLOSSARY.md) describes other Call choices.

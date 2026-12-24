@@ -54,9 +54,7 @@ extension AgentAccess {
         guard let index = config.actions.firstIndex(where: { $0.id == id }) else { throw AgentError.missing }
         let previous = config.actions[index]
         let shared = previous.sharedTarget != nil
-        guard previous.capability == .write, previous.sharedTarget != .agent, !previous.webSearch,
-            previous.imageInput == nil
-        else { throw AgentError.invalid }
+        guard previous.supportsAgentText else { throw AgentError.invalid }
         var updated = config
         var action = previous
         action.name = patch["name"] ?? previous.name
@@ -72,12 +70,18 @@ extension AgentAccess {
         else { throw AgentError.invalid }
         updated.actions[index] = action
         do { try updated.validate() } catch { throw AgentError.invalid }
-        let old = [
-            "name": previous.name, "instructions": previous.systemPrompt, "template": previous.template,
-            "presetId": previous.presetID.wireID,
-        ]
+        func fields(_ action: Action) -> [String: String] {
+            [
+                "name": action.name, "instructions": action.systemPrompt, "template": action.template,
+                "presetId": action.presetID.wireID,
+            ]
+        }
+        let old = fields(previous)
+        let updatedFields = fields(action)
         let changes = patch.keys.sorted().compactMap { field -> [String: String]? in
-            guard let before = old[field], let after = patch[field], before != after else { return nil }
+            guard let before = old[field], let after = updatedFields[field], before != after else {
+                return nil
+            }
             return ["field": field, "before": before, "after": after]
         }
         let review = try revision(

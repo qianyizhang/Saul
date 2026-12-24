@@ -104,7 +104,7 @@ public enum AgentOperation: String, CaseIterable, Sendable {
         case .draftRead: return "Inspect the live draft, revision, inputs, readiness and effective preset."
         case .draftPrepare:
             return
-                "Prepare text only. Pass revision from draft read. Never submits. Only replace occupied text with explicit user authorization."
+                "Prepare a model-backed text Action without search or images. Pass revision from draft read. Never submits. Only replace occupied text with explicit user authorization."
         case .windowShow: return "Show the existing draft in the requested window."
         case .actionsPreview: return "Review the current text draft, Action and model before sending."
         case .actionsRun:

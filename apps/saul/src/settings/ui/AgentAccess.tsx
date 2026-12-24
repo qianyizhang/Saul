@@ -17,6 +17,7 @@ export function AgentAccess() {
   const [adding, setAdding] = useState(false);
   const [invite, setInvite] = useState<Awaited<ReturnType<typeof checkPairing>>>(null);
   const [checking, setChecking] = useState(false);
+  const disclosure = useRef<HTMLDetailsElement>(null);
   async function check() {
     setChecking(true);
     setError('');
@@ -77,6 +78,7 @@ export function AgentAccess() {
   return (
     <section className="panel stack agent-access" aria-label="Agent access">
       <details
+        ref={disclosure}
         onToggle={(event) => {
           if (event.target !== event.currentTarget) return;
           if (event.currentTarget.open) void check();
@@ -88,13 +90,17 @@ export function AgentAccess() {
         }}
       >
         <summary>
-          <span>Agent access</span> ·{' '}
-          {entries.length
-            ? entries
-                .filter((e) => e.enabled)
-                .map((e) => e.name)
-                .join(', ') || 'Paused'
-            : 'Connect…'}
+          <span>Agent access</span>
+          <span className="agent-summary">
+            {' '}
+            ·{' '}
+            {entries.length
+              ? entries
+                  .filter((e) => e.enabled)
+                  .map((e) => e.name)
+                  .join(', ') || 'Paused'
+              : 'Connect…'}
+          </span>
         </summary>
         <div className="stack">
           {entries.map((entry) => {
@@ -137,7 +143,7 @@ export function AgentAccess() {
                               ] as const,
                             ]
                           : []),
-                        ['settings', 'Read settings'],
+                        ['settings', 'Read settings and prompts'],
                         ...(entry.settings
                           ? [
                               ['editSettings', 'Edit Saul settings'] as const,
@@ -151,18 +157,19 @@ export function AgentAccess() {
                         {label}
                         <input
                           type="checkbox"
+                          aria-describedby={
+                            key === 'runActions' ? 'billing-' + entry.id : undefined
+                          }
                           checked={entry[key]}
                           disabled={!entry.enabled}
                           onChange={() => toggle(key)}
                         />
                       </label>
                     ))}
-                    <ul>
-                      <li>Library · Saul and EZ</li>
-                      <li>Settings · Includes saved prompts</li>
-                      <li>Model runs · Possible charges · Saved in Calls</li>
-                      <li>Permission changes · Current captures expire</li>
-                    </ul>
+                    <span className="small" id={'billing-' + entry.id}>
+                      Model charges may apply · Results saved in Calls
+                    </span>
+                    <span className="small">Changing permissions expires current captures.</span>
                     <button
                       type="button"
                       className="btn"
@@ -173,11 +180,13 @@ export function AgentAccess() {
                   </div>
                 </details>
                 <p className="small">
-                  {entry.last
-                    ? entry.last.operation + ' · ' + new Date(entry.last.time).toLocaleString()
-                    : entry.articles
-                      ? 'Open articles allowed'
-                      : 'Share an article from its right-click menu.'}
+                  {!entry.enabled
+                    ? 'Paused'
+                    : entry.last
+                      ? entry.last.operation + ' · ' + new Date(entry.last.time).toLocaleString()
+                      : entry.articles
+                        ? 'Open articles allowed'
+                        : 'Right-click an article to share it.'}
                 </p>
                 {entry.shares.map((share) => (
                   <div className="stack" key={share.shareId}>
@@ -222,7 +231,7 @@ export function AgentAccess() {
                     <dt>Articles</dt>
                     <dd>Explicit shares · 30 minutes</dd>
                     <dt>Blocked</dt>
-                    <dd>Open tabs, notes, settings, Library and model runs</dd>
+                    <dd>Open tabs, annotations, explanations, settings, Library and model runs</dd>
                     <dt>Applies to</dt>
                     <dd>All programs using this key</dd>
                   </dl>
@@ -241,7 +250,14 @@ export function AgentAccess() {
                       type="button"
                       className="btn"
                       disabled={busy}
-                      onClick={() => setInvite(null)}
+                      onClick={() => {
+                        setInvite(null);
+                        setAdding(false);
+                        if (!entries.length && disclosure.current) {
+                          disclosure.current.open = false;
+                          disclosure.current.querySelector('summary')?.focus();
+                        }
+                      }}
                     >
                       Cancel
                     </button>
@@ -250,7 +266,7 @@ export function AgentAccess() {
               ) : (
                 <>
                   <div className="row between">
-                    <span>No pending request</span>
+                    {!error && <span>No pending request</span>}
                     <button type="button" className="btn" onClick={() => void check()}>
                       Check again
                     </button>
@@ -262,9 +278,10 @@ export function AgentAccess() {
                         command="~/.saul/bin/saul pair codex"
                         label="Copy pairing command"
                       />
-                      <label className="stack">
+                      <label className="stack" htmlFor="agent-pairing-code">
                         Public pairing code
                         <input
+                          id="agent-pairing-code"
                           className="input"
                           type="text"
                           value={code}

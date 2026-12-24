@@ -45,8 +45,9 @@ A named collection of tabs within one window.
 _Avoid_: Folder, window group
 
 **Agent access**:
-Opt-in article, Reading Context and settings access for a paired integration in this profile. A pairing
-identifies a registration. Programs that can use its credential share its grants.
+Each [pairing](../../GLOSSARY.md) in this profile can read articles explicitly
+shared with it. Open articles, Reading Context, settings, Library access and
+model runs require [separate permissions](docs/native-messaging.md#authorize-edits-and-runs).
 
 **Reading Context**:
 [Saved evidence](docs/native-messaging.md#read-saved-context) for an exact URL.

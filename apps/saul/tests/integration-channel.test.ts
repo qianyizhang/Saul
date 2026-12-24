@@ -331,6 +331,30 @@ it('matches all paired operations to grants and rejects a copied or revoked prev
   expect(commit).not.toHaveBeenCalled();
 });
 
+it('withholds a saved edit after revocation without suggesting the write was denied', async () => {
+  const state = {
+    state: 'ready' as const,
+    settings: structuredClone(DEFAULT_CONFIGURATION),
+    revision: 'v1',
+  };
+  const commit = vi.fn(async (_revision: string, settings: typeof state.settings) => {
+    state.settings = settings;
+    a.user.enabled = false;
+    return state;
+  });
+  const { a, call, request } = fixture(async () => state, commit);
+  Object.assign(a.user, { settings: true, editSettings: true });
+  const edit = { kind: 'responseLanguage', value: 'Japanese' };
+  const { review } = (await call(await request('saul_settings_preview', { edit }))) as {
+    review: string;
+  };
+  await expect(call(await request('saul_settings_apply', { edit, review }))).rejects.toThrow(
+    /before retrying/,
+  );
+  expect(state.settings.responseLanguage).toBe('Japanese');
+  expect(commit).toHaveBeenCalledTimes(1);
+});
+
 it('checks the saved edit after a success reply and never replays an uncertain commit', async () => {
   const settings = structuredClone(DEFAULT_CONFIGURATION);
   const state = { state: 'ready' as const, settings, revision: 'v1' };

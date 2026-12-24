@@ -111,7 +111,7 @@ EZ independently installable. No shared Agent Bridge daemon.
 | Read a live article                    | The selected profile, authenticated client and document read permission. Tab inventory alone is insufficient.                |
 | Consume an explicit share              | The paired recipient and that unexpired share. No permission to enumerate other tabs or request a fresh capture follows.     |
 | Include my prior work                  | Personal context opt-in plus access to each requested collection. A content-only read works without these grants.            |
-| Inspect Saul configuration             | Separate Read settings permission for this pair. Capabilities returns only this caller's grants and operations.              |
+| Inspect Saul configuration             | Separate Read settings and prompts permission for this pair. Capabilities returns only this caller's grants and operations.  |
 | Edit configuration or organize History | Separate read and write levels per area. Preview under read access. Recheck write authority at apply.                        |
 | Run an Action                          | Execution grant plus permission for the actual input, destination and effects. Reading or editing an Action cannot start it. |
 
@@ -347,7 +347,7 @@ the user which Action will change, whether it is shared with EZ and what
 the current and proposed choices are. A change to Saul's selection default
 affects Saul alone, even when the selected Action is shared.
 
-1. Preview one typed change under Read settings. Cover the selection
+1. Preview one typed change under Read settings and prompts. Cover the selection
    default, edits to existing text Actions including their Model Preset,
    and reading preferences. Reuse the [editor rules](../apps/saul/src/settings/draft.ts).
 2. Apply the same change with the reviewed revision and the appropriate
@@ -359,11 +359,11 @@ affects Saul alone, even when the selected Action is shared.
    revocation takes effect and a successful edit survives reload. Verify
    that editing never runs an Action or changes credentials or grants.
 
-The two edit grants depend on Read settings. **Edit Saul settings** applies
+The two edit grants depend on Read settings and prompts. **Edit Saul settings** applies
 to local text Actions, the selection default and supported preferences.
 **Edit shared Actions** independently covers existing shared text Actions
 in both apps. Preview and apply are separate calls. After opt-in there is
-no additional approval click per edit. Removing Read settings clears both.
+no additional approval click per edit. Removing Read settings and prompts clears both.
 
 ## Increment 4C · Organize the shared Library
 

@@ -105,6 +105,9 @@ extension AgentAccess {
         let change = try edit.string("change")
         let id = try HistoryStore.RecordID(wire: edit.string("id"))
         let row = try await item(id, reader, deleted: change == "restore")
+        if (change == "bookmark" && row.bookmarked) || (change == "unbookmark" && !row.bookmarked) {
+            throw AgentError("invalid_input", "Bookmark already in the requested state.", "No change needed.")
+        }
         guard let baseline = row.revision else { throw AgentError.changed }
         let review = try revision([pair.revision.wireID, edit, baseline] as [Any])
         if op == .libraryPreview { return ["review": review, "change": change, "item": row.summary] }

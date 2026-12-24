@@ -468,12 +468,15 @@ import SaulNativeValues
             retryPreparingID == nil, !needsSavedImageRecovery, !sketch.canUndo, !sketch.canRedo,
             replace || !hasRetainedDraft
         else { throw AgentError.busy }
-        guard action.capability == .write, action.imageInput == nil, action.sharedTarget != .agent,
-            let preset = configuration.presets.first(where: { $0.id == (presetID ?? action.presetID) }),
+        guard action.supportsAgentText else {
+            throw AgentError(
+                "invalid_input", "Unsupported Action.",
+                "Choose a model-backed text Action without search or images.")
+        }
+        guard let preset = configuration.presets.first(where: { $0.id == (presetID ?? action.presetID) }),
             preset.capability == .write,
             let connection = configuration.connections.first(where: { $0.key == preset.connectionKey }),
-            connection.capabilities.contains(.write),
-            !action.webSearch || connection.kind == .openAIAPI
+            connection.capabilities.contains(.write)
         else { throw AgentError.missing }
         let fields = try action.validatedTemplate().fields
         guard !values.isEmpty, Set(values.keys).isSubset(of: fields) else { throw AgentError.invalid }

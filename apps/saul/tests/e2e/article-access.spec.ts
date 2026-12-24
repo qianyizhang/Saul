@@ -10,7 +10,7 @@ import { sample } from '../helpers/shared-action.ts';
 import { spawn, execFile } from 'node:child_process';
 import { once } from 'node:events';
 import { promisify } from 'node:util';
-import { mkdtempSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Worker } from '@playwright/test';
 import { nativeDecoder, encodeNative } from '../../native/transport.mts';
@@ -234,6 +234,10 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     );
     expect(new Set(typography).size).toBe(1);
     await expect(panel.getByRole('checkbox')).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+    await expect(approve).toBeHidden();
+    await panel.getByText('Agent access', { exact: true }).press('Enter');
+    await expect(panel.getByText(invitation.confirmation, { exact: true })).toBeVisible();
     await request('beta');
     await approve.click();
     await expect(panel.getByRole('alert')).toContainText('changed');
@@ -241,10 +245,27 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await request('alpha');
     await refresh.click();
     await expect(approve).toBeVisible();
-    utimesSync(join(home, '.saul', 'integrations', 'pair-request'), 0, 0);
+    const requestPath = join(home, '.saul', 'integrations', 'pair-request');
+    utimesSync(requestPath, 0, 0);
     await approve.click();
     await expect(panel.getByRole('alert')).toContainText('expired');
     await request('alpha');
+    await refresh.click();
+    await expect(panel.getByText(invitation.confirmation, { exact: true })).toBeVisible();
+    await worker.evaluate(() => {
+      const storage = chrome.storage.local;
+      const original = storage.set.bind(storage) as (items: object) => Promise<void>;
+      storage.set = (async (items: object) => {
+        if (!('saul_integrations_v1' in items)) return original(items);
+        storage.set = original as typeof storage.set;
+        throw Error('Pairing storage failed');
+      }) as typeof storage.set;
+    });
+    await approve.click();
+    await expect(panel.getByRole('alert')).toContainText('Pairing storage failed');
+    await expect(panel.getByText('No pending request')).toHaveCount(0);
+    await expect(panel.getByRole('checkbox')).toHaveCount(0);
+    expect(existsSync(requestPath)).toBe(true);
     await refresh.click();
     await expect(panel.getByText(invitation.confirmation, { exact: true })).toBeVisible();
     if (reviewScreenshots) {
@@ -271,6 +292,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
       }
       await panel.getByRole('button', { name: 'Pair for sharing' }).click();
       await expect(panel.getByRole('checkbox', { name, exact: true })).toBeChecked();
+      if (name === 'alpha') await expect.poll(() => existsSync(requestPath)).toBe(false);
     }
     await link.start();
     expect(Object.values((await callMcp('saul_capabilities', {})).grants).every((v) => !v)).toBe(
@@ -284,7 +306,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await panel.getByText('Customize', { exact: true }).first().click();
     const settingsGrant = panel
       .getByRole('group', { name: 'alpha' })
-      .getByLabel('Read settings', { exact: true });
+      .getByLabel('Read settings and prompts', { exact: true });
     await expect(settingsGrant).not.toBeChecked();
     await expect(cli('alpha', 'settings', 'read')).rejects.toThrow(/Read settings/);
     expect((await callMcp('saul_capabilities', {})).operations).not.toContain('saul_settings_read');
@@ -582,6 +604,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     const alpha = panel.getByRole('checkbox', { name: 'alpha', exact: true });
     await alpha.click();
     await expect(alpha).not.toBeChecked();
+    await expect(panel.getByRole('group', { name: 'alpha' }).getByText('Paused')).toBeVisible();
     await expect(read('alpha', { cursor: first.cursor })).rejects.toThrow(/enable it/);
     await alpha.click();
     await expect(alpha).toBeChecked();
@@ -687,7 +710,7 @@ test('paired settings edits and authorized model calls use reviewed settings and
     const proposal = async () => callMcp('saul_settings_preview', { edit });
     const apply = (review: string, change = edit) =>
       cli('alpha', 'settings', 'apply', JSON.stringify({ edit: change, review }));
-    await grant(/^Read settings$/);
+    await grant(/^Read settings and prompts$/);
     await grant(/^Edit Saul settings$/);
     const shared = await proposal();
     expect(shared.scope).toBe('shared');
@@ -724,6 +747,9 @@ test('paired settings edits and authorized model calls use reviewed settings and
     const denied = () => cli('alpha', 'actions', 'preview', JSON.stringify(input));
     await expect(denied()).rejects.toThrow(/Run Actions/);
     await grant(/^Run Actions$/);
+    await expect(panel.getByLabel('Run Actions', { exact: true })).toHaveAccessibleDescription(
+      /charges may apply.*Calls/,
+    );
     await expect(denied()).rejects.toThrow(/open articles/);
     await worker.evaluate(async (tabId) => {
       const entries = (await chrome.storage.local.get('saul_integrations_v1'))

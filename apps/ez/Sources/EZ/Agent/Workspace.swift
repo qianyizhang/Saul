@@ -4,6 +4,11 @@ import Foundation
 import SaulNativeValues
 
 extension UUID { var wireID: String { uuidString.lowercased() } }
+extension Action {
+    var supportsAgentText: Bool {
+        capability == .write && !webSearch && imageInput == nil && sharedTarget != .agent
+    }
+}
 extension Dictionary where Key == String, Value == Any {
     func string(_ key: String) throws -> String {
         guard let value = self[key] as? String, !value.isEmpty else { throw AgentError.invalid }
@@ -23,8 +28,7 @@ extension AgentAccess {
             (values[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
         let supported =
-            lookup.currentAction?.capability == .write && lookup.currentAction?.webSearch == false
-            && lookup.currentAction?.sharedTarget != .agent && !lookup.hasImageInput
+            lookup.currentAction?.supportsAgentText == true && !lookup.hasImageInput
             && lookup.replayEntry == nil
         let ready = supported && lookup.canSend && !model.showSettings
         let stamp = try revision([

@@ -9,7 +9,7 @@ prepare a short piece of text for review and leave it unsent.
 and prepare the live draft and show either window. It cannot submit, edit
 saved settings or read the Library. **Pair only** starts with no content or
 write grants. Choose **Manage… → Customize** for individual grants. The switch
-pauses one client. Revoke removes its registration. Last activity shows one
+pauses one pairing. **Revoke pairing** removes it. Last activity shows one
 operation and time per integration for the current app session.
 
 Choosing **Run Actions** allows billable requests using the current model.
@@ -50,7 +50,8 @@ a closed app both return `app_not_running`. No command launches the app.
 
 ## Prepare and verify
 
-1. Inspect `settings read` for text Action IDs and field names. Inspect
+1. In `settings read`, choose a model-backed text Action without search or
+   image input. Use its ID and field names. Inspect
    `draft read` for the current revision and occupied state.
 2. Pass a JSON object to `ez draft prepare -` on stdin. Include `revision`,
    `actionId`, a `values` object keyed by the Action's fields and optionally
@@ -70,6 +71,7 @@ Model Presets. It preserves the app's own preferences and credential controls.
 Library listing supports query, ID, bookmark and Recently deleted filters.
 Use returned cursors with the same filters. Reading returns the visible
 lookup text. Bookmark, unbookmark, delete and restore are per record.
+Preview and apply reject a bookmark change that would leave the entry unchanged.
 Permanent deletion stays in the UI.
 
 For an authorized model request use `actions preview` on the current draft.
@@ -83,6 +85,8 @@ in the native UI.
 Follow the returned error code and recovery guidance. For `conflict` reread
 and preview again. For `busy` preserve current work. For `outcome_unknown`
 verify the saved state or run status before considering another request.
+If access changed during a write, check the result in EZ. The change may
+already be saved even when the pairing can no longer read it.
 Never automatically resend a model request.
 
 [Protocol and lifecycle](adr/0004-pair-the-running-app.md) ·

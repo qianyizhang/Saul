@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Agent access now rejects web search drafts and redundant bookmark changes.
+  Settings previews ignore differences in preset ID capitalization. If permissions
+  change after a Library write, verify the entry before retrying.
+
 - Removed the Raycast script and `ez://lookup` URL handler. Use Quick Lookup or
   **Services → Look Up in EZ** to prepare a draft, then choose **Run**.
 

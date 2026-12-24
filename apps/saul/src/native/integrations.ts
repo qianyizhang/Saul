@@ -1,4 +1,4 @@
-import { pairingRequest } from './config-transport';
+import { clearPairingRequest, pairingRequest } from './config-transport';
 import type { PairingRequest } from '../../shared/protocol/storage-protocol.mts';
 import { pairedGrants } from '../../shared/protocol/paired-tools.mts';
 import type { SettingsState } from '../settings/contract';
@@ -15,7 +15,12 @@ import {
   signedRequest,
   type Challenge,
 } from '../../shared/protocol/articles.mts';
-import { validateCall, type ToolResults } from '../../shared/protocol/protocol.mts';
+import {
+  isToolName,
+  TOOL_OPERATIONS,
+  validateCall,
+  type ToolResults,
+} from '../../shared/protocol/protocol.mts';
 import { workspaceSender } from '../platform/chrome/sender';
 import { articleFromTab, currentDocument, articleInventory } from './article-source';
 import { listShares, readArticle, saveArticle, sweep } from './article-cache';
@@ -126,8 +131,8 @@ async function edit(input: unknown) {
         throw new Error('Already paired. Choose another name or remove the existing pairing.');
       if (state.entries.length >= 12)
         throw new Error('Remove an integration before pairing another.');
-      if (command.requested && (await pairingRequest(command.code))?.code !== command.code)
-        throw Error('Pairing request changed. Check again.');
+      if (command.requested && (await pairingRequest())?.code !== command.code)
+        throw Error('Pairing request expired or changed. Check again.');
       state.entries.push(
         registration.parse({
           ...pair.data,
@@ -155,7 +160,10 @@ async function edit(input: unknown) {
         });
     }
     await chrome.storage.local.set({ [INTEGRATIONS]: state });
-    if (command.kind !== 'pair') await sweep({ owner: command.id });
+    if (command.kind === 'pair') {
+      // The pairing is saved. A newer request or unavailable helper must not undo success.
+      if (command.requested) await clearPairingRequest(command.code).catch(() => undefined);
+    } else await sweep({ owner: command.id });
   });
   return inspect();
 }
@@ -285,11 +293,11 @@ export function integrationChannel(
     } else if (method === 'saul_settings_read') {
       const { actionId } = validateCall(method, params);
       if (!entry.settings)
-        throw new Error('Enable Read settings for this integration in Saul Settings.');
+        throw new Error('Enable Read settings and prompts for this pairing in Saul Settings.');
       activityLabel = 'Read settings';
       result = await inspectSettings((await read()).settings, actionId);
     } else if (method === 'saul_settings_preview' || method === 'saul_settings_apply') {
-      if (!entry.settings) throw Error('Enable Read settings for this integration.');
+      if (!entry.settings) throw Error('Enable Read settings and prompts for this pairing.');
       const args = validateCall(method, params);
       const current = await read();
       const plan = await previewSettings(current, args.edit, entry.revision);
@@ -376,7 +384,16 @@ export function integrationChannel(
       activityLabel = 'Listed web tabs';
       result = await articleInventory(validateCall(method, params));
     } else throw new Error('Operation not allowed for this integration.');
-    await activity(entry, activityLabel);
+    try {
+      await activity(entry, activityLabel);
+    } catch (cause) {
+      if (isToolName(method) && TOOL_OPERATIONS[method].access === 'paired-write')
+        throw Error(
+          'Access could not be confirmed after the operation. Check the result in Saul before retrying.',
+          { cause },
+        );
+      throw cause;
+    }
     return result;
   };
 }

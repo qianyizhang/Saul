@@ -89,6 +89,9 @@ body {
   display: grid;
   gap: 14px;
 }
+.agent-access > details[open] > summary .agent-summary {
+  display: none;
+}
 .agent-access > details > summary,
 .pairing-review {
   font: var(--design-weight-control) var(--design-size-control)/1.5 var(--design-font-control);

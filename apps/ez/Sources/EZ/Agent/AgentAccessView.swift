@@ -6,13 +6,13 @@ extension Grant {
         switch self {
         case .settings: "Read settings and prompts"
         case .editSettings: "Edit EZ Actions"
-        case .editSharedActions: "Edit shared Actions (EZ and Saul)"
+        case .editSharedActions: "Edit shared Actions (Saul and EZ)"
         case .draft: "Read the current draft"
         case .prepareDraft: "Prepare drafts"
-        case .runActions: "Send drafts to a model and save results (charges may apply)"
+        case .runActions: "Run Actions (model charges may apply, results saved in Library)"
         case .showWindow: "Show EZ windows"
-        case .library: "Read Library on this Mac (EZ and Saul)"
-        case .organizeLibrary: "Bookmark, delete and restore Library entries"
+        case .library: "Read Library on this Mac (Saul and EZ)"
+        case .organizeLibrary: "Organize Library (bookmark, delete, restore)"
         }
     }
 }
@@ -20,17 +20,17 @@ extension Grant {
 struct AgentAccessView: View {
     @ObservedObject var access: AgentAccess
     @State private var managing = false
+    private var status: String {
+        if access.error != nil { return "Check access" }
+        if access.entries.isEmpty { return "Off" }
+        guard access.listening else { return "Paused" }
+        return access.entries.filter(\.enabled).map(\.name).joined(separator: ", ") + " · Listening"
+    }
     var body: some View {
         HStack {
             Text("Agent access")
             Spacer()
-            Text(
-                access.error != nil
-                    ? "Check access"
-                    : access.listening
-                        ? access.entries.filter(\.enabled).map(\.name).joined(separator: ", ")
-                            + " · Listening" : "Off"
-            ).lineLimit(1).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+            Text(status).lineLimit(1).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
             Button(access.entries.isEmpty ? "Connect…" : "Manage…") { managing = true }
         }.sheet(isPresented: $managing) { AgentManager(access: access) }
     }
@@ -65,7 +65,8 @@ struct AgentManager: View {
                                         ? "Paused"
                                         : entry.grants.isEmpty
                                             ? "Paired only"
-                                            : entry.grants == AgentAccess.draftGrants ? "Drafts" : "Custom"
+                                            : entry.grants == AgentAccess.draftGrants
+                                                ? "Drafts and settings" : "Custom"
                                 )
                             }
                             if let activity = access.activity[entry.code] {
@@ -85,7 +86,7 @@ struct AgentManager: View {
                                             ).disabled(!entry.enabled)
                                         }
                                     }
-                                    Button("Revoke", role: .destructive) { access.revoke(entry) }
+                                    Button("Revoke pairing", role: .destructive) { access.revoke(entry) }
                                 }.padding(.top, 8)
                             }
                         }
@@ -95,12 +96,12 @@ struct AgentManager: View {
                         if let invite {
                             confirmation(invite, requested: true)
                         } else {
-                            Text("No pending request")
+                            if access.error == nil { Text("No pending request") }
                             Button("Check again") { invite = access.invitation() }
                             DisclosureGroup("Pair manually") {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text("Terminal  ·  ez pair codex").textSelection(.enabled)
-                                    TextField("Public pairing code", text: $manual)
+                                    SettingsTextField(label: "Public pairing code", text: $manual)
                                     if (try? AgentWire.pairing(manual)) != nil {
                                         confirmation(
                                             manual.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -128,7 +129,7 @@ struct AgentManager: View {
                 Divider().gridCellUnsizedAxes(.horizontal)
                 permission("Drafts", "Read, prepare and show in EZ")
                 permission("Settings", "Read prompts and Model Presets")
-                permission("Blocked", "Model runs, saved edits and Library")
+                permission("Blocked", "Model runs, settings changes and Library")
                 permission("Applies to", "All programs using this key")
             }
             HStack {

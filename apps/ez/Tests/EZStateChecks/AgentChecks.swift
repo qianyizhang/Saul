@@ -1,3 +1,4 @@
+import Combine
 import EZAgent
 import EZCore
 import Foundation
@@ -69,6 +70,11 @@ import SaulTestSupport
             let store = try HistoryStore(directory: directory)
             var config = Configuration.starters(model: "fixture", effort: "low", fast: false)
             config.bindFixtureAccount()
+            config.addSearchAndMeme()
+            for index in config.presets.indices where config.presets[index].model.isEmpty {
+                config.presets[index].model =
+                    config.presets[index].capability == .draw ? "gpt-image-2.6-flare" : "fixture"
+            }
             try ConfigurationStore(directory: directory).save(config)
             var count = 0
             let execution = AttemptExecution(
@@ -116,8 +122,15 @@ import SaulTestSupport
                 let first = actions.first(where: { $0["fields"] as? [String] == ["text"] })
             else { throw CheckFailure("Missing text Action") }
             let id = try first.string("id")
-            let edit: Object = ["kind": "action", "actionId": id, "patch": ["name": "Reviewed edit"]]
+            guard let target = first["target"] as? Object else { throw CheckFailure("Missing target") }
+            let edit: Object = [
+                "kind": "action", "actionId": id,
+                "patch": ["name": "Reviewed edit", "presetId": try target.string("presetId").uppercased()],
+            ]
             let preview = try await cli.request("settings preview", ["edit": edit])
+            try expectEqual(
+                (preview["changes"] as? [Object])?.compactMap { $0["field"] as? String }, ["name"],
+                "Changing UUID case should not change the preset")
             _ = try await cli.request(
                 "settings apply", ["edit": edit, "review": try preview.string("review")],
                 error: "permission_denied")
@@ -133,6 +146,18 @@ import SaulTestSupport
             try toggle(.library)
             try toggle(.organizeLibrary)
             let draft = try await cli.request("draft read")
+            guard let search = actions.first(where: { $0["webSearch"] as? Bool == true }) else {
+                throw CheckFailure("Missing search Action")
+            }
+            _ = try await cli.request(
+                "draft prepare",
+                [
+                    "actionId": try search.string("id"), "revision": try draft.string("revision"),
+                    "values": ["Question": "Search fixture"],
+                ], error: "invalid_input")
+            let unchanged = try await cli.request("draft read")
+            try expectEqual(
+                try unchanged.string("revision"), try draft.string("revision"), "Search altered draft")
             let text = String(repeating: "literal {{text}} 读\n", count: 1200)
             var prepare: Object = [
                 "actionId": id, "values": ["text": text], "revision": try draft.string("revision"),
@@ -163,9 +188,33 @@ import SaulTestSupport
             for change in ["bookmark", "delete", "restore", "unbookmark"] {
                 let changeRequest = ["id": key, "change": change]
                 let preview = try await cli.request("library preview", ["edit": changeRequest])
-                _ = try await cli.request(
+                let saved = try await cli.request(
                     "library apply", ["edit": changeRequest, "review": try preview.string("review")])
+                if change == "bookmark" || change == "unbookmark" {
+                    _ = try await cli.request(
+                        "library preview", ["edit": changeRequest], error: "invalid_input")
+                    _ = try await cli.request(
+                        "library apply", ["edit": changeRequest, "review": try preview.string("review")],
+                        error: "invalid_input")
+                    let page = try await cli.request("library list", ["id": key])
+                    let item = (page["items"] as? [Object])?.first
+                    try expectEqual(
+                        item?["revision"] as? Int, saved["revision"] as? Int, "No-op wrote a revision")
+                }
             }
+            // The history refresh starts after SQLite commits and before the reply is read back.
+            let bookmark = ["id": key, "change": "bookmark"]
+            let planBookmark = try await cli.request("library preview", ["edit": bookmark])
+            let revokeWrite = model.objectWillChange.filter { model.historyLoading }.first().sink {
+                if let pair = access.entries.first { access.toggle(pair, .organizeLibrary) }
+            }
+            _ = try await cli.request(
+                "library apply", ["edit": bookmark, "review": try planBookmark.string("review")],
+                error: "outcome_unknown")
+            revokeWrite.cancel()
+            let after = try await cli.request("library list", ["id": key])
+            try expectEqual(
+                (after["items"] as? [Object])?.first?["bookmarked"] as? Bool, true, "Lost committed bookmark")
             let json = try encoded(
                 [
                     "jsonrpc": "2.0", "id": 1, "method": "tools/call",

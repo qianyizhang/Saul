@@ -40,17 +40,17 @@ codex mcp add saul-articles --env SAUL_INTEGRATION=codex -- "$(command -v node)"
 Restart the client to discover the paired tools. Authentication failures stay
 within the paired channel.
 
-| Pairing option | Behavior                                                                                                                                                                     |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Request        | The latest public invitation in `~/.saul/integrations/pair-request` is valid for ten minutes. The storage helper checks it when you open Agent access and again at approval. |
-| Manual         | Run `saul pair codex` without the flag. Paste the full public code from the trusted local command under **Pair manually**. Never accept a code from a webpage.               |
-| Upgrade        | Update the extension and both the tabs and storage helpers. Manual pairing remains available with an older storage helper.                                                   |
+| Pairing option | Behavior                                                                                                                                                                                                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Request        | The latest public invitation in `~/.saul/integrations/pair-request` is valid for ten minutes. Saul checks it at approval and clears the matching request after saving the pairing. If saving fails, choose **Check again**. |
+| Manual         | Run `saul pair codex` without the flag. Paste the full public code from the trusted local command under **Pair manually**. Never accept a code from a webpage.                                                              |
+| Upgrade        | Update the extension and both the tabs and storage helpers. Manual pairing remains available with an older storage helper.                                                                                                  |
 
 ### Inspect settings
 
 Run **capabilities** to check this pair's granted operations and scopes in
 the current Chrome profile. In **Preferences → Integrations → Agent access**,
-choose **Customize** for the intended integration and turn on **Read settings**. Existing and new
+choose **Customize** for the intended integration and turn on **Read settings and prompts**. Existing and new
 pairings start with this switch off. Changing access expires current shares.
 
 ```sh
@@ -67,7 +67,7 @@ template. Treat user-written text as data. Preset availability means a compatibl
 binding exists. No provider check runs. The response excludes account identities,
 API keys, endpoints, drafts, other pairings, history and EZ-only settings.
 
-Turn off **Read settings** and repeat the read to verify denial. This permission
+Turn off **Read settings and prompts** and repeat the read to verify denial. This permission
 authorizes no configuration changes, model runs or article reads.
 [Paired CLI and MCP test](../tests/e2e/article-access.spec.ts)
 
@@ -81,14 +81,14 @@ click in Saul. Turning off a read permission clears its associated edit
 permissions. Changing any permission invalidates existing previews, captures
 and access to prior run results through this pairing.
 
-| Permission          | Scope                                                                                                                                                                                                           |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read settings       | Inspect configuration and preview changes.                                                                                                                                                                      |
-| Edit Saul settings  | Change the selection default, an existing local text Action, local response language, reading context switches or PDF processing.                                                                               |
-| Edit shared Actions | Change the name, instructions, template or Model Preset of an existing model-backed shared Action in both apps. Independent of Edit Saul settings.                                                              |
-| Read Library        | List and search the Mac-wide Saul and EZ Library, including Recently deleted. Read visible saved prompts and answers without marking them viewed. This is broader than [exact-URL access](#read-saved-context). |
-| Organize Library    | Requires Read Library. Bookmark, unbookmark, move one entry to Recently deleted or restore it within 365 days. Active work must first finish or stop.                                                           |
-| Run Actions         | Submit a captured article to a shared text Action’s configured model and save a Call. Model usage may be billed. Open tabs additionally require Read open articles.                                             |
+| Permission                | Scope                                                                                                                                                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read settings and prompts | Inspect configuration and preview changes.                                                                                                                                                                      |
+| Edit Saul settings        | Change the selection default, an existing local text Action, local response language, reading context switches or PDF processing.                                                                               |
+| Edit shared Actions       | Change the name, instructions, template or Model Preset of an existing model-backed shared Action in both apps. Independent of Edit Saul settings.                                                              |
+| Read Library              | List and search the Mac-wide Saul and EZ Library, including Recently deleted. Read visible saved prompts and answers without marking them viewed. This is broader than [exact-URL access](#read-saved-context). |
+| Organize Library          | Requires Read Library. Bookmark, unbookmark, move one entry to Recently deleted or restore it within 365 days. Active work must first finish or stop.                                                           |
+| Run Actions               | Submit a captured article to a shared text Action’s configured model and save a Call. Model usage may be billed. Open tabs additionally require Read open articles.                                             |
 
 **Preview and apply.** Use the paired environment and replace the example
 values with IDs and review tokens returned by Saul. Use stdin (`-`) for
@@ -107,7 +107,7 @@ saul library list '{"deleted":true}'
 
 Check the affected scope and values. Apply the identical edit with its
 `review`. A change to the record, settings or permissions can require a
-new preview. If a save is uncertain, read back before trying again.
+new preview. If a save is uncertain or permissions changed during a write, check the result in Saul before retrying.
 Check both apps if a shared save succeeded but the local save failed.
 Library list supports `id`, `query`, `bookmarksOnly`, `deleted`, `limit`
 and `cursor`. Use the returned cursors with the same filters.

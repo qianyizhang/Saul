@@ -170,7 +170,11 @@ struct AgentPair: Codable, Identifiable {
                 let args = request["arguments"] as? Object
             else { throw AgentError.invalid }
             let result = try await execute(op, args, pair)
-            try check(pair)
+            // Withhold revoked data, but never imply an admitted write was prevented.
+            do { try check(pair) } catch {
+                if op.writes { throw AgentError.unknown }
+                throw error
+            }
             activity[pair.code] = "\(op.rawValue) · \(Date().formatted(date:.omitted,time:.standard))"
             try await client.sendAsync(encoded(result))
         } catch {
