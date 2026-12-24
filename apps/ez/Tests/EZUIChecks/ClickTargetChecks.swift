@@ -1,4 +1,6 @@
 import AppKit
+import CryptoKit
+import EZAgent
 import SaulTestSupport
 import SwiftUI
 
@@ -20,6 +22,64 @@ import SwiftUI
 
     @MainActor static func cases() -> [CheckCase] {
         var checks: [CheckCase] = []
+        checks.append(
+            CheckCase("agent permissions: lock focuses Read, pause preserves grants and Read clears children")
+            { directory in
+                let home = URL(fileURLWithPath: "/tmp/ez-grid-" + UUID().uuidString)
+                defer { try? FileManager.default.removeItem(at: home) }
+                let model = fixtureModel(directory: directory)
+                defer { model.shutdown() }
+                let access = AgentAccess(model: model, home: home) { _ in }
+                defer { access.close() }
+                let code =
+                    "ez1.fixture."
+                    + P256.Signing.PrivateKey().publicKey.x963Representation.base64EncodedString()
+                access.pair(code, allowDrafts: true)
+                try expect(access.listening, access.error ?? "No agent listener")
+                let host = ClickHost(AgentManager(access: access, expanded: [code]), width: 550, height: 620)
+                defer { host.close() }
+                try await host.ready()
+                // Library row in the expanded sheet. The lock must never opt the user in.
+                let change = NSPoint(x: 338, y: 424)
+                try await Task.sleep(for: .milliseconds(180))
+                try await host.click(change)
+                try await host.ready()
+                try expectEqual(access.entries.first?.grants, AgentAccess.draftGrants, "Lock granted access")
+                for type in [NSEvent.EventType.keyDown, .keyUp] {
+                    guard
+                        let event = NSEvent.keyEvent(
+                            with: type, location: .zero, modifierFlags: [],
+                            timestamp: ProcessInfo.processInfo.systemUptime,
+                            windowNumber: host.window.windowNumber,
+                            context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false,
+                            keyCode: 49)
+                    else { throw CheckFailure("Cannot create Space key event") }
+                    NSApp.postEvent(event, atStart: false)
+                }
+                let deadline = ContinuousClock.now + .seconds(1)
+                while access.entries.first?.grants.contains(.library) == false
+                    && ContinuousClock.now < deadline
+                {
+                    try await host.ready()
+                }
+                try await host.ready()
+                try expectEqual(
+                    access.entries.first?.grants, AgentAccess.draftGrants.union([.library]),
+                    "Space did not toggle the required Read permission")
+                try await host.click(change)
+                let both = AgentAccess.draftGrants.union([.library, .organizeLibrary])
+                try expectEqual(access.entries.first?.grants, both, "Organize not granted")
+                let pause = NSPoint(x: 500, y: 540)
+                try await host.click(pause)
+                try expect(!access.listening, "Pause left access enabled")
+                try await host.click(change)
+                try expectEqual(access.entries.first?.grants, both, "Paused grants changed")
+                try await host.click(pause)
+                try expect(access.listening, "Resume did not restore access")
+                try await host.click(NSPoint(x: 195, y: 424))
+                try expectEqual(
+                    access.entries.first?.grants, AgentAccess.draftGrants, "Read left Organize enabled")
+            })
         for selected in [false, true] {
             for title in ["Ask", "Dictionary"] {
                 checks.append(

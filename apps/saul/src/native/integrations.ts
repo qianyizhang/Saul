@@ -1,6 +1,6 @@
 import { clearPairingRequest, pairingRequest } from './config-transport';
 import type { PairingRequest } from '../../shared/protocol/storage-protocol.mts';
-import { pairedGrants } from '../../shared/protocol/paired-tools.mts';
+import { grantParents, pairedGrants } from '../../shared/protocol/paired-tools.mts';
 import type { SettingsState } from '../settings/contract';
 import { previewSettings, applySettings, type CommitSettings } from './settings-edit';
 import { articleRun, controlRun } from './paired-actions';
@@ -149,15 +149,14 @@ async function edit(input: unknown) {
       if (!entry) throw new Error('Integration changed. Refresh Settings.');
       if (command.kind === 'unshare') return sweep({ owner: entry.id, shareId: command.shareId });
       if (command.kind === 'remove') state.entries = state.entries.filter((item) => item !== entry);
-      else
-        Object.assign(entry, {
-          revision: crypto.randomUUID(),
-          enabled: command.enabled,
-          ...pairedGrants.parse(command),
-          editSettings: command.settings && command.editSettings,
-          editSharedActions: command.settings && command.editSharedActions,
-          organizeLibrary: command.library && command.organizeLibrary,
-        });
+      else {
+        const grants = pairedGrants.parse(command);
+        for (const key of pairedGrants.keyof().options) {
+          const parent = grantParents[key];
+          if (parent && !grants[parent]) grants[key] = false;
+        }
+        Object.assign(entry, grants, { revision: crypto.randomUUID(), enabled: command.enabled });
+      }
     }
     await chrome.storage.local.set({ [INTEGRATIONS]: state });
     if (command.kind === 'pair') {

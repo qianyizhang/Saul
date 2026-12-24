@@ -116,6 +116,11 @@ available. Connection rows show name, capability and account or endpoint,
 then status and Check. Keep masked credential summaries and billing effects
 in view where people make a connection or preset choice.
 
+Align the [permission grid](contracts/presentation.md#agent-permissions) across
+both apps. Put Library, Settings and Shared Actions first. Keep locked cells
+in place and label their prerequisites. [Browser checks](apps/saul/tests/e2e/article-access.spec.ts)
+· [Native checks](apps/ez/Tests/EZUIChecks/ClickTargetChecks.swift)
+
 ## Reading and inspection
 
 Put a labelled follow-up field below an eligible answer. A compact card may

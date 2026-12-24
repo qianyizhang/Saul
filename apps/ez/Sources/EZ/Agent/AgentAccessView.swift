@@ -1,22 +1,6 @@
 import EZAgent
 import SwiftUI
 
-extension Grant {
-    fileprivate var title: String {
-        switch self {
-        case .settings: "Read settings and prompts"
-        case .editSettings: "Edit EZ Actions"
-        case .editSharedActions: "Edit shared Actions (Saul and EZ)"
-        case .draft: "Read the current draft"
-        case .prepareDraft: "Prepare drafts"
-        case .runActions: "Run Actions (model charges may apply, results saved in Library)"
-        case .showWindow: "Show EZ windows"
-        case .library: "Read Library on this Mac (Saul and EZ)"
-        case .organizeLibrary: "Organize Library (bookmark, delete, restore)"
-        }
-    }
-}
-
 struct AgentAccessView: View {
     @ObservedObject var access: AgentAccess
     @State private var managing = false
@@ -42,6 +26,7 @@ struct AgentManager: View {
     @State private var invite: String?
     @State private var manual = ""
     @State private var adding = false
+    @State var expanded = Set<AgentPair.ID>()
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -55,39 +40,38 @@ struct AgentManager: View {
                     ForEach(access.entries) { entry in
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Toggle(
-                                    entry.name,
-                                    isOn: Binding(get: { entry.enabled }, set: { _ in access.toggle(entry) })
-                                ).toggleStyle(.switch)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(entry.name).fontWeight(.semibold)
+                                    Text(
+                                        entry.enabled
+                                            ? "\(entry.grants.count) of \(Grant.allCases.count) enabled · This Mac"
+                                            : "Paused"
+                                    )
+                                    .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                                }
                                 Spacer()
-                                Text(
-                                    !entry.enabled
-                                        ? "Paused"
-                                        : entry.grants.isEmpty
-                                            ? "Paired only"
-                                            : entry.grants == AgentAccess.draftGrants
-                                                ? "Drafts and settings" : "Custom"
-                                )
+                                Button(entry.enabled ? "Pause" : "Resume") { access.toggle(entry) }
+                                    .accessibilityLabel("\(entry.enabled ? "Pause" : "Resume") \(entry.name)")
                             }
-                            if let activity = access.activity[entry.code] {
-                                Text(activity).foregroundStyle(AppStyle.secondaryText)
-                            }
-                            DisclosureGroup("Permissions") {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    ForEach(Grant.allCases, id: \.self) { grant in
-                                        if grant.parent.map({ entry.grants.contains($0) }) ?? true {
-                                            Toggle(
-                                                grant.title,
-                                                isOn: Binding(
-                                                    get: { entry.grants.contains(grant) },
-                                                    set: { _ in access.toggle(entry, grant) })
-                                            ).toggleStyle(.checkbox).padding(
-                                                .leading, grant.parent == nil ? 0 : 16
-                                            ).disabled(!entry.enabled)
+                            DisclosureGroup(
+                                "Permissions",
+                                isExpanded: Binding(
+                                    get: { expanded.contains(entry.id) },
+                                    set: { open in
+                                        if open {
+                                            expanded.insert(entry.id)
+                                        } else {
+                                            expanded.remove(entry.id)
                                         }
-                                    }
-                                    Button("Revoke pairing", role: .destructive) { access.revoke(entry) }
-                                }.padding(.top, 8)
+                                    })
+                            ) {
+                                AgentPermissions(entry: entry) { access.toggle(entry, $0) }
+                                Button("Revoke pairing", role: .destructive) {
+                                    access.revoke(entry)
+                                }
+                            }.disclosureGroupStyle(FullRowDisclosureStyle())
+                            if let activity = access.activity[entry.code] {
+                                Text(activity).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                             }
                         }
                         Divider()
@@ -118,7 +102,8 @@ struct AgentManager: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
-        }.font(AppStyle.control).padding(22).frame(width: 480, height: access.entries.isEmpty ? 300 : 430)
+        }.font(AppStyle.control).padding(22)
+            .frame(width: access.entries.isEmpty ? 480 : 550, height: access.entries.isEmpty ? 300 : 620)
             .onAppear { invite = access.invitation() }
     }
     @ViewBuilder private func confirmation(_ code: String, requested: Bool) -> some View {
@@ -152,7 +137,7 @@ struct AgentManager: View {
             manual = ""
             invite = nil
             adding = false
-            if drafts { dismiss() }
+            if drafts { dismiss() } else { expanded.insert(code) }
         } else {
             invite = access.invitation()
         }

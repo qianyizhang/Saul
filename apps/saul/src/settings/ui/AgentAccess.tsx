@@ -1,5 +1,5 @@
 import { pairedGrants } from '../../../shared/protocol/paired-tools.mts';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   checkPairing,
   manage,
@@ -8,6 +8,8 @@ import {
 } from '../../native/integrations';
 import { CACHE_KEY } from '../../native/article-cache';
 import { CommandCopy } from '../../ui/CommandCopy';
+import { Disclosure } from '../../ui/Disclosure';
+import { AgentPermissions } from './AgentPermissions';
 
 export function AgentAccess() {
   const [entries, setEntries] = useState<IntegrationView[]>([]);
@@ -18,6 +20,14 @@ export function AgentAccess() {
   const [invite, setInvite] = useState<Awaited<ReturnType<typeof checkPairing>>>(null);
   const [checking, setChecking] = useState(false);
   const disclosure = useRef<HTMLDetailsElement>(null);
+  const pendingFocus = useRef<HTMLElement | null>(null);
+  // Disabling the fieldset during a save can move keyboard focus to the page.
+  useLayoutEffect(() => {
+    if (busy) return;
+    if (document.activeElement === document.body)
+      pendingFocus.current?.focus({ preventScroll: true });
+    pendingFocus.current = null;
+  }, [busy]);
   async function check() {
     setChecking(true);
     setError('');
@@ -56,6 +66,8 @@ export function AgentAccess() {
     };
   }, []);
   async function send(command: Parameters<typeof manage>[0]) {
+    if (command.kind === 'change' && document.activeElement instanceof HTMLElement)
+      pendingFocus.current = document.activeElement;
     setBusy(true);
     setError('');
     try {
@@ -105,12 +117,16 @@ export function AgentAccess() {
         <div className="stack">
           {entries.map((entry) => {
             const ref = { id: entry.id, revision: entry.revision };
-            const grants = {
-              enabled: entry.enabled,
-              ...pairedGrants.parse(entry),
-            };
-            const toggle = (key: keyof typeof grants) =>
-              void send({ ...ref, kind: 'change', ...grants, [key]: !grants[key] });
+            const grants = pairedGrants.parse(entry);
+            const flags = Object.values(grants);
+            const toggle = (key: keyof typeof grants | 'enabled') =>
+              void send({
+                ...ref,
+                kind: 'change',
+                enabled: entry.enabled,
+                ...grants,
+                [key]: !entry[key],
+              });
             return (
               <fieldset
                 className="stack settings-fields"
@@ -118,76 +134,39 @@ export function AgentAccess() {
                 aria-label={entry.name}
                 disabled={busy}
               >
-                <label className="toggle">
-                  <strong>{entry.name}</strong>
-                  <input
-                    type="checkbox"
-                    checked={entry.enabled}
-                    onChange={() => toggle('enabled')}
-                  />
-                </label>
-                <details>
-                  <summary>Permissions</summary>
-                  <div className="stack">
-                    {(
-                      [
-                        ['articles', 'Read open articles'],
-                        ['annotations', 'Read annotations in this Chrome profile'],
-                        ['explanations', 'Read explanations on this Mac'],
-                        ['library', 'Read Library on this Mac (Saul and EZ)'],
-                        ...(entry.library
-                          ? [
-                              [
-                                'organizeLibrary',
-                                'Organize Library (bookmark, delete, restore)',
-                              ] as const,
-                            ]
-                          : []),
-                        ['settings', 'Read settings and prompts'],
-                        ...(entry.settings
-                          ? [
-                              ['editSettings', 'Edit Saul settings'] as const,
-                              ['editSharedActions', 'Edit shared Actions (Saul and EZ)'] as const,
-                            ]
-                          : []),
-                        ['runActions', 'Run Actions'],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <label key={key} className="toggle">
-                        {label}
-                        <input
-                          type="checkbox"
-                          aria-describedby={
-                            key === 'runActions' ? 'billing-' + entry.id : undefined
-                          }
-                          checked={entry[key]}
-                          disabled={!entry.enabled}
-                          onChange={() => toggle(key)}
-                        />
-                      </label>
-                    ))}
-                    <span className="small" id={'billing-' + entry.id}>
-                      Model charges may apply · Results saved in Calls
+                <div className="row between">
+                  <div className="pairing-name">
+                    <strong>{entry.name}</strong>
+                    <span className="small muted">
+                      {entry.enabled
+                        ? `${flags.filter(Boolean).length} of ${flags.length} enabled · This profile`
+                        : 'Paused'}
                     </span>
-                    <span className="small">Changing permissions expires current captures.</span>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => void send({ ...ref, kind: 'remove' })}
-                    >
-                      Revoke pairing
-                    </button>
                   </div>
-                </details>
-                <p className="small">
-                  {!entry.enabled
-                    ? 'Paused'
-                    : entry.last
-                      ? entry.last.operation + ' · ' + new Date(entry.last.time).toLocaleString()
-                      : entry.articles
-                        ? 'Open articles allowed'
-                        : 'Right-click an article to share it.'}
-                </p>
+                  <button type="button" className="btn" onClick={() => toggle('enabled')}>
+                    {entry.enabled ? 'Pause' : 'Resume'}
+                  </button>
+                </div>
+                <Disclosure label="Permissions">
+                  <AgentPermissions entry={entry} toggle={toggle} />
+                  <button
+                    type="button"
+                    className="btn danger"
+                    onClick={() => void send({ ...ref, kind: 'remove' })}
+                  >
+                    Revoke pairing
+                  </button>
+                </Disclosure>
+                {entry.last ? (
+                  <span className="small muted">
+                    {entry.last.operation} · {new Date(entry.last.time).toLocaleString()}
+                  </span>
+                ) : (
+                  entry.enabled &&
+                  !entry.articles && (
+                    <span className="small muted">Right-click an article to share it.</span>
+                  )
+                )}
                 {entry.shares.map((share) => (
                   <div className="stack" key={share.shareId}>
                     <div className="small" style={{ overflowWrap: 'anywhere' }}>

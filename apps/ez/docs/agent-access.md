@@ -8,14 +8,13 @@ prepare a short piece of text for review and leave it unsent.
 **Allow draft access** lets the integration read saved settings and prompts, inspect
 and prepare the live draft and show either window. It cannot submit, edit
 saved settings or read the Library. **Pair only** starts with no content or
-write grants. Choose **Manage… → Permissions** for individual grants. The switch
-pauses one pairing. **Revoke pairing** removes it. Last activity shows one
-operation and time per integration for the current app session.
+write grants. Open [Manage… → Permissions](../../../contracts/presentation.md#agent-permissions)
+to review one pairing. Activity shows its latest operation this session.
 
-Choosing **Run Actions** allows billable requests using the current model.
-**Edit shared Actions** changes the same definition in Saul. **Read Library**
-covers saved Saul and EZ text across this Mac. Organizing requires an
-additional grant. Removing a read grant also removes its dependent permissions.
+**Current draft → Read** unlocks **Prepare** and **Run** separately. Run can
+incur model charges and saves to Library. **EZ windows → Show** is independent.
+**Settings → EZ Actions** edits local Actions. **Shared Actions → Edit** also
+affects Saul. **Library → Read** covers both apps on this Mac.
 Changing permissions invalidates previews and run handles. A running request
 can still be stopped in EZ. Quitting closes access and follows the normal
 [attempt shutdown](architecture.md) path.

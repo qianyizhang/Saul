@@ -291,7 +291,9 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
         await panel.getByLabel('Public pairing code').fill(code);
       }
       await panel.getByRole('button', { name: 'Pair for sharing' }).click();
-      await expect(panel.getByRole('checkbox', { name, exact: true })).toBeChecked();
+      await expect(
+        panel.getByRole('group', { name, exact: true }).getByRole('button', { name: 'Pause' }),
+      ).toBeVisible();
       if (name === 'alpha') await expect.poll(() => existsSync(requestPath)).toBe(false);
     }
     await link.start();
@@ -304,14 +306,30 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await expect(cli('beta', 'tabs', 'list')).rejects.toThrow(/not allowed/);
     await expect(panel.getByLabel('Read settings').first()).toBeHidden();
     await panel.getByText('Permissions', { exact: true }).first().click();
-    const settingsGrant = panel
-      .getByRole('group', { name: 'alpha' })
-      .getByLabel('Read settings and prompts', { exact: true });
+    const alpha = panel.getByRole('group', { name: 'alpha' });
+    const grid = alpha.getByRole('table', { name: 'Permissions for alpha' });
+    await expect(grid.getByRole('columnheader')).toHaveText(['Feature', 'Read', 'Change', 'Use']);
+    await expect(grid.getByRole('rowheader')).toHaveCount(6);
+    const settingsGrant = grid.getByRole('checkbox', { name: 'Read settings and prompts' });
+    const lockedEdit = grid.getByRole('button', {
+      name: /^Edit shared Actions.*requires Read settings/,
+    });
+    await lockedEdit.press('Enter');
+    await expect(settingsGrant).toBeFocused();
     await expect(settingsGrant).not.toBeChecked();
     await expect(cli('alpha', 'settings', 'read')).rejects.toThrow(/Read settings/);
     expect((await callMcp('saul_capabilities', {})).operations).not.toContain('saul_settings_read');
-    await settingsGrant.click();
+    await settingsGrant.press('Space');
     await expect(settingsGrant).toBeChecked();
+    await expect(grid.getByText('✓ Via settings')).toBeVisible();
+    await expect(lockedEdit).toHaveCount(0);
+    await expect(settingsGrant).toBeFocused();
+    await settingsGrant.press('Escape');
+    const permissions = alpha.getByText('Permissions', { exact: true });
+    await expect(grid).toBeHidden();
+    await expect(permissions).toBeFocused();
+    await permissions.press('Enter');
+    await expect(grid).toBeVisible();
     expect(JSON.parse(await cli('alpha', 'capabilities')).operations).toContain(
       'saul_settings_read',
     );
@@ -334,6 +352,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await expect(cli('alpha', 'settings', 'read', '{"write":true}')).rejects.toThrow();
     await settingsGrant.click();
     await expect(settingsGrant).not.toBeChecked();
+    await expect(lockedEdit).toBeVisible();
     await expect(cli('alpha', 'settings', 'read')).rejects.toThrow(/Read settings/);
     const personal = (client: string, include: string[]) =>
       cli(client, 'reading', 'context', JSON.stringify({ url: target, include }));
@@ -601,15 +620,21 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await panel.getByRole('button', { name: 'Stop sharing' }).click();
     await expect.poll(async () => (await shares('alpha')).length).toBe(0);
     await expect(read('alpha', { cursor: shared.cursor })).rejects.toThrow(/expired/);
-    const alpha = panel.getByRole('checkbox', { name: 'alpha', exact: true });
-    await alpha.click();
-    await expect(alpha).not.toBeChecked();
-    await expect(panel.getByRole('group', { name: 'alpha' }).getByText('Paused')).toBeVisible();
+    await alpha.getByRole('button', { name: 'Pause' }).click();
+    await expect(alpha.getByText('Paused').first()).toBeVisible();
+    await expect(allow).toBeDisabled();
+    await expect(allow).toBeChecked();
     await expect(read('alpha', { cursor: first.cursor })).rejects.toThrow(/enable it/);
-    await alpha.click();
-    await expect(alpha).toBeChecked();
+    await alpha.getByRole('button', { name: 'Resume' }).click();
+    await expect(allow).toBeEnabled();
     await expect(read('alpha', { cursor: first.cursor })).rejects.toThrow(/expired/);
-    const library = panel.getByLabel(/Read Library/).first();
+    const library = grid.getByRole('checkbox', { name: /Read Library/ });
+    const lockedOrganize = grid.getByRole('button', {
+      name: /^Organize Library.*requires Read Library/,
+    });
+    await lockedOrganize.click();
+    await expect(library).toBeFocused();
+    await expect(library).not.toBeChecked();
     await expect(cli('alpha', 'library', 'list')).rejects.toThrow(/Read Library/);
     await library.click();
     await expect(library).toBeChecked();
@@ -625,7 +650,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     };
     const apply = (args: string) => cli('alpha', 'library', 'apply', args);
     await expect(apply(await proposal('delete'))).rejects.toThrow(/Organize Library/);
-    const organize = panel.getByLabel(/Organize Library/).first();
+    const organize = grid.getByRole('checkbox', { name: /^Organize Library/ });
     await organize.click();
     await expect(organize).toBeChecked();
     const stale = await proposal('delete');
@@ -643,17 +668,22 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     expect((await getFirstHistory(popup)).unread).toBe(true);
     await library.click();
     await expect(library).not.toBeChecked();
+    await expect(lockedOrganize).toBeVisible();
+    await library.click();
+    await expect(organize).not.toBeChecked();
+    await library.click();
+    await expect(library).not.toBeChecked();
     await expect(cli('alpha', 'library', 'list')).rejects.toThrow(/Read Library/);
 
     await panel.getByText('Revoke pairing').first().click();
-    await expect(panel.getByRole('checkbox', { name: 'alpha', exact: true })).toHaveCount(0);
+    await expect(alpha).toHaveCount(0);
     await expect(shares('alpha')).rejects.toThrow(/enable it/);
     expect(await shares('beta')).toEqual([]);
     await panel.getByRole('button', { name: 'Add agent' }).click();
     await panel.getByText('Pair manually', { exact: true }).click();
     await panel.getByLabel('Public pairing code').fill(await cli('alpha', 'pair', 'alpha'));
     await panel.getByRole('button', { name: 'Pair for sharing' }).click();
-    await expect(alpha).toBeChecked();
+    await expect(alpha.getByRole('button', { name: 'Pause' })).toBeVisible();
     await expect(read('alpha', { cursor: first.cursor })).rejects.toThrow(/expired/);
     await expect(personal('alpha', ['explanations'])).rejects.toThrow(/reading permissions/);
     await popup.evaluate(() => chrome.storage.local.set({ saul_local_tools_enabled: true }));
@@ -694,11 +724,13 @@ test('paired settings edits and authorized model calls use reviewed settings and
     await panel.getByText('Pair manually', { exact: true }).click();
     await panel.getByLabel('Public pairing code').fill(await cli('alpha', 'pair', 'alpha'));
     await panel.getByRole('button', { name: 'Pair for sharing' }).click();
-    await expect(panel.getByRole('checkbox', { name: 'alpha', exact: true })).toBeChecked();
+    await expect(
+      panel.getByRole('group', { name: 'alpha' }).getByRole('button', { name: 'Pause' }),
+    ).toBeVisible();
     await link.start();
     await panel.getByText('Permissions', { exact: true }).click();
     const grant = async (label: RegExp, on = true) => {
-      const field = panel.getByLabel(label);
+      const field = panel.getByRole('checkbox', { name: label });
       await field.click();
       await expect(field).toBeChecked({ checked: on });
     };
@@ -776,7 +808,7 @@ test('paired settings edits and authorized model calls use reviewed settings and
       .toMatchObject({ status: 'completed', output: expect.stringContaining('lead') });
     await callMcp('saul_actions_run', runArgs(sharedPreview));
     expect(await generations(worker)).toHaveLength(1);
-    await grant(/^Read open articles$/);
+    await grant(/^Read open articles/);
     await expect(
       cli('alpha', 'actions', 'run', JSON.stringify(runArgs(sharedPreview))),
     ).rejects.toThrow(/changed/);

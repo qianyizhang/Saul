@@ -154,6 +154,13 @@
     "native": "pin"
   },
   {
+    "id": "requiresPermission",
+    "label": "Requires permission",
+    "meaning": "Focus the prerequisite without changing access.",
+    "web": "LockKeyhole",
+    "native": "lock"
+  },
+  {
     "id": "image",
     "label": "Image",
     "meaning": "View or work with an image.",

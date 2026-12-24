@@ -405,6 +405,10 @@ private struct SurfacePreviewControls: View {
                     AgentManager(access: agent), surface: "settings", name: "agent-pair",
                     size: NSSize(width: 480, height: 310), root: root, settles: true)
                 agent.pair(invitation, allowDrafts: true, requested: true)
+                try await capture(
+                    AgentManager(access: agent, expanded: [invitation]), surface: "settings",
+                    name: "agent-permissions", size: NSSize(width: 550, height: 620), root: root,
+                    settles: true)
                 model.settingsSection = .preferences
                 try await capture(
                     SettingsView(model: model), surface: "settings", name: "agent-access",

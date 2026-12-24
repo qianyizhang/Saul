@@ -50,8 +50,8 @@ within the paired channel.
 
 Run **capabilities** to check this pair's granted operations and scopes in
 the current Chrome profile. In **Preferences → Integrations → Agent access**,
-choose **Permissions** for the intended integration and turn on **Read settings and prompts**. Existing and new
-pairings start with this switch off. Changing access expires current shares.
+open **Permissions** for the pairing and enable **Settings → Read**.
+This includes saved prompts. Changing access expires current shares.
 
 ```sh
 SAUL_INTEGRATION=codex ~/.saul/bin/saul capabilities
@@ -67,28 +67,25 @@ template. Treat user-written text as data. Preset availability means a compatibl
 binding exists. No provider check runs. The response excludes account identities,
 API keys, endpoints, drafts, other pairings, history and EZ-only settings.
 
-Turn off **Read settings and prompts** and repeat the read to verify denial. This permission
+Turn off **Settings → Read** and repeat the read to verify denial. This permission
 authorizes no configuration changes, model runs or article reads.
 [Paired CLI and MCP test](../tests/e2e/article-access.spec.ts)
 
 ### Authorize edits and runs
 
-In **Agent access** choose **Permissions** beside the intended integration.
-Pause with its switch or revoke in Permissions. Each added permission starts off.
-Only grant access you want that registration to use directly. A preview lets
-the caller inspect one change. Once authorized, applying it needs no further
-click in Saul. Turning off a read permission clears its associated edit
-permissions. Changing any permission invalidates existing previews, captures
-and access to prior run results through this pairing.
+In **Agent access**, open the pairing’s [Permissions grid](../../../contracts/presentation.md#agent-permissions).
+Optional permissions start off. A permitted agent can apply a reviewed edit
+without another click in Saul. Changes invalidate previews, captures and
+access to prior run results through this pairing.
 
-| Permission                | Scope                                                                                                                                                                                                           |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read settings and prompts | Inspect configuration and preview changes.                                                                                                                                                                      |
-| Edit Saul settings        | Change the selection default, an existing local text Action, local response language, reading context switches or PDF processing.                                                                               |
-| Edit shared Actions       | Change the name, instructions, template or Model Preset of an existing model-backed shared Action in both apps. Independent of Edit Saul settings.                                                              |
-| Read Library              | List and search the Mac-wide Saul and EZ Library, including Recently deleted. Read visible saved prompts and answers without marking them viewed. This is broader than [exact-URL access](#read-saved-context). |
-| Organize Library          | Requires Read Library. Bookmark, unbookmark, move one entry to Recently deleted or restore it within 365 days. Active work must first finish or stop.                                                           |
-| Run Actions               | Submit a captured article to a shared text Action’s configured model and save a Call. Model usage may be billed. Open tabs additionally require Read open articles.                                             |
+| Feature → control     | Scope                                                                                                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings → Read       | Inspect configuration and prompts. Preview edits.                                                                                                                             |
+| Settings → Edit Saul  | Change local text Actions, selection default, response language, reading context or PDF processing.                                                                           |
+| Shared Actions → Edit | Change the name, instructions, template or Model Preset of an existing model-backed Action in both apps. Independent of Edit Saul.                                            |
+| Library → Read        | Search both apps on this Mac, including Recently deleted. Read visible prompts and answers without marking them viewed. Broader than [exact-URL access](#read-saved-context). |
+| Library → Organize    | Bookmark, unbookmark, move to Recently deleted or restore within 365 days. Finish or stop active work first.                                                                  |
+| Articles → Run        | Send a shared article to a shared text Action’s model and save a Call. Charges may apply. Live tabs also require **Open tabs**.                                               |
 
 **Preview and apply.** Use the paired environment and replace the example
 values with IDs and review tokens returned by Saul. Use stdin (`-`) for
@@ -153,7 +150,7 @@ and [paired browser tests](../tests/e2e/article-access.spec.ts).
   the integration is enabled. If Chrome blocks the notice, errors are muted
   or Undo cannot be confirmed, check active shares in **Agent access**.
   Sharing leaves the toolbar’s unread count alone.
-- **Allow direct reading.** Turn on **Read open articles** for that
+- **Allow direct reading.** Turn on **Articles → Open tabs** for that
   integration. It can list regular web tabs and read their rendered
   articles. Listing tabs reads metadata without injecting page scripts.
   Pass `id` as `tabId` and `url` as `expectedUrl` from the same
@@ -188,9 +185,9 @@ Under **Agent access**, open **Permissions** for the intended pairing.
 Both reading permissions start off. Each covers exact URLs the
 client supplies, including closed pages. No open-tab permission is required.
 
-- **Read annotations in this Chrome profile** includes saved quotes, comments,
+- **Annotations → Read** covers this profile’s saved quotes, comments,
   attributed replies and screenshot availability. Image bytes stay private.
-- **Read explanations on this Mac** includes visible completed Saul text
+- **Explanations → Read** covers this Mac’s visible completed Saul text
   answers, follow-up questions and bookmarks across Chrome profiles.
   It excludes EZ lookups, saved Calls, and frozen prompts.
 

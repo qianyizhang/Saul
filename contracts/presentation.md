@@ -9,6 +9,19 @@ Label [Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context
 as saved evidence. Preserve attribution, recorded time and truncation.
 A saved quote alone establishes no location on the current page.
 
+## Agent permissions
+
+Under **Agent access**, each pairing has its own **Permissions** grid.
+Rows name features. Columns separate **Read**, **Change** and **Use** (Run or Show).
+Checked means granted, unchecked means off and **—** means unsupported.
+A lock focuses the required Read control without granting it. Turning off Read
+clears dependent permissions. **Via settings** is inherited and counted once.
+
+**Pause** keeps saved permissions inactive until **Resume**. **Revoke pairing**
+removes the pairing. Keep billing, destination and the effects of changes visible.
+See [Saul](../apps/saul/docs/native-messaging.md#authorize-edits-and-runs)
+and [EZ](../apps/ez/docs/agent-access.md) for scope.
+
 ## History reader
 
 History in both apps and the Saul explanation card open on **Answer**. Put

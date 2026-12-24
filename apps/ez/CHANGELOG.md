@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Review each pairing under **Permissions**. **Allow draft access** includes
+- Review each pairing by feature under **Permissions**. **Allow draft access** includes
   settings and prompts. Shared sign-in controls are under **Credential helper**.
 
 - Agent access now rejects web search drafts and redundant bookmark changes.

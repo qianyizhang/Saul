@@ -100,6 +100,13 @@ export const pairedGrants = z.object({
   organizeLibrary: z.boolean(),
   runActions: z.boolean(),
 });
+export type PairedGrant = keyof typeof pairedGrants.shape;
+export const grantParents: Partial<Record<PairedGrant, PairedGrant>> = {
+  editSettings: 'settings',
+  editSharedActions: 'settings',
+  organizeLibrary: 'library',
+};
+
 export const pairedTools = {
   saul_capabilities: {
     command: 'capabilities',

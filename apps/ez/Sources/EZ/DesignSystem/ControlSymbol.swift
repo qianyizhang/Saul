@@ -24,6 +24,7 @@ enum ControlSymbol: String, CaseIterable {
     case externalLink
     case chevronDown
     case pin
+    case requiresPermission
     case image
     var label: String {
         switch self {
@@ -49,6 +50,7 @@ enum ControlSymbol: String, CaseIterable {
         case .externalLink: return "Open source"
         case .chevronDown: return "Expand"
         case .pin: return "Pinned"
+        case .requiresPermission: return "Requires permission"
         case .image: return "Image"
         }
     }
@@ -76,6 +78,7 @@ enum ControlSymbol: String, CaseIterable {
         case .externalLink: return "arrow.up.right.square"
         case .chevronDown: return "chevron.down"
         case .pin: return "pin"
+        case .requiresPermission: return "lock"
         case .image: return "photo"
         }
     }
