@@ -189,6 +189,22 @@ struct SettingsEditButtons: View {
     }
 }
 
+/// Use the same leading columns for native switches and navigation buttons.
+struct SettingsRowLabel: View {
+    static let height: CGFloat = 56
+    let name: String
+    let icon: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            NativeSymbol.actionImage(named: icon).font(.system(size: 16)).frame(width: 34)
+                .accessibilityHidden(true)
+            Text(name).font(AppStyle.control)
+            Spacer(minLength: 4)
+        }.contentShape(Rectangle())
+    }
+}
+
 struct SettingsDestination: View {
     let name: String
     let value: String
@@ -200,14 +216,12 @@ struct SettingsDestination: View {
     var body: some View {
         FullRowButton(action: action) {
             HStack(spacing: 12) {
-                NativeSymbol.actionImage(named: icon).font(.system(size: 16)).frame(width: 34)
-                Text(name).font(AppStyle.control)
-                Spacer(minLength: 4)
+                SettingsRowLabel(name: name, icon: icon)
                 if !value.isEmpty {
                     Text(value).lineLimit(2).font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
                 }
-                trailing.image.font(.system(size: 14)).frame(width: 34)
-            }.frame(minHeight: 56)
+                trailing.image.font(.system(size: 14)).frame(width: 38)
+            }.frame(minHeight: SettingsRowLabel.height)
         }
         .controlHint(name, help: help)
         .accessibilityValue(value)

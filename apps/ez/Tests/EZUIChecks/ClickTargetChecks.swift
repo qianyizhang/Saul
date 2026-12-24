@@ -54,15 +54,41 @@ import SwiftUI
                 let model = fixtureModel(directory: directory, includesLibrary: true)
                 defer { model.shutdown() }
                 model.minimumMode = true
+                model.settingsSection = .connections
                 model.lookup.query = "Retain this draft"
                 let host = ClickHost(SettingsView(model: model), width: 880, height: 720)
                 defer { host.close() }
                 try await host.ready()
+                NSApp.activate(ignoringOtherApps: true)
+                host.window.makeKeyAndOrderFront(nil)
+                for _ in 0..<40 where !host.window.isKeyWindow || !NSApp.isActive { try await host.ready() }
+                try expect(host.window.isKeyWindow && NSApp.isActive, "Settings did not receive focus")
+                // With keyboard navigation on, the focus ring and Space target must follow the
+                // selected tab, including when Settings opens directly on another section.
+                @MainActor func checkFocus(at index: Int) throws {
+                    guard NSApp.isFullKeyboardAccessEnabled else { return }
+                    guard let focused = host.window.firstResponder as? NSView else {
+                        throw CheckFailure("No focused control in Settings")
+                    }
+                    let target = NSPoint(x: 20 + 254 + 124 * index, y: 20 + 690)
+                    let frame = focused.convert(focused.bounds, to: nil)
+                    try expect(
+                        frame.contains(target),
+                        "Focus stayed at \(frame) after opening \(model.settingsSection.title)")
+                }
+                try checkFocus(at: 2)
                 for (index, section) in SettingsSection.allCases.enumerated().reversed() {
                     try await host.click(NSPoint(x: 254 + 124 * index, y: 690))
                     try expectEqual(model.settingsSection, section, "Wrong toolbar destination")
+                    try checkFocus(at: index)
                 }
                 try await host.click(NSPoint(x: 626, y: 690))
+                if NSApp.isFullKeyboardAccessEnabled {
+                    try host.pressSpace()
+                    try await host.ready()
+                    try expectEqual(
+                        model.settingsSection, .preferences, "Space reactivated another destination")
+                }
                 for minimum in [false, true] {
                     try await host.click(NSPoint(x: 684, y: 552))
                     try expectEqual(model.minimumMode, minimum, "Min Mode switch failed")
@@ -388,6 +414,19 @@ import SwiftUI
         try await Task.sleep(for: .milliseconds(300))
         sheet.makeKeyAndOrderFront(nil)
         return sheet
+    }
+
+    func pressSpace() throws {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            guard
+                let event = NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false,
+                    keyCode: 49)
+            else { throw CheckFailure("Space event") }
+            window.sendEvent(event)
+        }
     }
 
     func click(_ point: NSPoint, in sheet: NSWindow? = nil) async throws {

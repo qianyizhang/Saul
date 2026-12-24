@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
+    @FocusState private var focusedSection: SettingsSection?
     @State var configurationEditor = ConfigurationEditor()
     @State private var connectionDirty = false
     private var hasUnsavedChanges: Bool { configurationEditor.hasUnsavedChanges || connectionDirty }
@@ -147,10 +148,16 @@ struct SettingsView: View {
                                 }
                             }
                     }
-                    .controlHint(section.title)
+                    .focused($focusedSection, equals: section)
                     .accessibilityIdentifier("settings-\(section.rawValue)")
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityValue(dirty ? "Unsaved edits" : "")
+                }
+            }
+            // Plain macOS buttons can retain the first keyboard target after a mouse click.
+            .onChange(of: model.settingsSection, initial: true) { _, section in
+                if NSApp.isFullKeyboardAccessEnabled || focusedSection != nil {
+                    focusedSection = section
                 }
             }
         }
@@ -161,14 +168,10 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsPageHeader("Preferences").padding(.bottom, 14)
             Toggle(isOn: $model.minimumMode) {
-                HStack {
-                    ControlLabel(symbol: .minMode, iconOnly: false, showsIconWithTitle: true)
-                        .frame(minWidth: 34)
-                    Spacer()
-                }.contentShape(Rectangle())
+                SettingsRowLabel(name: ControlSymbol.minMode.label, icon: ControlSymbol.minMode.systemImage)
             }
-            .toggleStyle(.switch).frame(height: 56)
-            .controlHint(ControlSymbol.minMode.label, help: "Min Mode · Hide secondary guidance")
+            .toggleStyle(.switch).frame(minHeight: SettingsRowLabel.height)
+            .help("Hide secondary guidance")
             Divider()
             SettingsDestination(
                 name: "History file",

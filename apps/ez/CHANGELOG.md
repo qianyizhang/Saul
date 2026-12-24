@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Settings moves keyboard focus to the selected destination. Min Mode lines up
+  with the other Preferences rows.
+
 - Read answers and edit retained drafts separately in both windows. Find Details
   beside Copy. Quick Lookup fits short answers after streaming.
 - Settings opens on Actions. Open a row to edit it. Shortcuts moved to Preferences

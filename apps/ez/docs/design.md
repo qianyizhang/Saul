@@ -28,6 +28,15 @@ visible before a click. [Style checks](../scripts/check-ui-style.swift) flag
 hidden labels, retired routes and obsolete control names. The
 [offline fixtures](../Tests/Tooling/check-ui-style.sh) cover valid exceptions.
 Keep input names, current choices, costs and permission effects visible.
+
+Use the same [row label](../Sources/EZ/DesignSystem/SettingsChrome.swift) for
+switches and destinations. Align icon centers, label starts and trailing controls.
+Text destinations already name themselves. Keep the native keyboard focus ring,
+move it with a clicked section and reserve focus hints for controls that need them.
+[Layout checks](../Tests/EZStateChecks/SettingsLayoutChecks.swift) compare rendered
+siblings in points. [Click checks](../Tests/EZUIChecks/ClickTargetChecks.swift)
+cover the focus target and Space with macOS keyboard navigation enabled.
+
 **History file** in **Settings → Preferences** opens Finder. See
 [surfaces](surfaces.md) for Settings and the reading journeys.
 

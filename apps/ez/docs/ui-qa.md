@@ -101,7 +101,12 @@ Run `make test-ui`, then check both modes and appearances:
 
 - Click blank trailing space, padding and corners of Settings action/preset rows
   and Settings toolbar buttons. Selected and unselected hit areas must match.
-  Check the active underline, unsaved dots and gaps between buttons.
+  Check the active underline, unsaved dots and gaps between buttons. Enable keyboard
+  navigation, open Connections directly, then click Preferences and press Space.
+  Preferences stays active and Actions has no stray focus ring or hint.
+- Check Min Mode against History file, Shortcuts and Agent access. Compare the
+  icons, labels and trailing controls in both modes and appearances. Run
+  `make test-state CHECK_ARGS='--filter layout:'` for the offscreen measurements.
 - Hover and keyboard-focus icons in both lookup windows, History, Sketch and
   Settings. Check names, visible values, focus rings and Standard captions.
 - Check the sidebar footer, History rows and New lookup, plus Settings repair links and the nested Shortcuts page.
