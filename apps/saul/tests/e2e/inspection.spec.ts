@@ -1,4 +1,4 @@
-import { settingsSection } from './driver.ts';
+import { openActionModal } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer, taggedAnswer } from './support.ts';
@@ -30,8 +30,8 @@ test('inspection matches the submitted request, retains literal output, and surv
   expect(saved.latest.inspection!.userPrompt).toBe(body.messages[1]!.content);
   await openFirstPageExplanation(article);
   const card = article.getByRole('region', { name: 'Saul explanation' });
-  await card.getByRole('tab', { name: 'Inspect' }).click();
-  const inspector = card.getByRole('tabpanel', { name: 'Inspect' });
+  await card.getByRole('button', { name: 'Inspect', exact: true }).click();
+  const inspector = card.getByRole('region', { name: 'Inspect', exact: true });
   expect(
     await inspector
       .getByRole('region', { name: 'Prompt · user', exact: true })
@@ -52,35 +52,35 @@ test('inspection matches the submitted request, retains literal output, and surv
   await expect(capturedText.getByRole('button', { name: 'Copy Selected text' })).toBeVisible();
 
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Edit action', { exact: true }).click();
-  await popup.getByLabel('System instructions', { exact: true }).click();
-  await popup
+  await openActionModal(popup, 'Explain');
+  const actionDialog = popup.getByRole('dialog');
+  await actionDialog.getByLabel('System instructions', { exact: true }).click();
+  await actionDialog
     .getByLabel('Action system instructions', { exact: true })
     .fill('Changed after generation');
-  await popup.getByLabel('Prompt template', { exact: true }).fill('Changed {{text}}');
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
+  await actionDialog.getByLabel('Prompt template', { exact: true }).fill('Changed {{text}}');
+  await actionDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(actionDialog).toHaveCount(0);
   ({ popup } = await sandbox.launch());
   const restored = await getFirstHistory(popup);
   expect(restored.latest.inspection).toEqual(saved.latest.inspection);
   await popup.locator('.history-title').click();
-  const tabs = popup.getByRole('tablist', { name: 'Attempt views' });
-  await expect(tabs.getByRole('tab')).toHaveText(['Answer', 'Details', 'Inspect']);
-  const answerTab = tabs.getByRole('tab', { name: 'Answer' });
-  const detailsTab = tabs.getByRole('tab', { name: 'Details' });
-  const inspectTab = tabs.getByRole('tab', { name: 'Inspect' });
-  await expect(popup.getByRole('tabpanel', { name: 'Answer' })).toBeVisible();
-  await answerTab.press('ArrowRight');
-  await expect(detailsTab).toBeFocused();
-  await expect(answerTab).toHaveAttribute('aria-selected', 'true');
+  const controls = popup.getByRole('group', { name: 'Attempt views' });
+  const answerTab = controls.getByRole('button', { name: 'Answer', exact: true });
+  const detailsTab = controls.getByRole('button', { name: 'Details', exact: true });
+  const inspectTab = controls.getByRole('button', { name: 'Inspect', exact: true });
+  await expect(answerTab).toHaveCount(0);
+  await expect(popup.getByRole('region', { name: 'Answer', exact: true })).toBeVisible();
+  await detailsTab.focus();
   await detailsTab.press('Enter');
-  await expect(popup.getByRole('tabpanel', { name: 'Details' })).toContainText(saved.latest.model);
-  await detailsTab.press('End');
+  await expect(popup.getByRole('region', { name: 'Details', exact: true })).toContainText(
+    saved.latest.model,
+  );
+  await detailsTab.press('Tab');
   await expect(inspectTab).toBeFocused();
   await inspectTab.press('Space');
-  const historyInspector = popup.getByRole('tabpanel', { name: 'Inspect' });
-  await expect(popup.getByRole('tabpanel')).toHaveCount(1);
+  const historyInspector = popup.getByRole('region', { name: 'Inspect', exact: true });
+  await expect(popup.locator('.saul-attempt-panel:visible')).toHaveCount(1);
   expect(
     await historyInspector
       .getByRole('region', { name: 'Instructions', exact: true })
@@ -100,10 +100,9 @@ test('inspection matches the submitted request, retains literal output, and surv
   await expect(historyInspector.getByRole('alert')).toHaveText(
     'Could not copy. Select the text and copy it manually.',
   );
-  await inspectTab.press('Home');
-  await expect(answerTab).toBeFocused();
-  await answerTab.press('Enter');
-  await expect(popup.getByRole('tabpanel', { name: 'Answer' })).toBeVisible();
+  await inspectTab.press('Escape');
+  await expect(inspectTab).toBeFocused();
+  await expect(popup.getByRole('region', { name: 'Answer', exact: true })).toBeVisible();
   await inspectTab.click();
   await expect(historyInspector.getByRole('alert')).toHaveCount(0);
   await popup.evaluate(() =>
@@ -149,8 +148,8 @@ test('interrupted inspection preserves literal markup and identifies incomplete 
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('interrupted');
     await openFirstPageExplanation(article);
     const card = article.getByRole('region', { name: 'Saul explanation' });
-    await card.getByRole('tab', { name: 'Inspect' }).click();
-    const inspector = card.getByRole('tabpanel', { name: 'Inspect' });
+    await card.getByRole('button', { name: 'Inspect', exact: true }).click();
+    const inspector = card.getByRole('region', { name: 'Inspect', exact: true });
     await expect(card.getByRole('status')).toHaveText('Interrupted');
     const response = inspector.getByRole('region', { name: 'Response · raw text', exact: true });
     expect(await response.locator('pre').textContent()).toBe(taggedAnswer);

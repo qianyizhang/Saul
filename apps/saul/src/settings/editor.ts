@@ -159,6 +159,34 @@ export function createSettingsEditor(
       finish(token);
     }
   }
+  async function save(): Promise<boolean> {
+    if (!editable() || needsReview || !baseline) return false;
+    const token = begin('save')!;
+    recoveryNotice = '';
+    let submitted = false;
+    let ok = false;
+    try {
+      const settings = settingsForSave(form);
+      submitted = true;
+      const result = await request({ action: 'commit', baseline, settings });
+      if (token !== generation) return false;
+      if (result.state !== 'ready') {
+        error = result.error;
+        needsReview = true;
+        return false;
+      }
+      receive(result, true);
+      saved = true;
+      ok = true;
+    } catch (cause) {
+      if (token !== generation) return false;
+      error = cause;
+      if (submitted) needsReview = true;
+    } finally {
+      finish(token);
+    }
+    return ok;
+  }
   return {
     getSnapshot: () => snapshot,
     configurationForProviderTest: () => structuredClone(settingsFromDraft(form)),
@@ -202,30 +230,54 @@ export function createSettingsEditor(
       }
       publish();
     },
-    async save() {
-      if (!editable() || needsReview || !baseline) return;
-      const token = begin('save')!;
-      recoveryNotice = '';
-      let submitted = false;
+    save,
+    async commitEdit(action: SettingsEdit | SettingsEdit[]): Promise<boolean> {
+      if (!editable() || dirty || needsReview || !baseline) return false;
+      const previous = structuredClone(form);
+      const edits = Array.isArray(action) ? action : [action];
       try {
-        const settings = settingsForSave(form);
-        submitted = true;
-        const result = await request({ action: 'commit', baseline, settings });
-        if (token !== generation) return;
-        if (result.state !== 'ready') {
-          error = result.error;
-          needsReview = true;
-          return;
-        }
-        receive(result, true);
-        saved = true;
+        for (const step of edits) form = editSettingsDraft(form, step);
+        dirty = true;
+        saved = false;
+        error = '';
+        recoveryNotice = '';
+        publish();
       } catch (cause) {
-        if (token !== generation) return;
+        form = previous;
+        dirty = false;
         error = cause;
-        if (submitted) needsReview = true;
-      } finally {
-        finish(token);
+        publish();
+        return false;
       }
+      return save();
+    },
+    async discard(): Promise<boolean> {
+      if (!loadedDraft || operation) return false;
+      // A lost reply can mean the write succeeded. Only a fresh read can settle it.
+      if (needsReview) {
+        const token = begin('reload')!;
+        try {
+          const latest = await request({ action: 'read' });
+          if (token !== generation) return false;
+          if (latest.state !== 'ready') throw new Error(latest.error);
+          receive(latest);
+          recoveryNotice = '';
+          return true;
+        } catch (cause) {
+          if (token === generation) error = `${message(cause)} Your draft is still here.`;
+          return false;
+        } finally {
+          finish(token);
+        }
+      }
+      form = structuredClone(loadedDraft);
+      dirty = false;
+      saved = false;
+      error = '';
+      recoveryNotice = '';
+      review = undefined;
+      publish();
+      return true;
     },
     async reviewLatest() {
       if (!editable() || !loadedDraft) return;

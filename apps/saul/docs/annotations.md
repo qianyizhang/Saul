@@ -38,8 +38,10 @@ The selected editor retries lost status reads without restarting a reply. It
 keeps the saved record and unsaved draft visible; **Refresh status** reads again
 without applying the draft. A screenshot can arrive at the same comment
 revision. Once loaded, the editor retains it during unrelated status updates.
-Open **Details** for recorded request settings or **Inspect** for saved input
-and output. These views read the saved attempt.
+Each completed model reply shows its answer once. Open **Details** or
+**Inspect** on that reply to read the saved settings or literal input and
+output. **Model runs** lists requests still in progress, failures and any
+attempt without a linked reply.
 
 The sidebar preserves unfinished drafts across tab switches. **Save** applies the edit
 to the recorded comment and **Cancel** discards the draft.

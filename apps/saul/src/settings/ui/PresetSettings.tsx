@@ -1,4 +1,5 @@
 import { ControlLabel } from '../../ui/ControlLabel';
+import { SettingsDialog } from '../../ui/SettingsDialog';
 import { configurationNameLimit } from '../../../shared/model/presets.ts';
 import { useRef } from 'react';
 import { ControlIcon } from '../../ui/ControlIcon';
@@ -10,6 +11,9 @@ import type { Configuration } from '../../configuration/definition';
 import type { SettingsOperations, SettingsEdit } from '../draft';
 import { useConnectionCatalog } from './useConnectionCatalog';
 import { CHROME_AI_RETIRED_MESSAGE } from '../../../shared/model/retired-provider.ts';
+import { SettingsModalFooter, type ProviderTestState, type SaveState } from './SettingsFeedback';
+import { SettingsRecovery } from './SettingsRecovery';
+import type { RecoveryChoice, SettingsReview } from '../recovery';
 import {
   DrawPresetFields,
   SpeakPresetFields,
@@ -32,17 +36,46 @@ type PresetEdit = Extract<
   }
 >;
 
+function presetSummary(
+  preset: ModelPreset,
+  settings: Pick<Configuration, 'connections' | 'profiles'>,
+) {
+  if (preset.provider === 'chrome-ai') return 'Chrome on-device AI (retired)';
+  const connection = preset.connectionKey
+    ? (settings.connections.find((c) => c.key === preset.connectionKey)?.name ??
+      `${preset.connectionKey} · unavailable`)
+    : preset.provider === 'chatgpt-plan'
+      ? 'ChatGPT plan'
+      : (settings.profiles?.find((p) => p.id === preset.profileId)?.name ?? 'API connection');
+  const model = preset.model.trim() || 'Needs a model';
+  const parts = [connection, model];
+  if (preset.fast) parts.push('Fast');
+  return parts.join(' · ');
+}
+
 export function PresetSettings({
   actions,
   presets,
+  defaultPresetId,
   selectedPresetId,
   selectedPreset,
   settings,
   inspection,
   visible,
-  saved,
+  modalMode,
+  openModal,
+  closeModal,
+  onSave,
+  onRemove,
+  draft,
+  providerTest,
+  error,
+  chromeError,
+  review,
+  applyReview,
+  cancelReview,
   locked,
-  testing,
+  speechBusy,
   edit,
   search,
   clearTest,
@@ -52,14 +85,26 @@ export function PresetSettings({
 }: {
   actions: SettingsOperations;
   presets: ModelPreset[];
+  defaultPresetId?: string;
   selectedPresetId: string;
   selectedPreset: ModelPreset | undefined;
   settings: Pick<Configuration, 'connections' | 'profiles' | 'sharedCredentials'>;
   inspection: PresetInspection;
   visible: boolean;
-  saved: boolean;
+  modalMode?: 'edit' | 'add';
+  openModal: (mode: 'edit' | 'add', id?: string) => void;
+  closeModal: (after?: () => void) => void;
+  onSave: () => Promise<void>;
+  onRemove: () => void;
+  draft: SaveState;
+  providerTest: ProviderTestState;
+  error: string;
+  chromeError?: string;
+  review?: Pick<SettingsReview, 'changes'>;
+  applyReview: (choices: Record<string, RecoveryChoice | undefined>) => void;
+  cancelReview: () => void;
   locked: boolean;
-  testing: boolean;
+  speechBusy: boolean;
   edit: (edit: PresetEdit) => void;
   search: { value: string; change: (value: string) => void };
   clearTest: () => void;
@@ -82,9 +127,10 @@ export function PresetSettings({
     selectedPreset?.provider === 'openai-compatible' && !managedCheck && !issue
       ? remote
       : undefined;
+  const modalOpen = visible && Boolean(modalMode && selectedPreset);
   const connectionCatalog = useConnectionCatalog(
     selectedConnection?.key,
-    visible && !issue && (settings.sharedCredentials === 'saul' || !!localConnection),
+    modalOpen && !issue && (settings.sharedCredentials === 'saul' || !!localConnection),
     localConnection,
   );
   const modelOptions =
@@ -110,86 +156,123 @@ export function PresetSettings({
     edit(change);
     clearTest();
   };
+  const filtered = presets.filter((p) =>
+    p.name.toLocaleLowerCase().includes(presetSearch.toLocaleLowerCase()),
+  );
   return (
     <section hidden={!visible} className="settings-section" aria-label="Models">
-      <h2 className="view-title">Models</h2>
-      <div className="settings-models">
-        <div className="preset-browser">
-          {presets.length > 6 && (
-            <input
-              className="search"
-              aria-label="Find a preset"
-              placeholder="Search"
-              value={presetSearch}
-              onChange={(e) => setPresetSearch(e.target.value)}
-            />
-          )}
-          <div className="preset-list" aria-label="Model presets">
-            {presets
-              .filter((p) => p.name.toLocaleLowerCase().includes(presetSearch.toLocaleLowerCase()))
-              .map((p) => (
+      <div className="row between settings-section-head">
+        <h2 className="view-title">Models</h2>
+        <button
+          type="button"
+          className="btn icon"
+          aria-label="Add preset"
+          title={add.reason ?? 'Add preset'}
+          disabled={locked || !add.enabled}
+          onClick={() => {
+            setPresetSearch('');
+            openModal('add');
+          }}
+        >
+          <ControlIcon symbol="add" />
+        </button>
+      </div>
+      <div className="stack">
+        {presets.length > 6 && (
+          <input
+            className="search"
+            aria-label="Find a preset"
+            placeholder="Search presets…"
+            value={presetSearch}
+            onChange={(e) => setPresetSearch(e.target.value)}
+          />
+        )}
+        <ul className="settings-item-list" aria-label="Model presets">
+          {filtered.map((p) => {
+            const broken = p.provider === 'chrome-ai' || !p.model.trim();
+            return (
+              <li key={p.id}>
                 <button
                   type="button"
-                  key={p.id}
-                  aria-pressed={p.id === selectedPresetId}
+                  className="settings-item-row"
+                  aria-current={p.id === selectedPresetId && modalOpen ? 'true' : undefined}
                   disabled={locked}
                   onClick={() => {
-                    edit({ type: 'select-preset', id: p.id });
                     clearTest();
+                    openModal('edit', p.id);
                   }}
                 >
-                  {p.name}
+                  <span className="settings-item-copy">
+                    <span className="settings-item-title">
+                      <strong>{p.name}</strong>
+                      {defaultPresetId === p.id && <span className="badge">Default</span>}
+                      {p.capability && p.capability !== 'write' && (
+                        <span className="badge">
+                          {p.capability[0]!.toUpperCase() + p.capability.slice(1)}
+                        </span>
+                      )}
+                    </span>
+                    <span className={broken ? 'small settings-item-warn' : 'small muted'}>
+                      {presetSummary(p, settings)}
+                    </span>
+                  </span>
+                  <span className="settings-item-action" aria-hidden="true">
+                    <ControlIcon symbol="next" />
+                  </span>
                 </button>
-              ))}
-          </div>
-          {!presets.some((p) =>
-            p.name.toLocaleLowerCase().includes(presetSearch.toLocaleLowerCase()),
-          ) && <p role="status">No matching presets.</p>}
-          <button
-            className="btn icon"
-            aria-label="Add preset"
-            title={add.reason ?? 'Add preset'}
-            disabled={locked || !add.enabled}
-            onClick={() => {
-              edit({ type: 'add-preset', id: crypto.randomUUID() });
-              setPresetSearch('');
-            }}
-          >
-            <ControlIcon symbol="add" />
-          </button>
-        </div>
-        <div className="stack preset-editor">
-          <div className="compact-preset row">
-            <label className="field grow">
-              Preset
-              <select
-                aria-label="Model Preset"
-                value={selectedPresetId}
-                disabled={locked}
-                onChange={(e) => {
-                  edit({ type: 'select-preset', id: e.target.value });
-                  clearTest();
-                }}
-              >
-                {presets.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              className="btn icon"
-              aria-label="Add preset"
-              title={add.reason ?? 'Add preset'}
-              disabled={locked || !add.enabled}
-              onClick={() => edit({ type: 'add-preset', id: crypto.randomUUID() })}
+              </li>
+            );
+          })}
+        </ul>
+        {!filtered.length && <p role="status">No matching presets.</p>}
+      </div>
+      {modalOpen && selectedPreset && (
+        <SettingsDialog
+          title={modalMode === 'add' ? 'New preset' : `Edit ${selectedPreset.name || 'preset'}`}
+          busy={draft.saving || providerTest.testing}
+          onClose={() => closeModal()}
+          footer={
+            !review ? (
+              <SettingsModalFooter
+                draft={draft}
+                providerTest={providerTest}
+                error={error}
+                chromeError={chromeError}
+                speechBusy={speechBusy}
+                left={
+                  modalMode === 'edit' && (
+                    <button
+                      type="button"
+                      className="btn danger"
+                      aria-label="Remove preset"
+                      disabled={
+                        locked || draft.saving || draft.dirty || draft.blocked || !remove.enabled
+                      }
+                      title={draft.dirty ? 'Save or cancel your changes first.' : remove.reason}
+                      onClick={onRemove}
+                    >
+                      Remove
+                    </button>
+                  )
+                }
+                onCancel={() => closeModal()}
+                onSave={() => void onSave()}
+              />
+            ) : undefined
+          }
+        >
+          {review ? (
+            <SettingsRecovery
+              review={review}
+              error={error}
+              apply={applyReview}
+              cancel={cancelReview}
+            />
+          ) : (
+            <fieldset
+              className="stack settings-fields"
+              disabled={providerTest.testing || draft.saving}
             >
-              <ControlIcon symbol="add" />
-            </button>
-          </div>
-          {selectedPreset && (
-            <fieldset className="stack settings-fields" disabled={testing}>
               <label className="field">
                 Name
                 <input
@@ -323,9 +406,9 @@ export function PresetSettings({
                   editPreset={editPreset}
                   modelField={attachModelField}
                   locked={locked}
-                  visible={visible}
-                  saved={saved}
-                  previewDisabled={testing || !!selectedModelIssue}
+                  visible={modalOpen}
+                  saved={!draft.dirty}
+                  previewDisabled={providerTest.testing || !!selectedModelIssue}
                   onBusyChange={onSpeechBusy}
                 />
               ) : selectedPreset.provider === 'chatgpt-plan' &&
@@ -349,32 +432,24 @@ export function PresetSettings({
                   profiles={settings.profiles}
                   selectProfile={(id) => edit({ type: 'preset-profile', id })}
                   fallbackTemperature={remote.temperature}
-                  testing={testing}
+                  testing={providerTest.testing}
                   checkEndpoint={managedCheck ? undefined : () => test('endpoint')}
                   testGeneration={() => test('generation')}
                 />
               )}
-              <div className="row between">
+              <div className="row">
                 <button
+                  type="button"
                   className="btn quiet"
-                  onClick={() => openConnections(currentConnection?.key)}
+                  onClick={() => closeModal(() => openConnections(currentConnection?.key))}
                 >
-                  <ControlLabel symbol="connections" />
-                </button>
-                <button
-                  className="btn danger"
-                  aria-label="Remove preset"
-                  disabled={locked || !remove.enabled}
-                  title={remove.reason}
-                  onClick={() => edit({ type: 'remove-preset' })}
-                >
-                  Remove
+                  <ControlLabel symbol="connections" labeled />
                 </button>
               </div>
             </fieldset>
           )}
-        </div>
-      </div>
+        </SettingsDialog>
+      )}
     </section>
   );
 }

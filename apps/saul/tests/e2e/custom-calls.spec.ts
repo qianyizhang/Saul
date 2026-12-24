@@ -19,21 +19,26 @@ test('unsubmitted Call fields survive navigation and reload without a model call
   const { popup } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Calls');
-  await popup.getByLabel('Customize Scripts', { exact: true }).click();
+  await settingsSection(popup, 'Actions');
+  await popup.getByRole('button', { name: 'Customize Scripts', exact: true }).click();
   await popup.getByLabel('Call request', { exact: true }).fill('Keep this unsent request 中文.');
   await popup.getByLabel('Local module and recovery', { exact: true }).click();
   await popup.getByLabel('Module file path', { exact: true }).fill('/tmp/my-summary.ts');
+  await popup
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Close', exact: true })
+    .last()
+    .click();
   await popup.getByRole('button', { name: 'History', exact: true }).click();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Calls');
-  await popup.getByLabel('Customize Scripts', { exact: true }).click();
+  await settingsSection(popup, 'Actions');
+  await popup.getByRole('button', { name: 'Customize Scripts', exact: true }).click();
   await expect(popup.getByLabel('Call request', { exact: true })).toHaveValue(
     'Keep this unsent request 中文.',
   );
   await popup.reload();
-  await settingsSection(popup, 'Calls');
-  await popup.getByLabel('Customize Scripts', { exact: true }).click();
+  await settingsSection(popup, 'Actions');
+  await popup.getByRole('button', { name: 'Customize Scripts', exact: true }).click();
   await expect(popup.getByLabel('Call request', { exact: true })).toHaveValue(
     'Keep this unsent request 中文.',
   );
@@ -108,7 +113,7 @@ test('call status recovers before and during a build, preserving the draft', asy
       }) as typeof chrome.runtime.sendMessage;
     });
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Calls');
+    await settingsSection(popup, 'Actions');
     const initial = popup.getByRole('alert').filter({ hasText: 'initial fixture status' });
     await expect(initial).toBeVisible();
     await expect(initial).toHaveCount(0);
@@ -182,10 +187,10 @@ test('The reader uses the saved shared selection when Chrome cannot mirror the c
       }),
     });
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Calls');
+    await settingsSection(popup, 'Actions');
     await popup.getByLabel('Customize Scripts', { exact: true }).click();
     await popup.getByRole('button', { name: 'Save and select' }).click();
-    await expect(popup.getByLabel('Call preset').locator('option:checked')).toHaveText(
+    await expect(popup.getByLabel('Page action').locator('option:checked')).toHaveText(
       'Evidence summary · Current',
     );
     expect((await request(popup, { action: 'status' })).selected?.revision.revision).toBe(
@@ -231,7 +236,7 @@ test('creates and explicitly loads a real local action, renders safely, isolates
     await helper.install(worker);
     await configureFixtureProvider(popup, fixtureServer.origin);
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Calls');
+    await settingsSection(popup, 'Actions');
     const summaryModel = popup.getByLabel('Default Model Preset', { exact: true });
     await summaryModel.selectOption('preset-current');
     await expect
@@ -253,7 +258,7 @@ test('creates and explicitly loads a real local action, renders safely, isolates
       ),
     ).toBe(false);
     await popup.getByRole('button', { name: 'Save and select', exact: true }).click();
-    await expect(popup.getByLabel('Call preset').locator('option:checked')).toHaveText(
+    await expect(popup.getByLabel('Page action').locator('option:checked')).toHaveText(
       'Evidence summary · Current',
     );
     expect(calls).toHaveLength(1);
@@ -267,18 +272,18 @@ test('creates and explicitly loads a real local action, renders safely, isolates
     ).toHaveCount(0);
     expect(calls).toHaveLength(2);
     const firstUrl = reader.url();
-    const savedChoice = await popup.getByLabel('Call preset', { exact: true }).inputValue();
-    await popup.getByLabel('Call preset', { exact: true }).selectOption('');
+    const savedChoice = await popup.getByLabel('Page action', { exact: true }).inputValue();
+    await popup.getByLabel('Page action', { exact: true }).selectOption('');
     await expect
       .poll(async () => (await request(popup, { action: 'status' })).selected)
       .toBeUndefined();
     await expect(summaryModel).toHaveValue('preset-current');
-    await popup.getByLabel('Call preset', { exact: true }).selectOption(savedChoice);
+    await popup.getByLabel('Page action', { exact: true }).selectOption(savedChoice);
     await expect
       .poll(async () => (await request(popup, { action: 'status' })).selected?.revision.name)
       .toBe(candidate.name);
     expect(calls).toHaveLength(2);
-    await reader.getByRole('tab', { name: 'Inspect', exact: true }).click();
+    await reader.getByRole('button', { name: 'Inspect', exact: true }).click();
     await expect(
       reader.getByText('Model call 1 · complete response', { exact: true }),
     ).toBeVisible();
@@ -312,7 +317,7 @@ test('creates and explicitly loads a real local action, renders safely, isolates
       for (const colorScheme of ['light', 'dark'] as const) {
         await popup.setViewportSize({ width, height: 800 });
         await popup.emulateMedia({ colorScheme });
-        await popup.getByLabel('Customize Scripts', { exact: true }).scrollIntoViewIfNeeded();
+        await popup.getByRole('dialog', { name: 'Customize Scripts' }).scrollIntoViewIfNeeded();
         expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
@@ -384,7 +389,7 @@ test('retains incomplete model output on helper loss and Stop; no replay or comp
     helper.kill();
     await expect(reader.getByRole('button', { name: 'Retry unfinished' })).toBeVisible();
     await expect(reader.locator('.action-answer')).toHaveCount(0);
-    await reader.getByRole('tab', { name: 'Inspect', exact: true }).click();
+    await reader.getByRole('button', { name: 'Inspect', exact: true }).click();
     await expect(
       reader.getByText('Model call 1 · incomplete response', { exact: true }),
     ).toBeVisible();

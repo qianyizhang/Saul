@@ -42,3 +42,17 @@ needs to say when an instruction is unsaved.
 
 The decision concerns presentation. It does not change what a control
 does or which actions require confirmation.
+
+## Amendment (2026-12-24)
+
+Saul keeps icons for main navigation and common toolbar actions. The four
+Settings destinations use text because removing captions saved little height
+and made infrequent destinations hard to distinguish. Preference rows and
+disclosures also retain short labels. Selection and Page share Actions while
+retaining separate execution and approval rules. Compact rows and an idle
+footer that disappears make room for these labels.
+
+Saul shows Details and Inspect beside the answer. The popup focuses one
+passage because list controls pushed the answer below the midpoint of the
+window. The wider workspace keeps the list available for browsing. EZ retains
+its native tabs and Overview. See the [reader contract](../../contracts/presentation.md#history-reader).

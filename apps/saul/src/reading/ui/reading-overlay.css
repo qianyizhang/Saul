@@ -21,8 +21,7 @@
   font: var(--design-size-control)/var(--design-leading-control) var(--design-font-control);
 }
 .reading-card-header,
-.reading-card-header-actions,
-.reading-card-actions {
+.reading-card-header-actions {
   display: flex;
   align-items: center;
 }
@@ -113,10 +112,10 @@
   resize: none;
   color: inherit;
 }
-.reading-card-actions {
-  padding: 4px 0;
-  flex-wrap: wrap;
-  gap: 4px;
+.reading-composer .saul-draft:is(:focus, :not(:placeholder-shown)) {
+  min-height: calc(2lh + 2 * var(--design-space-xs));
+  field-sizing: content;
+  max-height: 6lh;
 }
 .reading-more-trigger {
   margin-inline-start: auto;

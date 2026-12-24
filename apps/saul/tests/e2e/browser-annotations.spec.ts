@@ -311,7 +311,9 @@ async function openSelectionEditor(sandbox: ExtensionSandbox, fixtureServer: Fix
     .toBe(1);
   const panel = await summaryPanelDriver(context);
   await expect
-    .poll(() => panel.evaluate(() => document.querySelector('.annotation-editor h2')?.textContent))
+    .poll(() =>
+      panel.evaluate(() => document.querySelector('.annotation-thread-nav h2')?.textContent),
+    )
     .toBe('Annotation 1');
   await expect
     .poll(() =>
@@ -713,7 +715,7 @@ test('saves a text-only comment on the page, explicitly opens the index, and res
   try {
     await expect
       .poll(() =>
-        panel.evaluate(() => document.querySelector('.annotation-editor h2')?.textContent),
+        panel.evaluate(() => document.querySelector('.annotation-thread-nav h2')?.textContent),
       )
       .toBe('Annotation 1');
     expect(await panel.evaluate(() => document.querySelector('.annotation-editor img'))).toBe(null);
@@ -779,30 +781,16 @@ test('saves a text-only comment on the page, explicitly opens the index, and res
     expect(body).toContain('Untrusted page evidence');
     expect(body).not.toContain('image_url');
     expect(body).toContain('Explain the selected concept');
-    await panel.evaluate(() =>
-      document
-        .querySelectorAll<HTMLButtonElement>('.annotation-run')
-        .item(0)
-        ?.querySelector<HTMLButtonElement>('[role=tab]:last-child')
-        ?.click(),
-    );
-    await expect
-      .poll(() => panel.evaluate(() => document.body.textContent))
-      .toContain('Prompt · user');
     expect(
-      await panel.evaluate(() => {
-        const run = document.querySelector('.annotation-run');
-        const visible = run?.querySelector('[role=tabpanel]:not([hidden])');
-        return {
-          inspect:
-            visible?.getAttribute('aria-labelledby') ===
-            run?.querySelector('[role=tab][aria-selected=true]')?.id,
-          answerCopy: !!visible?.querySelector('[aria-label="Copy answer"]'),
-          overflow: document.documentElement.scrollWidth > innerWidth,
-        };
-      }),
-    ).toEqual({ inspect: true, answerCopy: false, overflow: false });
-    expect(fixtureServer.requests).toHaveLength(inferenceBefore + 2);
+      await panel.evaluate(
+        () => document.querySelectorAll('.annotation-reply .annotation-run').length,
+      ),
+    ).toBe(1);
+    expect(
+      await panel.evaluate(
+        () => document.querySelectorAll('.annotation-runs .annotation-run').length,
+      ),
+    ).toBe(1);
     await panel.appearance('light');
     await panel.evaluate(() =>
       document.querySelector('.annotation-field')?.scrollIntoView({ block: 'center' }),
@@ -812,7 +800,29 @@ test('saves a text-only comment on the page, explicitly opens the index, and res
     await panel.screenshot(info.outputPath('annotation-dark.png'));
     await panel.evaluate(() =>
       document
-        .querySelector('.annotation-run [role=tabpanel]:not([hidden])')
+        .querySelector<HTMLButtonElement>(
+          '.annotation-reply .attempt-tools button[aria-pressed]:last-child',
+        )
+        ?.click(),
+    );
+    await expect
+      .poll(() => panel.evaluate(() => document.body.textContent))
+      .toContain('Prompt · user');
+    expect(
+      await panel.evaluate(() => {
+        const run = document.querySelector('.annotation-run');
+        const visible = run?.querySelector('.saul-attempt-panel');
+        return {
+          inspect: visible?.getAttribute('aria-label') === 'Inspect',
+          answerCopy: !!visible?.querySelector('[aria-label="Copy answer"]'),
+          overflow: document.documentElement.scrollWidth > innerWidth,
+        };
+      }),
+    ).toEqual({ inspect: true, answerCopy: false, overflow: false });
+    expect(fixtureServer.requests).toHaveLength(inferenceBefore + 2);
+    await panel.evaluate(() =>
+      document
+        .querySelector('.annotation-reply .saul-attempt-panel')
         ?.scrollIntoView({ block: 'start' }),
     );
     await panel.screenshot(info.outputPath('annotation-inspect-dark.png'));

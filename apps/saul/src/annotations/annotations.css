@@ -177,8 +177,6 @@
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
 }
 
 .annotation-back {
@@ -193,14 +191,21 @@
   min-width: 0;
 }
 
-.annotation-editor-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
+.annotation-thread-nav .annotation-editor-title {
+  flex-shrink: 0;
 }
-
+.annotation-thread-nav .truncate {
+  margin-inline-start: auto;
+}
+.annotation-reply .annotation-run {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: block;
+}
+.annotation-reply .attempt-tools {
+  margin-block-end: 0;
+}
 .annotation-editor-title {
   display: flex;
   align-items: center;

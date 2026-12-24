@@ -63,11 +63,10 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
     const linkedSection = settingsLink.get('section');
     return viewFromHash() === 'settings' &&
       (linkedSection === 'models' ||
-        linkedSection === 'calls' ||
         linkedSection === 'connections' ||
-        linkedSection === 'reading')
+        linkedSection === 'preferences')
       ? linkedSection
-      : 'overview';
+      : 'reading';
   });
   useEffect(() => {
     const labels: Record<View, string> = {
@@ -217,32 +216,22 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
                 type="button"
                 key={id}
                 aria-current={settingsSection === id ? 'page' : undefined}
-                onClick={() => setSettingsSection(id)}
+                onClick={() => {
+                  setSettingsSection(id);
+                  window.scrollTo(0, 0);
+                }}
               >
-                <ControlLabel symbol={symbol} />
+                {controlSymbols[symbol].label}
               </button>
             ))}
           </nav>
-          <label className="field settings-section-picker">
-            <span>Settings section</span>
-            <select
-              value={settingsSection}
-              onChange={(event) => setSettingsSection(event.target.value as SettingsSection)}
-            >
-              {SETTINGS_SECTIONS.map(({ id, symbol }) => (
-                <option key={id} value={id}>
-                  {controlSymbols[symbol].label}
-                </option>
-              ))}
-            </select>
-          </label>
           <div className="settings-content">
             <section
               hidden={settingsSection !== 'preferences'}
               className="settings-section preferences"
               aria-label="Preferences"
             >
-              <h2 className="view-title">Preferences</h2>
+              <h2 className="view-title">General</h2>
               <p className="small muted standard-only">
                 Appearance and notifications save immediately.
               </p>
@@ -252,6 +241,7 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
               <SettingsShortcuts visible={settingsSection === 'preferences'} />
             </section>
             <Settings
+              initialPageActions={settingsLink.get('section') === 'calls'}
               initialPresetId={settingsLink.get('preset') ?? undefined}
               initialActionId={settingsLink.get('action') ?? undefined}
               initialProfileId={settingsLink.get('profile') ?? undefined}

@@ -50,10 +50,15 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
       .toContain('steepest increase');
     await expect(copy).toHaveAttribute('title', 'Copied');
     expect(fixtureServer.requests).toHaveLength(1);
+    const restingHeight = (await question.boundingBox())!.height;
+    await question.focus();
+    await expect
+      .poll(async () => (await question.boundingBox())!.height)
+      .toBeGreaterThan(restingHeight);
     await question.fill('Why does that happen?');
-    await card.getByRole('tab', { name: 'Details' }).click();
+    await card.getByRole('button', { name: 'Details', exact: true }).click();
     await expect(question).toHaveCount(0);
-    await card.getByRole('tab', { name: 'Answer' }).click();
+    await card.getByRole('button', { name: 'Answer', exact: true }).click();
     await expect(question).toHaveValue('Why does that happen?');
     await card.getByRole('button', { name: 'Close explanation' }).click();
     await openFirstPageExplanation(page);
@@ -112,7 +117,7 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
       .last();
     await earlierCard.locator(':scope > summary').click();
     await expect(earlierCard.getByText('Why does that happen?', { exact: true })).toBeVisible();
-    await earlierCard.getByRole('tab', { name: 'Inspect' }).click();
+    await earlierCard.getByRole('button', { name: 'Inspect', exact: true }).click();
     await expect(
       earlierCard.getByRole('region', { name: 'Prompt · user', exact: true }).locator('pre'),
     ).toHaveText(first.messages[1].content);
@@ -124,7 +129,7 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
     });
     await earlierHistory.locator(':scope > summary').click();
     await expect(earlierHistory.getByText('Why does that happen?', { exact: true })).toBeVisible();
-    await earlierHistory.getByRole('tab', { name: 'Inspect' }).click();
+    await earlierHistory.getByRole('button', { name: 'Inspect', exact: true }).click();
     await expect(
       earlierHistory.getByRole('region', { name: 'Prompt · user', exact: true }).locator('pre'),
     ).toHaveText(first.messages[1].content);

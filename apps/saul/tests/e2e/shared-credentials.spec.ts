@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.ts';
-import { settingsSection } from './driver.ts';
+import { openPresetModal, settingsSection } from './driver.ts';
 import type {
   CredentialRequest,
   CredentialEvent,
@@ -221,8 +221,8 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   }, DEFAULT_CONFIGURATION);
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
-  await popup.getByRole('button', { name: 'Inspect custom', exact: true }).click();
+  await openPresetModal(popup, /^Inspect custom\b/);
+  await popup.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await settingsSection(popup, 'Connections');
   await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).click();
   await expect(
@@ -245,8 +245,8 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
       false;
   });
   await popup.getByRole('button', { name: 'Reload saved settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
-  await popup.getByRole('button', { name: 'Inspect custom', exact: true }).click();
+  await openPresetModal(popup, /^Inspect custom\b/);
+  await popup.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await settingsSection(popup, 'Connections');
   await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).click();
   await settingsSection(popup, 'Connections');
@@ -259,7 +259,9 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   expect(adopted.saul_user_settings.activeProfileId).toBe('official');
   expect(adopted.saul_user_settings.openaiCompatible.baseUrl).toBe('https://api.openai.com/v1');
   await settingsSection(popup, 'Models');
-  await expect(popup.getByLabel('Model Preset', { exact: true })).toHaveValue('inspect-custom');
+  await expect(
+    popup.getByRole('list', { name: 'Model presets', exact: true }).getByText('Inspect custom'),
+  ).toBeVisible();
   expect(adopted.saul_user_settings.profiles!.find((p) => p.id === 'custom')!.config.apiKey).toBe(
     'fixture-custom-key',
   );

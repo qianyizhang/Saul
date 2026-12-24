@@ -46,9 +46,17 @@ test('mute from a toast applies across tabs and restart; Settings can unmute wit
   await settingsSection(popup, 'Preferences');
   const toggle = popup.getByRole('checkbox', { name: 'Mute error notifications' });
   await expect(toggle).toBeChecked();
-  await settingsSection(popup, 'Models');
   await apiConnections(popup);
-  await popup.getByLabel('Endpoint', { exact: true }).fill('invalid endpoint');
+  const profileDialog = popup.getByRole('dialog');
+  await profileDialog.getByLabel('Endpoint', { exact: true }).fill('invalid endpoint');
+  await profileDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(profileDialog.getByRole('alert')).toBeVisible();
+  await profileDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await popup
+    .getByRole('dialog', { name: 'Discard unsaved changes?' })
+    .getByRole('button', { name: 'Discard', exact: true })
+    .click();
+  await expect(profileDialog).toHaveCount(0);
   await settingsSection(popup, 'Preferences');
   await toggle.uncheck();
   await expect

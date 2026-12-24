@@ -36,10 +36,9 @@ async function requests(worker: Worker) {
 }
 async function choosePdfProcessing(settings: Page, mode: 'local' | 'attachment') {
   await settings.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(settings, 'Calls');
+  await settingsSection(settings, 'Actions');
   await settings.getByLabel('PDF processing', { exact: true }).selectOption(mode);
-  await settings.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(settings.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(settings.getByLabel('PDF processing', { exact: true })).toHaveValue(mode);
 }
 
 test('default PDF URL attachments never download bytes, do not claim text equality, and expose exact input', async ({
@@ -75,16 +74,16 @@ test('default PDF URL attachments never download bytes, do not claim text equali
     await expect(
       reader.getByText('Original document contents are not stored', { exact: false }).first(),
     ).toBeVisible();
-    await reader.getByRole('tab', { name: 'Inspect' }).click();
+    await reader.getByRole('button', { name: 'Inspect', exact: true }).click();
     await reader.getByText('Captured source', { exact: true }).click();
     await expect(
       reader.getByRole('region', { name: 'PDF URL attachment', exact: true }).locator('pre'),
     ).toContainText(url.href);
     await reader.getByRole('button', { name: 'Compare with current page' }).click();
-    await expect(reader.getByRole('tabpanel', { name: 'Inspect' })).toContainText(
+    await expect(reader.getByRole('region', { name: 'Inspect', exact: true })).toContainText(
       'matching URL does not prove unchanged contents',
     );
-    await expect(reader.getByRole('tabpanel', { name: 'Inspect' })).not.toContainText(
+    await expect(reader.getByRole('region', { name: 'Inspect', exact: true })).not.toContainText(
       'Text unchanged',
     );
     expect(fixtureServer.documentRequests).toHaveLength(downloads);
@@ -126,14 +125,14 @@ test('PDF processing saves through Settings; changing it preserves old results a
   for (const colorScheme of ['light', 'dark'] as const) {
     await popup.emulateMedia({ colorScheme });
     await popup.setViewportSize({ width: 420, height: 850 });
-    await settingsSection(popup, 'Calls');
+    await settingsSection(popup, 'Actions');
     await popup.getByLabel('PDF processing', { exact: true }).scrollIntoViewIfNeeded();
     if (reviewScreenshots)
       await popup.screenshot({ path: info.outputPath(`pdf-settings-${colorScheme}.png`) });
   }
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Calls');
+  await settingsSection(popup, 'Actions');
   await expect(popup.getByLabel('PDF processing', { exact: true })).toHaveValue('local');
   const reused = await openDigestReader(context, popup, worker, source.url());
   await expect(reused.getByRole('complementary', { name: 'Saved summary reused' })).toContainText(
@@ -196,7 +195,7 @@ test('a saved API preset needs local PDF parsing and receives the extracted text
     });
   });
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Calls');
+  await settingsSection(popup, 'Actions');
   const preset = popup.getByLabel('Default Model Preset', { exact: true });
   await preset.selectOption('preset-current');
   await expect(preset).toHaveValue('preset-current');

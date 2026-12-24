@@ -73,6 +73,25 @@ it('owns a clean edit/save lifecycle and preserves selection without making insp
   expect(listener).toHaveBeenCalled();
 });
 
+it('commits immediate toggle/select edits directly and discards modal drafts cleanly', async () => {
+  const { editor, request } = fixture();
+  await editor.open();
+  expect(await editor.commitEdit(language('Japanese'))).toBe(true);
+  expect(editor.getSnapshot()).toMatchObject({
+    dirty: false,
+    saved: true,
+    configuration: { responseLanguage: 'Japanese' },
+  });
+  editor.edit({ type: 'add-preset', id: 'draft-only' });
+  expect(editor.getSnapshot().dirty).toBe(true);
+  expect(await editor.discard()).toBe(true);
+  expect(editor.getSnapshot().dirty).toBe(false);
+  expect(
+    editor.getSnapshot().configuration.configuration?.presets.some((p) => p.id === 'draft-only'),
+  ).toBe(false);
+  expect(request.mock.calls.map(([r]) => r.action)).toEqual(['read', 'commit']);
+});
+
 it('keeps exposed views detached from the draft that will be saved', async () => {
   const { editor, values } = fixture();
   await editor.open();
@@ -147,6 +166,39 @@ it('preserves a stale draft through failed/cancelled review and applies unrelate
   await editor.save();
   expect(editor.getSnapshot()).toMatchObject({ dirty: false, saved: true });
 });
+it('keeps recovery until discard can read back a commit with a lost reply', async () => {
+  const { editor, request, store } = fixture();
+  await editor.open();
+  editor.edit(language('Chinese'));
+  request.mockImplementationOnce(async (r) => {
+    await store(r);
+    throw new SettingsDeliveryError(true);
+  });
+  await editor.save();
+  request.mockRejectedValueOnce(new Error('Offline'));
+  expect(await editor.discard()).toBe(false);
+  expect(editor.getSnapshot()).toMatchObject({
+    blocked: true,
+    dirty: true,
+    error: expect.stringContaining('Offline'),
+  });
+  expect(await editor.commitEdit(language('English'))).toBe(false);
+  expect(await editor.discard()).toBe(true);
+  expect(editor.getSnapshot()).toMatchObject({
+    blocked: false,
+    dirty: false,
+    configuration: { responseLanguage: 'Chinese' },
+  });
+  expect(await editor.commitEdit(language('Japanese'))).toBe(true);
+  expect(request.mock.calls.map(([r]) => r.action)).toEqual([
+    'read',
+    'commit',
+    'read',
+    'read',
+    'commit',
+  ]);
+});
+
 it('never replays a lost commit reply; review of matching saved edits needs no second commit', async () => {
   const { editor, request, store } = fixture();
   await editor.open();

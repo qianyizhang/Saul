@@ -19,8 +19,8 @@ test('shows native records in Saul and applies bookmarks and deletion to the sha
     await expect(popup.getByText('Shared native answer 你好', { exact: true })).toBeVisible();
     await popup.evaluate(() => chrome.storage.local.set({ saul_minimum_mode: false }));
     await expect(popup.locator('[data-minimum]')).toHaveAttribute('data-minimum', 'false');
-    await popup.getByRole('tab', { name: 'Inspect' }).click();
-    await expect(popup.getByRole('tabpanel', { name: 'Inspect' })).toContainText(
+    await popup.getByRole('button', { name: 'Inspect', exact: true }).click();
+    await expect(popup.getByRole('region', { name: 'Inspect', exact: true })).toContainText(
       'Frozen native prompt',
     );
     const rows = await runDatabaseFixture(popup, {

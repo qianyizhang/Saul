@@ -17,6 +17,33 @@ const maskedRecords = (popup: Page) =>
 
 test.use({ databaseFixtures: true });
 
+test('Back preserves the filtered popup page, scroll and keyboard position', async ({
+  sandbox,
+  fixtureServer,
+}) => {
+  const browser = await sandbox.launch();
+  await seedPersistedHistory(browser, fixtureServer.origin, 24);
+  const { popup } = browser;
+  await popup.setViewportSize({ width: 440, height: 420 });
+  await popup.reload();
+  const search = popup.getByRole('textbox', { name: 'Search history' });
+  await search.fill('velocity');
+  await popup.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(popup.getByText('Page 2', { exact: true })).toBeVisible();
+  const result = popup.locator('.history-title').nth(8);
+  await result.focus();
+  const before = await popup.evaluate(() => scrollY);
+  expect(before).toBeGreaterThan(0);
+  await result.press('Enter');
+  await expect(search).toBeHidden();
+  await expect(popup.locator('.history-entry')).toHaveCount(1);
+  await popup.getByRole('button', { name: 'Back to Passages' }).press('Enter');
+  await expect(result).toBeFocused();
+  await expect(search).toHaveValue('velocity');
+  await expect(popup.getByText('Page 2', { exact: true })).toBeVisible();
+  expect(await popup.evaluate(() => scrollY)).toBe(before);
+});
+
 test('History moves shared records recoverably and preserves previous masks through restart', async ({
   sandbox,
   fixtureServer,
@@ -115,20 +142,25 @@ test('History moves shared records recoverably and preserves previous masks thro
   const sample = popup.locator('.history-entry').filter({ hasText: 'Selection item-1' });
   await sample.locator('.history-title').click();
   await expect(
-    sample.getByRole('tabpanel', { name: 'Answer' }).getByRole('button', { name: 'Copy' }),
+    sample
+      .getByRole('region', { name: 'Answer', exact: true })
+      .getByRole('button', { name: 'Copy' }),
   ).toBeVisible();
-  await sample.getByRole('tab', { name: 'Inspect' }).click();
+  await sample.getByRole('button', { name: 'Inspect', exact: true }).click();
   await expect(sample.getByRole('button', { name: 'Copy', exact: true })).toHaveCount(0);
   await expect(
     sample
-      .getByRole('tabpanel', { name: 'Inspect' })
+      .getByRole('region', { name: 'Inspect', exact: true })
       .getByRole('region', { name: 'Prompt · user' }),
   ).toBeVisible();
   const second = popup.locator('.history-entry').filter({ hasText: 'Selection item-0' });
+  await popup.getByRole('button', { name: 'Back to Passages' }).click();
+  await expect(sample.locator('.history-title')).toBeFocused();
   await second.locator('.history-title').click();
-  await expect(second.getByRole('tab', { name: 'Answer', selected: true })).toBeVisible();
+  await expect(second.getByRole('region', { name: 'Answer', exact: true })).toBeVisible();
+  await popup.getByRole('button', { name: 'Back to Passages' }).click();
   await sample.locator('.history-title').click();
-  await expect(sample.getByRole('tab', { name: 'Answer', selected: true })).toBeVisible();
+  await expect(sample.getByRole('region', { name: 'Answer', exact: true })).toBeVisible();
   await sample.locator('.history-more > summary').click();
   await sample.getByRole('button', { name: 'Delete entry' }).click();
   await expect(popup.locator('.history-entry')).toHaveCount(2);
@@ -187,16 +219,16 @@ test('History moves shared records recoverably and preserves previous masks thro
   await restarted.popup.getByRole('button', { name: 'Passages', exact: true }).click();
   await expect(restarted.popup.locator('.history-title')).toHaveText(['Shared native input']);
   await restarted.popup.locator('.history-title').click();
-  await expect(restarted.popup.getByRole('tabpanel', { name: 'Answer' })).toContainText(
+  await expect(restarted.popup.getByRole('region', { name: 'Answer', exact: true })).toContainText(
     'Shared native answer 你好',
   );
-  await restarted.popup.getByRole('tab', { name: 'Details' }).click();
-  const details = restarted.popup.getByRole('tabpanel', { name: 'Details' });
+  await restarted.popup.getByRole('button', { name: 'Details', exact: true }).click();
+  const details = restarted.popup.getByRole('region', { name: 'Details', exact: true });
   await expect(details).toContainText('native-model');
   await expect(details).toContainText('Low');
   await expect(details.getByRole('link', { name: 'Manage usage' })).toHaveCount(0);
-  await restarted.popup.getByRole('tab', { name: 'Inspect' }).click();
-  const inspect = restarted.popup.getByRole('tabpanel', { name: 'Inspect' });
+  await restarted.popup.getByRole('button', { name: 'Inspect', exact: true }).click();
+  const inspect = restarted.popup.getByRole('region', { name: 'Inspect', exact: true });
   await expect(inspect.getByRole('region', { name: 'Input · text' })).toContainText(
     'Shared native input',
   );
@@ -220,7 +252,7 @@ test('History moves shared records recoverably and preserves previous masks thro
     for (const colorScheme of ['light', 'dark'] as const) {
       await restarted.popup.emulateMedia({ colorScheme });
       for (const tab of ['Answer', 'Details', 'Inspect']) {
-        await restarted.popup.getByRole('tab', { name: tab, exact: true }).click();
+        await restarted.popup.getByRole('button', { name: tab, exact: true }).click();
         await restarted.popup.screenshot({
           path: info.outputPath(`cross-app-reader-${tab.toLowerCase()}-${colorScheme}.png`),
         });
@@ -243,8 +275,9 @@ test('Stop and delete settles active reading before moving it out of Passages', 
     await expect(article.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await popup.getByRole('button', { name: 'History', exact: true }).click();
     await popup.locator('.history-title').click();
-    await popup.getByRole('tab', { name: 'Inspect' }).click();
+    await popup.getByRole('button', { name: 'Inspect', exact: true }).click();
     await expect(popup.getByRole('status')).toContainText('Running');
+    await popup.getByRole('button', { name: 'Back to Passages' }).click();
     await popup.getByRole('button', { name: 'Recently deleted', exact: true }).click();
     await popup.getByRole('button', { name: move }).click();
     const bulkDialog = popup.getByRole('dialog');

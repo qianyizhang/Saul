@@ -288,7 +288,12 @@ export function ApiPresetFields({
       </label>
       <details>
         <summary aria-label="Model options and tests">
-          <ActionLabel symbol="preferences" short="Options" full="Model options and tests" />
+          <ActionLabel
+            symbol="preferences"
+            short="Options"
+            full="Model options and tests"
+            labeled
+          />
         </summary>
         <div className="stack settings-disclosure">
           <label className="field">

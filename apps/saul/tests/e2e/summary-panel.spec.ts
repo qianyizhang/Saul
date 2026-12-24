@@ -60,6 +60,11 @@ test('summary side panel keeps the source active, survives tab switches and clos
         ).digestFixture.requests.filter((r) => r.action === 'generate'),
       ),
     ).toHaveLength(0);
+    const route = await panel.evaluate(
+      () => document.querySelector('.call-setup form p')?.textContent,
+    );
+    expect(route).toContain('1 page · ChatGPT plan · gpt-6-luna');
+    expect(route).not.toContain('Fixture summary');
     await panel.screenshot(info.outputPath('summary-side-panel-picker.png'));
     await panel.click('Run');
     await expect

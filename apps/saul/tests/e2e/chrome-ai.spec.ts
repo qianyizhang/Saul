@@ -1,5 +1,5 @@
 import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
-import { settingsSection } from './driver.ts';
+import { openPresetModal, settingsSection } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import type { Configuration } from '../../src/configuration/definition';
 
@@ -14,25 +14,25 @@ test('saved on-device selection shows a recovery choice without silently switchi
   }, DEFAULT_CONFIGURATION);
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
-  await expect(popup.getByLabel('Connection', { exact: true })).toHaveValue('chrome-ai');
+  await openPresetModal(popup, /^Current\b/);
+  const dialog = popup.getByRole('dialog');
+  await expect(dialog.getByLabel('Connection', { exact: true })).toHaveValue('chrome-ai');
   await expect(
-    popup.getByText('Chrome on-device AI has been retired.', { exact: false }),
+    dialog.getByText('Chrome on-device AI has been retired.', { exact: false }),
   ).toBeVisible();
   await expect(
-    popup.getByRole('button', { name: 'Prepare on-device model', exact: true }),
+    dialog.getByRole('button', { name: 'Prepare on-device model', exact: true }),
   ).toHaveCount(0);
-  await expect(popup.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   const original = await popup.evaluate(
     async () =>
       (await chrome.storage.local.get('saul_user_settings')).saul_user_settings as Configuration,
   );
   expect(original.configuration?.presets[0]?.provider).toBe('chrome-ai');
-  await settingsSection(popup, 'Models');
-  await popup.getByLabel('Connection', { exact: true }).selectOption('openai-compatible');
-  await popup.getByLabel('Model name', { exact: true }).fill('fixture-model');
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
+  await dialog.getByLabel('Connection', { exact: true }).selectOption('openai-compatible');
+  await dialog.getByLabel('Model name', { exact: true }).fill('fixture-model');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   const saved = await popup.evaluate(
     async () =>
       (await chrome.storage.local.get('saul_user_settings')).saul_user_settings as Configuration,
@@ -45,6 +45,7 @@ test('saved on-device selection shows a recovery choice without silently switchi
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Models');
-  await expect(popup.getByLabel('Connection', { exact: true })).toHaveValue('openai-compatible');
-  await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('fixture-model');
+  await expect(
+    popup.getByRole('list', { name: 'Model presets', exact: true }).getByText(/fixture-model/),
+  ).toBeVisible();
 });

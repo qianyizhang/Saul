@@ -182,16 +182,18 @@ defines what the browser can retain.
 The background checks an opaque local fingerprint and serializes credential
 preparation, shared commit and local commit in that order. These
 are separate effects: after uncertainty or partial success, Review latest reads
-the current state before another explicit Save. See [Settings behavior](product.md#settings-and-models)
+the current state before another explicit Save. Discard also reads the latest
+state in this case. A failed read keeps the draft and blocks further writes. See [Settings behavior](product.md#settings-and-models)
 and [shared revision rules](../../../contracts/configuration.md#unified-configuration-scopes).
 Ordinary reads do not rewrite local records; initial shared adoption may allocate
 IDs and revisions. Provider tests use the current draft without replacing unreadable settings. Only absence seeds defaults. Invalid, obsolete or pre-Action
 records are preserved for explicit backed-up reset. Credential adapters do
 not own Chrome storage; route lookup reads mode without upgrading configuration.
 
-Popup and workspace share app views. History and the explanation card share
-[reader tabs](../../../contracts/presentation.md#history-reader) and past-attempt content. Settings sections stay mounted, preserving search
-and stoppable provider tests; leaving Presets unmounts the speech preview.
+The popup replaces the Passages list with a focused reader and retains its
+search, page, filter and return position. The workspace expands a passage
+inline. History and the explanation card share [reader controls](../../../contracts/presentation.md#history-reader) and past-attempt content. Settings sections stay mounted, preserving search
+and stoppable provider tests; leaving Models unmounts the speech preview.
 Presentation and notification preferences are separate from provider drafts.
 Min Mode can change despite an unreadable configuration; subscribers receive
 only the validated appearance boolean. [Design application](../../../design/SKILL.md)

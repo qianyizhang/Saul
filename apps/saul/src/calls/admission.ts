@@ -42,7 +42,7 @@ export type AdmittedCall =
   | { message: Lookup; snapshot: CallLookup; credential?: never }
   | { message: CallControl; snapshot?: never; credential?: string };
 
-function describeRoute(settings: Configuration, preset: ModelPreset): string {
+function describeRoute(settings: Configuration, preset: ModelPreset, includePreset = true): string {
   const connection = settings.connections.find(
     (candidate) => candidate.key === preset.connectionKey,
   );
@@ -51,7 +51,7 @@ function describeRoute(settings: Configuration, preset: ModelPreset): string {
     connection?.name ??
     profile?.name ??
     (preset.provider === 'chatgpt-plan' ? 'ChatGPT plan' : 'OpenAI compatible');
-  return [preset.name, route, preset.model].join(' · ');
+  return (includePreset ? [preset.name, route, preset.model] : [route, preset.model]).join(' · ');
 }
 
 export async function retryCallCredential(
@@ -248,7 +248,9 @@ export function createCallAdmission({
             .map((choice) => ({
               id: choice.id,
               name: choice.name,
-              ...(reason === 'changed' && { routeLabel: describeRoute(settings, choice) }),
+              ...(reason === 'changed' && {
+                routeLabel: describeRoute(settings, choice, !view.picker),
+              }),
             }));
     return {
       kind: 'setup',

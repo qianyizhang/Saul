@@ -1,6 +1,6 @@
 import { ControlLabel } from '../ui/ControlLabel';
 import { HistoryEntry } from '../reading/ui/HistoryEntry';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ControlIcon } from '../ui/ControlIcon';
 import { Notice } from '../ui/Notice';
@@ -82,9 +82,11 @@ export function Library({
   const request = useRef(0);
   const expandedRequest = useRef(0);
   const size = compact ? 10 : 30;
+  const returnTo = useRef<{ id: string; scroll: number } | null>(null);
   useRefreshOnFocus(useCallback(() => refresh((n) => n + 1), []));
   useEffect(() => {
     const id = ++request.current;
+    const expandedIdAtRefresh = returnTo.current?.id;
     setBusy(true);
     setError('');
     const timer = setTimeout(
@@ -103,6 +105,12 @@ export function Library({
                 (filtered &&
                   (await fetchHistory(1, undefined, '', false, 'visible')).items.length > 0));
             if (request.current !== id) return;
+            if (
+              expandedIdAtRefresh &&
+              !items.some((row) => row.selectionId === expandedIdAtRefresh)
+            ) {
+              setExpanded((current) => (current === expandedIdAtRefresh ? null : current));
+            }
             setItems(items);
             setNextCursor(next);
             setHasEntries(anyEntries);
@@ -121,12 +129,39 @@ export function Library({
       request.current++;
     };
   }, [query, bookmarks, deleted, cursor, revision, size, refreshKey]);
+  const focused =
+    compact && !deleted && expanded && items.some((item) => item.selectionId === expanded)
+      ? expanded
+      : null;
+  const backButton = useRef<HTMLButtonElement>(null);
+  const library = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (focused) {
+      backButton.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    } else if (returnTo.current) {
+      const { id, scroll } = returnTo.current;
+      returnTo.current = null;
+      const target =
+        library.current?.querySelector<HTMLElement>(
+          `[data-selection="${CSS.escape(id)}"] .history-title`,
+        ) ?? library.current?.querySelector<HTMLElement>('.search');
+      target?.focus({ preventScroll: true });
+      window.scrollTo(0, scroll);
+    }
+  }, [focused]);
+  function collapse() {
+    expandedRequest.current++;
+    setExpanded(null);
+    setRuns([]);
+  }
   async function expand(item: HistoryItem) {
     const revision = ++expandedRequest.current;
     if (expanded === item.selectionId) {
       setExpanded(null);
       return;
     }
+    if (compact) returnTo.current = { id: item.selectionId, scroll: window.scrollY };
     setExpanded(item.selectionId);
     setRuns([]);
     try {
@@ -219,48 +254,77 @@ export function Library({
     }
   }
   return (
-    <div className="stack">
-      <h2 className="view-title library-title standard-only">
-        {deleted ? 'Recently deleted' : 'History'}
-      </h2>
-      <div className="row library-search">
-        <input
-          className="search grow"
-          aria-label={deleted ? 'Search recently deleted' : 'Search history'}
-          placeholder={deleted ? 'Search recently deleted' : 'Search history'}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setCursors([]);
-          }}
-        />
-        {!deleted && (
-          <button
-            className="btn icon"
-            aria-label="Bookmarks"
-            title="Bookmarks"
-            aria-pressed={bookmarks}
-            onClick={() => {
-              setBookmarks(!bookmarks);
-              setCursors([]);
-            }}
-          >
-            <ControlIcon symbol="bookmark" />
-          </button>
-        )}
-        {!deleted && hasEntries && !error && (
+    <div ref={library} className={focused ? 'stack focused-passage' : 'stack'}>
+      {focused ? (
+        <div className="row between passage-nav">
           <button
             type="button"
-            className="btn library-export"
-            disabled={actionBusy || busy}
-            aria-label="Export Library to Markdown"
-            title="Export Library to Markdown"
-            onClick={() => action(async () => downloadMarkdown(await exportKnowledgeMarkdown()))}
+            className="btn quiet"
+            ref={backButton}
+            onClick={collapse}
+            aria-label="Back to Passages"
           >
-            <ControlLabel symbol="download" label="Export Library" />
+            <ControlIcon symbol="previous" />
+            Passages
           </button>
-        )}
-      </div>
+          <a
+            className="btn icon"
+            aria-label="Open full workspace"
+            title="Open full workspace"
+            href={chrome.runtime.getURL('/library.html#history')}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <ControlIcon symbol="openWorkspace" />
+          </a>
+        </div>
+      ) : (
+        <>
+          <h2 className="view-title library-title standard-only">
+            {deleted ? 'Recently deleted' : 'History'}
+          </h2>
+          <div className="row library-search">
+            <input
+              className="search grow"
+              aria-label={deleted ? 'Search recently deleted' : 'Search history'}
+              placeholder={deleted ? 'Search recently deleted' : 'Search history'}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setCursors([]);
+              }}
+            />
+            {!deleted && (
+              <button
+                className="btn icon"
+                aria-label="Bookmarks"
+                title="Bookmarks"
+                aria-pressed={bookmarks}
+                onClick={() => {
+                  setBookmarks(!bookmarks);
+                  setCursors([]);
+                }}
+              >
+                <ControlIcon symbol="bookmark" />
+              </button>
+            )}
+            {!deleted && hasEntries && !error && (
+              <button
+                type="button"
+                className="btn library-export"
+                disabled={actionBusy || busy}
+                aria-label="Export Library to Markdown"
+                title="Export Library to Markdown"
+                onClick={() =>
+                  action(async () => downloadMarkdown(await exportKnowledgeMarkdown()))
+                }
+              >
+                <ControlLabel symbol="download" label="Export Library" />
+              </button>
+            )}
+          </div>
+        </>
+      )}
       {(error || actionError) && (
         <Notice tone="danger">
           {actionError || error}{' '}
@@ -314,9 +378,9 @@ export function Library({
           )}
         </div>
       ) : (
-        !error && (
+        (!error || focused) && (
           <div className="stack history-list" aria-busy={busy}>
-            {items.map((item) =>
+            {(focused ? items.filter((item) => item.selectionId === focused) : items).map((item) =>
               deleted ? (
                 <article className="history-entry" key={item.selectionId}>
                   <p className="history-preview">{item.selectedText}</p>
@@ -347,6 +411,7 @@ export function Library({
                 <HistoryEntry
                   key={item.selectionId}
                   item={item}
+                  focused={!!focused}
                   expanded={expanded === item.selectionId}
                   busy={actionBusy || busy}
                   runs={runs}
@@ -363,7 +428,7 @@ export function Library({
           </div>
         )
       )}
-      {(page > 0 || nextCursor) && (
+      {!focused && (page > 0 || nextCursor) && (
         <div className="row between">
           <button
             className="btn"

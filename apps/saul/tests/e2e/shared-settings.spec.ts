@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures.ts';
-import { settingsSection } from './driver.ts';
+import { openActionModal, openPresetModal, settingsSection } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
 import type { SharedPresets } from '../../shared/protocol/shared-presets-contract.mts';
@@ -118,18 +118,27 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
   const page = await context.newPage();
   await page.goto(popup.url().replace('popup.html', 'library.html'));
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(page, 'Models');
-  await page.getByRole('button', { name: 'Illustration', exact: true }).click();
-  await expect(page.getByLabel('Image model', { exact: true })).toHaveValue('gpt-image-2.5-flare');
-  await expect(page.getByLabel('Model name', { exact: true })).toBeHidden();
+  await openPresetModal(page, /^Illustration\b/);
+  const presetDialog = page.getByRole('dialog');
+  await expect(presetDialog.getByLabel('Image model', { exact: true })).toHaveValue(
+    'gpt-image-2.5-flare',
+  );
+  await expect(presetDialog.getByLabel('Model name', { exact: true })).toBeHidden();
+  await presetDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await settingsSection(page, 'Actions');
   await page.getByLabel('Response language', { exact: true }).selectOption('Chinese');
   await settingsSection(page, 'Connections');
-  await page.getByRole('button', { name: 'My API', exact: true }).click();
-  await expect(page.getByLabel('Library connection name', { exact: true })).toHaveValue('My API');
-  await page.getByLabel('Library connection name', { exact: true }).fill('Renamed in Saul');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page
+    .getByRole('list', { name: 'Library connections', exact: true })
+    .getByRole('button', { name: /^My API\b/ })
+    .click();
+  const connDialog = page.getByRole('dialog');
+  await expect(connDialog.getByLabel('Library connection name', { exact: true })).toHaveValue(
+    'My API',
+  );
+  await connDialog.getByLabel('Library connection name', { exact: true }).fill('Renamed in Saul');
+  await connDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(connDialog).toHaveCount(0);
   const saved = await worker.evaluate(
     () =>
       (
@@ -167,19 +176,23 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
     }
   await settingsSection(page, 'Actions');
   await page.getByRole('button', { name: 'Add action', exact: true }).click();
-  await page.getByLabel('Action name', { exact: true }).fill('Find claims');
-  await page
+  const actionDialog = page.getByRole('dialog');
+  await actionDialog.getByLabel('Action name', { exact: true }).fill('Find claims');
+  await actionDialog
     .getByLabel('Action system instructions', { exact: true })
     .fill('List the claims in English.');
-  await expect(page.getByLabel('Include permitted context in Saul')).not.toBeChecked();
-  await page.getByRole('button', { name: 'Make default' }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(actionDialog.getByLabel('Include permitted context in Saul')).not.toBeChecked();
+  await actionDialog.getByRole('button', { name: 'Make default' }).click();
+  await actionDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(actionDialog).toHaveCount(0);
+  await openActionModal(page, 'Find claims');
   for (const width of [390, 1100])
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 720 });
       await page.emulateMedia({ colorScheme });
-      await page.getByLabel('Action system instructions', { exact: true }).scrollIntoViewIfNeeded();
+      await actionDialog
+        .getByLabel('Action system instructions', { exact: true })
+        .scrollIntoViewIfNeeded();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
@@ -190,8 +203,9 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
         });
     }
   await page.reload();
-  await settingsSection(page, 'Actions');
-  await expect(page.getByLabel('Action name', { exact: true })).toHaveValue('Find claims');
+  await openActionModal(page, 'Find claims');
+  await expect(actionDialog.getByLabel('Action name', { exact: true })).toHaveValue('Find claims');
+  await actionDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   const article = await context.newPage();
   await article.goto(fixtureServer.origin + '/article');
   await article.locator('#concept').click({ clickCount: 3 });
@@ -201,8 +215,8 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
   if (reviewScreenshots)
     await article.screenshot({ path: info.outputPath('shared-selection.png') });
   await article.close();
-  await settingsSection(page, 'Calls');
-  const picker = page.getByLabel('Call preset', { exact: true });
+  await settingsSection(page, 'Actions');
+  const picker = page.getByLabel('Page action', { exact: true });
   await picker.selectOption({ label: 'Find claims' });
   await expect(picker).toHaveValue(/^shared:/);
   await worker.evaluate(() => {
@@ -216,18 +230,28 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
     state.library.revision++;
   });
   await page.reload();
-  await settingsSection(page, 'Calls');
+  await settingsSection(page, 'Actions');
   await expect(picker.locator('option:checked')).toHaveText('Edited in EZ');
   await settingsSection(page, 'Connections');
-  await page.getByRole('button', { name: 'Renamed in EZ', exact: true }).click();
-  await expect(page.getByLabel('Library connection name', { exact: true })).toHaveValue(
+  await page
+    .getByRole('list', { name: 'Library connections', exact: true })
+    .getByRole('button', { name: /^Renamed in EZ\b/ })
+    .click();
+  await expect(connDialog.getByLabel('Library connection name', { exact: true })).toHaveValue(
     'Renamed in EZ',
   );
+  await connDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await settingsSection(page, 'Actions');
   await expect(page.getByRole('button', { name: 'Add action', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeDisabled();
+  await openActionModal(page, 'Edited in EZ');
+  await expect(actionDialog.getByRole('button', { name: 'Duplicate', exact: true })).toBeDisabled();
+  await actionDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Add local', exact: true }).click();
-  await page.getByLabel('Edit action', { exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Copy to Shared', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeEnabled();
+  await actionDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(actionDialog).toHaveCount(0);
+  await openActionModal(page, 'New action');
+  await expect(
+    actionDialog.getByRole('button', { name: 'Copy to Shared', exact: true }),
+  ).toBeDisabled();
+  await expect(actionDialog.getByRole('button', { name: 'Duplicate', exact: true })).toBeEnabled();
 });

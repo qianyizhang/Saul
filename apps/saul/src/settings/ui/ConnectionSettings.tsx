@@ -3,6 +3,7 @@ import type { SettingsOperations } from '../draft';
 import { ConnectionForm } from './ConnectionForm';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { OverflowMenu } from '../../ui/OverflowMenu';
+import { SettingsDialog } from '../../ui/SettingsDialog';
 import { useConfirmation } from '../../ui/ConfirmationProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -318,6 +319,16 @@ export function ConnectionSettings({
     if (preparingRegistration) suggestedNameInput.current?.focus();
   }, [preparingRegistration]);
   const requestConfirmation = useConfirmation();
+  function cancelSetup() {
+    if (!draft?.changed && !draft?.registration) return setup.close();
+    requestConfirmation({
+      title: 'Discard unsaved changes?',
+      message:
+        'Discard this connection form. Completed sign-ins and saved setup steps will remain.',
+      action: 'Discard',
+      onConfirm: setup.close,
+    });
+  }
   const remove = (connection: ConnectionDefinition) => {
     const action = connection.kind === 'chatgpt-plan' ? 'Sign out' : 'Remove API key';
     requestConfirmation({
@@ -329,26 +340,24 @@ export function ConnectionSettings({
   };
   return (
     <section hidden={!visible} className="settings-section" aria-label="Connections">
-      <div className="row between">
+      <div className="row between settings-section-head">
         <h2 className="view-title">Connections</h2>
-        {!draft && !management && (
-          <button
-            ref={addButton}
-            type="button"
-            className="btn icon"
-            aria-label="Add connection"
-            title={actions['add-managed-connection'].reason ?? 'Add connection'}
-            disabled={disabled || busy || !actions['add-managed-connection'].enabled}
-            onClick={() => setup.open()}
-          >
-            <ControlIcon symbol="add" />
-          </button>
-        )}
+        <button
+          ref={addButton}
+          type="button"
+          className="btn icon"
+          aria-label="Add connection"
+          title={actions['add-managed-connection'].reason ?? 'Add connection'}
+          disabled={disabled || busy || !actions['add-managed-connection'].enabled}
+          onClick={() => setup.open()}
+        >
+          <ControlIcon symbol="add" />
+        </button>
       </div>
       {dirty && (
         <p className="notice">Save the current settings draft before changing connections.</p>
       )}
-      <SettingsError message={error} chromeError={chromeError} />
+      {!editing && !management && <SettingsError message={error} chromeError={chromeError} />}
       {!editing &&
         setup.foreignSetups.map((reservation) => {
           const name =
@@ -470,194 +479,7 @@ export function ConnectionSettings({
           </button>
         </div>
       )}
-      {management && managed ? (
-        <ConnectionManagement
-          key={management.action}
-          action={management.action}
-          connection={managed}
-          settings={settings}
-          disabled={disabled || dirty}
-          commit={(change) => setup.manage(managed, change)}
-          close={() => {
-            setReturnTo(management.key);
-            setManagement(undefined);
-            onDirty(false);
-          }}
-          openMove={() => setManagement({ key: management.key, action: 'move' })}
-        />
-      ) : editing ? (
-        <fieldset className="stack settings-fields" disabled={busy || disabled}>
-          <h3>
-            {preparingRegistration
-              ? 'Register with ChatGPT'
-              : finishingRegistration
-                ? 'Finish ChatGPT setup'
-                : target
-                  ? `Set up ${target.name}`
-                  : 'Add connection'}
-          </h3>
-          {!target && !registration && (
-            <label className="field">
-              Type
-              <select
-                value={editing.fields.kind}
-                onChange={(e) =>
-                  setup.update({ kind: e.target.value as typeof editing.fields.kind })
-                }
-              >
-                <option value="plan">ChatGPT plan</option>
-                <option value="api">OpenAI API</option>
-                <option value="custom">Custom endpoint</option>
-              </select>
-            </label>
-          )}
-          {editing.fields.kind === 'plan' ? (
-            preparingRegistration && registration ? (
-              <>
-                <label className="field">
-                  Name to paste in ChatGPT
-                  <input
-                    ref={suggestedNameInput}
-                    readOnly
-                    value={registration.name}
-                    onFocus={(e) => e.target.select()}
-                  />
-                </label>
-                <p className="small">Paste this name in ChatGPT before approving.</p>
-                <div className="row">
-                  <button
-                    type="button"
-                    className="btn primary"
-                    aria-label="Copy & open ChatGPT"
-                    title="Copy name and open ChatGPT"
-                    onClick={() => void setup.copyAndSignIn()}
-                  >
-                    Copy &amp; open
-                  </button>
-                  {error.startsWith('Could not copy the app name.') && (
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => void setup.copyAndSignIn(false)}
-                    >
-                      Open ChatGPT
-                    </button>
-                  )}
-                  <button type="button" className="btn" onClick={setup.backFromRegistration}>
-                    Back
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                {boundPlan || finishingRegistration ? (
-                  <p className="small">Account · {selectedAccount?.label ?? 'Loading…'}</p>
-                ) : (
-                  <label className="field">
-                    Saved account
-                    <select
-                      value={editing.fields.accountId}
-                      onChange={(e) => setup.update({ accountId: e.target.value })}
-                    >
-                      <option value="">Choose an account</option>
-                      {accounts
-                        .filter(
-                          (account) =>
-                            !settings.connections.some(
-                              (connection) => connection.accountId === account.id,
-                            ),
-                        )
-                        .map((account) => (
-                          <option key={account.id} value={account.id}>
-                            {account.label}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                )}
-                {!boundPlan && planReady && (
-                  <>
-                    {registration && (
-                      <label className="row">
-                        <input
-                          type="checkbox"
-                          checked={!!registration.confirmed}
-                          onChange={(e) => setup.confirmRegistration(e.target.checked)}
-                        />
-                        I used {registration.name} in ChatGPT
-                      </label>
-                    )}
-                    {!target && (
-                      <ConnectionForm
-                        name={{
-                          value: editing.fields.name,
-                          placeholder: defaultPlanName,
-                          change: (name) => setup.update({ name }),
-                        }}
-                      />
-                    )}
-                  </>
-                )}
-                {(boundPlan || (!planReady && selectedAccount)) && (
-                  <PlanSignInAction
-                    label={needsPlanPermission ? 'Enable plan' : 'Sign in'}
-                    onClick={() => void setup.signIn()}
-                    primary
-                  />
-                )}
-                {!boundPlan && !registration && (
-                  <PlanSignInAction label="Register app" onClick={setup.register} />
-                )}
-              </>
-            )
-          ) : (
-            <>
-              <ConnectionForm
-                name={
-                  !target
-                    ? { value: editing.fields.name, change: (name) => setup.update({ name }) }
-                    : undefined
-                }
-                endpoint={
-                  editing.fields.kind === 'custom'
-                    ? {
-                        value: editing.fields.endpoint,
-                        disabled: !!target?.baseUrl,
-                        placeholder: 'https://example.com/v1',
-                        change: (endpoint) => setup.update({ endpoint }),
-                      }
-                    : undefined
-                }
-                apiKey={{
-                  value: editing.fields.key,
-                  placeholder:
-                    editing.fields.kind === 'custom' ? 'Optional for localhost' : 'API key',
-                  change: (key) => setup.update({ key }),
-                }}
-                showKeyOption
-              />
-              <p className="small">
-                {editing.fields.kind === 'api'
-                  ? 'OpenAI API billing is separate from your ChatGPT plan.'
-                  : 'Uses this endpoint’s billing. Keys stay bound to this endpoint.'}
-              </p>
-            </>
-          )}
-          {!preparingRegistration && (
-            <div className="row">
-              {(editing.fields.kind !== 'plan' || (!boundPlan && planReady)) && (
-                <button type="button" className="btn primary" onClick={() => void setup.save()}>
-                  Save connection
-                </button>
-              )}
-              <button type="button" className="btn" onClick={setup.close}>
-                Cancel
-              </button>
-            </div>
-          )}
-        </fieldset>
-      ) : (
-        visible &&
+      {visible &&
         settings.connections.map((connection) => (
           <ConnectionRow
             key={JSON.stringify([
@@ -692,7 +514,200 @@ export function ConnectionSettings({
             }}
             showHelper={showHelper}
           />
-        ))
+        ))}
+      {visible && management && managed && (
+        <ConnectionManagement
+          key={management.action}
+          action={management.action}
+          connection={managed}
+          settings={settings}
+          disabled={disabled || dirty}
+          commit={(change) => setup.manage(managed, change)}
+          close={() => {
+            setReturnTo(management.key);
+            setManagement(undefined);
+            onDirty(false);
+          }}
+          openMove={() => setManagement({ key: management.key, action: 'move' })}
+        />
+      )}
+      {visible && editing && !management && (
+        <SettingsDialog
+          title={
+            preparingRegistration
+              ? 'Register with ChatGPT'
+              : finishingRegistration
+                ? 'Finish ChatGPT setup'
+                : target
+                  ? `Set up ${target.name}`
+                  : 'Add connection'
+          }
+          busy={busy}
+          onClose={cancelSetup}
+        >
+          <SettingsError message={error} chromeError={chromeError} />
+          <fieldset className="stack settings-fields" disabled={busy || disabled}>
+            {!target && !registration && (
+              <label className="field">
+                Type
+                <select
+                  value={editing.fields.kind}
+                  onChange={(e) =>
+                    setup.update({ kind: e.target.value as typeof editing.fields.kind })
+                  }
+                >
+                  <option value="plan">ChatGPT plan</option>
+                  <option value="api">OpenAI API</option>
+                  <option value="custom">Custom endpoint</option>
+                </select>
+              </label>
+            )}
+            {editing.fields.kind === 'plan' ? (
+              preparingRegistration && registration ? (
+                <>
+                  <label className="field">
+                    Name to paste in ChatGPT
+                    <input
+                      ref={suggestedNameInput}
+                      readOnly
+                      value={registration.name}
+                      onFocus={(e) => e.target.select()}
+                    />
+                  </label>
+                  <p className="small">Paste this name in ChatGPT before approving.</p>
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="btn primary"
+                      aria-label="Copy & open ChatGPT"
+                      title="Copy name and open ChatGPT"
+                      onClick={() => void setup.copyAndSignIn()}
+                    >
+                      Copy &amp; open
+                    </button>
+                    {error.startsWith('Could not copy the app name.') && (
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => void setup.copyAndSignIn(false)}
+                      >
+                        Open ChatGPT
+                      </button>
+                    )}
+                    <button type="button" className="btn" onClick={setup.backFromRegistration}>
+                      Back
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {boundPlan || finishingRegistration ? (
+                    <p className="small">Account · {selectedAccount?.label ?? 'Loading…'}</p>
+                  ) : (
+                    <label className="field">
+                      Saved account
+                      <select
+                        value={editing.fields.accountId}
+                        onChange={(e) => setup.update({ accountId: e.target.value })}
+                      >
+                        <option value="">Choose an account</option>
+                        {accounts
+                          .filter(
+                            (account) =>
+                              !settings.connections.some(
+                                (connection) => connection.accountId === account.id,
+                              ),
+                          )
+                          .map((account) => (
+                            <option key={account.id} value={account.id}>
+                              {account.label}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
+                  {!boundPlan && planReady && (
+                    <>
+                      {registration && (
+                        <label className="row">
+                          <input
+                            type="checkbox"
+                            checked={!!registration.confirmed}
+                            onChange={(e) => setup.confirmRegistration(e.target.checked)}
+                          />
+                          I used {registration.name} in ChatGPT
+                        </label>
+                      )}
+                      {!target && (
+                        <ConnectionForm
+                          name={{
+                            value: editing.fields.name,
+                            placeholder: defaultPlanName,
+                            change: (name) => setup.update({ name }),
+                          }}
+                        />
+                      )}
+                    </>
+                  )}
+                  {(boundPlan || (!planReady && selectedAccount)) && (
+                    <PlanSignInAction
+                      label={needsPlanPermission ? 'Enable plan' : 'Sign in'}
+                      onClick={() => void setup.signIn()}
+                      primary
+                    />
+                  )}
+                  {!boundPlan && !registration && (
+                    <PlanSignInAction label="Register app" onClick={setup.register} />
+                  )}
+                </>
+              )
+            ) : (
+              <>
+                <ConnectionForm
+                  name={
+                    !target
+                      ? { value: editing.fields.name, change: (name) => setup.update({ name }) }
+                      : undefined
+                  }
+                  endpoint={
+                    editing.fields.kind === 'custom'
+                      ? {
+                          value: editing.fields.endpoint,
+                          disabled: !!target?.baseUrl,
+                          placeholder: 'https://example.com/v1',
+                          change: (endpoint) => setup.update({ endpoint }),
+                        }
+                      : undefined
+                  }
+                  apiKey={{
+                    value: editing.fields.key,
+                    placeholder:
+                      editing.fields.kind === 'custom' ? 'Optional for localhost' : 'API key',
+                    change: (key) => setup.update({ key }),
+                  }}
+                  showKeyOption
+                />
+                <p className="small">
+                  {editing.fields.kind === 'api'
+                    ? 'OpenAI API billing is separate from your ChatGPT plan.'
+                    : 'Uses this endpoint’s billing. Keys stay bound to this endpoint.'}
+                </p>
+              </>
+            )}
+            {!preparingRegistration && (
+              <div className="row">
+                {(editing.fields.kind !== 'plan' || (!boundPlan && planReady)) && (
+                  <button type="button" className="btn primary" onClick={() => void setup.save()}>
+                    Save connection
+                  </button>
+                )}
+                <button type="button" className="btn" onClick={cancelSetup}>
+                  Cancel
+                </button>
+              </div>
+            )}
+          </fieldset>
+        </SettingsDialog>
       )}
     </section>
   );

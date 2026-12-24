@@ -81,8 +81,8 @@ test('summary reuse compares input without inference; inspection searches large 
     worker.evaluate(
       () => (globalThis as unknown as { captureProbe: { count: number } }).captureProbe.count,
     );
-  const inspector = changed.getByRole('tabpanel', { name: 'Inspect' });
-  await changed.getByRole('tab', { name: 'Inspect' }).click();
+  const inspector = changed.getByRole('region', { name: 'Inspect', exact: true });
+  await changed.getByRole('button', { name: 'Inspect', exact: true }).click();
   const saved = inspector.getByRole('region', { name: 'Captured page text', exact: true });
   const compare = inspector.getByRole('button', { name: 'Compare with current page', exact: true });
   for (const minimum of [true, false]) {
@@ -175,12 +175,12 @@ test('summary reuse compares input without inference; inspection searches large 
   await first.reload();
   await expect(first.getByRole('heading', { level: 2 })).toHaveText('Calculus reading fixture');
   await expect(first.getByRole('status')).toHaveText('Saved');
-  await rerun.getByRole('tab', { name: 'Inspect' }).click();
+  await rerun.getByRole('button', { name: 'Inspect', exact: true }).click();
   await rerun.getByRole('button', { name: 'Compare with current page' }).click();
   await rerun.getByLabel('Current input', { exact: true }).click();
   await replacement.close();
   await rerun.getByRole('button', { name: 'Compare with current page' }).click();
-  await expect(rerun.getByRole('tabpanel', { name: 'Inspect' })).toContainText(
+  await expect(rerun.getByRole('region', { name: 'Inspect', exact: true })).toContainText(
     'Current input not verified',
   );
   await rerun.getByText('Captured source', { exact: true }).click();

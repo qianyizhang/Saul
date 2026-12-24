@@ -15,6 +15,7 @@ import { PassageImage, PastAttemptContent } from './PastAttemptContent';
 export function HistoryEntry({
   item,
   expanded,
+  focused,
   busy,
   runs,
   onExpand,
@@ -24,6 +25,7 @@ export function HistoryEntry({
 }: {
   item: HistoryItem;
   expanded: boolean;
+  focused: boolean;
   busy: boolean;
   runs: RunResult[];
   onExpand: () => void;
@@ -39,15 +41,21 @@ export function HistoryEntry({
   const segments = parseTerms(item.responseRaw);
   const readable = answerText(segments);
   return (
-    <article className="history-entry">
+    <article className="history-entry" data-selection={item.selectionId}>
       <div className="row between" style={{ alignItems: 'flex-start' }}>
-        <button className="history-title grow" aria-expanded={expanded} onClick={onExpand}>
-          <span className="history-preview">{item.selectedText}</span>
-          {item.unread && <span className="badge">New</span>}{' '}
-          <span className="disclosure-icon">
-            <ControlIcon symbol="chevronDown" />
-          </span>
-        </button>
+        {focused ? (
+          <h2 className="history-title grow">
+            <span className="history-preview">{item.selectedText}</span>
+          </h2>
+        ) : (
+          <button className="history-title grow" aria-expanded={expanded} onClick={onExpand}>
+            <span className="history-preview">{item.selectedText}</span>
+            {item.unread && <span className="badge">New</span>}{' '}
+            <span className="disclosure-icon">
+              <ControlIcon symbol="chevronDown" />
+            </span>
+          </button>
+        )}
         <button
           className="btn icon"
           disabled={busy}
@@ -88,6 +96,29 @@ export function HistoryEntry({
                 {item.latest.error && <Notice tone="danger">{item.latest.error}</Notice>}
               </>
             }
+            moreActions={
+              <Disclosure
+                summaryLabel="More"
+                label={<ControlLabel symbol="more" />}
+                className="history-more"
+              >
+                {earlierRuns.map((run) => (
+                  <Disclosure
+                    key={run.id}
+                    label={`${runLabel(run.status)} · ${new Date(run.createdAt).toLocaleString()}`}
+                  >
+                    <PastAttemptContent run={run} selectionId={item.selectionId} workspace />
+                  </Disclosure>
+                ))}
+                {activeInEZ ? (
+                  <p>Stop the running request in EZ before deleting this entry.</p>
+                ) : (
+                  <button className="btn danger" disabled={busy} onClick={() => onDelete(running)}>
+                    {running ? 'Stop & delete' : 'Delete entry'}
+                  </button>
+                )}
+              </Disclosure>
+            }
             answerActions={
               !item.hasImage && readable && (!running || previousAnswer) ? (
                 <CopyButton text={readable} />
@@ -104,23 +135,6 @@ export function HistoryEntry({
             )}
             <AnnotatedTextView segments={segments} />
           </AttemptReader>
-          <Disclosure label={<ControlLabel symbol="more" />} className="history-more">
-            {earlierRuns.map((run) => (
-              <Disclosure
-                key={run.id}
-                label={`${runLabel(run.status)} · ${new Date(run.createdAt).toLocaleString()}`}
-              >
-                <PastAttemptContent run={run} selectionId={item.selectionId} workspace />
-              </Disclosure>
-            ))}
-            {activeInEZ ? (
-              <p>Stop the running request in EZ before deleting this entry.</p>
-            ) : (
-              <button className="btn danger" disabled={busy} onClick={() => onDelete(running)}>
-                {running ? 'Stop & delete' : 'Delete entry'}
-              </button>
-            )}
-          </Disclosure>
         </div>
       )}
     </article>

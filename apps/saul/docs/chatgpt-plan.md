@@ -25,7 +25,7 @@ unchecked. Picker labels ending in six characters show the end of the issued
 client ID.
 
 To save a default for **Summarize**, choose **Default Model Preset** in
-**Settings → Calls**. In the **Run Action…** picker, **Run with** applies
+**Settings → Actions → Page**. In the **Run Action…** picker, **Run with** applies
 to the current run. Custom Call presets retain the runtime
 model preset chosen at approval. The preset's connection determines the account.
 A removed, signed-out or permission-disabled account blocks without a fallback.

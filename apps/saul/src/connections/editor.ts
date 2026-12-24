@@ -32,6 +32,7 @@ type SetupFields = {
   accountId: string;
 };
 type SetupDraft = {
+  changed?: boolean;
   id: string;
   target?: ConnectionDefinition;
   fields: SetupFields;
@@ -217,6 +218,7 @@ export function createConnectionEditor(options: ConnectionEditorOptions) {
       (current) =>
         current && {
           ...current,
+          changed: true,
           fields: { ...current.fields, ...fields },
           registration: fields.accountId === undefined ? current.registration : undefined,
         },

@@ -7,7 +7,7 @@ file watcher or custom UI.
 
 ## Create, check and load
 
-In **Settings → Calls → Customize Scripts**, describe the call in **Call request** and
+In **Settings → Actions → Page → Customize Scripts**, describe the call in **Call request** and
 choose a model preset in **Build with**. **Create call** or **Revise call** sends one
 request using that preset. Revision includes the current candidate (or selected source)
 and the previous error/response as context. There is no automatic repair or retry.

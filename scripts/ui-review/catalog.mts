@@ -260,7 +260,7 @@ const journeys: CaseRule[] = [
     [
       [/^05-settings$/, 'preset', 'Check the preset connection'],
       [
-        /^settings-overview-missing-binding-390$/,
+        /^settings-(?:overview|actions)-missing-binding-390$/,
         'missing-binding',
         'Find a missing connection binding',
       ],

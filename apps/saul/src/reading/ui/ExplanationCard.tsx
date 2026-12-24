@@ -208,7 +208,7 @@ export function ExplanationCard({
         key={answer.id}
         run={answer}
         contentClassName="reading-card-content"
-        onTabChange={() => setMore(false)}
+        onViewChange={() => setMore(false)}
         notices={
           <>
             {reuse && (
@@ -238,7 +238,53 @@ export function ExplanationCard({
             {answer.id !== latest.id && <p className="reading-card-caption">Previous answer</p>}
           </>
         }
-        answerActions={
+        answerActions={copyButton}
+        moreActions={
+          <>
+            {' '}
+            {!active && (!minimum || more || latest.status !== 'completed') && (
+              <button
+                type="button"
+                className="btn icon"
+                aria-label={retryLabel}
+                title={retryLabel}
+                disabled={busy}
+                onClick={() => {
+                  setRuns(null);
+                  void onRetry();
+                }}
+              >
+                <ControlIcon symbol={regenerate ? 'regenerate' : 'retry'} />
+              </button>
+            )}
+            {(!minimum || more) && (
+              <button
+                type="button"
+                className={iconClass}
+                aria-label={passage.bookmarked ? 'Remove bookmark' : 'Bookmark'}
+                aria-pressed={passage.bookmarked}
+                disabled={busy}
+                onClick={onBookmark}
+              >
+                <ControlIcon symbol="bookmark" />
+              </button>
+            )}
+            {minimum && (
+              <button
+                ref={moreButton}
+                type="button"
+                className="btn icon reading-more-trigger"
+                aria-expanded={more}
+                aria-label="More"
+                title="More"
+                onClick={() => setMore(!more)}
+              >
+                <ControlIcon symbol="more" />
+              </button>
+            )}
+          </>
+        }
+        answerExtras={
           <>
             {answer.id !== latest.id && (
               <details className="disclosure reading-latest-attempt">
@@ -250,49 +296,7 @@ export function ExplanationCard({
                 />
               </details>
             )}
-            <div className="reading-card-actions">
-              {copyButton}
-              {!active && (!minimum || more || latest.status !== 'completed') && (
-                <button
-                  type="button"
-                  className="btn icon"
-                  aria-label={retryLabel}
-                  title={retryLabel}
-                  disabled={busy}
-                  onClick={() => {
-                    setRuns(null);
-                    void onRetry();
-                  }}
-                >
-                  <ControlIcon symbol={regenerate ? 'regenerate' : 'retry'} />
-                </button>
-              )}
-              {(!minimum || more) && (
-                <button
-                  type="button"
-                  className={iconClass}
-                  aria-label={passage.bookmarked ? 'Remove bookmark' : 'Bookmark'}
-                  aria-pressed={passage.bookmarked}
-                  disabled={busy}
-                  onClick={onBookmark}
-                >
-                  <ControlIcon symbol="bookmark" />
-                </button>
-              )}
-              {minimum && (
-                <button
-                  ref={moreButton}
-                  type="button"
-                  className="btn icon reading-more-trigger"
-                  aria-expanded={more}
-                  aria-label="More"
-                  title="More"
-                  onClick={() => setMore(!more)}
-                >
-                  <ControlIcon symbol="more" />
-                </button>
-              )}
-            </div>
+
             {error && (
               <p role="alert" className="reading-load-error">
                 {error}
@@ -376,7 +380,7 @@ export function ExplanationCard({
                 className="saul-draft"
                 aria-label="Ask a follow-up"
                 placeholder="Follow up…"
-                rows={2}
+                rows={1}
                 maxLength={followUpQuestionLimit}
                 value={followUpDraft}
                 onChange={(event) => onFollowUpDraft(event.target.value)}

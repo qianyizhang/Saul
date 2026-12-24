@@ -114,7 +114,7 @@ export function NativeBridge() {
   return (
     <section className="panel stack local-tools">
       <label className="toggle preference-row">
-        <ControlLabel symbol="localTools" />
+        <ControlLabel symbol="localTools" labeled />
         <input
           type="checkbox"
           aria-describedby="local-tool-access-effects"
@@ -219,7 +219,7 @@ export function NativeBridge() {
       )}
       <details ref={setup}>
         <summary className="preference-row">
-          <ControlLabel symbol="helperSetup" />
+          <ControlLabel symbol="helperSetup" labeled />
         </summary>
         <div className="stack" style={{ marginTop: 12 }}>
           <p className="small muted standard-only">

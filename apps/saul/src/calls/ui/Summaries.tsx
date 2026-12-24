@@ -224,7 +224,11 @@ export function SummaryReader({
     : 'Save and start';
   const confirmLabel = !changedSetup ? 'Start' : setup?.operationName ? 'Run' : 'Summarize';
   const reviewScope =
-    changedSetup && canConfirmSetup ? `${setup.operationName ?? 'Summarize'} · ${pageScope}` : '';
+    changedSetup && canConfirmSetup
+      ? setup.picker
+        ? pageScope
+        : `${setup.operationName ?? 'Summarize'} · ${pageScope}`
+      : '';
   const savesPreset = showPicker && canConfirmSetup && !setup?.perRun;
   const brokenPreset = setup?.reason === 'repair';
   const editPreset = brokenPreset && setup.presetName ? setup.presetId : undefined;
@@ -437,7 +441,7 @@ export function SummaryReader({
               )}
               {(brokenPreset || (pickPreset && !showPicker)) && (
                 <a className="btn" href={presetSettings} target="_blank" rel="noreferrer">
-                  {editPreset ? 'Edit preset' : brokenPreset ? 'Open Calls' : 'Open presets'}
+                  {editPreset ? 'Edit preset' : brokenPreset ? 'Page actions' : 'Open presets'}
                 </a>
               )}
               {batch && (
@@ -573,29 +577,31 @@ export function SummaryReader({
                     {busy ? 'Starting…' : <ControlLabel symbol="run" label="Run again" />}
                   </button>
                 )}
-                <OverflowMenu className="summary-tools">
-                  <button type="button" className="btn" onClick={download}>
-                    Export HTML
-                  </button>
-                  {!running && (
-                    <button
-                      type="button"
-                      className="btn danger"
-                      disabled={busy}
-                      onClick={() =>
-                        requestConfirmation({
-                          title: 'Delete summary?',
-                          message: 'This deletes the saved summary and captured source text.',
-                          action: 'Delete summary',
-                          onConfirm: () => void control('delete'),
-                        })
-                      }
-                    >
-                      Delete summary
-                    </button>
-                  )}
-                </OverflowMenu>
               </div>
+            }
+            moreActions={
+              <OverflowMenu className="summary-tools">
+                <button type="button" className="btn" onClick={download}>
+                  Export HTML
+                </button>
+                {!running && (
+                  <button
+                    type="button"
+                    className="btn danger"
+                    disabled={busy}
+                    onClick={() =>
+                      requestConfirmation({
+                        title: 'Delete summary?',
+                        message: 'This deletes the saved summary and captured source text.',
+                        action: 'Delete summary',
+                        onConfirm: () => void control('delete'),
+                      })
+                    }
+                  >
+                    Delete summary
+                  </button>
+                )}
+              </OverflowMenu>
             }
           >
             <CallResults batch={batch} />

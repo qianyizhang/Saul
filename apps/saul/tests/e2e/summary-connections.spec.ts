@@ -219,7 +219,7 @@ test('reopening the same native panel restores pending setup after a preset beco
     await panel.detach();
 
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Calls');
+    await settingsSection(popup, 'Actions');
     const model = popup.getByLabel('Default Model Preset', { exact: true });
     await model.selectOption(home.id);
     await expect(model).toHaveValue(home.id);
@@ -262,8 +262,8 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
   const { worker, context, popup } = await sandbox.launch();
   await installSharedSummary(worker, connections, [home, work], true);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Calls');
-  await expect(popup.getByLabel('Call preset', { exact: true })).toHaveValue('');
+  await settingsSection(popup, 'Actions');
+  await expect(popup.getByLabel('Page action', { exact: true })).toHaveValue('');
   await expect(popup.getByLabel('Summary connection', { exact: true })).toHaveCount(0);
   const model = popup.getByLabel('Default Model Preset', { exact: true });
   await expect(model).toHaveValue('');
@@ -283,7 +283,7 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
 
   const workspace = await context.newPage();
   await workspace.goto(new URL('/library.html#settings', popup.url()).href);
-  await settingsSection(workspace, 'Calls');
+  await settingsSection(workspace, 'Actions');
   const workspaceModel = workspace.getByLabel('Default Model Preset', { exact: true });
   await expect(workspaceModel).toHaveValue(home.id);
   await workspaceModel.selectOption(work.id);
@@ -306,13 +306,13 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
       { accountId: 'spare', model: work.model, effort: work.effort, fast: work.fast },
     ]);
   await expect(reader.getByRole('status')).toHaveText('Saved');
-  await reader.getByRole('tab', { name: 'Details' }).click();
+  await reader.getByRole('button', { name: 'Details', exact: true }).click();
   const modelLabel = `${work.name} · ${work.model} ${work.effort}`;
-  const details = reader.getByRole('tabpanel', { name: 'Details' });
+  const details = reader.getByRole('region', { name: 'Details', exact: true });
   await expect(details.getByText(work.name, { exact: true })).toBeVisible();
   await expect(details.getByText(work.model, { exact: true })).toBeVisible();
   await expect(details.getByText('High', { exact: true })).toBeVisible();
-  await reader.getByRole('tab', { name: 'Answer' }).click();
+  await reader.getByRole('button', { name: 'Answer', exact: true }).click();
   const downloading = reader.waitForEvent('download');
   await summaryMore(reader);
   await reader.getByRole('button', { name: 'Export HTML' }).click();
@@ -327,7 +327,7 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
     state.library.revision++;
   }, work.id);
   await workspace.reload();
-  await settingsSection(workspace, 'Calls');
+  await settingsSection(workspace, 'Actions');
   await expect(workspace.getByLabel('Default Model Preset', { exact: true })).toHaveValue(work.id);
   await expect(workspace.getByRole('option', { name: 'Unavailable preset' })).toHaveAttribute(
     'disabled',
@@ -336,7 +336,7 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
   await source.goto(fixtureServer.origin + '/article#preset-removed');
   const blocked = await openDigestReader(context, popup, worker, source.url());
   await expect(blocked.getByRole('alert')).toBeVisible();
-  await expect(blocked.getByRole('link', { name: 'Open Calls' })).toBeVisible();
+  await expect(blocked.getByRole('link', { name: 'Page actions' })).toBeVisible();
   expect(await generations(worker)).toHaveLength(3);
 });
 

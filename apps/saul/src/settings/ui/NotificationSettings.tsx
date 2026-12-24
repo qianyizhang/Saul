@@ -51,9 +51,10 @@ export function NotificationSettings() {
   return (
     <section className="settings-section" aria-label="Notifications">
       <label className="toggle preference-row">
-        <ControlLabel symbol="muteErrors" />
+        <ControlLabel symbol="muteErrors" short="Mute errors" labeled />
         <input
           type="checkbox"
+          aria-label="Mute error notifications"
           checked={muted === true}
           disabled={muted === null || saving}
           onChange={(e) => void toggle(e.target.checked)}

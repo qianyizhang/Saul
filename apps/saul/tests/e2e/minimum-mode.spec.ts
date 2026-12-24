@@ -29,13 +29,13 @@ test('Min Mode defaults on, updates open surfaces, and persists independently of
   await card.getByRole('button', { name: 'More', exact: true }).click();
   await expect(card.getByRole('button', { name: 'Simpler', exact: true })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Past attempts', exact: true })).toBeVisible();
-  const details = card.getByRole('tab', { name: 'Details' });
+  const details = card.getByRole('button', { name: 'Details', exact: true });
   await details.click();
-  await expect(details).toHaveAttribute('aria-selected', 'true');
+  await expect(details).toHaveAttribute('aria-pressed', 'true');
   await expect(card.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Copy explanation', exact: true })).toHaveCount(0);
   await expect(details).toBeFocused();
-  await card.getByRole('tab', { name: 'Answer' }).click();
+  await card.getByRole('button', { name: 'Answer', exact: true }).click();
   await expect(card.getByRole('button', { name: 'More', exact: true })).toHaveAttribute(
     'aria-expanded',
     'false',
@@ -59,16 +59,23 @@ test('Min Mode defaults on, updates open surfaces, and persists independently of
   await settingsSection(popup, 'Preferences');
   const toggle = popup.getByRole('checkbox', { name: 'Min Mode', exact: false });
   await expect(toggle).toBeChecked();
-  await settingsSection(popup, 'Models');
   await apiConnections(popup);
-  await popup.getByLabel('Endpoint', { exact: true }).fill('invalid endpoint');
+  const profileDialog = popup.getByRole('dialog');
+  await profileDialog.getByLabel('Endpoint', { exact: true }).fill('invalid endpoint');
+  await profileDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(profileDialog.getByRole('alert')).toBeVisible();
+  await profileDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await popup
+    .getByRole('dialog', { name: 'Discard unsaved changes?' })
+    .getByRole('button', { name: 'Discard', exact: true })
+    .click();
+  await expect(profileDialog).toHaveCount(0);
   await settingsSection(popup, 'Preferences');
   await toggle.uncheck();
   await expect(popup.locator('main')).toHaveAttribute('data-minimum', 'false');
   await expect(library.locator('main')).toHaveAttribute('data-minimum', 'false');
   await expect(card).toHaveAttribute('data-minimum', 'false');
   await expect(card.getByRole('button', { name: 'Simpler', exact: true })).toBeVisible();
-  await expect(popup.getByText('Unsaved changes', { exact: true })).toBeVisible();
   const stored = await popup.evaluate(() =>
     chrome.storage.local.get(['saul_minimum_mode', 'saul_user_settings']),
   );
@@ -335,7 +342,10 @@ test('Min Mode stays usable at narrow touch widths with visible errors and essen
           }
           const buttons =
             name === 'history'
-              ? [popup.getByRole('button', { name: 'Bookmarks', exact: true })]
+              ? [
+                  popup.getByRole('button', { name: 'Bookmark', exact: true }),
+                  popup.getByRole('button', { name: 'Back to Passages' }),
+                ]
               : [
                   card.getByRole('button', { name: 'Copy explanation' }),
                   card.getByRole('button', { name: 'Retry explanation' }),

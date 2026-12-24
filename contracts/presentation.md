@@ -39,11 +39,14 @@ and [EZ](../apps/ez/docs/agent-access.md) for scope.
 
 ## History reader
 
-History in both apps and the Saul explanation card open on **Answer**. Put
-**Answer**, **Details** and **Inspect** in that order. Keep the selected
-record, current draft and earlier attempts reachable through tab changes.
-Opening a different record selects Answer. Changing tabs or opening
-**Previous answer** reads saved state without sending a provider request.
+History in both apps and the Saul explanation card open on **Answer**.
+EZ History uses **Answer**, **Details** and **Inspect** tabs in that order.
+Saul places **Details** and **Inspect** beside answer actions. **Answer** or
+Escape returns from inspection. The popup focuses one passage at a time and
+the workspace expands it inline. Keep the selected record, current draft and
+earlier attempts reachable through view changes. Opening a different record
+selects Answer. Changing views or opening **Previous answer** reads saved
+state without sending a provider request.
 
 | View    | Content                                                                                                                                  |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -110,18 +113,24 @@ indicator expires and resets when its reader changes. A denied write shows a
 recoverable message and keeps the text selectable. EZ anchors that message to
 Copy in a popover so the reader toolbar keeps its size.
 
-**Save** acts on a dirty draft. **Reload** stays reachable and confirms before
-discarding dirty edits. Failed saves keep the draft. Overview shows loaded
-identity and points to editors. Local Saul Actions use Response language. For
+In Saul, main-screen choices save immediately. **Save** commits an editor
+draft, and **Cancel** confirms before discarding changes. A Script requires
+review and **Save and select**. Closing its builder does not approve code.
+Failed saves keep the draft. On conflict or uncertain delivery, **Review
+latest** stays reachable in the editor or beside the immediate change.
+Discard must reconcile with a fresh read before clearing an uncertain outcome.
+EZ keeps its Overview and native configuration workflow.
+
+Local Saul Actions use Response language. For
 [shared text Actions](actions-and-attempts.md#action-preparation), instructions
 set language and the selection context switch controls supplementary browser data.
 Use **Run with** for an override. The Action editor identifies the **Default
 Model Preset**. Saul shortens the visible field label to **Default preset**
 and includes the full name and selected Action in its accessible name.
 
-Deep dives has its own **Save instruction** in Saul Preferences. A pending
-instruction stays marked **Unsaved** when collapsed, even after the main
-Settings draft is saved. [Browser check](../apps/saul/tests/e2e/settings-layout.spec.ts).
+Deep dives has its own **Save instruction** in Saul Preferences. Dismissing
+the discard confirmation keeps the dialog and draft open.
+[Browser check](../apps/saul/tests/e2e/settings-layout.spec.ts).
 Saul uses its shared
 dialog for in-app confirmations. Chrome supplies the prompt when the user
 closes or reloads a document with an unsaved Settings draft.

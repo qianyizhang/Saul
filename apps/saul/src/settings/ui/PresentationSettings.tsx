@@ -9,7 +9,7 @@ export function PresentationSettings({
   return (
     <section className="settings-section" aria-label="Appearance">
       <label className="toggle preference-row">
-        <ControlLabel symbol="minMode" />
+        <ControlLabel symbol="minMode" labeled />
         <input
           type="checkbox"
           aria-label="Min Mode"

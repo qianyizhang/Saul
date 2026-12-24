@@ -186,9 +186,11 @@ test('the explanation card can move away from the text and reopens at its anchor
   await move.click();
   await expect(choices.getByRole('button', { name: 'Return to text' })).toHaveCount(0);
   await move.press('Escape');
-  await move.press('ArrowRight');
-
+  // At 440 px the anchored card may already touch the right boundary.
   await page.setViewportSize({ width: 1000, height: 800 });
+  await expect.poll(async () => (await card.boundingBox())?.x).toBeCloseTo(initial.x, 0);
+  await move.press('ArrowRight');
+  await expect.poll(async () => (await card.boundingBox())?.x).toBeCloseTo(initial.x + 16, 0);
   await move.press('Enter');
   await choices.getByRole('button', { name: 'Return to text', exact: true }).click();
   await expect.poll(async () => (await card.boundingBox())?.x).toBeCloseTo(initial.x, 0);

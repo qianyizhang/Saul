@@ -1,5 +1,7 @@
 import { configurationNameLimit } from '../../../shared/model/presets.ts';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { SettingsDialog } from '../../ui/SettingsDialog';
+import { useConfirmation } from '../../ui/ConfirmationProvider';
 import type { Configuration } from '../../configuration/definition';
 import type { ConnectionDefinition } from '../../../shared/protocol/shared-presets-contract.mts';
 import {
@@ -33,8 +35,16 @@ export function ConnectionManagement({
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  const requestConfirmation = useConfirmation();
+  function cancel() {
+    if (name === connection.name && !destinationKey) return close();
+    requestConfirmation({
+      title: 'Discard unsaved changes?',
+      message: 'Discard the connection changes in this dialog.',
+      action: 'Discard',
+      onConfirm: close,
+    });
+  }
   const linked = presetsUsingConnection(settings, connection.key);
   const destinations = settings.connections.filter(
     (candidate) =>
@@ -84,145 +94,146 @@ export function ConnectionManagement({
   }
 
   return (
-    <form
-      className="stack settings-fields"
-      aria-labelledby="connection-management-title"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (ready && !disabled && !saving) void save();
-      }}
-    >
-      <h3 ref={heading} tabIndex={-1} id="connection-management-title">
-        {title}
-      </h3>
-      <p className="small">{connectionManagementLabel(connection)}</p>
-      {error && (
-        <p role="alert" className="notice error">
-          {error}
-        </p>
-      )}
-      <fieldset className="stack settings-fields" disabled={saving}>
-        {action === 'rename' && (
-          <label className="field">
-            Connection name
-            <input
-              name="name"
-              required
-              maxLength={configurationNameLimit}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
+    <SettingsDialog title={title} busy={saving} onClose={cancel}>
+      <form
+        className="stack settings-fields"
+        aria-label={title}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (ready && !disabled && !saving) void save();
+        }}
+      >
+        <p className="small">{connectionManagementLabel(connection)}</p>
+        {error && (
+          <p role="alert" className="notice error">
+            {error}
+          </p>
         )}
-        {action === 'move' &&
-          (destinations.length ? (
-            <>
-              <label className="field">
-                Move to
-                <select
-                  name="destination"
-                  value={destinationKey}
-                  onChange={(event) => {
-                    const candidate = destinations.find((item) => item.key === event.target.value);
-                    setDestinationKey(event.target.value);
-                    setSelected(
-                      new Set(
-                        candidate
-                          ? linked
-                              .filter((preset) => compatibleDestination(preset, candidate))
-                              .map((preset) => preset.id)
-                          : [],
-                      ),
-                    );
-                  }}
-                >
-                  <option value="">Choose a connection</option>
-                  {destinations.map((candidate) => (
-                    <option key={candidate.key} value={candidate.key}>
-                      {connectionManagementLabel(candidate)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {destination && (
-                <fieldset className="stack settings-fields">
-                  <legend>Presets to move</legend>
-                  {linked.map((preset) => {
-                    const supported = eligible.includes(preset);
-                    return (
-                      <label key={preset.id} className="row">
-                        <input
-                          type="checkbox"
-                          name="preset"
-                          value={preset.id}
-                          disabled={!supported}
-                          checked={supported && selected.has(preset.id)}
-                          onChange={(event) => {
-                            const checked = event.target.checked;
-                            setSelected((current) => {
-                              const next = new Set(current);
-                              if (checked) next.add(preset.id);
-                              else next.delete(preset.id);
-                              return next;
-                            });
-                          }}
-                        />
-                        <span>
-                          {preset.name}
-                          {!supported && ' · Unsupported by this destination'}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </fieldset>
-              )}
-              <p className="small">
-                Moved presets use the destination’s billing. Their models and options stay saved and
-                may need review.
-              </p>
-            </>
-          ) : (
-            <p className="small">
-              {linked.length
-                ? 'Add a compatible destination connection first.'
-                : 'No presets use this connection.'}
-            </p>
-          ))}
-        {action === 'delete' &&
-          (linked.length ? (
-            <>
-              <p>Move these presets before deleting this connection.</p>
-              <ul>
-                {linked.map((preset) => (
-                  <li key={preset.id}>{preset.name}</li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p>
-              This removes the saved connection from Settings. Its credentials are managed
-              separately.
-            </p>
-          ))}
-        <div className="row">
-          {action === 'delete' && linked.length > 0 ? (
-            <button type="button" className="btn primary" onClick={openMove}>
-              Move presets
-            </button>
-          ) : (
-            <button
-              type="submit"
-              className={`btn ${action === 'delete' ? 'danger' : 'primary'}`}
-              disabled={!ready || disabled}
-            >
-              {action === 'rename' ? 'Save name' : title}
-            </button>
+        <fieldset className="stack settings-fields" disabled={saving}>
+          {action === 'rename' && (
+            <label className="field">
+              Connection name
+              <input
+                name="name"
+                required
+                maxLength={configurationNameLimit}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
           )}
-          <button type="button" className="btn" onClick={close}>
-            Cancel
-          </button>
-        </div>
-      </fieldset>
-    </form>
+          {action === 'move' &&
+            (destinations.length ? (
+              <>
+                <label className="field">
+                  Move to
+                  <select
+                    name="destination"
+                    value={destinationKey}
+                    onChange={(event) => {
+                      const candidate = destinations.find(
+                        (item) => item.key === event.target.value,
+                      );
+                      setDestinationKey(event.target.value);
+                      setSelected(
+                        new Set(
+                          candidate
+                            ? linked
+                                .filter((preset) => compatibleDestination(preset, candidate))
+                                .map((preset) => preset.id)
+                            : [],
+                        ),
+                      );
+                    }}
+                  >
+                    <option value="">Choose a connection</option>
+                    {destinations.map((candidate) => (
+                      <option key={candidate.key} value={candidate.key}>
+                        {connectionManagementLabel(candidate)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {destination && (
+                  <fieldset className="stack settings-fields">
+                    <legend>Presets to move</legend>
+                    {linked.map((preset) => {
+                      const supported = eligible.includes(preset);
+                      return (
+                        <label key={preset.id} className="row">
+                          <input
+                            type="checkbox"
+                            name="preset"
+                            value={preset.id}
+                            disabled={!supported}
+                            checked={supported && selected.has(preset.id)}
+                            onChange={(event) => {
+                              const checked = event.target.checked;
+                              setSelected((current) => {
+                                const next = new Set(current);
+                                if (checked) next.add(preset.id);
+                                else next.delete(preset.id);
+                                return next;
+                              });
+                            }}
+                          />
+                          <span>
+                            {preset.name}
+                            {!supported && ' · Unsupported by this destination'}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+                )}
+                <p className="small">
+                  Moved presets use the destination’s billing. Their models and options stay saved
+                  and may need review.
+                </p>
+              </>
+            ) : (
+              <p className="small">
+                {linked.length
+                  ? 'Add a compatible destination connection first.'
+                  : 'No presets use this connection.'}
+              </p>
+            ))}
+          {action === 'delete' &&
+            (linked.length ? (
+              <>
+                <p>Move these presets before deleting this connection.</p>
+                <ul>
+                  {linked.map((preset) => (
+                    <li key={preset.id}>{preset.name}</li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p>
+                This removes the saved connection from Settings. Its credentials are managed
+                separately.
+              </p>
+            ))}
+          <div className="row">
+            {action === 'delete' && linked.length > 0 ? (
+              <button type="button" className="btn primary" onClick={openMove}>
+                Move presets
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className={`btn ${action === 'delete' ? 'danger' : 'primary'}`}
+                disabled={!ready || disabled}
+              >
+                {action === 'rename' ? 'Save name' : title}
+              </button>
+            )}
+            <button type="button" className="btn" onClick={cancel}>
+              Cancel
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </SettingsDialog>
   );
 }

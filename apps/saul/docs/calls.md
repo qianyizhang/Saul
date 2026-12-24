@@ -15,7 +15,7 @@ selection. A batch preserves tab order and produces one result per page.
   Each app supplies its own input. See the [shared draft journey](../../../contracts/presentation.md#shared-action-input).
 - An approved **Script** keeps its saved revision and bound Model Preset.
 
-The picker starts with the saved choice from **Settings → Calls**. Changing
+The picker starts with the saved choice from **Settings → Actions → Page**. Changing
 the Action or **Run with** here affects this run only. Press **Run** to
 look for a saved result or start work. **Run again** uses current settings.
 **Share article with …** gives that integration temporary read access and
@@ -47,7 +47,7 @@ The main **History** button opens Passages. [Return link test](../tests/e2e/summ
 Moving all Library history to **Recently deleted** leaves Call runs in their own collection. Saved summaries use
 the first selected page’s title and show how many more pages the batch contains.
 Keep progress, Stop, Retry unfinished, coverage, errors and Export HTML available
-in the reader. Deletion is under Details. The export is self-contained and includes incomplete
+in the reader. Open **More** beside the answer to export or delete a saved summary. The export is self-contained and includes incomplete
 states. Tab surfaces show a compact active link. Completion never moves focus.
 
 If a reader or the Call builder temporarily loses status, it keeps the last
@@ -74,7 +74,7 @@ reload the tab. It does not read video, audio, images, frames, linked pages or
 collapsed/unloaded content. Unavailable, changed or restricted sources report
 their limits; the original tab/URL is checked across capture.
 
-Settings → Calls → **PDF processing** is independent of model presets. Saving
+Settings → Actions → Page → **PDF processing** is independent of model presets. Saving
 changes the default for new runs and Run again; Retry retains the saved method.
 
 | Mode                                      | Input and limits                                                                                                                                                                                                                                                                                                                                                                |

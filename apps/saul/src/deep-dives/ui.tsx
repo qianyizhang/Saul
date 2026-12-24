@@ -1,4 +1,5 @@
 import { ControlLabel } from '../ui/ControlLabel';
+import { SettingsDialog } from '../ui/SettingsDialog';
 import { useConfirmation } from '../ui/ConfirmationProvider';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { request } from '../platform/chrome/messages';
@@ -164,6 +165,7 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
   const changed = saved !== null && draft !== saved;
   useEffect(() => {
     let current = true;
@@ -202,6 +204,7 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
       });
       setSaved(result);
       setDraft(result);
+      setOpen(false);
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : String(issue));
     } finally {
@@ -210,6 +213,24 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
   }
 
   const requestConfirmation = useConfirmation();
+
+  function requestClose() {
+    if (!changed) {
+      setError('');
+      setOpen(false);
+      return;
+    }
+    requestConfirmation({
+      title: 'Discard unsaved instruction?',
+      message: 'This discards your unsaved Deep dives instruction.',
+      action: 'Discard',
+      onConfirm: () => {
+        if (saved !== null) setDraft(saved);
+        setError('');
+        setOpen(false);
+      },
+    });
+  }
 
   function requestReload() {
     if (!changed) {
@@ -239,70 +260,78 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
   }
 
   return (
-    <details className="panel" data-deep-dive-settings>
-      <summary className="preference-row">
-        <ControlLabel symbol="deepDives" />
-        {changed && <span className="collapsed-draft small">Unsaved</span>}
-      </summary>
-      <form
-        className="stack"
-        aria-label="Deep dive settings"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
+    <div className="panel" data-deep-dive-settings>
+      <button
+        type="button"
+        className="preference-row preference-action"
+        onClick={() => setOpen(true)}
       >
-        <label className="field">
-          Deep dive instruction
-          <textarea
-            name="instruction"
-            rows={4}
-            required
-            value={draft}
-            maxLength={MAX_INSTRUCTION_LENGTH}
-            disabled={saving || saved === null}
-            aria-describedby="deep-dive-instruction-help"
-            onChange={(event) => {
-              setDraft(event.target.value);
-              setError('');
-            }}
-          />
-        </label>
-        <p id="deep-dive-instruction-help" className="small muted">
-          {DEEP_DIVE_LABEL} sends this instruction and the article URL to ChatGPT.
-        </p>
-        {error && (
-          <p className="notice error" role="alert">
-            {error}{' '}
-            <button className="btn" type="button" disabled={saving} onClick={requestReload}>
-              Reload instruction
-            </button>
-          </p>
-        )}
-        <div className="row wrap">
-          {changed && (
-            <span className="small muted" role="status">
-              Unsaved changes
-            </span>
-          )}
-          <button type="submit" className="btn primary" disabled={!changed || saving}>
-            {saving ? 'Saving…' : <ControlLabel symbol="save" label="Save instruction" />}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={!changed || saving}
-            aria-label="Discard instruction draft"
-            title="Discard instruction draft"
-            onClick={() => {
-              if (saved !== null) setDraft(saved);
-              setError('');
+        <ControlLabel symbol="deepDives" labeled />
+        {changed && <span className="collapsed-draft small">Unsaved</span>}
+      </button>
+      {open && (
+        <SettingsDialog
+          title="Deep dives"
+          busy={saving}
+          onClose={requestClose}
+          footer={
+            <div className="row between">
+              <span />
+              <div className="row">
+                <button type="button" className="btn" disabled={saving} onClick={requestClose}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  form="deep-dive-settings-form"
+                  className="btn primary"
+                  disabled={!changed || saving}
+                >
+                  {saving ? 'Saving…' : 'Save instruction'}
+                </button>
+              </div>
+            </div>
+          }
+        >
+          <form
+            id="deep-dive-settings-form"
+            className="stack"
+            aria-label="Deep dive settings"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
             }}
           >
-            <ControlLabel symbol="discard" label="Discard" />
-          </button>
-        </div>
-      </form>
-    </details>
+            <label className="field">
+              Deep dive instruction
+              <textarea
+                name="instruction"
+                rows={4}
+                required
+                value={draft}
+                maxLength={MAX_INSTRUCTION_LENGTH}
+                disabled={saving || saved === null}
+                aria-describedby="deep-dive-instruction-help"
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                  setError('');
+                }}
+              />
+            </label>
+            <p id="deep-dive-instruction-help" className="small muted">
+              {DEEP_DIVE_LABEL} sends this instruction and the article URL to ChatGPT.
+            </p>
+            {error && (
+              <p className="notice error" role="alert">
+                {error}{' '}
+                <button className="btn" type="button" disabled={saving} onClick={requestReload}>
+                  Reload instruction
+                </button>
+              </p>
+            )}
+          </form>
+        </SettingsDialog>
+      )}
+    </div>
   );
 }

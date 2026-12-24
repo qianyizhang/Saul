@@ -6,12 +6,22 @@ export function ActionLabel({
   short,
   full,
   symbol,
+  labeled = false,
 }: {
   short: string;
   full: string;
   symbol?: ControlSymbol;
+  labeled?: boolean;
 }) {
-  if (symbol) return <ControlLabel symbol={symbol} label={full} />;
+  if (symbol)
+    return (
+      <ControlLabel
+        symbol={symbol}
+        label={full}
+        short={labeled ? short : undefined}
+        labeled={labeled}
+      />
+    );
   return (
     <>
       <span className="minimum-only" aria-hidden="true">

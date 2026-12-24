@@ -57,8 +57,8 @@ editable values appear together.
 
 Use the shared control-row height, spacing and radius for ordinary desktop
 controls. Make the entire row clickable. Use a neutral fill for selected sidebar
-items and reader tabs. Underline the active reader tab in both apps so the fill
-is not the only visual cue. Keep compact controls in narrow overlays
+items and reader controls. Underline the selected EZ reader tab or active Saul
+inspection control to make the selection clear without relying on fill. Keep compact controls in narrow overlays
 and dense boards, and preserve larger touch targets.
 
 Show one level of inspection at a time. Place literal input fields, prompt and
@@ -70,9 +70,13 @@ full-text Copy. The native layout and compact panel adaptation are described in
 ## Min Mode
 
 Default to [icons without captions](docs/adr/0011-icon-first-min-mode.md)
-for navigation, commands and preference rows in Saul and EZ. Omit secondary
-labels and descriptions, including inside expanded menus and Settings.
-Standard view may show captions, brief guidance and secondary metadata.
+for main navigation and common toolbar commands in Saul and EZ. Saul keeps
+text on the four Settings destinations and on Details and Inspect. Keep concise
+1–2 word labels beside symbols on Saul Settings rows and disclosure triggers so
+preference rows, section links and expandable editors stay readable without
+hover. Omit secondary descriptions and guidance, including inside expanded
+menus and Settings. Standard view may show full captions, brief guidance and
+secondary metadata.
 
 Keep the active destination, field names, current values and essential state
 visible in both modes. This includes errors, unsaved work even when collapsed,
@@ -117,13 +121,14 @@ Details belongs beside the answer and outside More. Use native sidebar controls 
 
 ## Settings
 
-Show one focused editor at a time with a nearby selection. Place Add beside the
-collection heading, list or picker. In narrow layouts, keep a standalone section
-heading accessible without repeating the visible section picker. Put advanced
-options in named disclosures. Keep the Version and Build visible when
-available. Connection rows show name, capability and account or endpoint,
-then status and Check. Keep masked credential summaries and billing effects
-in view where people make a connection or preset choice.
+Keep main Settings screens focused on scanning, toggles and selections. In Saul, open a
+dedicated dialog for creating or editing a Model Preset, Action, Connection,
+endpoint profile, Script or Deep dive instruction. Place Add beside the
+collection heading or list. Put advanced options in named disclosures. Keep the
+Version and Build visible when available. Connection rows show name, capability
+and account or endpoint, then status and Check. Keep masked credential
+summaries and billing effects in view where people make a connection or preset
+choice.
 
 Align the [permission grid](contracts/presentation.md#agent-permissions) across
 both apps. Put Library, Settings and Shared Actions first. Keep locked cells
@@ -132,6 +137,8 @@ in place and label their prerequisites. [Browser checks](apps/saul/tests/e2e/art
 
 ## Reading and inspection
 
+In Saul, show the answer first and group inspection with its actions. Focus
+one passage in the popup and keep the list visible in the workspace.
 Put a labelled follow-up field below an eligible answer. A compact card may
 use a placeholder paired with a persistent accessible name. Keep prior
 attempts reachable. Set recorded choices in readable label/value columns and

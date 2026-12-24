@@ -1,4 +1,4 @@
-import { settingsSection } from './driver.ts';
+import { openActionModal, openPresetModal, settingsSection } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer } from './support.ts';
@@ -116,22 +116,21 @@ test('a missing default preset is repairable from the selected text and does not
   const opened = context.waitForEvent('page');
   await article.getByRole('button', { name: 'Choose preset', exact: true }).click();
   const settings = await opened;
-  await expect(settings.getByRole('region', { name: 'Edit Lookup', exact: true })).toBeVisible();
   const actions = settings.getByRole('list', { name: 'Reading actions' });
   const lookup = actions.getByRole('button', { name: /^Lookup/ });
   await expect(lookup).toContainText('Default');
-  await expect(lookup).toContainText('Choose preset');
-  await expect(actions.getByRole('button', { name: /^Nudge/ })).toContainText('Choose preset');
   const preset = settings.getByRole('combobox', {
     name: 'Default Model Preset for Lookup',
     exact: true,
   });
   await expect(preset).toBeFocused();
   await expect(preset).toHaveValue('');
+  await expect(
+    settings.getByRole('combobox', { name: 'Default Model Preset for Nudge', exact: true }),
+  ).toHaveValue('');
   if (reviewScreenshots) await settings.screenshot({ path: info.outputPath('lookup-repair.png') });
   await preset.selectOption('preset-current');
-  await settings.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(settings.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(preset).toHaveValue('preset-current');
   await settings.getByRole('button', { name: 'Selection', exact: true }).click();
   const run = article.getByRole('button', { name: 'Lookup & open', exact: true });
   await expect(run).toBeVisible();
@@ -155,27 +154,27 @@ test('named presets and recipes save, choose their models, and create a new atte
   const initialRequests = fixtureServer.requests.length;
   await configureFixtureProvider(popup, fixtureServer.origin);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
-  await expect(popup.getByLabel('Preset name', { exact: true })).toHaveValue('Current');
-  await settingsSection(popup, 'Models');
-  await popup.getByLabel('Preset name', { exact: true }).fill('Short');
+  await openPresetModal(popup, /^Current\b/);
+  const dialog = popup.getByRole('dialog');
+  await expect(dialog.getByLabel('Preset name', { exact: true })).toHaveValue('Current');
+  await dialog.getByLabel('Preset name', { exact: true }).fill('Short');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await popup.getByRole('button', { name: 'Add preset', exact: true }).click();
-  await settingsSection(popup, 'Models');
-  await popup.getByLabel('Preset name', { exact: true }).fill('Careful');
-  await settingsSection(popup, 'Models');
-  await popup.getByLabel('Model name', { exact: true }).fill('careful-model');
-  const carefulId = await popup.getByLabel('Model Preset', { exact: true }).inputValue();
+  await dialog.getByLabel('Preset name', { exact: true }).fill('Careful');
+  await dialog.getByLabel('Model name', { exact: true }).fill('careful-model');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await settingsSection(popup, 'Actions');
-  await popup.getByRole('button', { name: /^Lookup / }).click();
   await popup
     .getByLabel('Default Model Preset for Lookup', { exact: true })
-    .selectOption(carefulId);
-  await popup.getByLabel('Edit action', { exact: true }).click();
-  await popup
+    .selectOption({ label: 'Careful' });
+  await openActionModal(popup, 'Lookup');
+  await dialog
     .getByLabel('Prompt template', { exact: true })
     .fill('Look up {{text}}.\nUse this source:\n{{context}}');
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   const article = await context.newPage();
   await article.goto(fixtureServer.origin + '/article');
   await selectRecipe(article, 'recipe-explain');
@@ -198,16 +197,19 @@ test('named presets and recipes save, choose their models, and create a new atte
   expect(prompt).toContain('Look up Gradient descent.');
   expect(prompt).not.toContain('Please explain this concept');
   expect(prompt.match(/Title: Calculus reading fixture/g)).toHaveLength(1);
-  await settingsSection(popup, 'Actions');
-  await popup.getByRole('button', { name: /^Lookup / }).click();
-  await popup.getByRole('button', { name: 'Make default', exact: true }).click();
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
+  await openActionModal(popup, 'Lookup');
+  await dialog.getByRole('button', { name: 'Make default', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await popup.reload();
   await settingsSection(popup, 'Actions');
   await expect(popup.getByRole('button', { name: /^Lookup .*Default/ })).toBeVisible();
   await settingsSection(popup, 'Models');
-  await expect(popup.getByLabel('Preset name', { exact: true })).toHaveValue('Careful');
+  await expect(
+    popup
+      .getByRole('list', { name: 'Model presets', exact: true })
+      .getByText('Careful', { exact: true }),
+  ).toBeVisible();
   await article.reload();
   await article.locator('#second').click({ clickCount: 3 });
   await expect(article.getByLabel('Action', { exact: true })).toHaveValue('recipe-lookup');
@@ -220,7 +222,6 @@ test('named presets and recipes save, choose their models, and create a new atte
       await popup.setViewportSize({ width, height: 700 });
       await popup.emulateMedia({ colorScheme: scheme });
       await settingsSection(popup, 'Actions');
-      await popup.getByRole('button', { name: /^Lookup / }).click();
       await popup
         .getByLabel('Default Model Preset for Lookup', { exact: true })
         .scrollIntoViewIfNeeded();
@@ -230,7 +231,9 @@ test('named presets and recipes save, choose their models, and create a new atte
       if (reviewScreenshots)
         await popup.screenshot({ path: info.outputPath(`recipes-${width}-${scheme}.png`) });
       await settingsSection(popup, 'Models');
-      await popup.getByLabel('Model Preset', { exact: true }).scrollIntoViewIfNeeded();
+      await popup
+        .getByRole('list', { name: 'Model presets', exact: true })
+        .scrollIntoViewIfNeeded();
       if (reviewScreenshots)
         await popup.screenshot({ path: info.outputPath(`presets-${width}-${scheme}.png`) });
       await article.setViewportSize({ width, height: 700 });
@@ -264,20 +267,21 @@ test('failed different-recipe attempts keep shown-answer metadata; Retry and fol
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('completed');
     const saved = await getFirstHistory(popup);
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Models');
-    await popup.getByLabel('Model name', { exact: true }).fill('model-b');
-    await popup.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
+    await openPresetModal(popup, /^Current\b/);
+    const dialog = popup.getByRole('dialog');
+    await dialog.getByLabel('Model name', { exact: true }).fill('model-b');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
     server.setEnding('eof');
     await selectRecipe(article, 'recipe-lookup');
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('interrupted');
     await openFirstPageExplanation(article);
     const card = article.getByRole('region', { name: 'Saul explanation' });
-    await card.getByRole('tab', { name: 'Details' }).click();
+    await card.getByRole('button', { name: 'Details', exact: true }).click();
     await expect(card.getByRole('button', { name: 'Retry explanation', exact: true })).toHaveCount(
       0,
     );
-    const details = card.getByRole('tabpanel', { name: 'Details' });
+    const details = card.getByRole('region', { name: 'Details', exact: true });
     await expect(details).toContainText('Explain');
     await expect(details).toContainText('test-model');
     await expect(details).not.toContainText('model-b');
@@ -290,11 +294,11 @@ test('failed different-recipe attempts keep shown-answer metadata; Retry and fol
     });
     expect(attempts[0]!.inspection!.userPrompt).toBe(sentRequest(server, 1).messages[1]!.content);
     expect(attempts[1]!.inspection!.userPrompt).toBe(sentRequest(server, 0).messages[1]!.content);
-    await settingsSection(popup, 'Models');
-    await popup.getByLabel('Model name', { exact: true }).fill('model-c');
-    await popup.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
-    await card.getByRole('tab', { name: 'Answer' }).click();
+    await openPresetModal(popup, /^Current\b/);
+    await dialog.getByLabel('Model name', { exact: true }).fill('model-c');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await card.getByRole('button', { name: 'Answer', exact: true }).click();
     await card.getByRole('button', { name: 'Retry explanation', exact: true }).click();
     await expect.poll(() => server.requests.length).toBe(3);
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('interrupted');
@@ -330,12 +334,12 @@ test('missing recipe context or connection blocks submission without using anoth
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Actions');
   await popup.getByLabel('Include with selected text', { exact: true }).click();
-  await popup.getByRole('button', { name: /^Nudge / }).click();
-  await popup.getByLabel('Edit action', { exact: true }).click();
-  await popup.getByLabel('Prompt template', { exact: true }).fill('{{text}}\n{{heading}}');
   await popup.getByLabel('Section heading', { exact: true }).uncheck();
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
+  await openActionModal(popup, 'Nudge');
+  const dialog = popup.getByRole('dialog');
+  await dialog.getByLabel('Prompt template', { exact: true }).fill('{{text}}\n{{heading}}');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   const article = await context.newPage();
   await article.goto(fixtureServer.origin + '/article');
   await selectRecipe(article, 'recipe-nudge');

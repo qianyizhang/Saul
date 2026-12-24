@@ -1,5 +1,5 @@
 import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
-import { settingsSection } from './driver.ts';
+import { openPresetModal, settingsSection } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import {
@@ -218,30 +218,32 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
   );
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
-  await popup.getByLabel('Connection', { exact: true }).selectOption('gpt-plan');
-  await popup.getByLabel('ChatGPT model', { exact: true }).selectOption('plan-fixture-model');
-  await popup
+  await openPresetModal(popup, /^Current\b/);
+  const dialog = popup.getByRole('dialog');
+  await dialog.getByLabel('Connection', { exact: true }).selectOption('gpt-plan');
+  await dialog.getByLabel('ChatGPT model', { exact: true }).selectOption('plan-fixture-model');
+  await dialog
     .locator('summary')
     .filter({ hasText: /^Options$/ })
     .click();
-  await popup.getByRole('combobox', { name: /^Effort/ }).selectOption('high');
-  await popup.getByRole('combobox', { name: /^Speed/ }).selectOption('true');
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
+  await dialog.getByRole('combobox', { name: /^Effort/ }).selectOption('high');
+  await dialog.getByRole('combobox', { name: /^Speed/ }).selectOption('true');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
-  await expect(popup.getByLabel('Connection', { exact: true })).toHaveValue('gpt-plan');
-  await expect(popup.getByLabel('ChatGPT model', { exact: true })).toHaveValue(
+  await openPresetModal(popup, /^Current\b/);
+  await expect(dialog.getByLabel('Connection', { exact: true })).toHaveValue('gpt-plan');
+  await expect(dialog.getByLabel('ChatGPT model', { exact: true })).toHaveValue(
     'plan-fixture-model',
   );
-  await popup
+  await dialog
     .locator('summary')
     .filter({ hasText: /^Options$/ })
     .click();
-  await expect(popup.getByRole('combobox', { name: /^Effort/ })).toHaveValue('high');
-  await expect(popup.getByRole('combobox', { name: /^Speed/ })).toHaveValue('true');
+  await expect(dialog.getByRole('combobox', { name: /^Effort/ })).toHaveValue('high');
+  await expect(dialog.getByRole('combobox', { name: /^Speed/ })).toHaveValue('true');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   const page = await context.newPage();
   await page.goto(fixtureServer.origin + '/article');
   await worker.evaluate(() => {
@@ -304,9 +306,9 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
     fast: true,
   });
   await openFirstPageExplanation(page);
-  await card.getByRole('tab', { name: 'Details' }).click();
+  await card.getByRole('button', { name: 'Details', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Manage usage' })).toBeVisible();
-  await card.getByRole('tab', { name: 'Answer' }).click();
+  await card.getByRole('button', { name: 'Answer', exact: true }).click();
   const question = card.getByRole('textbox', { name: 'Ask a follow-up' });
   const sendFollowUp = card.getByRole('button', { name: 'Send follow-up' });
   await question.fill('How does it work?');

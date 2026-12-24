@@ -44,7 +44,7 @@ export function SettingsShortcuts({ visible }: { visible: boolean }) {
   return (
     <details hidden={!visible} className="panel shortcuts">
       <summary className="preference-row">
-        <ControlLabel symbol="shortcuts" />
+        <ControlLabel symbol="shortcuts" labeled />
       </summary>
       <dl>
         <div>
@@ -83,7 +83,12 @@ export function SettingsShortcuts({ visible }: { visible: boolean }) {
         aria-label="Configure Chrome shortcuts"
         title="Configure Chrome shortcuts"
       >
-        <ActionLabel symbol="settings" short="Configure" full="Configure Chrome shortcuts" />
+        <ActionLabel
+          symbol="settings"
+          short="Configure"
+          full="Configure Chrome shortcuts"
+          labeled
+        />
       </button>
     </details>
   );

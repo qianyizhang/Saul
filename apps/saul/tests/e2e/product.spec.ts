@@ -1,6 +1,4 @@
-import { apiConnections } from './driver.ts';
-import { readingMore } from './driver.ts';
-import { settingsSection } from './driver.ts';
+import { apiConnections, openPresetModal, readingMore, settingsSection } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer } from './support.ts';
 import { seedPersistedHistory } from './database-harness.ts';
@@ -68,44 +66,35 @@ test('provider profiles preserve their own credentials and clear keys across ori
 }) => {
   const { popup } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
   await apiConnections(popup);
-  await popup.getByLabel('Endpoint profile name', { exact: true }).fill('Local test');
-  await popup.getByPlaceholder('https://api.openai.com/v1').fill(fixtureServer.origin + '/v1');
-  await popup.getByPlaceholder('Optional for local models').fill('fixture-key-one');
+  const dialog = popup.getByRole('dialog');
+  await dialog.getByLabel('Endpoint profile name', { exact: true }).fill('Local test');
+  await dialog.getByPlaceholder('https://api.openai.com/v1').fill(fixtureServer.origin + '/v1');
+  await dialog.getByPlaceholder('Optional for local models').fill('fixture-key-one');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await popup.getByRole('button', { name: 'Add endpoint profile', exact: true }).click();
-  await expect(popup.getByPlaceholder('Optional for local models')).toHaveValue('');
-  await popup.getByLabel('Endpoint profile name', { exact: true }).fill('Second profile');
-  await popup.getByPlaceholder('Optional for local models').fill('fixture-key-two');
-  await popup
-    .getByRole('combobox', { name: 'Endpoint profile', exact: true })
-    .selectOption({ label: 'Local test' });
-  await expect(popup.getByPlaceholder('Optional for local models')).toHaveValue('fixture-key-one');
-  await popup
-    .getByRole('combobox', { name: 'Endpoint profile', exact: true })
-    .selectOption({ label: 'Second profile' });
-  await expect(popup.getByPlaceholder('Optional for local models')).toHaveValue('fixture-key-two');
-  await popup.getByText('Endpoint templates', { exact: true }).click();
-  await popup.getByRole('button', { name: 'DeepSeek', exact: true }).click();
-  await expect(popup.getByPlaceholder('Optional for local models')).toHaveValue('');
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(dialog.getByPlaceholder('Optional for local models')).toHaveValue('');
+  await dialog.getByLabel('Endpoint profile name', { exact: true }).fill('Second profile');
+  await dialog.getByPlaceholder('Optional for local models').fill('fixture-key-two');
+  await dialog.getByText('Endpoint templates', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'DeepSeek', exact: true }).click();
+  await expect(dialog.getByPlaceholder('Optional for local models')).toHaveValue('');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
-  await apiConnections(popup);
-  await popup
-    .getByRole('combobox', { name: 'Endpoint profile', exact: true })
-    .selectOption({ label: 'Local test' });
-  await expect(popup.getByPlaceholder('Optional for local models')).toHaveValue('fixture-key-one');
-  await settingsSection(popup, 'Models');
-  await popup
+  await apiConnections(popup, 'Local test');
+  await expect(dialog.getByPlaceholder('Optional for local models')).toHaveValue('fixture-key-one');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await openPresetModal(popup, /^Current\b/);
+  await dialog
     .getByRole('combobox', { name: 'API profile', exact: true })
     .selectOption({ label: 'Local test' });
-  await popup.getByLabel('Model name', { exact: true }).fill('fixture-model');
-  await popup.getByLabel('Model options and tests', { exact: true }).click();
-  await popup.getByRole('button', { name: 'Test generation', exact: true }).click();
-  await expect(popup.getByText(/Generation succeeded:/)).toBeVisible();
+  await dialog.getByLabel('Model name', { exact: true }).fill('fixture-model');
+  await dialog.getByLabel('Model options and tests', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Test generation', exact: true }).click();
+  await expect(dialog.getByText(/Generation succeeded:/)).toBeVisible();
 });
 
 test('Window drag reorders immediately and Undo restores the previous order', async ({
@@ -192,7 +181,7 @@ test('malformed settings expose their field error and require explicit backup be
     'Saved provider temperature must be a finite number',
   );
   await popup.getByRole('button', { name: 'Back up and reset settings', exact: true }).click();
-  await expect(popup.getByLabel('Connection', { exact: true })).toBeVisible();
+  await expect(popup.getByRole('list', { name: 'Model presets', exact: true })).toBeVisible();
   await expect(
     popup.getByText(
       'Defaults restored. The previous saved settings remain in a local recovery backup.',
@@ -295,8 +284,9 @@ test('workspace navigation protects drafts and offers only available connections
     'href',
     /library\.html#settings$/,
   );
-  await settingsSection(popup, 'Models');
-  await popup.getByLabel('Model name', { exact: true }).fill('unsaved-model');
+  await openPresetModal(popup, /^Current\b/);
+  const dialog = popup.getByRole('dialog');
+  await dialog.getByLabel('Model name', { exact: true }).fill('unsaved-model');
   await popup.evaluate(() => {
     location.hash = 'tabs';
   });
@@ -305,19 +295,19 @@ test('workspace navigation protects drafts and offers only available connections
   await popup.keyboard.press('Escape');
   await expect(discard).toHaveCount(0);
   await expect(popup).toHaveURL(/#settings$/);
-  await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('unsaved-model');
+  await expect(dialog.getByLabel('Model name', { exact: true })).toHaveValue('unsaved-model');
   await popup.evaluate(() => {
     location.hash = 'tabs';
   });
   await discard.getByRole('button', { name: 'Discard changes' }).click();
   await expect(popup.getByRole('button', { name: 'Refresh tabs', exact: true })).toBeVisible();
   await popup.goBack();
-  await expect(popup.getByLabel('Model name', { exact: true })).not.toHaveValue('unsaved-model');
-
-  await expect(popup.locator('option[value="chrome-ai"]')).toHaveCount(0);
+  await openPresetModal(popup, /^Current\b/);
+  await expect(dialog.getByLabel('Model name', { exact: true })).not.toHaveValue('unsaved-model');
+  await expect(dialog.locator('option[value="chrome-ai"]')).toHaveCount(0);
 });
 
-test('save locks the draft; provider tests lock only provider settings and remain cancellable', async ({
+test('save locks the draft; provider tests lock provider fields and remain cancellable', async ({
   sandbox,
 }) => {
   const server = await createFixtureServer('Test response.', { gated: true });
@@ -325,21 +315,17 @@ test('save locks the draft; provider tests lock only provider settings and remai
     const { popup, worker } = await sandbox.launch();
     await configureFixtureProvider(popup, server.origin);
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await apiConnections(popup);
-    await settingsSection(popup, 'Models');
-    await popup.getByLabel('Model options and tests', { exact: true }).click();
-    await popup.getByRole('button', { name: 'Test generation', exact: true }).click();
+    await openPresetModal(popup, /^Current\b/);
+    const dialog = popup.getByRole('dialog');
+    await dialog.getByLabel('Model options and tests', { exact: true }).click();
+    await dialog.getByRole('button', { name: 'Test generation', exact: true }).click();
     await expect.poll(() => server.requests.length).toBe(1);
-    await settingsSection(popup, 'Connections');
-    await expect(popup.getByLabel('Endpoint profile name', { exact: true })).toBeDisabled();
-    await settingsSection(popup, 'Actions');
-    await expect(popup.getByLabel('Response language', { exact: true })).toBeEnabled();
-    await popup.getByLabel('Response language', { exact: true }).selectOption('English');
-    const stop = popup.getByRole('button', { name: 'Stop test', exact: true });
+    await expect(dialog.getByLabel('Model name', { exact: true })).toBeDisabled();
+    const stop = dialog.getByRole('button', { name: 'Stop test', exact: true });
     await stop.click();
     await expect(stop).toHaveCount(0);
     expect(server.requests).toHaveLength(1);
-    await expect(popup.getByLabel('Endpoint profile name', { exact: true })).toBeEnabled();
+    await expect(dialog.getByLabel('Model name', { exact: true })).toBeEnabled();
     // Hold the actual storage write so the save boundary can be observed reliably.
     await worker.evaluate(() => {
       const original = chrome.storage.local.set.bind(chrome.storage.local) as (
@@ -353,16 +339,18 @@ test('save locks the draft; provider tests lock only provider settings and remai
         return original(items);
       }) as typeof chrome.storage.local.set;
     });
-    await popup.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(popup.getByLabel('Endpoint profile name', { exact: true })).toBeDisabled();
-    await expect(popup.getByLabel('Response language', { exact: true })).toBeDisabled();
+    await dialog.getByLabel('Model name', { exact: true }).fill('locked-model');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog.getByLabel('Model name', { exact: true })).toBeDisabled();
     await worker.evaluate(() =>
       (
         globalThis as typeof globalThis & { finishSettingsSave?: () => void }
       ).finishSettingsSave?.(),
     );
-    await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
-    await expect(popup.getByLabel('Response language', { exact: true })).toBeEnabled();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      popup.getByRole('list', { name: 'Model presets', exact: true }).getByText(/locked-model/),
+    ).toBeVisible();
   } finally {
     await server.close();
   }

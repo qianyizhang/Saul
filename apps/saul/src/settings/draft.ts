@@ -141,14 +141,16 @@ function writePreset(draft: SettingsDraft) {
   return presets.find((p) => p.id === draft.presetId && writes(p)) ?? presets.find(writes);
 }
 
+export function isSharedPreset(preset: ModelPreset, sharedRevision?: number) {
+  return sharedRevision !== undefined && (preset.provider === 'chatgpt-plan' || !!preset.shared);
+}
+
 function removalIssue(draft: SettingsDraft) {
   const { presets, recipes } = draft.values.configuration;
   const target = presets.find((p) => p.id === draft.presetId);
   if (!target) return 'Choose an existing preset.';
   // Shared references are checked transactionally across both applications at save time.
-  const shared =
-    draft.retained.sharedPresetRevision !== undefined &&
-    (target.provider === 'chatgpt-plan' || target.shared);
+  const shared = isSharedPreset(target, draft.retained.sharedPresetRevision);
   const used = recipes.filter((recipe) => recipe.presetId === target.id);
   if (used.length && !shared)
     return `This preset is used by ${used.map((recipe) => recipe.name).join(', ')}. Choose another default preset for those actions first.`;

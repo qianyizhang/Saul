@@ -5,16 +5,32 @@ import { ControlIcon } from './ControlIcon';
 export function ControlLabel({
   symbol,
   label = controlSymbols[symbol].label,
+  short,
+  labeled = false,
 }: {
   symbol: ControlSymbol;
   label?: string;
+  short?: string;
+  labeled?: boolean;
 }) {
   return (
-    <span className="control-label" data-control-name={label}>
+    <span
+      className={labeled ? 'control-label labeled' : 'control-label'}
+      data-control-name={labeled ? undefined : label}
+    >
       <span className="minimum-only">
         <ControlIcon symbol={symbol} />
       </span>
-      <span className="control-caption">{label}</span>
+      {labeled && short ? (
+        <>
+          <span className="minimum-only" aria-hidden="true">
+            {short}
+          </span>
+          <span className="control-caption standard-only">{label}</span>
+        </>
+      ) : (
+        <span className="control-caption">{label}</span>
+      )}
     </span>
   );
 }

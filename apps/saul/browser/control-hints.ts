@@ -34,6 +34,7 @@ export function installControlHints(root: Document | ShadowRoot) {
       if (placement) clearTimeout(timer);
       return;
     }
+    if (control.querySelector('.control-label.labeled')) return;
     const icon = control.querySelector<HTMLElement>('[data-control-name], [data-control-icon]');
     if (!icon || !icon.getClientRects().length) return;
     const name = control.getAttribute('aria-label') || icon.dataset.controlName || control.title;

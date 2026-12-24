@@ -103,7 +103,7 @@ export function AgentAccess() {
         }}
       >
         <summary className="preference-row">
-          <ControlLabel symbol="agentAccess" />
+          <ControlLabel symbol="agentAccess" labeled />
           <span className="agent-summary small muted">
             {entries.length
               ? entries

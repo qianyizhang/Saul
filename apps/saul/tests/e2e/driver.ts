@@ -97,13 +97,8 @@ export async function openFirstPageExplanation(page: Page): Promise<void> {
 /** Navigate through the same settings sections as a user, preserving the mounted draft. */
 export async function settingsSection(
   page: Page,
-  section: 'Overview' | 'Models' | 'Actions' | 'Calls' | 'Preferences' | 'Connections',
+  section: 'Models' | 'Actions' | 'Preferences' | 'Connections',
 ): Promise<void> {
-  const picker = page.getByRole('combobox', { name: 'Settings section', exact: true });
-  if (await picker.isVisible()) {
-    await picker.selectOption({ label: section });
-    return;
-  }
   await page
     .getByRole('navigation', { name: 'Settings sections' })
     .getByRole('button', { name: section, exact: true })
@@ -124,13 +119,29 @@ export async function summaryMore(page: Page): Promise<void> {
     await tools.locator('summary').click();
 }
 
-/** Open the connection editor through visible navigation at either width. */
-export async function apiConnections(page: Page): Promise<void> {
+/** Open the browser endpoint profile modal through visible navigation. */
+export async function apiConnections(page: Page, profileName = 'Default'): Promise<void> {
   await settingsSection(page, 'Connections');
-  const item = page.getByRole('button', { name: 'Browser API profiles', exact: true });
-  if (await item.isVisible()) await item.click();
-  else
-    await page
-      .getByRole('combobox', { name: 'Library connection', exact: true })
-      .selectOption('local-api-connections');
+  await page
+    .getByRole('list', { name: 'Browser API profiles', exact: true })
+    .getByRole('button', { name: new RegExp(`^${profileName}\\b`) })
+    .click();
+}
+
+/** Open the preset editor modal for a named preset. */
+export async function openPresetModal(page: Page, name: string | RegExp): Promise<void> {
+  await settingsSection(page, 'Models');
+  await page
+    .getByRole('list', { name: 'Model presets', exact: true })
+    .getByRole('button', { name })
+    .click();
+}
+
+/** Open the action editor modal for a named action. */
+export async function openActionModal(page: Page, name: string): Promise<void> {
+  await settingsSection(page, 'Actions');
+  await page
+    .getByRole('list', { name: 'Reading actions' })
+    .getByText(name, { exact: true })
+    .click();
 }

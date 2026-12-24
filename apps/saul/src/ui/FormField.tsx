@@ -5,7 +5,7 @@ export function FormField({
   children,
   className,
 }: {
-  label: string;
+  label: ReactNode;
   children: ReactNode;
   className?: string;
 }) {

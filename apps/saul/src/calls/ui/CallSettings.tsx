@@ -1,5 +1,6 @@
 import { actionChoiceKey } from '../../../shared/model/custom-action.ts';
 import { ActionLabel } from '../../ui/ActionLabel';
+import { SettingsDialog } from '../../ui/SettingsDialog';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ModelPreset } from '../../../shared/model/presets.ts';
 import { CALL_FORM_LIMITS, type CallEditRequest, type CallEditorState } from '../contract';
@@ -42,6 +43,7 @@ function readForm(): Partial<ActionForm> {
 }
 function PresetField({
   label,
+  shortLabel,
   value,
   presets,
   onChange,
@@ -49,6 +51,7 @@ function PresetField({
   disabled = false,
 }: {
   label: string;
+  shortLabel?: string;
   value: string;
   presets: ModelPreset[];
   onChange: (value: string) => void;
@@ -57,7 +60,13 @@ function PresetField({
 }) {
   return (
     <label className="field">
-      {label}
+      {shortLabel ? (
+        <span>
+          <ActionLabel short={shortLabel} full={label} />
+        </span>
+      ) : (
+        label
+      )}
       <select
         aria-label={label}
         disabled={disabled}
@@ -104,6 +113,7 @@ export function CallSettings({
   const { prompt = '', builderPreset = '', actionPreset = '', path = '' } = form;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   const observer = useRef<StatusObserver<CallEditorState> | null>(null);
   const formSeeded = useRef(false);
   useEffect(() => {
@@ -176,9 +186,9 @@ export function CallSettings({
     <div className="stack">
       {state && (
         <label className="field">
-          Call preset
+          Page action
           <select
-            aria-label="Call preset"
+            aria-label="Page action"
             disabled={!canEditCall}
             value={
               state.sharedActionId
@@ -234,6 +244,7 @@ export function CallSettings({
       {state && !state.selected && !state.sharedActionId && (
         <PresetField
           label="Default Model Preset"
+          shortLabel="Default preset"
           value={builtinPresetId ?? ''}
           presets={writePresets}
           onChange={(presetId) => {
@@ -244,7 +255,7 @@ export function CallSettings({
         />
       )}
       {settingsDirty && (
-        <p className="small muted">Save or reload settings to switch call presets.</p>
+        <p className="small muted">Save or reload settings to change the page action.</p>
       )}
       {children}
       {(error || state?.error) && (
@@ -260,181 +271,219 @@ export function CallSettings({
           </button>
         </div>
       )}
-      <details>
-        <summary aria-label="Customize Scripts" title="Customize Scripts">
-          <ActionLabel symbol="edit" short="Customize" full="Customize Scripts" />
-        </summary>
-        <div className="stack settings-disclosure" aria-label="Customize call">
-          {(!state || state.blocked) && (
-            <p role="status" className="small">
-              {state?.blocked ? 'Call settings unavailable' : 'Loading call settings…'}
-            </p>
-          )}
-          <label className="field">
-            Call request
-            <textarea
-              aria-label="Call request"
-              disabled={!state}
-              rows={3}
-              maxLength={CALL_FORM_LIMITS.prompt}
-              value={prompt}
-              onChange={(e) => edit({ prompt: e.target.value })}
-              placeholder="Explain the main claim and its weakest evidence."
-            />
-          </label>
-          <PresetField
-            label="Build with"
-            value={builderPreset}
-            presets={writePresets}
-            disabled={!canEditCall}
-            onChange={(value) => edit({ builderPreset: value })}
-          />
-          <div className="row">
-            <button
-              type="button"
-              className="btn"
-              disabled={
-                !canEditCall || !prompt.trim() || !writePresets.some((p) => p.id === builderPreset)
-              }
-              aria-label={buildLabel}
-              title={buildLabel}
-              onClick={() => void request({ action: 'build', prompt, presetId: builderPreset })}
-            >
-              <ActionLabel short={revise ? 'Revise' : 'Create'} full={buildLabel} />
-            </button>
-            {building && (
-              <button
-                type="button"
-                className="btn"
-                disabled={busy}
-                onClick={() => void request({ action: 'stop' })}
-                aria-label="Stop creation"
-                title="Stop creation"
-              >
-                <ActionLabel symbol="stop" short="Stop" full="Stop creation" />
+      <div className="row">
+        <button
+          type="button"
+          className="btn"
+          aria-label="Customize Scripts"
+          title="Customize Scripts"
+          onClick={() => setCustomizeOpen(true)}
+        >
+          <ActionLabel symbol="calls" short="Customize scripts" full="Customize Scripts" labeled />
+        </button>
+        {building && !customizeOpen && (
+          <span role="status" className="small muted">
+            Building call…
+          </span>
+        )}
+      </div>
+      {customizeOpen && (
+        <SettingsDialog
+          title="Customize Scripts"
+          onClose={() => setCustomizeOpen(false)}
+          footer={
+            <div className="row between">
+              <span />
+              <button type="button" className="btn" onClick={() => setCustomizeOpen(false)}>
+                Close
               </button>
+            </div>
+          }
+        >
+          <div className="stack" aria-label="Customize call">
+            {(!state || state.blocked) && (
+              <p role="status" className="small">
+                {state?.blocked ? 'Call settings unavailable' : 'Loading call settings…'}
+              </p>
             )}
-          </div>
-          <p className="small muted standard-only">
-            Creating or revising uses one model request. Review the code before saving.
-          </p>
-          {building && <p role="status">Building call…</p>}
-          {candidate && (
-            <div className="stack" aria-label="Checked candidate">
-              <strong>{candidate.name}</strong>
-              <p>{candidate.description}</p>
-              <InspectionText label="Candidate source" text={candidate.source} />
-              {state?.selected && candidate.revision !== state.selected.revision.revision && (
-                <details>
-                  <summary aria-label="View selected call source" title="View selected call source">
-                    <ActionLabel short="Current" full="View selected call source" />
-                  </summary>
-                  <InspectionText
-                    label="Selected call source"
-                    text={state.selected.revision.source}
-                  />
-                </details>
-              )}
-              <PresetField
-                label="Run with"
-                value={actionPreset}
-                presets={writePresets}
-                disabled={!canEditCall}
-                onChange={(value) => edit({ actionPreset: value })}
+            <label className="field">
+              Call request
+              <textarea
+                aria-label="Call request"
+                disabled={!state}
+                rows={3}
+                maxLength={CALL_FORM_LIMITS.prompt}
+                value={prompt}
+                onChange={(e) => edit({ prompt: e.target.value })}
+                placeholder="Explain the main claim and its weakest evidence."
               />
-              <p className="small muted standard-only">
-                Per page: up to three model calls in five minutes.
-              </p>
-              {!alreadyLoaded && (
-                <p className="small muted">Saving loads local code with your OS permissions.</p>
-              )}
-              <button
-                type="button"
-                className="btn primary"
-                aria-label={alreadyLoaded ? 'Selected' : 'Save and select'}
-                title="Save and select"
-                disabled={
-                  !canEditCall || !writePresets.some((p) => p.id === actionPreset) || alreadyLoaded
-                }
-                onClick={() =>
-                  void request({
-                    action: 'load',
-                    revision: candidate.revision,
-                    presetId: actionPreset,
-                  })
-                }
-              >
-                <ActionLabel
-                  short={alreadyLoaded ? 'Selected' : 'Save & select'}
-                  full={alreadyLoaded ? 'Selected' : 'Save and select'}
-                />
-              </button>
-            </div>
-          )}
-          <details>
-            <summary aria-label="Local module and recovery" title="Local module and recovery">
-              <ActionLabel short="Recovery" full="Local module and recovery" />
-            </summary>
-            <div className="stack settings-disclosure">
-              <label className="field">
-                Module file path
-                <input
-                  aria-label="Module file path"
-                  value={path}
-                  maxLength={CALL_FORM_LIMITS.path}
-                  onChange={(e) => edit({ path: e.target.value })}
-                  placeholder="/absolute/path/call.ts"
-                />
-              </label>
+            </label>
+            <PresetField
+              label="Build with"
+              value={builderPreset}
+              presets={writePresets}
+              disabled={!canEditCall}
+              onChange={(value) => edit({ builderPreset: value })}
+            />
+            <div className="row">
               <button
                 type="button"
                 className="btn"
-                disabled={!canEditCall || !path.trim()}
-                onClick={() => void request({ action: 'file', path })}
-                aria-label="Check file"
-                title="Check file"
+                disabled={
+                  !canEditCall ||
+                  !prompt.trim() ||
+                  !writePresets.some((p) => p.id === builderPreset)
+                }
+                aria-label={buildLabel}
+                title={buildLabel}
+                onClick={() => void request({ action: 'build', prompt, presetId: builderPreset })}
               >
-                <ActionLabel short="Check" full="Check file" />
+                <ActionLabel short={revise ? 'Revise' : 'Create'} full={buildLabel} />
               </button>
-              <p className="small muted standard-only">
-                Checking stages the file for review. Save and select loads it.
-              </p>
-              {state?.previous && (
+              {building && (
                 <button
                   type="button"
                   className="btn"
-                  disabled={disabled}
-                  onClick={() => void request({ action: 'restore' })}
-                  aria-label="Restore previous call"
-                  title="Restore previous call"
+                  disabled={busy}
+                  onClick={() => void request({ action: 'stop' })}
+                  aria-label="Stop creation"
+                  title="Stop creation"
                 >
-                  Restore
+                  <ActionLabel symbol="stop" short="Stop" full="Stop creation" />
                 </button>
               )}
-              {(state?.selected || state?.canRecover) && (
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={disabled}
-                  onClick={() => void request({ action: 'builtin' })}
-                  aria-label="Use Summarize"
-                  title="Use Summarize"
-                >
-                  <ActionLabel short="Summarize" full="Use Summarize" />
-                </button>
-              )}
-              {state?.raw && (
-                <InspectionText label="Builder response · may be incomplete" text={state.raw} />
-              )}
-              <p className="small muted">Optional helper setup</p>
-              <CommandCopy
-                label="Copy actions helper setup command"
-                command={`node scripts/setup.mts --components actions --extension-id ${chrome.runtime.id}`}
-              />
             </div>
-          </details>
-        </div>
-      </details>
+            <p className="small muted standard-only">
+              Creating or revising uses one model request. Review the code before saving.
+            </p>
+            {building && <p role="status">Building call…</p>}
+            {(error || state?.error) && (
+              <p role="alert" className="notice error">
+                {error || state?.error}
+              </p>
+            )}
+            {candidate && (
+              <div className="stack" aria-label="Checked candidate">
+                <strong>{candidate.name}</strong>
+                <p>{candidate.description}</p>
+                <InspectionText label="Candidate source" text={candidate.source} />
+                {state?.selected && candidate.revision !== state.selected.revision.revision && (
+                  <details>
+                    <summary
+                      aria-label="View selected call source"
+                      title="View selected call source"
+                    >
+                      <ActionLabel short="Current" full="View selected call source" />
+                    </summary>
+                    <InspectionText
+                      label="Selected call source"
+                      text={state.selected.revision.source}
+                    />
+                  </details>
+                )}
+                <PresetField
+                  label="Run with"
+                  value={actionPreset}
+                  presets={writePresets}
+                  disabled={!canEditCall}
+                  onChange={(value) => edit({ actionPreset: value })}
+                />
+                <p className="small muted standard-only">
+                  Per page: up to three model calls in five minutes.
+                </p>
+                {!alreadyLoaded && (
+                  <p className="small muted">Saving loads local code with your OS permissions.</p>
+                )}
+                <button
+                  type="button"
+                  className="btn primary"
+                  aria-label={alreadyLoaded ? 'Selected' : 'Save and select'}
+                  title="Save and select"
+                  disabled={
+                    !canEditCall ||
+                    !writePresets.some((p) => p.id === actionPreset) ||
+                    alreadyLoaded
+                  }
+                  onClick={() =>
+                    void request({
+                      action: 'load',
+                      revision: candidate.revision,
+                      presetId: actionPreset,
+                    })
+                  }
+                >
+                  <ActionLabel
+                    short={alreadyLoaded ? 'Selected' : 'Save & select'}
+                    full={alreadyLoaded ? 'Selected' : 'Save and select'}
+                  />
+                </button>
+              </div>
+            )}
+            <details>
+              <summary aria-label="Local module and recovery" title="Local module and recovery">
+                <ActionLabel short="Recovery" full="Local module and recovery" />
+              </summary>
+              <div className="stack settings-disclosure">
+                <label className="field">
+                  Module file path
+                  <input
+                    aria-label="Module file path"
+                    value={path}
+                    maxLength={CALL_FORM_LIMITS.path}
+                    onChange={(e) => edit({ path: e.target.value })}
+                    placeholder="/absolute/path/call.ts"
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!canEditCall || !path.trim()}
+                  onClick={() => void request({ action: 'file', path })}
+                  aria-label="Check file"
+                  title="Check file"
+                >
+                  <ActionLabel short="Check" full="Check file" />
+                </button>
+                <p className="small muted standard-only">
+                  Checking stages the file for review. Save and select loads it.
+                </p>
+                {state?.previous && (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={disabled}
+                    onClick={() => void request({ action: 'restore' })}
+                    aria-label="Restore previous call"
+                    title="Restore previous call"
+                  >
+                    Restore
+                  </button>
+                )}
+                {(state?.selected || state?.canRecover) && (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={disabled}
+                    onClick={() => void request({ action: 'builtin' })}
+                    aria-label="Use Summarize"
+                    title="Use Summarize"
+                  >
+                    <ActionLabel short="Summarize" full="Use Summarize" />
+                  </button>
+                )}
+                {state?.raw && (
+                  <InspectionText label="Builder response · may be incomplete" text={state.raw} />
+                )}
+                <p className="small muted">Optional helper setup</p>
+                <CommandCopy
+                  label="Copy actions helper setup command"
+                  command={`node scripts/setup.mts --components actions --extension-id ${chrome.runtime.id}`}
+                />
+              </div>
+            </details>
+          </div>
+        </SettingsDialog>
+      )}
     </div>
   );
 }

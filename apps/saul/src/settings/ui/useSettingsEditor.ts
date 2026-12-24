@@ -14,6 +14,8 @@ export function useSettingsEditor() {
   return {
     ...state,
     edit: editor.edit,
+    commitEdit: editor.commitEdit,
+    discard: editor.discard,
     configurationForProviderTest: editor.configurationForProviderTest,
     save: editor.save,
     reviewLatest: editor.reviewLatest,

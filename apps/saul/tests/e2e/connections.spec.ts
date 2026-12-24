@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.ts';
-import { configureFixtureProvider, settingsSection } from './driver.ts';
+import { configureFixtureProvider, openPresetModal, settingsSection } from './driver.ts';
 import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
 import type { Configuration } from '../../src/configuration/definition';
 import type { SharedPresets } from '../../shared/protocol/shared-presets-contract.mts';
@@ -494,8 +494,11 @@ test('managed connections preserve setup after failure and report removed models
     async () =>
       (await chrome.storage.local.get('saul_user_settings')).saul_user_settings as Configuration,
   );
-  await settingsSection(popup, 'Models');
-  await popup.getByRole('button', { name: 'Writing', exact: true }).click();
+  await openPresetModal(popup, /^Writing\b/);
+  await popup
+    .getByRole('dialog', { name: 'Edit Writing' })
+    .getByRole('button', { name: 'Cancel', exact: true })
+    .click();
   await settingsSection(popup, 'Connections');
   const plan = popup.getByRole('article', { name: 'ChatGPT plan', exact: true });
   await expect(plan.getByText('alex@example.com', { exact: true })).toBeVisible();
@@ -536,6 +539,15 @@ test('managed connections preserve setup after failure and report removed models
     .toEqual({ action: 'login', accountId: 'fixture-spare', consent: true });
   await popup.screenshot({ path: info.outputPath('reuse-account.png') });
   await popup.getByRole('button', { name: 'Cancel', exact: true }).click();
+  const confirmDiscard = popup.getByRole('dialog', { name: 'Discard unsaved changes?' });
+  await confirmDiscard.getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup.getByRole('combobox', { name: 'Saved account' })).toHaveValue('fixture-spare');
+  await expect(confirmDiscard).toHaveCount(0);
+  await popup
+    .getByRole('dialog', { name: 'Add connection' })
+    .getByRole('button', { name: 'Close', exact: true })
+    .click();
+  await confirmDiscard.getByRole('button', { name: 'Discard' }).click();
   await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   await popup.getByRole('combobox', { name: 'Type', exact: true }).selectOption('custom');
   await popup.getByLabel('Connection name', { exact: true }).fill('Local development');
@@ -587,8 +599,11 @@ test('managed connections preserve setup after failure and report removed models
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   // Selection is local to an open Settings editor. Recovery preserves the new editor's selection.
-  await settingsSection(popup, 'Models');
-  await popup.getByRole('button', { name: 'Writing', exact: true }).click();
+  await openPresetModal(popup, /^Writing\b/);
+  await popup
+    .getByRole('dialog', { name: 'Edit Writing' })
+    .getByRole('button', { name: 'Cancel', exact: true })
+    .click();
   await settingsSection(popup, 'Connections');
   await popup.getByRole('button', { name: 'Finish setup' }).click();
   await expect(popup.getByRole('button', { name: 'Finish setup' })).toHaveCount(0);
@@ -606,20 +621,16 @@ test('managed connections preserve setup after failure and report removed models
   await popup.emulateMedia({ colorScheme: 'dark' });
   await popup.screenshot({ path: info.outputPath('connections-dark-narrow.png') });
   expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await settingsSection(popup, 'Models');
-  await expect(popup.getByLabel('Model Preset', { exact: true })).toHaveValue(
-    'c14b29f3-3ec2-4efc-8bed-e05531aef2cb',
-  );
+  await openPresetModal(popup, /^Writing\b/);
   const savedAfterConnection = await worker.evaluate(
     async () =>
       (await chrome.storage.local.get('saul_user_settings')).saul_user_settings as Configuration,
   );
   expect(savedAfterConnection.openaiCompatible).toEqual(savedBeforeInspection.openaiCompatible);
   expect(savedAfterConnection.activeProvider).toBe(savedBeforeInspection.activeProvider);
-  await popup
-    .getByLabel('Model Preset', { exact: true })
-    .selectOption('c14b29f3-3ec2-4efc-8bed-e05531aef2cb');
-  await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('future-model');
+  const writingDialog = popup.getByRole('dialog', { name: 'Edit Writing' });
+  await expect(writingDialog.getByLabel('Model name', { exact: true })).toHaveValue('future-model');
+  await writingDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await worker.evaluate(() => {
     (
       globalThis as unknown as { connectionFixture: { removed: boolean } }
@@ -1114,25 +1125,28 @@ test('standalone Saul can delete an unused connection definition', async ({ sand
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Connections');
-  const empty = popup.getByRole('button', { name: 'ChatGPT plan', exact: true });
-  const manage = popup.getByLabel('Manage library connection', { exact: true });
+  const list = popup.getByRole('list', { name: 'Library connections', exact: true });
+  const empty = list.getByRole('button', { name: /^ChatGPT plan\b/ });
   await expect(empty).toBeVisible();
-  await expect(popup.getByRole('button', { name: 'Move presets', exact: true })).toHaveCount(0);
-  await popup.getByRole('button', { name: 'OpenAI API', exact: true }).click();
-  await expect(popup.getByLabel('Library connection name', { exact: true })).toHaveValue(
+  await list.getByLabel('Manage ChatGPT plan', { exact: true }).click();
+  await expect(list.getByRole('button', { name: 'Move presets', exact: true })).toHaveCount(0);
+  await list.getByLabel('Manage ChatGPT plan', { exact: true }).click();
+  await expect(
+    list.getByRole('combobox', { name: 'Endpoint profile for OpenAI API', exact: true }),
+  ).toBeVisible();
+  await list.getByRole('button', { name: /^OpenAI API\b/ }).click();
+  const editDialog = popup.getByRole('dialog', { name: 'Edit OpenAI API' });
+  await expect(editDialog.getByLabel('Library connection name', { exact: true })).toHaveValue(
     'OpenAI API',
   );
-  await expect(
-    popup.getByRole('combobox', { name: 'Endpoint profile', exact: true }),
-  ).toBeVisible();
+  await editDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
 
-  await manage.click();
-  await expect(popup.getByRole('button', { name: 'Move presets', exact: true })).toBeVisible();
-  await empty.click();
-  if (!(await popup.getByRole('button', { name: 'Delete connection', exact: true }).isVisible())) {
-    await manage.click();
-  }
-  await popup.getByRole('button', { name: 'Delete connection', exact: true }).click();
+  await list.getByLabel('Manage OpenAI API', { exact: true }).click();
+  await expect(list.getByRole('button', { name: 'Move presets', exact: true })).toBeVisible();
+  await list.getByLabel('Manage OpenAI API', { exact: true }).click();
+
+  await list.getByLabel('Manage ChatGPT plan', { exact: true }).click();
+  await list.getByRole('button', { name: 'Delete connection', exact: true }).click();
   const deletion = popup.getByRole('form', { name: 'Delete connection', exact: true });
   await deletion.getByRole('button', { name: 'Delete connection', exact: true }).click();
   await expect(deletion).toHaveCount(0);
@@ -1151,10 +1165,8 @@ test('a managed preset links to its connection, where Check replaces a passive r
   await popup.setViewportSize({ width: 390, height: 850 });
   await popup.emulateMedia({ colorScheme: 'dark' });
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
-  const preset = popup.getByRole('region', { name: 'Models', exact: true });
-  await preset.getByLabel('Model Preset', { exact: true }).selectOption({ label: 'Writing' });
-  await preset.getByLabel('Preset name', { exact: true }).fill('Writing draft');
+  await openPresetModal(popup, /^Writing\b/);
+  const preset = popup.getByRole('dialog', { name: 'Edit Writing' });
   await popup.evaluate(() => {
     const original = globalThis.fetch.bind(globalThis);
     const endpointRequests: string[] = [];
@@ -1226,11 +1238,15 @@ test('a managed preset links to its connection, where Check replaces a passive r
   });
   await expect(api.getByRole('status')).toHaveText('✓ Connected');
   await expect(api.getByRole('alert')).toHaveCount(0);
-  await settingsSection(popup, 'Models');
-  await expect(preset.getByLabel('Model name', { exact: true })).toHaveValue('future-model');
-  await expect(preset.getByLabel('Preset name', { exact: true })).toHaveValue('Writing draft');
-  await preset.getByRole('button', { name: 'Test generation', exact: true }).click();
-  await expect(popup.getByText('Generation succeeded: Hello from the managed test.')).toBeVisible();
+  await openPresetModal(popup, /^Writing\b/);
+  const editAgain = popup.getByRole('dialog', { name: 'Edit Writing' });
+  await expect(editAgain.getByLabel('Model name', { exact: true })).toHaveValue('future-model');
+  await editAgain.getByLabel('Preset name', { exact: true }).fill('Writing draft');
+  await editAgain.getByLabel('Model options and tests', { exact: true }).click();
+  await editAgain.getByRole('button', { name: 'Test generation', exact: true }).click();
+  await expect(
+    editAgain.getByText('Generation succeeded: Hello from the managed test.'),
+  ).toBeVisible();
   const generation = await worker.evaluate(() =>
     (globalThis as FixtureGlobal).connectionFixture.requests.filter((r) => r.action === 'api-chat'),
   );
@@ -1305,9 +1321,10 @@ test('standalone endpoint Check stays separate from generation', async ({
   const { popup } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
-  await popup.getByLabel('Model options and tests', { exact: true }).click();
-  await popup.getByRole('button', { name: 'Test connection', exact: true }).click();
-  await expect(popup.getByText(/Endpoint reachable/)).toBeVisible();
+  await openPresetModal(popup, /^Current\b/);
+  const dialog = popup.getByRole('dialog', { name: 'Edit Current' });
+  await dialog.getByLabel('Model options and tests', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Test connection', exact: true }).click();
+  await expect(dialog.getByText(/Endpoint reachable/)).toBeVisible();
   expect(fixtureServer.requests).toHaveLength(requestsBeforeCheck);
 });

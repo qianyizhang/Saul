@@ -1,4 +1,4 @@
-import { settingsSection } from './driver.ts';
+import { openPresetModal, settingsSection } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer, taggedAnswer } from './support.ts';
@@ -34,13 +34,17 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   if (reviewScreenshots) await article.screenshot({ path: info.outputPath('02-explanation.png') });
   await popup.getByRole('button', { name: 'History', exact: true }).click();
   await expect(popup.locator('.history-title')).toHaveCount(1);
-  await popup.locator('.history-title').click();
   await expect(exportLibrary).toHaveText('Export Library');
   expect((await exportLibrary.boundingBox())!.y).toBeLessThan(
     (await popup.locator('.history-title').boundingBox())!.y,
   );
+  await popup.locator('.history-title').click();
+  await expect(exportLibrary).toBeHidden();
+  await expect(popup.getByRole('navigation', { name: 'Main navigation' })).toBeHidden();
+  await expect(popup.getByRole('button', { name: 'Back to Passages' })).toBeFocused();
   if (reviewScreenshots)
     await popup.screenshot({ path: info.outputPath('03-history.png'), fullPage: true });
+  await popup.getByRole('button', { name: 'Back to Passages' }).click();
   const search = popup.getByRole('textbox', { name: 'Search history' });
   for (const colorScheme of ['dark', 'light'] as const) {
     await popup.emulateMedia({ colorScheme });
@@ -95,26 +99,33 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   await popup.locator('summary.preference-row').filter({ hasText: 'Helper setup' }).click();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Models');
-  await expect(popup.getByLabel('Connection', { exact: true })).toBeVisible();
-  const save = popup.getByRole('button', { name: 'Save', exact: true });
-  await expect(save).toBeInViewport();
+  await expect(popup.getByRole('list', { name: 'Model presets', exact: true })).toBeVisible();
   if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('05-settings.png') });
-  await settingsSection(popup, 'Models');
-  await popup.getByLabel('Model name', { exact: true }).fill('');
+  await openPresetModal(popup, /^Current\b/);
+  const dialog = popup.getByRole('dialog');
+  await expect(dialog.getByLabel('Connection', { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel('Model name', { exact: true })).toBeInViewport();
+  const save = dialog.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toBeDisabled();
+  await dialog.getByLabel('Preset name', { exact: true }).fill('');
+  await expect(save).toBeEnabled();
   await save.click();
-  await expect(popup.getByRole('alert')).toBeInViewport();
-  await settingsSection(popup, 'Models');
-  await popup.getByLabel('Model name', { exact: true }).fill('changed-model');
-  await popup.getByRole('button', { name: 'Window', exact: true }).click();
+  await expect(dialog.getByRole('alert').first()).toBeInViewport();
+  await dialog.getByLabel('Preset name', { exact: true }).fill('Current');
+  await dialog.getByLabel('Model name', { exact: true }).fill('changed-model');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await popup
-    .getByRole('dialog', { name: 'Discard unsaved settings?' })
+    .getByRole('dialog', { name: 'Discard unsaved changes?' })
     .getByRole('button', { name: 'Cancel', exact: true })
     .click();
-  await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('changed-model');
+  await expect(dialog.getByLabel('Model name', { exact: true })).toHaveValue('changed-model');
   await save.click();
-  await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
   await popup.reload();
-  await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('changed-model');
+  await settingsSection(popup, 'Models');
+  await expect(
+    popup.getByRole('list', { name: 'Model presets', exact: true }).getByText(/changed-model/),
+  ).toBeVisible();
   for (const width of [360, 440, 1000]) {
     await popup.setViewportSize({ width, height: 600 });
     await popup.getByRole('button', { name: 'History', exact: true }).click();
@@ -126,6 +137,10 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   await popup.goto(popup.url().replace('popup.html', 'library.html'));
   await expect(popup.locator('.history-title')).toHaveCount(1);
   if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('06-full-workspace.png') });
+  await popup.locator('.history-title').click();
+  await expect(popup.getByRole('region', { name: 'Answer', exact: true })).toBeVisible();
+  await expect(popup.getByRole('textbox', { name: 'Search history' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Back to Passages' })).toHaveCount(0);
   for (const colorScheme of ['light', 'dark'] as const) {
     await popup.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await article.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
@@ -316,14 +331,13 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
       expect(ratio, control).toBeGreaterThanOrEqual(4.5);
     const [settings] = await Promise.all([context.waitForEvent('page'), repair.press('Enter')]);
     await expect(settings.getByRole('region', { name: 'Connections', exact: true })).toBeVisible();
-    await expect(
-      settings.getByRole('combobox', { name: 'Endpoint profile', exact: true }),
-    ).toHaveValue('reading-profile');
-    await expect(settings.getByLabel('API key', { exact: true })).toBeVisible();
-    const url = settings.getByLabel('Endpoint', { exact: true });
+    const profileDialog = settings.getByRole('dialog');
+    await expect(profileDialog.getByLabel('API key', { exact: true })).toBeVisible();
+    const url = profileDialog.getByLabel('Endpoint', { exact: true });
     await expect(url).toHaveValue('https://api.openai.com/v1');
     await url.fill(server.origin + '/v1');
-    await settings.getByRole('button', { name: 'Save', exact: true }).click();
+    await profileDialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(profileDialog).toHaveCount(0);
     await settings.getByRole('button', { name: 'Selection', exact: true }).click();
     server.setEnding('done');
     await article.getByRole('button', { name: 'Explain & open', exact: true }).click();
@@ -345,16 +359,15 @@ test('answer metadata stays aligned and readable in cards and history at compact
   const { popup, context } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
   const longModel = 'test-model-with-a-deliberately-long-identifier-for-wrapping';
-  await settingsSection(popup, 'Models');
-  await popup.getByLabel('Model name', { exact: true }).fill(longModel);
-  await settingsSection(popup, 'Models');
-  await popup
+  await openPresetModal(popup, /^Current\b/);
+  const dialog = popup.getByRole('dialog');
+  await dialog.getByLabel('Model name', { exact: true }).fill(longModel);
+  await dialog
     .getByLabel('Preset name', { exact: true })
     .fill('Careful reading with a deliberately long preset name');
-  await popup.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   const article = await context.newPage();
   await article.goto(fixtureServer.origin + '/article');
   await article.locator('#concept').click({ clickCount: 3 });
@@ -368,8 +381,8 @@ test('answer metadata stays aligned and readable in cards and history at compact
     ['card', article],
     ['history', popup],
   ] as const) {
-    const details = page.getByRole('tabpanel', { name: 'Details' });
-    await page.getByRole('tab', { name: 'Details' }).press('Enter');
+    const details = page.getByRole('region', { name: 'Details', exact: true });
+    await page.getByRole('button', { name: 'Details', exact: true }).press('Enter');
     await expect(details).toBeVisible();
     await expect(details.locator('dt')).toHaveText([
       'Action',

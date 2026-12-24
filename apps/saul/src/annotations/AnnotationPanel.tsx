@@ -223,6 +223,14 @@ export function AnnotationPanel({ windowId }: { windowId: number }) {
             >
               <ControlLabel symbol="previous" label="All annotations" />
             </button>
+            <div className="annotation-editor-title">
+              <h2>Annotation {selectedRecord!.number}</h2>
+              {selectedRecord!.deletedAt ? (
+                <span className="badge">Deleted</span>
+              ) : (
+                selectedRecord!.state === 'done' && <span className="badge">Done</span>
+              )}
+            </div>
             <span className="small muted truncate" title={page?.title}>
               {page?.title}
             </span>
@@ -412,6 +420,12 @@ function AnnotationEditor({
 
   const timestamp = new Date(record.createdAt).toLocaleString();
   const active = runs.some(activeAnnotationAttempt);
+  const linked = new Map(
+    runs.filter((run) => run.status === 'completed').map((run) => [run.id, run]),
+  );
+  const unlinked = runs.filter(
+    (run) => !linked.has(run.id) || !record.replies.some((reply) => reply.id === run.id),
+  );
   const locate = () => {
     const unavailable = 'Target unavailable. Saved evidence is unchanged.';
     void sendAnnotationTab(tabId, {
@@ -427,16 +441,6 @@ function AnnotationEditor({
 
   return (
     <article className="annotation-editor" aria-label="Annotation editor">
-      <header className="annotation-editor-head">
-        <div className="annotation-editor-title">
-          <h2>Annotation {record.number}</h2>
-          {record.deletedAt ? (
-            <span className="badge">Deleted</span>
-          ) : (
-            record.state === 'done' && <span className="badge">Done</span>
-          )}
-        </div>
-      </header>
       {readProblem}
       {located && (
         <p className="small muted annotation-locate-note" aria-live="polite">
@@ -573,26 +577,37 @@ function AnnotationEditor({
         </div>
         {record.replies.length > 0 ? (
           <ol className="annotation-replies">
-            {record.replies.map((r) => (
-              <li
-                key={r.id}
-                className={
-                  'annotation-reply ' +
-                  (r.author.kind === 'user'
-                    ? 'annotation-reply-user'
-                    : 'annotation-reply-assistant')
-                }
-              >
-                <div className="annotation-reply-head">
-                  <strong>{formatAuthor(r.author)}</strong>
-                  {r.author.kind !== 'user' && (
-                    <span className="badge">{authorKindLabel(r.author.kind)}</span>
+            {record.replies.map((r) => {
+              const run = linked.get(r.id);
+              return (
+                <li
+                  key={r.id}
+                  className={
+                    'annotation-reply ' +
+                    (r.author.kind === 'user'
+                      ? 'annotation-reply-user'
+                      : 'annotation-reply-assistant')
+                  }
+                >
+                  <div className="annotation-reply-head">
+                    <strong>{formatAuthor(r.author)}</strong>
+                    {r.author.kind !== 'user' && (
+                      <span className="badge">{authorKindLabel(r.author.kind)}</span>
+                    )}
+                    <small className="muted">{new Date(r.createdAt).toLocaleString()}</small>
+                  </div>
+                  {run ? (
+                    <AnnotationAttemptView
+                      run={run}
+                      answer={r.text}
+                      stop={() => void stop(run.id)}
+                    />
+                  ) : (
+                    <p>{r.text}</p>
                   )}
-                  <small className="muted">{new Date(r.createdAt).toLocaleString()}</small>
-                </div>
-                <p>{r.text}</p>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ol>
         ) : (
           <p className="small muted standard-only">No replies yet.</p>
@@ -621,19 +636,14 @@ function AnnotationEditor({
         )}
       </section>
 
-      {runs.length > 0 && (
+      {unlinked.length > 0 && (
         <section className="annotation-runs" aria-label="Model runs">
           <div className="annotation-section-head">
             <h3>Model runs</h3>
-            <span className="badge">{runs.length}</span>
+            <span className="badge">{unlinked.length}</span>
           </div>
-          {runs.map((run) => (
-            <AnnotationAttemptView
-              key={run.id}
-              run={run}
-              answer={record.replies.find((reply) => reply.id === run.id)?.text}
-              stop={() => void stop(run.id)}
-            />
+          {unlinked.map((run) => (
+            <AnnotationAttemptView key={run.id} run={run} stop={() => void stop(run.id)} />
           ))}
         </section>
       )}
@@ -728,17 +738,19 @@ function AnnotationAttemptView({
 
   return (
     <div className="annotation-run">
-      <div className="annotation-run-head">
-        <span className={'annotation-run-status is-' + run.status}>{state}</span>
-        {run.presetName && <span className="small muted truncate">{run.presetName}</span>}
-        {(run.status === 'queued' || run.status === 'running') && (
-          <button type="button" className="btn danger" onClick={stop}>
-            <ControlLabel symbol="stop" />
-          </button>
-        )}
-      </div>
+      {!answer && (
+        <div className="annotation-run-head">
+          <span className={'annotation-run-status is-' + run.status}>{state}</span>
+          {run.presetName && <span className="small muted truncate">{run.presetName}</span>}
+          {(run.status === 'queued' || run.status === 'running') && (
+            <button type="button" className="btn danger" onClick={stop}>
+              <ControlLabel symbol="stop" />
+            </button>
+          )}
+        </div>
+      )}
       <AttemptReader
-        onTabChange={setView}
+        onViewChange={setView}
         notices={run.error && <Notice tone="danger">{run.error}</Notice>}
         answerActions={answer && <CopyButton text={answer} label="Copy answer" />}
         details={

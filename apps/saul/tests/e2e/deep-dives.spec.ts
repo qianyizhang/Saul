@@ -1,4 +1,3 @@
-import { settingsSection } from './driver.ts';
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { CHATGPT_ORIGIN, DEEP_DIVE_MENU } from '../../src/deep-dives/model';
 import { reviewScreenshots } from './artifacts';
@@ -136,47 +135,24 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   const { context, worker, popup } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await popup.getByRole('button', { name: 'Preferences', exact: true }).click();
-  await popup.locator('[data-deep-dive-settings] > summary').click();
-  const instruction = popup.getByRole('textbox', { name: 'Deep dive instruction' });
-  const instructionSettings = popup.getByRole('form', { name: 'Deep dive settings' });
+  const deepButton = popup.locator('[data-deep-dive-settings] > button');
+  await deepButton.click();
+  const dialog = popup.getByRole('dialog', { name: 'Deep dives' });
+  const instruction = dialog.getByRole('textbox', { name: 'Deep dive instruction' });
+  const instructionSettings = dialog.getByRole('form', { name: 'Deep dive settings' });
   const dataSharing = instructionSettings.getByText(
     /sends this instruction and the article URL to ChatGPT/,
   );
   await expect(dataSharing).toBeVisible();
-  await popup.getByRole('checkbox', { name: 'Min Mode' }).uncheck();
-  await expect(dataSharing).toBeVisible();
-  await popup.getByRole('checkbox', { name: 'Min Mode' }).check();
-  await expect(dataSharing).toBeVisible();
-  await expect(instructionSettings.getByRole('status')).toHaveCount(0);
   const canUnload = () =>
     popup.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
   await instruction.fill(customInstruction);
   expect(await canUnload()).toBe(false);
-  await expect(instructionSettings.getByRole('status')).toHaveText('Unsaved changes');
-  await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toHaveCount(0);
-  await expect(
-    popup.getByRole('button', { name: 'Discard instruction draft', exact: true }),
-  ).toBeEnabled();
-  await settingsSection(popup, 'Actions');
-  await popup.getByLabel('Response language', { exact: true }).selectOption('Chinese');
-  await settingsSection(popup, 'Preferences');
-  await expect(instruction).toHaveValue(customInstruction);
-  await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toBeEnabled();
-  await popup.getByRole('button', { name: 'Discard settings draft…', exact: true }).click();
-  await popup
-    .getByRole('dialog', { name: 'Discard settings draft?' })
-    .getByRole('button', { name: 'Discard', exact: true })
-    .click();
-  await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toHaveCount(0);
-  await expect(instruction).toHaveValue(customInstruction);
-
-  expect(await canUnload()).toBe(false);
-  await popup.getByRole('button', { name: 'Save instruction' }).click();
-  await expect(popup.getByRole('button', { name: 'Save instruction' })).toBeDisabled();
-  await expect(instructionSettings.getByRole('status')).toHaveCount(0);
-  expect(await canUnload()).toBe(true);
   if (reviewScreenshots)
     await popup.screenshot({ path: info.outputPath('deep-dive-settings.png'), fullPage: true });
+  await dialog.getByRole('button', { name: 'Save instruction' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await canUnload()).toBe(true);
   await popup.getByRole('button', { name: 'History', exact: true }).click();
   await popup.getByRole('button', { name: 'Deep dives', exact: true }).click();
   await expect(popup.getByText('No deep dives yet.')).toBeVisible();

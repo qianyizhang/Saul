@@ -491,48 +491,28 @@ textarea::placeholder,
   text-decoration: underline;
   cursor: pointer;
 }
-.saul-attempt-tabs {
+.attempt-tools {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
-  overflow-x: auto;
-  padding: 4px 4px 8px;
-  border-block-end: 1px solid var(--design-color-line);
+  margin-block: 4px;
+  white-space: normal;
+  font: var(--design-size-control)/var(--design-leading-control) var(--design-font-control);
 }
-.saul-attempt-tabs button {
-  flex: none;
-  position: relative;
-  min-height: var(--design-space-control-row);
-  padding-inline: 10px;
-  border: 0;
-  border-radius: var(--design-radius-control);
-  background: transparent;
-  color: var(--design-color-muted);
-  font-weight: var(--design-weight-subject);
+.attempt-tools > .btn.quiet {
+  gap: 5px;
+  padding-inline: 7px;
+  font: inherit;
 }
-.saul-attempt-tabs button:hover,
-.saul-attempt-tabs button[aria-selected='true'] {
+.attempt-tools > .btn.quiet svg {
+  width: 16px;
+  height: 16px;
+}
+.attempt-tools > .btn[aria-pressed='true'] {
   background: var(--design-color-subtle);
-  color: var(--design-color-ink);
-}
-.saul-attempt-tabs button[aria-selected='true']::after {
-  content: '';
-  position: absolute;
-  inset: auto 10px 3px;
-  border-block-end: 2px solid currentColor;
-}
-.saul-attempt-tabs button:focus-visible {
-  outline-offset: 1px;
-}
-.history-reader .saul-attempt-tabs {
-  margin-inline: -4px;
-}
-.history-reader .saul-attempt-panel {
-  margin-top: 14px;
-}
-.saul-card .saul-attempt-tabs {
-  flex-shrink: 0;
-  padding-inline: 12px;
-  font-size: var(--design-size-control);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .saul-attempt-panel :focus-visible,
 .saul-attempt-panel:focus-visible {
@@ -561,7 +541,7 @@ textarea::placeholder,
   white-space: nowrap;
 }
 .sr-only,
-[data-minimum='true'] .control-caption {
+[data-minimum='true'] .control-label:not(.labeled) .control-caption {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
@@ -701,7 +681,7 @@ summary:focus-visible {
   summary,
   .btn,
   .btn.icon,
-  .saul-attempt-tabs button {
+  .attempt-tools button {
     min-height: 44px;
   }
   .btn.icon {
@@ -745,10 +725,13 @@ summary:focus-visible {
   align-items: center;
   vertical-align: middle;
 }
+.control-label.labeled {
+  gap: var(--design-space-sm);
+}
 [data-minimum='true'] .control-label > .minimum-only {
   display: inline-flex;
 }
-[data-minimum='true'] .btn:has(.control-label) {
+[data-minimum='true'] .btn:has(.control-label:not(.labeled)) {
   min-width: var(--design-space-control-row);
   padding-inline: 6px;
 }
