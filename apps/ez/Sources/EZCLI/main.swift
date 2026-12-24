@@ -113,7 +113,7 @@ func main() throws {
         let topic = args.dropFirst().joined(separator: " ")
         if topic.isEmpty {
             print(
-                "ez tools | status | pair NAME [--request] | capabilities | mcp | help COMMAND\nSet EZ_INTEGRATION to the paired name. Pass one JSON object or - for stdin.\n"
+                "ez tools | status | pair NAME [--request] | capabilities | preflight | mcp | help COMMAND\nSet EZ_INTEGRATION to the paired name. Pass one JSON object or - for stdin.\n"
                     + AgentOperation.allCases.map(\.rawValue).joined(separator: "\n"))
             return
         }

@@ -97,10 +97,7 @@ const runResult = z.strictObject({
   output: text.optional(),
   truncated: z.boolean().optional(),
 });
-export const pairedGrants = z.object({
-  articles: z.boolean(),
-  annotations: z.boolean(),
-  explanations: z.boolean(),
+export const commonGrantFields = {
   settings: z.boolean(),
   createLocalActions: z.boolean(),
   createSharedActions: z.boolean(),
@@ -109,14 +106,33 @@ export const pairedGrants = z.object({
   library: z.boolean(),
   organizeLibrary: z.boolean(),
   runActions: z.boolean(),
+};
+export const pairedGrants = z.object({
+  ...commonGrantFields,
+  articles: z.boolean(),
+  annotations: z.boolean(),
+  explanations: z.boolean(),
 });
 export type PairedGrant = keyof typeof pairedGrants.shape;
+export const grantKeys = pairedGrants.keyof().options;
+export function grantRecord(enabled: readonly PairedGrant[] = []) {
+  return pairedGrants.parse(
+    Object.fromEntries(grantKeys.map((key) => [key, enabled.includes(key)])),
+  );
+}
 export const grantParents: Partial<Record<PairedGrant, PairedGrant>> = {
   createLocalActions: 'settings',
   createSharedActions: 'settings',
   editSettings: 'settings',
   editSharedActions: 'settings',
   organizeLibrary: 'library',
+};
+
+export const preflightFields = {
+  integration: text,
+  actions: z
+    .array(z.strictObject({ ...label, scope, presetId: text, presetAvailable: z.boolean() }))
+    .optional(),
 };
 
 export const pairedTools = {
@@ -140,13 +156,7 @@ export const pairedTools = {
     description:
       'Check pairing grants and available text Actions. Never returns article text or prompts.',
     input: wireObject(sessionField),
-    output: z.strictObject({
-      integration: text,
-      grants: pairedGrants.strict(),
-      actions: z
-        .array(z.strictObject({ ...label, scope, presetId: text, presetAvailable: z.boolean() }))
-        .optional(),
-    }),
+    output: z.strictObject({ ...preflightFields, grants: pairedGrants.strict() }),
   },
   saul_settings_read: {
     command: 'settings read',

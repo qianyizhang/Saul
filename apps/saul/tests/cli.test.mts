@@ -4,6 +4,7 @@ import { readCliStdin, runCli, type CliIO } from '../native/cli.mts';
 import { MultipleBrowserSessionsError } from '../native/client.mts';
 import packageInfo from '../package.json' with { type: 'json' };
 import { MAX_MESSAGE } from '../shared/protocol/native-messaging.mts';
+import { grantRecord } from '../shared/protocol/paired-tools.mts';
 import { TOOL_OPERATIONS, TOOLS } from '../shared/protocol/protocol.mts';
 
 const session = 'a'.repeat(16);
@@ -33,7 +34,11 @@ async function invoke(
 }
 
 describe('paired preflight', () => {
-  const common = {
+  const env = { SAUL_INTEGRATION: 'browser', EZ_INTEGRATION: 'native' };
+  const nativeGrants = {
+    draft: true,
+    prepareDraft: true,
+    showWindow: true,
     settings: true,
     createLocalActions: false,
     createSharedActions: false,
@@ -52,21 +57,36 @@ describe('paired preflight', () => {
   };
   const browser = {
     integration: 'browser',
-    grants: { ...common, articles: true, annotations: false, explanations: false },
+    grants: grantRecord(['articles', 'settings', 'runActions']),
     actions: [action, { ...action, id: 'local', scope: 'local' }],
   };
   const native = {
     integration: 'native',
-    grants: { ...common, draft: true, prepareDraft: true, showWindow: true },
+    grants: nativeGrants,
     actions: browser.actions,
     draft: { occupied: false, submitted: false, ready: false, busy: false, settingsOpen: true },
   };
+  it('checks each integration name before contacting that app', async () => {
+    const callTool = vi.fn(async () => browser);
+    const ezPreflight = vi.fn(async () => native);
+    const check = async (env: NodeJS.ProcessEnv) =>
+      JSON.parse((await invoke(['preflight', '--both'], { env, callTool, ezPreflight })).stdout);
+    const missing = { code: 'integration_required' };
+    expect(await check({})).toEqual({ saul: missing, ez: missing });
+    expect(callTool).not.toHaveBeenCalled();
+    expect(ezPreflight).not.toHaveBeenCalled();
+    expect(await check({ SAUL_INTEGRATION: 'browser' })).toEqual({ saul: browser, ez: missing });
+    expect(await check({ EZ_INTEGRATION: 'native' })).toEqual({ saul: missing, ez: native });
+    expect(callTool).toHaveBeenCalledTimes(1);
+    expect(ezPreflight).toHaveBeenCalledTimes(1);
+  });
   it('only invokes the other CLI on explicit request and matches shared IDs and bindings', async () => {
     const ezPreflight = vi.fn(async () => native);
     const callTool = vi.fn(async () => browser);
     await invoke(['preflight'], { callTool, ezPreflight });
     expect(ezPreflight).not.toHaveBeenCalled();
     const report = await invoke(['preflight', '--both', '--session', session], {
+      env,
       callTool,
       ezPreflight,
     });
@@ -78,6 +98,7 @@ describe('paired preflight', () => {
       sharedActionIds: ['one'],
     });
     const changed = await invoke(['preflight', '--both'], {
+      env,
       callTool,
       ezPreflight: async () => ({ ...native, actions: [{ ...action, presetId: 'other' }] }),
     });
@@ -86,20 +107,27 @@ describe('paired preflight', () => {
     expect(ezPreflight).toHaveBeenCalledTimes(1);
   });
   it('preserves partial results and never forwards raw diagnostics or draft text', async () => {
-    const offline = await invoke(['preflight', '--both'], {
-      callTool: async () => browser,
-      ezPreflight: async () => ({ code: 'app_not_running', error: 'secret' }),
+    const report = async (reply: unknown) => {
+      const result = await invoke(['preflight', '--both'], {
+        env,
+        callTool: async () => browser,
+        ezPreflight: async () => reply,
+      });
+      return JSON.parse(result.stdout);
+    };
+    expect(await report({ code: 'app_not_running', error: 'secret' })).toEqual({
+      saul: browser,
+      ez: { code: 'app_not_running' },
     });
-    expect(JSON.parse(offline.stdout)).toEqual({ saul: browser, ez: { code: 'app_not_running' } });
-    const untrusted = await invoke(['preflight', '--both'], {
-      callTool: async () => browser,
-      ezPreflight: async () => ({
-        ...native,
-        draft: { ...native.draft, values: { text: 'secret' } },
-      }),
-    });
-    expect(JSON.parse(untrusted.stdout)).toEqual({ saul: browser, ez: { code: 'unavailable' } });
+    const rejected = { saul: browser, ez: { code: 'unavailable' } };
+    expect(await report({ ...native, draft: { ...native.draft, text: 'secret' } })).toEqual(
+      rejected,
+    );
+    expect(await report({ ...native, grants: { ...nativeGrants, articles: true } })).toEqual(
+      rejected,
+    );
     const multiple = await invoke(['preflight', '--both'], {
+      env,
       callTool: async () => {
         throw new MultipleBrowserSessionsError();
       },

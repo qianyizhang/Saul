@@ -150,12 +150,9 @@ export function AgentAccess() {
                   <AgentPermissions
                     entry={entry}
                     toggle={toggle}
-                    apply={(keys) => {
-                      const next = { ...grants };
-                      for (const key of pairedGrants.keyof().options)
-                        next[key] = keys.includes(key);
-                      void send({ ...ref, kind: 'change', enabled: entry.enabled, ...next });
-                    }}
+                    apply={(next) =>
+                      void send({ ...ref, kind: 'change', enabled: entry.enabled, ...next })
+                    }
                   />
                   <button
                     type="button"

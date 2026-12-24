@@ -1,8 +1,29 @@
 import { getMinimumMode } from '../storage/presentation';
 import { readDeepDiveInstruction } from '../deep-dives/background';
 import type { ToolResults } from '../../shared/protocol/protocol.mts';
-import { configurationFor, recipePreset, type Configuration } from '../configuration/definition';
+import {
+  configurationFor,
+  recipePreset,
+  type Configuration,
+  type ReadingConfiguration,
+} from '../configuration/definition';
 import type { Recipe } from '../../shared/model/presets.ts';
+
+function summary(config: ReadingConfiguration, r: Recipe) {
+  return {
+    id: r.id,
+    name: r.name,
+    scope: r.sharedTarget ? ('shared' as const) : ('local' as const),
+    presetAvailable: !!recipePreset(config, r),
+  };
+}
+
+export function preflightActions(settings: Configuration) {
+  const config = configurationFor(settings);
+  return config.recipes
+    .filter((r) => (r.capability ?? 'write') === 'write' && r.sharedTarget !== 'agent')
+    .map((r) => ({ ...summary(config, r), presetId: r.presetId }));
+}
 
 // Allowlist the public fields here. Neither a configuration nor a connection is a wire value.
 export async function inspectSettings(
@@ -11,12 +32,9 @@ export async function inspectSettings(
 ): Promise<ToolResults['saul_settings_read']> {
   const config = configurationFor(settings);
   const describe = (r: Recipe) => ({
-    id: r.id,
-    name: r.name,
-    scope: r.sharedTarget ? ('shared' as const) : ('local' as const),
+    ...summary(config, r),
     capability: r.capability ?? ('write' as const),
     target: { kind: r.sharedTarget ?? ('model' as const), presetId: r.presetId },
-    presetAvailable: !!recipePreset(config, r),
   });
   if (actionId !== undefined) {
     const r = config.recipes.find((a) => a.id === actionId);

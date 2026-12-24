@@ -311,6 +311,7 @@ export async function runCli(argv: string[], overrides: Partial<CliIO> = {}): Pr
   try {
     const result = both
       ? await bothPreflight(
+          io.env,
           () => io.callTool('saul_preflight', args),
           () => io.ezPreflight(io.env),
         )

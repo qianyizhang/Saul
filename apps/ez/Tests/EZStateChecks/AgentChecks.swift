@@ -155,6 +155,9 @@ import SaulTestSupport
             defer { try? FileManager.default.removeItem(at: home) }
             let cli = Client(home: home)
             _ = try await cli.run(["tools"])
+            let usage = String(decoding: try await cli.run(["help"]), as: UTF8.self)
+            try expect(
+                usage.prefix(while: { !$0.isNewline }).contains("preflight"), "Missing preflight in help")
             _ = try await cli.request("status", error: "app_not_running")
             let code = String(decoding: try await cli.run(["pair", "fixture"]), as: UTF8.self)
             let store = try HistoryStore(directory: directory)

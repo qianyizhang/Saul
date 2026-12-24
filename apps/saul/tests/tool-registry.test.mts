@@ -28,6 +28,19 @@ const run = { runId: review, status: 'queued' };
 const group = { id: 2, windowId: 1, color: 'blue' as const, collapsed: false };
 const snapshot = { windows: [{ id: 1, focused: true }], tabs: [], groups: [group] };
 // Independent wire examples retained across the refactor, not generated from its schemas.
+const grants = {
+  articles: false,
+  annotations: false,
+  explanations: false,
+  settings: false,
+  createLocalActions: false,
+  createSharedActions: false,
+  editSettings: false,
+  editSharedActions: false,
+  library: false,
+  organizeLibrary: false,
+  runActions: false,
+};
 const replies = {
   saul_history_search: { items: [] },
   saul_history_read: {
@@ -64,37 +77,10 @@ const replies = {
   saul_tabs_move: { dryRun: true, tabIds: [], windowId: 1, index: -1 },
   saul_groups_update: { dryRun: true, before: group, group },
   saul_reading_context: { url: 'https://example.test/', evidence: 'saved', annotations: [] },
-  saul_preflight: {
-    integration: 'test',
-    grants: {
-      articles: false,
-      annotations: false,
-      explanations: false,
-      settings: false,
-      createLocalActions: false,
-      createSharedActions: false,
-      editSettings: false,
-      editSharedActions: false,
-      library: false,
-      organizeLibrary: false,
-      runActions: false,
-    },
-  },
+  saul_preflight: { integration: 'test', grants },
   saul_capabilities: {
     integration: 'test',
-    grants: {
-      articles: false,
-      annotations: false,
-      explanations: false,
-      settings: true,
-      createLocalActions: false,
-      createSharedActions: false,
-      editSettings: false,
-      editSharedActions: false,
-      library: false,
-      organizeLibrary: false,
-      runActions: false,
-    },
+    grants: { ...grants, settings: true },
     operations: ['saul_settings_read'],
   },
   saul_settings_preview: { ...change, review },

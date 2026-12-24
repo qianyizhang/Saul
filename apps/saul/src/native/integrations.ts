@@ -1,12 +1,16 @@
 import { clearPairingRequest, pairingRequest } from './config-transport';
 import type { PairingRequest } from '../../shared/protocol/storage-protocol.mts';
-import { configurationFor, recipePreset } from '../configuration/definition';
-import { grantParents, pairedGrants } from '../../shared/protocol/paired-tools.mts';
+import {
+  grantKeys,
+  grantParents,
+  grantRecord,
+  pairedGrants,
+} from '../../shared/protocol/paired-tools.mts';
 import type { SettingsState } from '../settings/contract';
 import { previewSettings, applySettings, type CommitSettings } from './settings-edit';
 import { articleRun, controlRun } from './paired-actions';
 import { changeLibrary } from './paired-library';
-import { inspectSettings } from './settings-inspection';
+import { inspectSettings, preflightActions } from './settings-inspection';
 import { z } from 'zod';
 import { isRecord } from '../../shared/model/value.mts';
 import {
@@ -31,25 +35,29 @@ import { shareNotice } from './share-notice';
 export const INTEGRATIONS = 'saul_integrations_v1';
 const menuPrefix = 'saul-share-';
 const sweepAlarm = 'saul-expire-shares';
-const registration = pairing.extend({
-  id: z.uuid(),
-  revision: z.uuid(),
-  enabled: z.boolean(),
-  articles: z.boolean(),
-  settings: z.boolean().default(false),
-  createLocalActions: z.boolean().default(false),
-  createSharedActions: z.boolean().default(false),
-  editSettings: z.boolean().default(false),
-  editSharedActions: z.boolean().default(false),
-  library: z.boolean().default(false),
-  organizeLibrary: z.boolean().default(false),
-  runActions: z.boolean().default(false),
-  annotations: z.boolean().default(false),
-  explanations: z.boolean().default(false),
-  last: z.object({ time: z.number(), operation: z.string() }).optional(),
-});
+const initialGrants = grantRecord();
+const registration = pairing
+  .extend({
+    id: z.uuid(),
+    revision: z.uuid(),
+    enabled: z.boolean(),
+    ...pairedGrants.partial().shape,
+    articles: pairedGrants.shape.articles,
+    last: z.object({ time: z.number(), operation: z.string() }).optional(),
+  })
+  .transform((entry) => ({ ...initialGrants, ...entry }));
 const config = z.object({ profile: z.uuid(), entries: z.array(registration).max(12) });
 type Registration = z.infer<typeof registration>;
+const settingsAccess = {
+  local: {
+    create: ['createLocalActions', 'Create local Actions'],
+    edit: ['editSettings', 'Edit Saul settings'],
+  },
+  shared: {
+    create: ['createSharedActions', 'Create shared Actions'],
+    edit: ['editSharedActions', 'Edit shared Actions'],
+  },
+} as const;
 const action = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('list') }),
   z.strictObject({
@@ -154,7 +162,7 @@ async function edit(input: unknown) {
       if (command.kind === 'remove') state.entries = state.entries.filter((item) => item !== entry);
       else {
         const grants = pairedGrants.parse(command);
-        for (const key of pairedGrants.keyof().options) {
+        for (const key of grantKeys) {
           const parent = grantParents[key];
           if (parent && !grants[parent]) grants[key] = false;
         }
@@ -256,22 +264,12 @@ export function integrationChannel(
     if (method === 'saul_capabilities') {
       activityLabel = 'Checked access';
       validateCall(method, params);
-      const {
-        articles,
-        annotations,
-        explanations,
-        settings,
-        createLocalActions,
-        createSharedActions,
-        editSettings,
-        editSharedActions,
-        library,
-        organizeLibrary,
-        runActions,
-      } = entry;
+      const grants = pairedGrants.parse(entry);
+      const canChangeSettings =
+        grants.settings && grantKeys.some((k) => grantParents[k] === 'settings' && grants[k]);
       result = {
         integration: entry.name,
-        grants: pairedGrants.parse(entry),
+        grants,
         operations: [
           'saul_status',
           'saul_sessions',
@@ -279,16 +277,15 @@ export function integrationChannel(
           'saul_preflight',
           'saul_shares_list',
           'saul_document_read',
-          ...(articles ? ['saul_tabs_list'] : []),
-          ...(annotations || explanations ? ['saul_reading_context'] : []),
-          ...(settings ? ['saul_settings_read', 'saul_settings_preview'] : []),
-          ...(settings &&
-          (createLocalActions || createSharedActions || editSettings || editSharedActions)
-            ? ['saul_settings_apply']
+          ...(grants.articles ? ['saul_tabs_list'] : []),
+          ...(grants.annotations || grants.explanations ? ['saul_reading_context'] : []),
+          ...(grants.settings ? ['saul_settings_read', 'saul_settings_preview'] : []),
+          ...(canChangeSettings ? ['saul_settings_apply'] : []),
+          ...(grants.library
+            ? ['saul_library_list', 'saul_library_read', 'saul_library_preview']
             : []),
-          ...(library ? ['saul_library_list', 'saul_library_read', 'saul_library_preview'] : []),
-          ...(library && organizeLibrary ? ['saul_library_apply'] : []),
-          ...(runActions
+          ...(grants.library && grants.organizeLibrary ? ['saul_library_apply'] : []),
+          ...(grants.runActions
             ? [
                 'saul_actions_preview',
                 'saul_actions_run',
@@ -301,23 +298,11 @@ export function integrationChannel(
     } else if (method === 'saul_preflight') {
       validateCall(method, params);
       activityLabel = 'Checked readiness';
-      const report: ToolResults['saul_preflight'] = {
+      result = {
         integration: entry.name,
         grants: pairedGrants.parse(entry),
-      };
-      if (entry.settings) {
-        const config = configurationFor((await read()).settings);
-        report.actions = config.recipes
-          .filter((r) => (r.capability ?? 'write') === 'write' && r.sharedTarget !== 'agent')
-          .map((r) => ({
-            id: r.id,
-            name: r.name,
-            scope: r.sharedTarget ? 'shared' : 'local',
-            presetId: r.presetId,
-            presetAvailable: !!recipePreset(config, r),
-          }));
-      }
-      result = report;
+        ...(entry.settings && { actions: preflightActions((await read()).settings) }),
+      } satisfies ToolResults['saul_preflight'];
     } else if (method === 'saul_settings_read') {
       const { actionId } = validateCall(method, params);
       if (!entry.settings)
@@ -330,25 +315,15 @@ export function integrationChannel(
       const current = await read();
       const plan = await previewSettings(current, args.edit, entry.revision);
       if ('review' in args) {
-        const shared = plan.preview.scope === 'shared';
+        const scope = plan.preview.scope;
         const create = args.edit.kind === 'createAction';
-        const required = create
-          ? shared
-            ? 'createSharedActions'
-            : 'createLocalActions'
-          : shared
-            ? 'editSharedActions'
-            : 'editSettings';
-        if (!entry[required] || !commit) {
-          if (create)
-            throw Error(shared ? 'Enable Create shared Actions.' : 'Enable Create local Actions.');
-          throw Error(shared ? 'Enable Edit shared Actions.' : 'Enable Edit Saul settings.');
-        }
+        const [grant, label] = settingsAccess[scope][create ? 'create' : 'edit'];
+        if (!entry[grant] || !commit) throw Error('Enable ' + label + '.');
         await check();
         result = await applySettings(current, args.edit, plan, args.review, commit, read);
         activityLabel = create
-          ? 'Created ' + plan.preview.scope + ' Action'
-          : shared
+          ? 'Created ' + scope + ' Action'
+          : scope === 'shared'
             ? 'Edited shared Action'
             : 'Edited Saul settings';
       } else {

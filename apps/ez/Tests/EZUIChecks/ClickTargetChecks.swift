@@ -46,6 +46,14 @@ import SwiftUI
                 try expectEqual(
                     access.entries.first?.grants, AgentAccess.draftGrants, "Selecting a preset granted access"
                 )
+                // A permission change while a preset is pending invalidates the choice.
+                access.toggle(access.entries[0], .library)
+                try await host.ready()
+                try await host.click(NSPoint(x: 205, y: 464), in: manager)
+                try expectEqual(
+                    access.entries[0].grants, AgentAccess.draftGrants.union([.library]),
+                    "Stale preset applied")
+                try await ReaderChecks.chooseMenuItem("Run", in: manager, at: NSPoint(x: 116, y: 464))
                 try await host.click(NSPoint(x: 205, y: 464), in: manager)
                 try expectEqual(
                     access.entries.first?.grants, PermissionPreset.run.grants, "Run preset not applied")

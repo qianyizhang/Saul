@@ -46,13 +46,14 @@ export async function previewSettings(
 ) {
   const draft = createSettingsDraft(current.settings);
   const config = draft.values.configuration;
-  const before = edit.kind === 'createAction' ? {} : describe(current.settings, edit);
+  const creating = edit.kind === 'createAction';
+  const before: Record<string, string | boolean> = creating ? {} : describe(current.settings, edit);
   let createdId: string | undefined;
   const action =
     'actionId' in edit ? config.recipes.find((a) => a.id === edit.actionId) : undefined;
   if ('actionId' in edit && !action) throw Error('Unknown Action. Read settings again.');
   let next;
-  if (edit.kind === 'createAction') {
+  if (creating) {
     const shared = edit.scope === 'shared';
     const preset = config.presets.find((p) => p.id === edit.presetId);
     if (
@@ -108,20 +109,17 @@ export async function previewSettings(
     );
   }
   const after = describe(settings, edit, createdId);
-  const changes = createdId
-    ? Object.entries(after).map(([field, value]) => ({ field, before: '', after: value }))
-    : Object.entries(before).flatMap(([field, value]) =>
-        value === after[field] ? [] : [{ field, before: value, after: after[field]! }],
-      );
+  const changes = Object.entries(after).flatMap(([field, value]) =>
+    before[field] === value ? [] : [{ field, before: before[field] ?? '', after: value }],
+  );
   if (!changes.length) throw Error('Already saved. No change needed.');
   const preview: Preview = {
-    scope:
-      edit.kind === 'createAction'
-        ? edit.scope
-        : edit.kind === 'action' && action?.sharedTarget
-          ? 'shared'
-          : 'local',
-    subject: edit.kind === 'createAction' ? edit.name : (action?.name ?? 'Saul preferences'),
+    scope: creating
+      ? edit.scope
+      : edit.kind === 'action' && action?.sharedTarget
+        ? 'shared'
+        : 'local',
+    subject: creating ? edit.name : (action?.name ?? 'Saul preferences'),
     changes,
     review: await revisionOf([grantRevision, current.revision, edit]),
   };

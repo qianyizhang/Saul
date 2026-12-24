@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
-  pairedGrants,
+  grantKeys,
+  grantRecord,
   grantParents,
   type PairedGrant,
 } from '../../../shared/protocol/paired-tools.mts';
@@ -22,25 +23,26 @@ const labels = {
   explanations: 'Read explanations on this Mac',
 } satisfies Record<PairedGrant, string>;
 
-const presets: { name: string; grants: PairedGrant[]; detail: string }[] = [
-  { name: 'Read', grants: ['articles'], detail: 'Open tabs' },
-  { name: 'Prepare', grants: ['articles', 'settings'], detail: 'Open tabs · Settings and prompts' },
-  {
-    name: 'Run',
-    grants: ['articles', 'settings', 'runActions'],
-    detail: 'Open tabs · Settings and prompts · Model runs',
-  },
+const read = grantRecord(['articles']);
+const prepare = { ...read, settings: true };
+const presets = [
+  { name: 'Read', grants: read },
+  { name: 'Prepare', grants: prepare },
+  { name: 'Run', grants: { ...prepare, runActions: true } },
 ];
+type ApplyPreset = (grants: typeof read) => void;
+function presetDetail(grants: typeof read) {
+  return [
+    grants.articles && 'Open tabs',
+    grants.settings && 'Settings and prompts',
+    grants.runActions && 'Model runs · Charges may apply',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
 
-function PermissionPreset({
-  entry,
-  apply,
-}: {
-  entry: IntegrationView;
-  apply: (keys: PairedGrant[]) => void;
-}) {
-  const keys = pairedGrants.keyof().options;
-  const current = presets.find((p) => keys.every((k) => entry[k] === p.grants.includes(k)));
+function PermissionPreset({ entry, apply }: { entry: IntegrationView; apply: ApplyPreset }) {
+  const current = presets.find((p) => grantKeys.every((k) => entry[k] === p.grants[k]));
   const [selection, select] = useState<{ revision: string; name: string }>();
   const pending =
     selection?.revision === entry.revision
@@ -58,7 +60,7 @@ function PermissionPreset({
           onChange={(event) => select({ revision: entry.revision, name: event.target.value })}
         >
           {!current && (
-            <option value="">{keys.some((k) => entry[k]) ? 'Custom' : 'Shares only'}</option>
+            <option value="">{grantKeys.some((k) => entry[k]) ? 'Custom' : 'Shares only'}</option>
           )}
           {presets.map((p) => (
             <option key={p.name}>{p.name}</option>
@@ -78,12 +80,7 @@ function PermissionPreset({
         </button>
       </div>
       <div id={entry.id + '-preset-detail'} role="status" className="small">
-        {changed && (
-          <>
-            Replaces permissions · {pending.detail}
-            {pending.name === 'Run' && ' · Charges may apply'}
-          </>
-        )}
+        {changed && <>Replaces permissions · {presetDetail(pending.grants)}</>}
       </div>
     </div>
   );
@@ -105,14 +102,14 @@ export function AgentPermissions({
 }: {
   entry: IntegrationView;
   toggle: (key: PairedGrant) => void;
-  apply: (keys: PairedGrant[]) => void;
+  apply: ApplyPreset;
 }) {
   const id = (key: PairedGrant) => entry.id + '-' + key;
   const billing = entry.id + '-billing';
   function permission(key: PairedGrant, text: string) {
     return <td>{control(key, text)}</td>;
   }
-  function control(key: PairedGrant, text: string) {
+  function control(key: PairedGrant, text: string, hint = 'Read first') {
     const parent = grantParents[key];
     if (parent && !entry[parent]) {
       return (
@@ -125,11 +122,7 @@ export function AgentPermissions({
         >
           <ControlIcon symbol="requiresPermission" />
           {text}
-          <small>
-            {key === 'editSharedActions' || key === 'createSharedActions'
-              ? 'Read settings first'
-              : 'Read first'}
-          </small>
+          <small>{hint}</small>
         </button>
       );
     }
@@ -191,8 +184,8 @@ export function AgentPermissions({
               </span>
             </td>
             <td>
-              {control('editSharedActions', 'Edit')}
-              {control('createSharedActions', 'Create')}
+              {control('editSharedActions', 'Edit', 'Read settings first')}
+              {control('createSharedActions', 'Create', 'Read settings first')}
             </td>
             <Unsupported />
           </tr>

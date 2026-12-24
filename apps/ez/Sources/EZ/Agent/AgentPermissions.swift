@@ -46,6 +46,7 @@ private struct PermissionPresetPicker: View {
                     .font(AppStyle.caption).fixedSize(horizontal: false, vertical: true)
             }
         }.disabled(!entry.enabled)
+            .onChange(of: entry.revision) { selection = nil }
     }
 }
 
@@ -54,8 +55,7 @@ extension PermissionPreset {
         switch self {
         case .read: "Read draft"
         case .prepare: "Read and prepare drafts · Settings and prompts · Show windows"
-        case .run:
-            "Read and prepare drafts · Settings and prompts · Show windows · Model runs · Charges may apply"
+        case .run: PermissionPreset.prepare.detail + " · Model runs · Charges may apply"
         }
     }
 }
@@ -68,7 +68,7 @@ struct AgentPermissions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.spaceSm) {
-            PermissionPresetPicker(entry: entry, apply: apply).id(entry.revision)
+            PermissionPresetPicker(entry: entry, apply: apply)
             Grid(
                 alignment: .leading, horizontalSpacing: DesignTokens.spaceSm,
                 verticalSpacing: DesignTokens.spaceSm
@@ -101,8 +101,8 @@ struct AgentPermissions: View {
                     feature("Shared Actions", "Saul and EZ")
                     inherited
                     VStack(alignment: .leading, spacing: DesignTokens.spaceXs) {
-                        permission(.editSharedActions, "Edit")
-                        permission(.createSharedActions, "Create")
+                        permission(.editSharedActions, "Edit", hint: "Read settings first")
+                        permission(.createSharedActions, "Create", hint: "Read settings first")
                     }
                     unsupported
                 }
@@ -152,7 +152,9 @@ struct AgentPermissions: View {
             .font(AppStyle.caption).foregroundStyle(allowed ? AppStyle.accent : AppStyle.secondaryText)
     }
 
-    @ViewBuilder private func permission(_ grant: Grant, _ text: String) -> some View {
+    @ViewBuilder private func permission(_ grant: Grant, _ text: String, hint: String = "Read first")
+        -> some View
+    {
         if let parent = grant.parent, !entry.grants.contains(parent) {
             Button {
                 focus = parent
@@ -161,11 +163,7 @@ struct AgentPermissions: View {
                     ControlLabel(symbol: .requiresPermission)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(text)
-                        Text(
-                            grant == .editSharedActions || grant == .createSharedActions
-                                ? "Read settings first" : "Read first"
-                        )
-                        .font(AppStyle.caption)
+                        Text(hint).font(AppStyle.caption)
                     }
                 }.fixedSize(horizontal: false, vertical: true)
                     .padding(DesignTokens.spaceXs)
