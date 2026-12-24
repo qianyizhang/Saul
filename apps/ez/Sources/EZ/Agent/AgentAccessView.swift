@@ -3,7 +3,9 @@ import SwiftUI
 
 struct AgentAccessView: View {
     @ObservedObject var access: AgentAccess
+    let finish: () -> Void
     @State private var managing = false
+    @State private var finished = false
     private var status: String {
         if access.error != nil { return "Check access" }
         if access.entries.isEmpty { return "Off" }
@@ -16,12 +18,20 @@ struct AgentAccessView: View {
             Spacer()
             Text(status).lineLimit(1).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
             Button(access.entries.isEmpty ? "Connect…" : "Manage…") { managing = true }
-        }.sheet(isPresented: $managing) { AgentManager(access: access) }
+        }.sheet(isPresented: $managing, onDismiss: managerClosed) {
+            AgentManager(access: access, onFinish: { finished = true })
+        }
+    }
+
+    private func managerClosed() {
+        if finished { finish() }
+        finished = false
     }
 }
 
 struct AgentManager: View {
     @ObservedObject var access: AgentAccess
+    var onFinish: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var invite: String?
     @State private var manual = ""
@@ -32,7 +42,10 @@ struct AgentManager: View {
             HStack {
                 Text("Agent access")
                 Spacer()
-                Button(invite == nil ? "Done" : "Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(invite == nil ? "Done" : "Cancel") {
+                    if invite == nil { onFinish() }
+                    dismiss()
+                }.keyboardShortcut(.cancelAction)
             }
             if let message = access.error { Text(message).foregroundStyle(DesignTokens.warning) }
             ScrollView {
@@ -104,7 +117,12 @@ struct AgentManager: View {
             }
         }.font(AppStyle.control).padding(22)
             .frame(width: access.entries.isEmpty ? 480 : 550, height: access.entries.isEmpty ? 300 : 620)
-            .onAppear { invite = access.invitation() }
+            .onAppear {
+                invite = access.invitation()
+                if invite == nil, access.entries.count == 1, let entry = access.entries.first {
+                    expanded.insert(entry.id)
+                }
+            }
     }
     @ViewBuilder private func confirmation(_ code: String, requested: Bool) -> some View {
         if let (name, _) = try? AgentWire.pairing(code) {
@@ -137,7 +155,12 @@ struct AgentManager: View {
             manual = ""
             invite = nil
             adding = false
-            if drafts { dismiss() } else { expanded.insert(code) }
+            if drafts {
+                onFinish()
+                dismiss()
+            } else {
+                expanded.insert(code)
+            }
         } else {
             invite = access.invitation()
         }

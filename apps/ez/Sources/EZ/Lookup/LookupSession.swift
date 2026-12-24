@@ -69,6 +69,15 @@ import SaulNativeValues
 
     func initializeDraft(actionID: UUID?) { draft.reset(actionID: actionID) }
 
+    func configurationChanged(from previous: Configuration) {
+        let preset = draft.preset(in: previous)
+        if draft.action(in: previous) != currentAction || preset != currentPreset
+            || previous.connections.first(where: { $0.key == preset?.connectionKey }) != currentConnection
+        {
+            inputRevision = UUID()
+        }
+    }
+
     func reconcileDraft() {
         if replayEntry == nil && !configuration.actions.contains(where: { $0.id == selectedActionID }) {
             resetDraft(actionID: configuration.actions.first?.id)
@@ -107,7 +116,9 @@ import SaulNativeValues
     var draftSubmitted: Bool { submittedRevision == inputRevision }
     @Published private var draft = LookupDraft() {
         didSet {
-            inputRevision = UUID()
+            if currentAction?.supportsAgentText != true || !draft.hasSameTextInput(as: oldValue) {
+                inputRevision = UUID()
+            }
             if clearedDraft != nil { clearedDraft = nil }
         }
     }

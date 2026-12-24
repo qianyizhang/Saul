@@ -26,9 +26,9 @@ Only the user's request authorizes a change or model submission.
   If a sandbox blocks the local socket, use its approval path for that
   command before concluding the app is offline. If closed, ask the user
   to launch it. Never access app databases or settings files directly.
-- Use `capabilities` for what this specific pairing may do.
-  Honor the configured SAUL_INTEGRATION and EZ_INTEGRATION names.
-  Each app pairs independently. Do not assume access from the other.
+- Reuse the configured SAUL_INTEGRATION and EZ_INTEGRATION or the names
+  the user selected for this task. Check `capabilities` in each needed app
+  before asking for setup. Never switch identities to obtain more access.
 - With several Chrome profiles, select the intended Saul session explicitly.
   Use `saul sessions` and carry the session ID through the workflow.
 
@@ -43,7 +43,9 @@ Only the user's request authorizes a change or model submission.
 - For EZ use `ez pair codex --request`. Open Settings → Preferences →
   Agent access → Connect. Match the code and choose Allow draft access for
   settings and prompt reads, draft preparation and window display.
-  Pair only starts without permissions. Close Settings before draft work.
+  Pair only starts without permissions. With one pairing, Manage opens
+  Permissions. Done returns to the draft unless Settings has unsaved edits.
+  Check draft readiness before asking the user to close Settings.
 - For either app use Check again to refresh a request. If the installed
   version lacks requests, use `pair codex` and Pair manually with the public
   code. Never request a private key. Programs using the same key share access.
@@ -97,16 +99,21 @@ Only the user's request authorizes a change or model submission.
   Shared Action edits affect both apps and require their own opt-in.
   Apply the identical edit and review token only within the user's request.
   Verify by reading the result. Deletion is reversible for 365 days.
+- Check the whole task before requesting user input. Bundle missing grants,
+  occupied draft decisions and any UI-only setup into one request. Continue
+  as soon as the apps confirm readiness. Keep existing pairings and defaults.
 - Before a run, check capabilities and saved Actions together. Saul requires
   a shared model-backed text Action. EZ also accepts local text Actions.
   For the same Action in both apps, match its ID and Model Preset in both.
   Paired tools only edit existing Actions. If creation is necessary, ask
-  for one shared Action in either app and any missing grants together.
+  for one shared Action in either app. With Shared Actions → Edit, the user
+  can save a placeholder and the agent can configure it by preview and apply.
   Handle authorized edits, input, submission and verification yourself.
 - A model run can incur charges. Require explicit intent and Run in the Articles (Saul) or Current draft (EZ) row.
   Preview the exact source, model and destination first. Saul uses a frozen
   share or live tab and saves a Call. EZ uses its current draft and Library.
-  Use the returned identifiers for run, status and stop. Check terminal status.
+  Keep the review token and returned run and record IDs through verification.
+  Check terminal status and read the exact record by ID when authorized.
   Do not send personal notes to a model merely because they were readable.
 
 ## Recover safely
@@ -116,5 +123,8 @@ Only the user's request authorizes a change or model submission.
 - For invalid_input or not_found, refresh tools and authorized identifiers.
 - For version_mismatch, update the matching app and helper together.
 - For outcome_unknown, read back the affected object or check run status
-  with the review token as runId before considering any retry.
+  with the review token as runId. EZ’s submitted flag describes the current
+  draft. It cannot prove that a prior run failed. If the token is lost and
+  `ez help actions status` marks runId optional, use `ez actions status`
+  for this pairing’s latest run. Verify the match before using the result.
   Never automatically replay an uncertain write or billable model request.

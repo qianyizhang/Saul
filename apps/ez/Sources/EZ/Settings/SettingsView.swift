@@ -204,7 +204,12 @@ struct SettingsView: View {
                     }
                 }.padding(.top, 8)
             }
-            if let agents = model.agents { AgentAccessView(access: agents) }
+            if let agents = model.agents {
+                AgentAccessView(access: agents) {
+                    // Return to the draft in one step, but never discard another editor's work.
+                    if !hasUnsavedChanges { dismiss() }
+                }
+            }
             Spacer()
         }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Agent access **Done** returns to the draft unless Settings has unsaved edits.
+  Unchanged text keeps its submission status. `ez actions status` can recover
+  the pairing’s latest run without a saved ID.
+
 - Review each pairing by feature under **Permissions**. **Allow draft access** includes
   settings and prompts. Shared sign-in controls are under **Credential helper**.
 

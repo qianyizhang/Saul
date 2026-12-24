@@ -27,6 +27,7 @@ enum SettingsSection: String, CaseIterable {
     @Published var settingsPresetID: UUID?
     @Published private(set) var configuration = Configuration() {
         didSet {
+            lookup.configurationChanged(from: oldValue)
             invalidateLookupEnvironment()
             connectionChecks.reconcile(configuration.connections)
             if configuration.connections != oldValue.connections

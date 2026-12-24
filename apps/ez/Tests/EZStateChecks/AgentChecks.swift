@@ -145,6 +145,7 @@ import SaulTestSupport
             try toggle(.runActions)
             try toggle(.library)
             try toggle(.organizeLibrary)
+            _ = try await cli.request("actions status", error: "not_found")
             let draft = try await cli.request("draft read")
             guard let search = actions.first(where: { $0["webSearch"] as? Bool == true }) else {
                 throw CheckFailure("Missing search Action")
@@ -181,6 +182,20 @@ import SaulTestSupport
             await model.lookup.waitForPersistence()
             let saved = try await cli.request("actions status", ["runId": review])
             try expectEqual(saved["output"] as? String, "Synthetic result", "Saved answer")
+            let recovered = try await cli.request("actions status")
+            try expectEqual(try recovered.string("runId"), review, "Lost the latest run")
+            try expectEqual(try recovered.string("id"), try run.string("id"), "Wrong Library record")
+            _ = try await cli.request("actions status", ["runId": "other"], error: "not_found")
+            _ = try await cli.request("actions stop", error: "invalid_input")
+            // The composer can write back its binding when focus returns from Settings.
+            model.lookup.setInput(text, for: "text")
+            let echoed = try await cli.request("draft read")
+            try expectEqual(echoed["submitted"] as? Bool, true, "Identical binding lost submission")
+            try expectEqual(try echoed.string("revision"), try ready.string("revision"), "Input drift")
+            try model.saveConfiguration(model.configuration)
+            let reconciled = try await cli.request("actions preview")
+            try expectEqual(reconciled["submitted"] as? Bool, true, "Reconciliation lost submission")
+            try expectEqual(try reconciled.string("review"), review, "No-op allowed another billable run")
             _ = try await cli.request("actions run", ["review": review])
             try expectEqual(count, 1, "Duplicate request")
             let key = try run.string("id")
@@ -212,6 +227,7 @@ import SaulTestSupport
                 "library apply", ["edit": bookmark, "review": try planBookmark.string("review")],
                 error: "outcome_unknown")
             revokeWrite.cancel()
+            _ = try await cli.request("actions status", error: "not_found")
             let after = try await cli.request("library list", ["id": key])
             try expectEqual(
                 (after["items"] as? [Object])?.first?["bookmarked"] as? Bool, true, "Lost committed bookmark")
@@ -224,6 +240,16 @@ import SaulTestSupport
             try expect(String(decoding: reply, as: UTF8.self).contains("ez_draft_prepare"), "MCP discovery")
             let submitted = try await cli.request("draft read")
             try expectEqual(submitted["submitted"] as? Bool, true, "Draft was submitted")
+            model.lookup.query = "Changed"
+            model.lookup.query = text
+            let retyped = try await cli.request("draft read")
+            try expectEqual(retyped["submitted"] as? Bool, false, "Reverted edit revived a submission")
+            try expect(try retyped.string("revision") != submitted.string("revision"), "Stale review revived")
+            model.lookup.query = "é"
+            let composed = try await cli.request("actions preview")
+            model.lookup.query = "e\u{301}"
+            _ = try await cli.request(
+                "actions run", ["review": try composed.string("review")], error: "conflict")
             model.lookup.query = "Stop test"
             let next = try await cli.request("actions preview")
             let nextReview = try next.string("review")
@@ -234,8 +260,19 @@ import SaulTestSupport
             _ = try await cli.request("actions run", ["review": newReview])
             let stopped = try await cli.request("actions stop", ["runId": newReview])
             try expectEqual(stopped["status"] as? String, "cancelled", "Saved cancellation")
+            try expect(model.lookup.draftSubmitted, "Stop lost the submitted draft")
+            var changed = model.configuration
+            guard let index = changed.actions.firstIndex(where: { $0.id == model.lookup.selectedActionID })
+            else { throw CheckFailure("Missing current Action") }
+            changed.actions[index].systemPrompt += " Updated"
+            try model.saveConfiguration(changed)
+            let edited = try await cli.request("draft read")
+            try expectEqual(edited["submitted"] as? Bool, false, "Changed Action retained submission")
+            let prior = try await cli.request("actions status")
+            try expectEqual(try prior.string("runId"), newReview, "Changed Action hid the last run")
             try toggle(.draft)
             _ = try await cli.request("draft read", error: "permission_denied")
+            _ = try await cli.request("actions status", error: "permission_denied")
             if let pair = access.entries.first { access.revoke(pair) }
             _ = try await cli.request("status", error: "app_not_running")
             let pending = try object(await cli.run(["pair", "fixture", "--request"]))

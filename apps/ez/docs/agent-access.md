@@ -2,14 +2,15 @@
 
 Ask your agent to connect to EZ. In **Settings → Preferences → Agent access**,
 choose **Connect…**. Match the name and short code with the agent's request
-and choose **Allow draft access**. Close Settings. To try it, ask the agent to
-prepare a short piece of text for review and leave it unsent.
+and choose **Allow draft access**. EZ returns to the draft. If other Settings
+edits are unsaved, finish them first. Reuse this pairing for later tasks.
 
 **Allow draft access** lets the integration read saved settings and prompts, inspect
 and prepare the live draft and show either window. It cannot submit, edit
 saved settings or read the Library. **Pair only** starts with no content or
 write grants. Open [Manage… → Permissions](../../../contracts/presentation.md#agent-permissions)
-to review one pairing. Activity shows its latest operation this session.
+to review a pairing. With one agent, permissions open automatically.
+**Done** closes both panels when Settings has no unsaved edits.
 
 **Current draft → Read** unlocks **Prepare** and **Run** separately. Run can
 incur model charges and saves to Library. **EZ windows → Show** is independent.
@@ -75,11 +76,18 @@ Permanent deletion stays in the UI.
 
 For an authorized model request use `actions preview` on the current draft.
 Check readiness and the effective model. Pass its `review` to `actions run`.
-Use the same token as `runId` for `actions status` or `actions stop`. The
-most recent run handle per pairing lasts for this app session. Completed
+Use the same token as `runId` for `actions status` or `actions stop`. If the
+handle was lost, `ez actions status` returns this pairing’s latest run ID,
+Library ID and status in the current app session. Check the ID before
+attributing a result. Stop always requires the exact ID. Completed
 text is capped at 32,000 characters with a truncation flag. Inspect the saved
 Library entry for the full result. Search, image work and frozen replay stay
 in the native UI.
+
+`submitted` describes the current draft. Writing back identical text or
+saving unchanged settings preserves it. Editing the input, changing its
+Action or preset, or starting a new draft clears it. Use run status to
+verify completion even if the draft has since changed.
 
 Follow the returned error code and recovery guidance. For `conflict` reread
 and preview again. For `busy` preserve current work. For `outcome_unknown`

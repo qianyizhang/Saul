@@ -20,6 +20,17 @@ struct LookupDraft {
     private(set) var revision = 0
     private var imageImportID = UUID()
 
+    // Reset, reuse and undo advance revision even when they restore identical text.
+    // Binding echoes and field reconciliation must keep the current submission.
+    func hasSameTextInput(as previous: LookupDraft) -> Bool {
+        guard revision == previous.revision, presetOverride == previous.presetOverride,
+            values.count == previous.values.count
+        else { return false }
+        return values.allSatisfy { field, value in
+            previous.values[field]?.utf8.elementsEqual(value.utf8) == true
+        }
+    }
+
     var reusedEntry: HistoryEntry? {
         if case .reused(let entry) = source { return entry }
         return nil

@@ -109,7 +109,8 @@ public enum AgentOperation: String, CaseIterable, Sendable {
         case .actionsPreview: return "Review the current text draft, Action and model before sending."
         case .actionsRun:
             return "Send the reviewed draft to its model and save the result in Library. May incur charges."
-        case .actionsStatus: return "Check this pairing’s submitted run and completed output."
+        case .actionsStatus:
+            return "Check this pairing’s latest run in this session. Supply runId to require a specific run."
         case .actionsStop: return "Stop this pairing’s active run."
         }
     }
@@ -149,7 +150,8 @@ public enum AgentOperation: String, CaseIterable, Sendable {
             ]
         case .windowShow: return ["window": .choice(["quick", "main"])]
         case .actionsRun: return ["review": .text]
-        case .actionsStatus, .actionsStop: return ["runId": .text]
+        case .actionsStatus: return ["runId?": .text]
+        case .actionsStop: return ["runId": .text]
         }
     }
     public var schema: Object {

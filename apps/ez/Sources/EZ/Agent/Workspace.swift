@@ -62,8 +62,11 @@ extension AgentAccess {
     {
         let lookup = model.lookup
         if op == .actionsStatus || op == .actionsStop {
-            let runId = try args.string("runId")
-            guard let run = runs[pair.revision], run.review == runId else { throw AgentError.missing }
+            guard let run = runs[pair.revision] else { throw AgentError.missing }
+            if op == .actionsStop || args["runId"] != nil {
+                guard try args.string("runId") == run.review else { throw AgentError.missing }
+            }
+            let runId = run.review
             var value: Object = ["runId": runId, "id": "ez:" + run.id.wireID, "submitted": true]
             if let current = lookup.runningAttempt, current.entry.id == run.id {
                 if op == .actionsStop && lookup.canStop {

@@ -23,6 +23,36 @@ import SwiftUI
     @MainActor static func cases() -> [CheckCase] {
         var checks: [CheckCase] = []
         checks.append(
+            CheckCase("agent permissions: Done returns to the retained draft in one step") { directory in
+                let home = URL(fileURLWithPath: "/tmp/ez-done-" + UUID().uuidString)
+                defer { try? FileManager.default.removeItem(at: home) }
+                let model = fixtureModel(directory: directory, includesLibrary: true)
+                defer { model.shutdown() }
+                let access = AgentAccess(model: model, home: home) { _ in }
+                model.agents = access
+                access.pair(
+                    "ez1.fixture."
+                        + P256.Signing.PrivateKey().publicKey.x963Representation.base64EncodedString(),
+                    allowDrafts: true)
+                model.lookup.query = "Retain this draft"
+                let host = ClickHost(ContentView(model: model, lookup: model.lookup), width: 990, height: 800)
+                defer { host.close() }
+                try await host.ready()
+                model.openSettings(.preferences)
+                let settings = try await host.sheet(on: host.window)
+                try await host.click(NSPoint(x: 810, y: 417), in: settings)
+                let manager = try await host.sheet(on: settings)
+                try await host.click(NSPoint(x: 500, y: 586), in: manager)
+                for _ in 0..<40 where model.showSettings || host.window.attachedSheet != nil {
+                    try await host.ready()
+                }
+                try expect(
+                    !model.showSettings && host.window.attachedSheet == nil, "Settings still blocks the agent"
+                )
+                try expectEqual(model.lookup.query, "Retain this draft", "Closing Settings changed the input")
+                try expectEqual(access.entries.first?.grants, AgentAccess.draftGrants, "Done changed access")
+            })
+        checks.append(
             CheckCase("agent permissions: lock focuses Read, pause preserves grants and Read clears children")
             { directory in
                 let home = URL(fileURLWithPath: "/tmp/ez-grid-" + UUID().uuidString)
@@ -288,8 +318,17 @@ import SwiftUI
         try await Task.sleep(for: .milliseconds(50))
     }
 
-    func click(_ point: NSPoint) async throws {
-        let point = NSPoint(x: point.x + 20, y: point.y + 20)
+    func sheet(on parent: NSWindow) async throws -> NSWindow {
+        for _ in 0..<40 where parent.attachedSheet == nil { try await ready() }
+        guard let sheet = parent.attachedSheet else { throw CheckFailure("Missing sheet on \(parent.title)") }
+        try await Task.sleep(for: .milliseconds(300))
+        sheet.makeKeyAndOrderFront(nil)
+        return sheet
+    }
+
+    func click(_ point: NSPoint, in sheet: NSWindow? = nil) async throws {
+        let window = sheet ?? self.window
+        let point = sheet == nil ? NSPoint(x: point.x + 20, y: point.y + 20) : point
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             guard
                 let event = NSEvent.mouseEvent(
