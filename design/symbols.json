@@ -373,14 +373,14 @@
   {
     "id": "openNotes",
     "label": "Open",
-    "meaning": "Filter annotations by status (Open).",
+    "meaning": "Set or filter annotation status (Open).",
     "web": "Circle",
     "native": "circle"
   },
   {
     "id": "doneNotes",
     "label": "Done",
-    "meaning": "Filter annotations by status (Done).",
+    "meaning": "Set or filter annotation status (Done).",
     "web": "CircleCheck",
     "native": "checkmark.circle"
   },
@@ -390,5 +390,19 @@
     "meaning": "Filter annotations by status (All).",
     "web": "List",
     "native": "list.bullet"
+  },
+  {
+    "id": "reply",
+    "label": "Reply",
+    "meaning": "Compose a reply to this annotation.",
+    "web": "Reply",
+    "native": "arrowshape.turn.up.left"
+  },
+  {
+    "id": "locate",
+    "label": "Locate",
+    "meaning": "Find the annotation on the source page.",
+    "web": "LocateFixed",
+    "native": "scope"
   }
 ]

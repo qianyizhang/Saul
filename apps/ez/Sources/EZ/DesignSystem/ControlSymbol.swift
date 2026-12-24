@@ -58,6 +58,8 @@ enum ControlSymbol: String, CaseIterable {
     case openNotes
     case doneNotes
     case allNotes
+    case reply
+    case locate
     var label: String {
         switch self {
         case .copy: return "Copy"
@@ -116,6 +118,8 @@ enum ControlSymbol: String, CaseIterable {
         case .openNotes: return "Open"
         case .doneNotes: return "Done"
         case .allNotes: return "All"
+        case .reply: return "Reply"
+        case .locate: return "Locate"
         }
     }
     var systemImage: String {
@@ -176,6 +180,8 @@ enum ControlSymbol: String, CaseIterable {
         case .openNotes: return "circle"
         case .doneNotes: return "checkmark.circle"
         case .allNotes: return "list.bullet"
+        case .reply: return "arrowshape.turn.up.left"
+        case .locate: return "scope"
         }
     }
 }

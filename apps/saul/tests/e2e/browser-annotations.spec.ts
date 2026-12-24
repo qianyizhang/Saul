@@ -1567,6 +1567,18 @@ test('corner dock groups explanations and annotations without overlap', async ({
     await expect
       .poll(() => panel.evaluate(() => document.activeElement?.ariaLabel))
       .toBe('All annotations');
+    await expect
+      .poll(() =>
+        panel.evaluate(() => {
+          const back = document.querySelector('.annotation-back')!;
+          return {
+            icons: back.querySelectorAll('svg').length,
+            extraArrow: back.textContent?.includes('←'),
+            actions: document.querySelectorAll('.annotation-card-actions button svg').length,
+          };
+        }),
+      )
+      .toEqual({ icons: 1, extraArrow: false, actions: 4 });
     await panel.click('All annotations');
     await expect
       .poll(() =>

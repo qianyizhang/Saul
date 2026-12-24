@@ -221,7 +221,6 @@ export function AnnotationPanel({ windowId }: { windowId: number }) {
                 session.clearSelection();
               }}
             >
-              <span aria-hidden="true">←</span>
               <ControlLabel symbol="previous" label="All annotations" />
             </button>
             <span className="small muted truncate" title={page?.title}>

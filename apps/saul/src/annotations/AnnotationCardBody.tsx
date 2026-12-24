@@ -1,3 +1,4 @@
+import { ControlLabel } from '../ui/ControlLabel';
 import { annotationTextLimit } from '../../shared/protocol/annotations.ts';
 import { useId, type ReactNode, type Ref } from 'react';
 import { Notice } from '../ui/Notice';
@@ -156,17 +157,20 @@ export function AnnotationActions({
     <div className="row annotation-card-actions">
       {reply && (
         <button type="button" className="btn primary" disabled={busy} onClick={reply}>
-          Reply
+          <ControlLabel symbol="reply" />
         </button>
       )}
       <button ref={editRef} type="button" className="btn quiet" disabled={busy} onClick={edit}>
-        Edit
+        <ControlLabel symbol="edit" />
       </button>
       <button type="button" className="btn quiet" disabled={busy || !locate} onClick={locate}>
-        Locate
+        <ControlLabel symbol="locate" />
       </button>
       <button type="button" className="btn quiet" disabled={busy} onClick={toggleDone}>
-        {done ? 'Reopen' : 'Mark done'}
+        <ControlLabel
+          symbol={done ? 'openNotes' : 'doneNotes'}
+          label={done ? 'Reopen' : 'Mark done'}
+        />
       </button>
     </div>
   );
