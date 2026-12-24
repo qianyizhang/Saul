@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import { configurationNameLimit } from '../../../shared/model/presets.ts';
 import { useRef } from 'react';
 import { ControlIcon } from '../../ui/ControlIcon';
@@ -110,8 +111,8 @@ export function PresetSettings({
     clearTest();
   };
   return (
-    <section hidden={!visible} className="settings-section" aria-label="Model Presets">
-      <h2 className="view-title">Model Presets</h2>
+    <section hidden={!visible} className="settings-section" aria-label="Models">
+      <h2 className="view-title">Models</h2>
       <div className="settings-models">
         <div className="preset-browser">
           {presets.length > 6 && (
@@ -160,7 +161,7 @@ export function PresetSettings({
         <div className="stack preset-editor">
           <div className="compact-preset row">
             <label className="field grow">
-              Model Preset
+              Preset
               <select
                 aria-label="Model Preset"
                 value={selectedPresetId}
@@ -190,8 +191,9 @@ export function PresetSettings({
           {selectedPreset && (
             <fieldset className="stack settings-fields" disabled={testing}>
               <label className="field">
-                Preset name
+                Name
                 <input
+                  aria-label="Preset name"
                   maxLength={configurationNameLimit}
                   value={selectedPreset.name}
                   disabled={locked}
@@ -335,9 +337,7 @@ export function PresetSettings({
                   modelField={attachModelField}
                 />
               ) : selectedPreset.provider === 'chatgpt-plan' ? (
-                <p className="notice">
-                  Connect to Saul in Preferences → Integrations to use ChatGPT.
-                </p>
+                <p className="notice">Connect to Saul in Connections to use ChatGPT.</p>
               ) : selectedPreset.provider === 'chrome-ai' ? (
                 <p className="notice">{CHROME_AI_RETIRED_MESSAGE}</p>
               ) : (
@@ -359,7 +359,7 @@ export function PresetSettings({
                   className="btn quiet"
                   onClick={() => openConnections(currentConnection?.key)}
                 >
-                  Connections
+                  <ControlLabel symbol="connections" />
                 </button>
                 <button
                   className="btn danger"

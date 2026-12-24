@@ -1,3 +1,4 @@
+import { ControlLabel } from '../ui/ControlLabel';
 import { ConfirmationProvider, useConfirmation } from '../ui/ConfirmationProvider';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { ControlIcon } from '../ui/ControlIcon';
@@ -7,18 +8,20 @@ import { Tabs } from './Tabs';
 import { SummaryHistory, SummaryReader } from '../calls/ui/Summaries';
 import { useMinimumMode } from '../ui/useMinimumMode';
 import { PresentationSettings } from '../settings/ui/PresentationSettings';
+import { controlSymbols } from '../../browser/control-symbols';
+import { SettingsShortcuts } from '../settings/ui/SettingsShortcuts';
 import { NotificationSettings } from '../settings/ui/NotificationSettings';
 import { SETTINGS_SECTIONS, type SettingsSection } from '../settings/ui/settings-sections';
 import { DeepDiveHistory, DeepDiveSettings } from '../deep-dives/ui';
 
 const historyViews = [
-  ['history', 'Passages'],
-  ['summaries', 'Summaries'],
-  ['deep-dives', 'Deep dives'],
-  ['recently-deleted', 'Recently deleted'],
+  { id: 'history', symbol: 'passages' },
+  { id: 'summaries', symbol: 'summaries' },
+  { id: 'deep-dives', symbol: 'deepDives' },
+  { id: 'recently-deleted', symbol: 'deleted' },
 ] as const;
 
-type View = (typeof historyViews)[number][0] | 'tabs' | 'settings' | 'summary';
+type View = (typeof historyViews)[number]['id'] | 'tabs' | 'settings' | 'summary';
 function viewFromHash(): View {
   const hash = location.hash.slice(1);
   if (hash.startsWith('summary/')) return 'summary';
@@ -98,7 +101,11 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
           history.replaceState(null, '', route || location.pathname + location.search);
         requestConfirmation({
           title: 'Discard unsaved settings?',
-          message: 'Leaving Settings will discard your unsaved changes.',
+          message: deepDiveSettingsDirty
+            ? settingsDirty
+              ? 'Discard the settings draft and the unsaved Deep dives instruction?'
+              : 'Discard the unsaved Deep dives instruction?'
+            : 'Leaving Settings will discard your unsaved changes.',
           action: 'Discard changes',
           onConfirm: apply,
         });
@@ -106,7 +113,7 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
       }
       apply();
     },
-    [requestConfirmation, route, view, unsaved],
+    [requestConfirmation, route, view, unsaved, deepDiveSettingsDirty, settingsDirty],
   );
   useEffect(() => {
     const onHashChange = () => {
@@ -146,17 +153,17 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
         <nav className="nav" aria-label="Main navigation">
           {(
             [
-              ['history', 'History'],
-              ['tabs', 'Window'],
-              ['settings', 'Settings'],
+              { id: 'history', symbol: 'history' },
+              { id: 'tabs', symbol: 'tabs' },
+              { id: 'settings', symbol: 'settings' },
             ] as const
-          ).map(([id, label]) => (
+          ).map(({ id, symbol }) => (
             <button
               key={id}
               aria-current={
                 view === id ||
                 (id === 'history' &&
-                  (view === 'summary' || historyViews.some(([kind]) => kind === view)))
+                  (view === 'summary' || historyViews.some(({ id }) => id === view)))
                   ? 'page'
                   : undefined
               }
@@ -165,7 +172,7 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
                 navigate(id);
               }}
             >
-              {label}
+              <ControlLabel symbol={symbol} />
             </button>
           ))}
         </nav>
@@ -181,11 +188,11 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
           </a>
         )}
       </header>
-      {historyViews.some(([kind]) => kind === view) && (
+      {historyViews.some(({ id }) => id === view) && (
         <nav className="history-kinds" aria-label="History type">
-          {historyViews.map(([kind, label]) => (
+          {historyViews.map(({ id: kind, symbol }) => (
             <button key={kind} aria-pressed={view === kind} onClick={() => navigate(kind)}>
-              {label}
+              <ControlLabel symbol={symbol} />
             </button>
           ))}
         </nav>
@@ -205,14 +212,14 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
       {view === 'settings' && (
         <div className="settings-workspace">
           <nav className="settings-navigation" aria-label="Settings sections">
-            {SETTINGS_SECTIONS.map(([id, label]) => (
+            {SETTINGS_SECTIONS.map(({ id, symbol }) => (
               <button
                 type="button"
                 key={id}
                 aria-current={settingsSection === id ? 'page' : undefined}
                 onClick={() => setSettingsSection(id)}
               >
-                {label}
+                <ControlLabel symbol={symbol} />
               </button>
             ))}
           </nav>
@@ -222,9 +229,9 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
               value={settingsSection}
               onChange={(event) => setSettingsSection(event.target.value as SettingsSection)}
             >
-              {SETTINGS_SECTIONS.map(([id, label]) => (
+              {SETTINGS_SECTIONS.map(({ id, symbol }) => (
                 <option key={id} value={id}>
-                  {label}
+                  {controlSymbols[symbol].label}
                 </option>
               ))}
             </select>
@@ -232,7 +239,7 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
           <div className="settings-content">
             <section
               hidden={settingsSection !== 'preferences'}
-              className="panel settings-section"
+              className="settings-section preferences"
               aria-label="Preferences"
             >
               <h2 className="view-title">Preferences</h2>
@@ -241,10 +248,9 @@ function WorkspaceContent({ popup }: { popup: boolean }) {
               </p>
               <PresentationSettings preference={presentation} />
               <NotificationSettings />
-            </section>
-            <div hidden={settingsSection !== 'preferences'}>
               <DeepDiveSettings onDirty={markDeepDiveSettingsDirty} />
-            </div>
+              <SettingsShortcuts visible={settingsSection === 'preferences'} />
+            </section>
             <Settings
               initialPresetId={settingsLink.get('preset') ?? undefined}
               initialActionId={settingsLink.get('action') ?? undefined}

@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import type { Ref } from 'react';
 import { ControlIcon } from '../../ui/ControlIcon';
 import type { useSettingsEditor } from './useSettingsEditor';
@@ -60,7 +61,7 @@ export function SettingsFeedback({
             aria-label="Stop test"
             title="Stop test"
           >
-            Stop
+            <ControlLabel symbol="stop" />
           </button>
         </div>
       )}
@@ -86,7 +87,8 @@ export function SettingsFeedback({
       {showActions && (
         <div className="row between">
           <span className="small muted" role="status">
-            {dirty ? 'Unsaved changes' : saved ? 'Saved' : null}
+            {dirty && section === 'preferences' && 'Settings · '}
+            {dirty ? <span>Unsaved changes</span> : saved ? 'Saved' : null}
           </span>
           <div className="row">
             {draft.blocked && (
@@ -112,7 +114,11 @@ export function SettingsFeedback({
               aria-label={reloadLabel}
               title={reloadLabel}
             >
-              {dirty ? 'Discard…' : <ControlIcon symbol="reload" />}
+              {dirty ? (
+                <ControlLabel symbol="discard" label="Discard…" />
+              ) : (
+                <ControlIcon symbol="reload" />
+              )}
             </button>
             {showSave && !(readOnlySection && draft.blocked) && (
               <button
@@ -121,7 +127,11 @@ export function SettingsFeedback({
                 disabled={!dirty || testing || saving || speechBusy || draft.blocked}
                 onClick={save}
               >
-                {saving ? 'Saving…' : readOnlySection ? 'Save settings' : 'Save'}
+                {saving ? (
+                  'Saving…'
+                ) : (
+                  <ControlLabel symbol="save" label={readOnlySection ? 'Save settings' : 'Save'} />
+                )}
               </button>
             )}
           </div>

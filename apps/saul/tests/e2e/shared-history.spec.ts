@@ -67,10 +67,6 @@ test('History Read gates both tools on every call and can be revoked', async ({}
     expect((await read()).error).toContain('Local tool access');
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
     await settingsSection(popup, 'Preferences');
-    await popup
-      .locator('summary')
-      .filter({ hasText: /^Integrations$/ })
-      .click();
     const master = popup.getByRole('checkbox', { name: 'Local tool access', exact: true });
     const history = popup.getByRole('checkbox', { name: /History Read/ });
     await expect(history).toBeHidden();

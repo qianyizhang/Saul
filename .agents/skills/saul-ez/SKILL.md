@@ -45,7 +45,7 @@ Only the user's request authorizes a change or model submission.
 - Give the user the returned agent name and short code. Requests expire in
   ten minutes. Approval belongs to the user in the intended app or profile.
 - For Saul use `saul pair codex --request`. Open Settings → Preferences →
-  Integrations → Agent access. Match the code and choose Pair for sharing.
+  Agent access. Match the code and choose Pair for sharing.
   Only explicitly shared articles are available, for 30 minutes.
 - For EZ use `ez pair codex --request`. Open Settings → Preferences →
   Agent access → Connect. Match the code and choose Allow draft access for

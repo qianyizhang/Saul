@@ -1,7 +1,8 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import { reconnectNative } from '../../native/control-messages';
 import { useEffect, useRef, useState } from 'react';
 import { CommandCopy } from '../../ui/CommandCopy';
-import { ActionLabel } from '../../ui/ActionLabel';
+
 import { accessLevel } from '../../../shared/protocol/local-access.mts';
 import { STATUS_KEY, isNativeBridgeStatus, type NativeBridgeStatus } from '../../native/bridge';
 import {
@@ -111,14 +112,9 @@ export function NativeBridge() {
   const missingHelper = status.error?.includes('Specified native messaging host not found');
   const install = `node scripts/setup.mts --components tabs --extension-id ${chrome.runtime.id}`;
   return (
-    <section className="panel stack">
-      <label className="toggle">
-        <span>
-          <strong>Local tool access</strong>
-          <span className="small muted minimum-only" aria-hidden="true">
-            {' · Local programs can read tab titles and URLs'}
-          </span>
-        </span>
+    <section className="panel stack local-tools">
+      <label className="toggle preference-row">
+        <ControlLabel symbol="localTools" />
         <input
           type="checkbox"
           aria-describedby="local-tool-access-effects"
@@ -127,9 +123,13 @@ export function NativeBridge() {
           onChange={(event) => void save('enabled', event.target.checked)}
         />
       </label>
-      <p id="local-tool-access-effects" className="small standard-only">
-        The CLI, Codex and other programs under your OS user can read tab titles, URLs, windows and
-        groups. Incognito tabs are excluded. Saul’s Window view works independently.
+      <p id="local-tool-access-effects" className="small muted">
+        Allows local apps to read tab titles and URLs.
+        <span className="standard-only">
+          {' '}
+          This includes windows and groups. Incognito tabs are excluded. Saul’s Window view works
+          independently.
+        </span>
       </p>
       {access?.enabled && (
         <fieldset className="stack settings-fields" disabled={saving}>
@@ -179,7 +179,7 @@ export function NativeBridge() {
           })}
         </fieldset>
       )}
-      <div className="row between">
+      <div className={status.state === 'disabled' ? 'standard-only' : 'row between'}>
         <span className="badge" role="status">
           {status.state === 'connected'
             ? 'Connected to native host'
@@ -218,11 +218,8 @@ export function NativeBridge() {
         </p>
       )}
       <details ref={setup}>
-        <summary
-          aria-label="Local tool setup and diagnostics"
-          title="Local tool setup and diagnostics"
-        >
-          <ActionLabel short="Tool setup" full="Local tool setup and diagnostics" />
+        <summary className="preference-row">
+          <ControlLabel symbol="helperSetup" />
         </summary>
         <div className="stack" style={{ marginTop: 12 }}>
           <p className="small muted standard-only">
@@ -262,6 +259,13 @@ export function NativeBridge() {
             choose a session explicitly.
           </p>
           <code className="code">Extension ID: {chrome.runtime.id}</code>
+          <details>
+            <summary>History and configuration helper setup</summary>
+            <CommandCopy
+              command={`pnpm native:install --chatgpt --extension-id ${chrome.runtime.id}`}
+              label="Copy history and configuration helper setup command"
+            />
+          </details>
           <p className="small muted standard-only">
             Local tool access lets programs under your login use its grants. Turning it off leaves
             independent pairings unchanged.

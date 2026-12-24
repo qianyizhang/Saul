@@ -19,7 +19,7 @@ export function OverflowMenu({
       label={
         <>
           <ControlIcon symbol="more" />
-          <span className={compact ? 'sr-only' : undefined}>{label}</span>
+          <span className={compact ? 'sr-only' : 'standard-only'}>{label}</span>
         </>
       }
       className={['overflow-menu', className].filter(Boolean).join(' ')}

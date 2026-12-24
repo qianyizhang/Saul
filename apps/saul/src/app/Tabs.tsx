@@ -1,3 +1,4 @@
+import { ControlLabel } from '../ui/ControlLabel';
 import { ControlIcon } from '../ui/ControlIcon';
 import { ActionLabel } from '../ui/ActionLabel';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -257,7 +258,7 @@ export function Tabs() {
           <span>{notice}</span>
           {undo && (
             <button className="btn quiet" disabled={busy} onClick={() => void restore()}>
-              Undo
+              <ControlLabel symbol="undo" label="Undo" />
             </button>
           )}
         </div>
@@ -298,7 +299,7 @@ export function Tabs() {
               onClick={() => setGrouping(!grouping)}
               aria-expanded={grouping}
             >
-              Group
+              <ControlLabel symbol="groupTabs" label="Group" />
             </button>
             <select
               aria-label="Move to"
@@ -335,7 +336,7 @@ export function Tabs() {
                   .finally(() => setBusy(false));
               }}
             >
-              Run Action…
+              <ControlLabel symbol="actions" label="Run Action…" />
             </button>
             <button
               className="btn quiet"
@@ -345,7 +346,7 @@ export function Tabs() {
                 setGrouping(false);
               }}
             >
-              Clear
+              <ControlLabel symbol="close" label="Clear" />
             </button>
           </div>
           {hasPins && (
@@ -375,7 +376,7 @@ export function Tabs() {
                 aria-label="Create group"
                 title="Create group"
               >
-                <ActionLabel short="Create" full="Create group" />
+                <ActionLabel symbol="add" short="Create" full="Create group" />
               </button>
               {groups.length > 0 && (
                 <select

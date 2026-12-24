@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import { sharedWrite } from '../../../shared/model/action.ts';
 import { configurationNameLimit } from '../../../shared/model/presets.ts';
 import { useEffect, useRef, useState } from 'react';
@@ -55,8 +56,19 @@ export function ActionSettings({
     <div className="stack">
       <div>
         <div className="action-binding-columns small muted">
-          <span>Action</span>
-          <span>Model Preset</span>
+          <span className="row">
+            Action
+            <button
+              className="btn icon quiet"
+              disabled={!add.enabled}
+              onClick={() => onEdit({ type: 'add-recipe', id: crypto.randomUUID() })}
+              aria-label="Add action"
+              title={add.reason ?? 'Add action'}
+            >
+              <ControlIcon symbol="add" />
+            </button>
+          </span>
+          <span>Preset</span>
         </div>
         <ul aria-label="Reading actions" className="action-bindings">
           {configuration.recipes.map((item) => {
@@ -106,7 +118,7 @@ export function ActionSettings({
           <p role="alert">Agent execution is unavailable. Choose a model to repair this Action.</p>
         )}
         <label className="field">
-          Default Model Preset
+          Default preset
           <select
             ref={presetField}
             aria-label={`Default Model Preset for ${recipe.name}`}
@@ -143,7 +155,9 @@ export function ActionSettings({
           </p>
         )}
         <details key={recipe.id} open={!!recipe.sharedTarget}>
-          <summary>Edit action</summary>
+          <summary aria-label="Edit action">
+            <ControlLabel symbol="edit" label="Edit action" />
+          </summary>
           <div className="stack settings-disclosure">
             <label className="field">
               Action name
@@ -293,15 +307,6 @@ export function ActionSettings({
             Add Illustrate
           </button>
         )}
-        <button
-          className="btn"
-          disabled={!add.enabled}
-          onClick={() => onEdit({ type: 'add-recipe', id: crypto.randomUUID() })}
-          aria-label="Add action"
-          title={add.reason ?? 'Add action'}
-        >
-          <ControlIcon symbol="add" /> Add action
-        </button>
       </div>
     </div>
   );

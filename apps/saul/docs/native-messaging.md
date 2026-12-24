@@ -21,7 +21,7 @@ It cannot identify an application or an individual chat. See the
 1. Ask the intended local agent to run `~/.saul/bin/saul pair codex --request`.
    Use a different lowercase name for each registration. The agent returns
    the name and an eight-character confirmation code. No access starts yet.
-2. Open **Settings → Preferences → Integrations → Agent access** in the
+2. Open **Settings → Preferences → Agent access** in the
    intended Chrome profile. Match the agent name and short code. Choose
    **Pair for sharing**. Only articles explicitly shared with this registration
    become available. Use **Check again** to refresh a pending request or
@@ -53,7 +53,7 @@ Action bindings. [Check both apps](../../../docs/setup.md#check-both-apps)
 with `saul preflight --both`.
 
 Run **capabilities** to check this pair's granted operations and scopes in
-the current Chrome profile. In **Preferences → Integrations → Agent access**,
+the current Chrome profile. In **Preferences → Agent access**,
 open **Permissions** for the pairing and enable **Settings → Read**.
 This includes saved prompts. Changing access expires current shares.
 
@@ -166,7 +166,7 @@ and [paired browser tests](../tests/e2e/article-access.spec.ts).
   for 30 minutes. **Undo** stops future reads of just that share, including
   continuations. It cannot retract text already read. **Dismiss** hides the
   notice and keeps the share available. You can also choose **Stop sharing**
-  in Settings → Preferences → Integrations → Agent access.
+  in Settings → Preferences → Agent access.
   No chat message or model request is sent. Ask the recipient to use `saul_shares_list`
   and pass a returned `shareId` to `saul_document_read`.
 - **Check a failed share.** Make sure the article text is visible and
@@ -191,7 +191,7 @@ SAUL_INTEGRATION=codex ~/.saul/bin/saul documents read '{"shareId":"RETURNED_UUI
 SAUL_INTEGRATION=codex ~/.saul/bin/saul documents read '{"cursor":"NEXT_UUID"}'
 ```
 
-If Chrome cannot find the tab helper, choose **Tab helper** in Integrations.
+If Chrome cannot find the tab helper, choose **Tab helper** in Preferences.
 After running the setup command, choose **Reconnect**. A paired integration can
 [reconnect](../tests/e2e/settings-layout.spec.ts) with Local tool access off.
 
@@ -264,13 +264,13 @@ Call. [Browser journey](../tests/e2e/article-access.spec.ts) ·
 
 This table covers the profile-wide Tab board. For a paired client use the [article check](#pair-an-integration) instead.
 
-| Goal                            | Control or evidence                                                                                                                                                                                                                                  |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Connect the tab host            | Enable **Local tool access** in Settings → Preferences → Integrations. If Chrome cannot find the tab helper, choose **Tab helper** for the installation command, then **Reconnect**. For other disconnections, use **Reconnect** while access is on. |
-| Grant additional capabilities   | Enable **History Read** or **Organize tabs and windows**, or set **Pages** and **Annotations** to the [permission level](#local-tool-permissions) you need.                                                                                          |
-| Verify the installed connection | `pnpm verify:connection` from `apps/saul`, with optional `--extension-id YOUR_ID`                                                                                                                                                                    |
-| Interpret verification          | **0** connected, **2** waiting for a matching browser, **1** error                                                                                                                                                                                   |
-| Activate an upgrade             | Reconnect after current work ends. Quit and reopen Codex to replace its old MCP process. [Panel diagnosis](mcp-app.md#troubleshooting-the-codex-panel)                                                                                               |
+| Goal                            | Control or evidence                                                                                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connect the tab host            | Enable **Local tool access** in Settings → Preferences. If Chrome cannot find the tab helper, choose **Tab helper** for the installation command, then **Reconnect**. For other disconnections, use **Reconnect** while access is on. |
+| Grant additional capabilities   | Enable **History Read** or **Organize tabs and windows**, or set **Pages** and **Annotations** to the [permission level](#local-tool-permissions) you need.                                                                           |
+| Verify the installed connection | `pnpm verify:connection` from `apps/saul`, with optional `--extension-id YOUR_ID`                                                                                                                                                     |
+| Interpret verification          | **0** connected, **2** waiting for a matching browser, **1** error                                                                                                                                                                    |
+| Activate an upgrade             | Reconnect after current work ends. Quit and reopen Codex to replace its old MCP process. [Panel diagnosis](mcp-app.md#troubleshooting-the-codex-panel)                                                                                |
 
 - **Read-only check** — Uses the existing `saul-tabs` command, environment and working directory. Checks MCP initialization, expected tools, the App resource, browser sessions and inventory counts. Omits titles, URLs and page text. Rejects missing, disabled or non-local registrations.
 - **Limits** — A fresh MCP process does not refresh an active chat or prove page actions, inference or rendering. Use the [disposable-profile harness](testing.md) for simulated mutations.

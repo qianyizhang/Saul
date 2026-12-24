@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import type { SettingsOperations } from '../draft';
 import { ConnectionForm } from './ConnectionForm';
 import { ControlIcon } from '../../ui/ControlIcon';
@@ -71,7 +72,7 @@ function ConnectionRow({
   setup,
   remove,
   manage,
-  integrations,
+  showHelper,
 }: {
   connection: ConnectionDefinition;
   presetCount: number;
@@ -84,7 +85,7 @@ function ConnectionRow({
   setup: () => void;
   remove: () => void;
   manage: (action: ConnectionManagementAction) => void;
-  integrations: () => void;
+  showHelper: () => void;
 }) {
   const [status, setStatus] = useState<ConnectionStatus>();
   const [error, setError] = useState<Error>();
@@ -218,8 +219,8 @@ function ConnectionRow({
                     : 'Not set up'}
         </span>
         {!enabled ? (
-          <button type="button" className="btn" onClick={integrations}>
-            Open Integrations
+          <button type="button" className="btn" onClick={showHelper}>
+            Credential helper
           </button>
         ) : !ready || signedOut || status?.connected === false ? (
           <button type="button" className="btn" disabled={locked || dirty} onClick={setup}>
@@ -235,7 +236,7 @@ function ConnectionRow({
               check();
             }}
           >
-            Check
+            <ControlLabel symbol="refresh" label="Check" />
           </button>
         )}
       </div>
@@ -260,7 +261,7 @@ type ConnectionSettingsProps = {
   dirty: boolean;
   commit: CommitSetup;
   manageConnection: (change: ConnectionChange) => Promise<void>;
-  integrations: () => void;
+  showHelper: () => void;
   onDirty: (dirty: boolean) => void;
   focusConnection?: string;
   onConnectionFocused: () => void;
@@ -274,7 +275,7 @@ export function ConnectionSettings({
   dirty,
   commit,
   manageConnection,
-  integrations,
+  showHelper,
   onDirty,
   focusConnection,
   onConnectionFocused,
@@ -430,7 +431,7 @@ export function ConnectionSettings({
                 aria-label="Check original account"
                 onClick={() => void setup.repairAccount(pending, 'check')}
               >
-                Check
+                <ControlLabel symbol="refresh" label="Check" />
               </button>
             )}
             {pending.definition.kind === 'chatgpt-plan' &&
@@ -689,7 +690,7 @@ export function ConnectionSettings({
               setManagement({ key: connection.key, action });
               onDirty(true);
             }}
-            integrations={integrations}
+            showHelper={showHelper}
           />
         ))
       )}
@@ -727,7 +728,7 @@ export function ConnectionPresetWarnings({
             “{p.name}”: model “{p.model}” is no longer available.
           </span>
           <button type="button" className="btn" onClick={() => edit(p.id)}>
-            Edit preset
+            <ControlLabel symbol="edit" label="Edit preset" />
           </button>
         </div>
       ))}

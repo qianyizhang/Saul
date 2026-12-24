@@ -20,7 +20,7 @@ export function requestPairing(code: string) {
     integration: code.split('.')[1],
     confirmation: confirmation(code),
     expiresInMinutes,
-    next: 'Saul Settings → Preferences → Integrations → Agent access → Match code',
+    next: 'Saul Settings → Preferences → Agent access → Match code',
   };
 }
 

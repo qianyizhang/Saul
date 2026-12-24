@@ -81,8 +81,8 @@ test('full reader links remain compatible and keep single-page reading clear @sm
     true,
   );
   const back = reader.getByRole('link', { name: 'Saved summaries' });
-  // Accessible names alone missed the duplicate "History" label in Min Mode.
-  await expect(back).toHaveText('← Summaries', { useInnerText: true });
+  await expect(back.locator('svg')).toBeVisible();
+  await expect(back.locator('.control-caption')).toHaveCSS('inline-size', '1px');
   await expect(back).toHaveAttribute('href', '#summaries');
   await back.click();
   await expect(
@@ -152,5 +152,5 @@ test('single-page setup with no usable Write presets keeps the source and Preset
   await setup.getByRole('link', { name: 'Open presets' }).click();
   const settings = await settingsOpened;
   await expect(settings).toHaveURL(/#settings$/);
-  await expect(settings.getByRole('region', { name: 'Model Presets', exact: true })).toBeVisible();
+  await expect(settings.getByRole('region', { name: 'Models', exact: true })).toBeVisible();
 });

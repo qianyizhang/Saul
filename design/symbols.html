@@ -63,8 +63,9 @@
   <h1>Shared control symbols</h1>
   <p>
     EZ and Saul share meanings and accessible names. Native controls use SF Symbols; web controls
-    use Lucide. Copy, Send and Refresh show symbols in both modes. Other familiar controls may show
-    symbols in Min Mode. Menus and consequential actions keep clear text when needed.
+    use Lucide. Copy, Send and Refresh show symbols in both modes. Min Mode uses icons without
+    captions for navigation, commands and preferences. Hover or focus to reveal names. Menus and
+    consequential actions keep clear text when needed.
   </p>
   <p>
     Every symbol button needs a full accessible name and tooltip. Refresh never regenerates; Reuse
@@ -680,6 +681,857 @@
           <td>Image</td>
           <td>View or work with an image.</td>
           <td><code>photo</code><small>Image</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-layout-grid"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect width="7" height="7" x="3" y="3" rx="1"></rect>
+              <rect width="7" height="7" x="14" y="3" rx="1"></rect>
+              <rect width="7" height="7" x="14" y="14" rx="1"></rect>
+              <rect width="7" height="7" x="3" y="14" rx="1"></rect>
+            </svg>
+          </td>
+          <td>Overview</td>
+          <td>Review the default reading setup.</td>
+          <td><code>square.grid.2x2</code><small>LayoutGrid</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-box"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
+              ></path>
+              <path d="m3.3 7 8.7 5 8.7-5"></path>
+              <path d="M12 22V12"></path>
+            </svg>
+          </td>
+          <td>Models</td>
+          <td>Configure saved model presets.</td>
+          <td><code>cube</code><small>Box</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-mouse-pointer-click"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M14 4.1 12 6"></path>
+              <path d="m5.1 8-2.9-.8"></path>
+              <path d="m6 12-1.9 2"></path>
+              <path d="M7.2 2.2 8 5.1"></path>
+              <path
+                d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"
+              ></path>
+            </svg>
+          </td>
+          <td>Actions</td>
+          <td>Choose or configure an Action.</td>
+          <td><code>cursorarrow.click</code><small>MousePointerClick</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-workflow"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect width="8" height="8" x="3" y="3" rx="2"></rect>
+              <path d="M7 11v4a2 2 0 0 0 2 2h4"></path>
+              <rect width="8" height="8" x="13" y="13" rx="2"></rect>
+            </svg>
+          </td>
+          <td>Calls</td>
+          <td>Configure page Calls.</td>
+          <td><code>point.3.connected.trianglepath.dotted</code><small>Workflow</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-sliders-horizontal"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M10 5H3"></path>
+              <path d="M12 19H3"></path>
+              <path d="M14 3v4"></path>
+              <path d="M16 17v4"></path>
+              <path d="M21 12h-9"></path>
+              <path d="M21 19h-5"></path>
+              <path d="M21 5h-7"></path>
+              <path d="M8 10v4"></path>
+              <path d="M8 12H3"></path>
+            </svg>
+          </td>
+          <td>Preferences</td>
+          <td>Adjust presentation and local access.</td>
+          <td><code>slider.horizontal.3</code><small>SlidersHorizontal</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-plug"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 22v-5"></path>
+              <path d="M15 8V2"></path>
+              <path
+                d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"
+              ></path>
+              <path d="M9 8V2"></path>
+            </svg>
+          </td>
+          <td>Connections</td>
+          <td>Manage accounts, endpoints and credentials.</td>
+          <td><code>powerplug</code><small>Plug</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-focus"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+              <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+              <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+            </svg>
+          </td>
+          <td>Min Mode</td>
+          <td>Hide control captions and secondary guidance.</td>
+          <td><code>viewfinder</code><small>Focus</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-bell-off"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M10.268 21a2 2 0 0 0 3.464 0"></path>
+              <path
+                d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742"
+              ></path>
+              <path d="m2 2 20 20"></path>
+              <path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05"></path>
+            </svg>
+          </td>
+          <td>Mute error notifications</td>
+          <td>Silence notifications while keeping inline errors.</td>
+          <td><code>bell.slash</code><small>BellOff</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-telescope"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="m10.065 12.493-6.18 1.318a.934.934 0 0 1-1.108-.702l-.537-2.15a1.07 1.07 0 0 1 .691-1.265l13.504-4.44"
+              ></path>
+              <path d="m13.56 11.747 4.332-.924"></path>
+              <path d="m16 21-3.105-6.21"></path>
+              <path
+                d="M16.485 5.94a2 2 0 0 1 1.455-2.425l1.09-.272a1 1 0 0 1 1.212.727l1.515 6.06a1 1 0 0 1-.727 1.213l-1.09.272a2 2 0 0 1-2.425-1.455z"
+              ></path>
+              <path d="m6.158 8.633 1.114 4.456"></path>
+              <path d="m8 21 3.105-6.21"></path>
+              <circle cx="12" cy="13" r="2"></circle>
+            </svg>
+          </td>
+          <td>Deep dives</td>
+          <td>Review saved Deep dives or configure their instruction.</td>
+          <td><code>binoculars</code><small>Telescope</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-keyboard"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M10 8h.01"></path>
+              <path d="M12 12h.01"></path>
+              <path d="M14 8h.01"></path>
+              <path d="M16 12h.01"></path>
+              <path d="M18 8h.01"></path>
+              <path d="M6 8h.01"></path>
+              <path d="M7 16h10"></path>
+              <path d="M8 12h.01"></path>
+              <rect width="20" height="16" x="2" y="4" rx="2"></rect>
+            </svg>
+          </td>
+          <td>Shortcuts</td>
+          <td>Review the current keyboard assignments.</td>
+          <td><code>keyboard</code><small>Keyboard</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-bot"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 8V4H8"></path>
+              <rect width="16" height="12" x="4" y="8" rx="2"></rect>
+              <path d="M2 14h2"></path>
+              <path d="M20 14h2"></path>
+              <path d="M15 13v2"></path>
+              <path d="M9 13v2"></path>
+            </svg>
+          </td>
+          <td>Agent access</td>
+          <td>Manage agent pairings and their permissions.</td>
+          <td><code>person.badge.key</code><small>Bot</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-square-terminal lucide-terminal-square"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="m7 11 2-2-2-2"></path>
+              <path d="M11 13h4"></path>
+              <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+            </svg>
+          </td>
+          <td>Local tool access</td>
+          <td>Allow local programs to access this browser profile.</td>
+          <td><code>terminal</code><small>SquareTerminal</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-wrench"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"
+              ></path>
+            </svg>
+          </td>
+          <td>Helper setup</td>
+          <td>Find helper installation commands and diagnostics.</td>
+          <td><code>wrench</code><small>Wrench</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-clock-3"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M12 6v6h4"></path>
+            </svg>
+          </td>
+          <td>History</td>
+          <td>Open saved work.</td>
+          <td><code>clock</code><small>Clock3</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-panels-top-left lucide-layout"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+              <path d="M3 9h18"></path>
+              <path d="M9 21V9"></path>
+            </svg>
+          </td>
+          <td>Window</td>
+          <td>Organize tabs in the current window.</td>
+          <td><code>macwindow.on.rectangle</code><small>PanelsTopLeft</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-settings"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
+              ></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </td>
+          <td>Settings</td>
+          <td>Open settings for the indicated app or feature.</td>
+          <td><code>gearshape</code><small>Settings</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-book-open"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 5v16"></path>
+              <path
+                d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"
+              ></path>
+            </svg>
+          </td>
+          <td>Passages</td>
+          <td>Browse saved passages.</td>
+          <td><code>book</code><small>BookOpen</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-file-text"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+              ></path>
+              <path d="M14 2v5a1 1 0 0 0 1 1h5"></path>
+              <path d="M10 9H8"></path>
+              <path d="M16 13H8"></path>
+              <path d="M16 17H8"></path>
+            </svg>
+          </td>
+          <td>Summaries</td>
+          <td>Read page summaries.</td>
+          <td><code>doc.text</code><small>FileText</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-archive"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect width="20" height="5" x="2" y="3" rx="1"></rect>
+              <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"></path>
+              <path d="M10 12h4"></path>
+            </svg>
+          </td>
+          <td>Recently deleted</td>
+          <td>Review items available for restoration.</td>
+          <td><code>archivebox</code><small>Archive</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-message-square-text"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"
+              ></path>
+              <path d="M7 11h10"></path>
+              <path d="M7 15h6"></path>
+              <path d="M7 7h8"></path>
+            </svg>
+          </td>
+          <td>Annotations</td>
+          <td>Review notes and captured evidence.</td>
+          <td><code>text.bubble</code><small>MessageSquareText</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-message-circle"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"
+              ></path>
+            </svg>
+          </td>
+          <td>Answer</td>
+          <td>Read the answer from this attempt.</td>
+          <td><code>bubble.left</code><small>MessageCircle</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-scan-text"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+              <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+              <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+              <path d="M7 8h8"></path>
+              <path d="M7 12h10"></path>
+              <path d="M7 16h6"></path>
+            </svg>
+          </td>
+          <td>Inspect</td>
+          <td>Inspect the recorded input and output.</td>
+          <td><code>text.viewfinder</code><small>ScanText</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-save"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
+              ></path>
+              <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path>
+              <path d="M7 3v4a1 1 0 0 0 1 1h7"></path>
+            </svg>
+          </td>
+          <td>Save</td>
+          <td>Save the current draft.</td>
+          <td><code>square.and.arrow.down</code><small>Save</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-undo-2"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M9 14 4 9l5-5"></path>
+              <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path>
+            </svg>
+          </td>
+          <td>Discard</td>
+          <td>Discard pending edits to the identified draft.</td>
+          <td><code>arrow.uturn.backward</code><small>Undo2</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-undo"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 7v6h6"></path>
+              <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+            </svg>
+          </td>
+          <td>Undo</td>
+          <td>Reverse the last completed change.</td>
+          <td><code>arrow.uturn.left</code><small>Undo</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-chevron-left"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="m15 18-6-6 6-6"></path>
+            </svg>
+          </td>
+          <td>Previous</td>
+          <td>Return to the previous page or enclosing list.</td>
+          <td><code>chevron.left</code><small>ChevronLeft</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-chevron-right"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="m9 18 6-6-6-6"></path>
+            </svg>
+          </td>
+          <td>Next</td>
+          <td>Continue to the next page.</td>
+          <td><code>chevron.right</code><small>ChevronRight</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-folder-plus"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 10v6"></path>
+              <path d="M9 13h6"></path>
+              <path
+                d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
+              ></path>
+            </svg>
+          </td>
+          <td>Group</td>
+          <td>Group the selected tabs.</td>
+          <td><code>folder.badge.plus</code><small>FolderPlus</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-messages-square"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"
+              ></path>
+              <path
+                d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"
+              ></path>
+            </svg>
+          </td>
+          <td>Ask Codex</td>
+          <td>Open the conversation composer.</td>
+          <td><code>bubble.left.and.bubble.right</code><small>MessagesSquare</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-circle"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="12" r="10"></circle>
+            </svg>
+          </td>
+          <td>Open</td>
+          <td>Filter annotations by status (Open).</td>
+          <td><code>circle</code><small>Circle</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-circle-check lucide-check-circle-2"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="m16 9-5.5 5.5L8 12"></path>
+            </svg>
+          </td>
+          <td>Done</td>
+          <td>Filter annotations by status (Done).</td>
+          <td><code>checkmark.circle</code><small>CircleCheck</small></td>
+        </tr>
+        <tr>
+          <td>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-list"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 5h.01"></path>
+              <path d="M3 12h.01"></path>
+              <path d="M3 19h.01"></path>
+              <path d="M8 5h13"></path>
+              <path d="M8 12h13"></path>
+              <path d="M8 19h13"></path>
+            </svg>
+          </td>
+          <td>All</td>
+          <td>Filter annotations by status (All).</td>
+          <td><code>list.bullet</code><small>List</small></td>
         </tr>
       </tbody>
     </table>

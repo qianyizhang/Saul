@@ -45,7 +45,7 @@ function present(url: string, outcome: Outcome, name: string, css: string) {
       stopped: ['Sharing stopped', 'This share is no longer available to ' + recipient + '.'],
       uncertain: [
         'Couldn’t confirm Undo',
-        'Check this share in Saul Settings → Preferences → Integrations.',
+        'Check this share in Saul Settings → Preferences → Agent access.',
       ],
     } as const
   )[outcome];

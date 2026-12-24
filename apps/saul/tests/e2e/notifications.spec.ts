@@ -46,7 +46,7 @@ test('mute from a toast applies across tabs and restart; Settings can unmute wit
   await settingsSection(popup, 'Preferences');
   const toggle = popup.getByRole('checkbox', { name: 'Mute error notifications' });
   await expect(toggle).toBeChecked();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await apiConnections(popup);
   await popup.getByLabel('Endpoint', { exact: true }).fill('invalid endpoint');
   await settingsSection(popup, 'Preferences');

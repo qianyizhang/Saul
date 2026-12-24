@@ -1,3 +1,4 @@
+import { ControlLabel } from '../ui/ControlLabel';
 import { useConfirmation } from '../ui/ConfirmationProvider';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { request } from '../platform/chrome/messages';
@@ -239,7 +240,10 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
 
   return (
     <details className="panel" data-deep-dive-settings>
-      <summary>Deep dives</summary>
+      <summary className="preference-row">
+        <ControlLabel symbol="deepDives" />
+        {changed && <span className="collapsed-draft small">Unsaved</span>}
+      </summary>
       <form
         className="stack"
         aria-label="Deep dive settings"
@@ -282,7 +286,7 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
             </span>
           )}
           <button type="submit" className="btn primary" disabled={!changed || saving}>
-            {saving ? 'Saving…' : 'Save instruction'}
+            {saving ? 'Saving…' : <ControlLabel symbol="save" label="Save instruction" />}
           </button>
           <button
             type="button"
@@ -295,7 +299,7 @@ export function DeepDiveSettings({ onDirty }: { onDirty: (dirty: boolean) => voi
               setError('');
             }}
           >
-            Discard
+            <ControlLabel symbol="discard" label="Discard" />
           </button>
         </div>
       </form>

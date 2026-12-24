@@ -26,6 +26,38 @@ enum ControlSymbol: String, CaseIterable {
     case pin
     case requiresPermission
     case image
+    case overview
+    case models
+    case actions
+    case calls
+    case preferences
+    case connections
+    case minMode
+    case muteErrors
+    case deepDives
+    case shortcuts
+    case agentAccess
+    case localTools
+    case helperSetup
+    case history
+    case tabs
+    case settings
+    case passages
+    case summaries
+    case deleted
+    case annotations
+    case answer
+    case inspect
+    case save
+    case discard
+    case undo
+    case previous
+    case next
+    case groupTabs
+    case ask
+    case openNotes
+    case doneNotes
+    case allNotes
     var label: String {
         switch self {
         case .copy: return "Copy"
@@ -52,6 +84,38 @@ enum ControlSymbol: String, CaseIterable {
         case .pin: return "Pinned"
         case .requiresPermission: return "Requires permission"
         case .image: return "Image"
+        case .overview: return "Overview"
+        case .models: return "Models"
+        case .actions: return "Actions"
+        case .calls: return "Calls"
+        case .preferences: return "Preferences"
+        case .connections: return "Connections"
+        case .minMode: return "Min Mode"
+        case .muteErrors: return "Mute error notifications"
+        case .deepDives: return "Deep dives"
+        case .shortcuts: return "Shortcuts"
+        case .agentAccess: return "Agent access"
+        case .localTools: return "Local tool access"
+        case .helperSetup: return "Helper setup"
+        case .history: return "History"
+        case .tabs: return "Window"
+        case .settings: return "Settings"
+        case .passages: return "Passages"
+        case .summaries: return "Summaries"
+        case .deleted: return "Recently deleted"
+        case .annotations: return "Annotations"
+        case .answer: return "Answer"
+        case .inspect: return "Inspect"
+        case .save: return "Save"
+        case .discard: return "Discard"
+        case .undo: return "Undo"
+        case .previous: return "Previous"
+        case .next: return "Next"
+        case .groupTabs: return "Group"
+        case .ask: return "Ask Codex"
+        case .openNotes: return "Open"
+        case .doneNotes: return "Done"
+        case .allNotes: return "All"
         }
     }
     var systemImage: String {
@@ -80,6 +144,38 @@ enum ControlSymbol: String, CaseIterable {
         case .pin: return "pin"
         case .requiresPermission: return "lock"
         case .image: return "photo"
+        case .overview: return "square.grid.2x2"
+        case .models: return "cube"
+        case .actions: return "cursorarrow.click"
+        case .calls: return "point.3.connected.trianglepath.dotted"
+        case .preferences: return "slider.horizontal.3"
+        case .connections: return "powerplug"
+        case .minMode: return "viewfinder"
+        case .muteErrors: return "bell.slash"
+        case .deepDives: return "binoculars"
+        case .shortcuts: return "keyboard"
+        case .agentAccess: return "person.badge.key"
+        case .localTools: return "terminal"
+        case .helperSetup: return "wrench"
+        case .history: return "clock"
+        case .tabs: return "macwindow.on.rectangle"
+        case .settings: return "gearshape"
+        case .passages: return "book"
+        case .summaries: return "doc.text"
+        case .deleted: return "archivebox"
+        case .annotations: return "text.bubble"
+        case .answer: return "bubble.left"
+        case .inspect: return "text.viewfinder"
+        case .save: return "square.and.arrow.down"
+        case .discard: return "arrow.uturn.backward"
+        case .undo: return "arrow.uturn.left"
+        case .previous: return "chevron.left"
+        case .next: return "chevron.right"
+        case .groupTabs: return "folder.badge.plus"
+        case .ask: return "bubble.left.and.bubble.right"
+        case .openNotes: return "circle"
+        case .doneNotes: return "checkmark.circle"
+        case .allNotes: return "list.bullet"
         }
     }
 }

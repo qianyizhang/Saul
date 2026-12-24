@@ -97,7 +97,7 @@ export async function openFirstPageExplanation(page: Page): Promise<void> {
 /** Navigate through the same settings sections as a user, preserving the mounted draft. */
 export async function settingsSection(
   page: Page,
-  section: 'Overview' | 'Model Presets' | 'Actions' | 'Calls' | 'Preferences' | 'Connections',
+  section: 'Overview' | 'Models' | 'Actions' | 'Calls' | 'Preferences' | 'Connections',
 ): Promise<void> {
   const picker = page.getByRole('combobox', { name: 'Settings section', exact: true });
   if (await picker.isVisible()) {

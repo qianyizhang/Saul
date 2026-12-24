@@ -49,7 +49,7 @@ it('validates the saved binding when retrying the original Summary route', async
   saved.credentialOwner = 'saul';
   await expect(retryCredential()).resolves.toBeUndefined();
   settings.sharedCredentials = 'disconnected';
-  await expect(retryCredential()).rejects.toThrow('Integrations');
+  await expect(retryCredential()).rejects.toThrow('Connections');
 });
 
 function admissionFixture(

@@ -1,9 +1,11 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import type { ReadingOperations } from '../contract';
 import React, { useId } from 'react';
 import { useOverlay } from '../../ui/useOverlay';
 import { ControlIcon } from '../../ui/ControlIcon';
 
 interface FloatingTriggerProps {
+  minimum: boolean;
   range: Range;
   onTrigger: () => void;
   onAnnotate: () => void;
@@ -19,6 +21,7 @@ interface FloatingTriggerProps {
 
 export const FloatingTrigger: React.FC<FloatingTriggerProps> = ({
   range,
+  minimum,
   onTrigger,
   onAnnotate,
   recipes,
@@ -41,10 +44,11 @@ export const FloatingTrigger: React.FC<FloatingTriggerProps> = ({
       ref={ref}
       role="group"
       aria-label="Selection actions"
+      data-minimum={minimum}
       className="selection-trigger saul-elevated"
     >
       <button type="button" onClick={onAnnotate} className="selection-annotate">
-        Annotate
+        <ControlLabel symbol="annotations" label="Annotate" />
       </button>
       {recipe?.runWith && recipe.runWith.length > 0 && (
         <select

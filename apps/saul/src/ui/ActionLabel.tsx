@@ -1,4 +1,4 @@
-import { ControlIcon } from './ControlIcon';
+import { ControlLabel } from './ControlLabel';
 import type { ControlSymbol } from '../../browser/control-symbols';
 
 /** Short visible wording; the surrounding control retains its complete accessible name. */
@@ -11,10 +11,11 @@ export function ActionLabel({
   full: string;
   symbol?: ControlSymbol;
 }) {
+  if (symbol) return <ControlLabel symbol={symbol} label={full} />;
   return (
     <>
       <span className="minimum-only" aria-hidden="true">
-        {symbol ? <ControlIcon symbol={symbol} /> : short}
+        {short}
       </span>
       <span className="standard-only" aria-hidden="true">
         {full}

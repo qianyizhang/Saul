@@ -1,3 +1,4 @@
+import { ControlLabel } from './ControlLabel';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { RunResult } from '../../shared/protocol/history-types.ts';
 import { AttemptInspection } from './InputOutputInspector';
@@ -91,7 +92,10 @@ export function AttemptReader({
               select(index);
             }}
           >
-            {tab}
+            <ControlLabel
+              symbol={tab === 'Answer' ? 'answer' : tab === 'Details' ? 'details' : 'inspect'}
+              label={tab}
+            />
           </button>
         ))}
       </div>

@@ -1,8 +1,6 @@
 import { PresetSettings } from './PresetSettings';
-import { SettingsShortcuts } from './SettingsShortcuts';
 import { ActionsSection } from './ActionsSection';
 import { OverviewSettings } from './OverviewSettings';
-import { CommandCopy } from '../../ui/CommandCopy';
 import { SettingsFeedback } from './SettingsFeedback';
 import { SettingsError } from './SettingsError';
 import { ConnectionSettings, ConnectionPresetWarnings } from './ConnectionSettings';
@@ -41,10 +39,10 @@ export function Settings({
   const [returnError, setReturnError] = useState('');
   const draft = useSettingsEditor();
   const { configuration: settings, inspection, loaded, dirty, saved, saving, save } = draft;
-  const integrations = useRef<HTMLDetailsElement>(null);
-  function openIntegrations() {
-    if (integrations.current) integrations.current.open = true;
-    onSectionChange('preferences');
+  const helper = useRef<HTMLElement>(null);
+  function showHelper() {
+    helper.current?.focus();
+    helper.current?.scrollIntoView({ block: 'nearest' });
   }
   const reviewButton = useRef<HTMLButtonElement>(null),
     saveButton = useRef<HTMLButtonElement>(null);
@@ -216,7 +214,7 @@ export function Settings({
             manageConnection={draft.manageConnection}
             onDirty={setConnectionDirty}
             visible={section === 'connections'}
-            integrations={openIntegrations}
+            showHelper={showHelper}
           />
         ) : (
           <ConnectionSettings
@@ -230,9 +228,22 @@ export function Settings({
             focusConnection={connectionTarget?.key}
             onConnectionFocused={connectionFocused}
             onDirty={setConnectionDirty}
-            integrations={openIntegrations}
+            showHelper={showHelper}
           />
         )}
+        <section
+          ref={helper}
+          tabIndex={-1}
+          aria-label="Credential helper"
+          hidden={section !== 'connections'}
+          className="credential-helper"
+        >
+          <SharedCredentialSettings
+            owner={settings.sharedCredentials}
+            disabled={locked || dirty || connectionDirty}
+            change={draft.setCredentialOwner}
+          />
+        </section>
         {settings.sharedCredentials === 'saul' && section === 'connections' && (
           <SharedAPIKeyStatus disabled={locked || dirty} />
         )}
@@ -319,27 +330,10 @@ export function Settings({
           onEdit={draft.edit}
           update={update}
         />
-        <details ref={integrations} hidden={section !== 'preferences'} className="panel">
-          <summary>Integrations</summary>
-          <section className="panel stack" aria-labelledby="provider-credentials">
-            <strong id="provider-credentials">Provider credentials</strong>
-            <SharedCredentialSettings
-              owner={settings.sharedCredentials}
-              disabled={locked || dirty}
-              change={draft.setCredentialOwner}
-            />
-          </section>
+        <section className="access-settings" hidden={section !== 'preferences'} aria-label="Access">
           <AgentAccess />
           <NativeBridge />
-          <details>
-            <summary>History and configuration helper setup</summary>
-            <CommandCopy
-              command={`pnpm native:install --chatgpt --extension-id ${chrome.runtime.id}`}
-              label="Copy history and configuration helper setup command"
-            />
-          </details>
-        </details>
-        <SettingsShortcuts visible={section === 'preferences'} />
+        </section>
         <SettingsFeedback
           draft={{
             dirty,

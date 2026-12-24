@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import { SettingsSection } from '../../ui/SettingsSection';
 import { AppVersion } from './AppVersion';
 import type { SettingsSection as Section } from './settings-sections';
@@ -22,24 +23,24 @@ export function OverviewSettings({
   openConnection: () => void;
 }) {
   const links = [
-    ['Actions', action ?? 'Choose a default action', openAction],
-    ['Model Presets', preset ?? 'Choose a compatible preset', openPreset],
-    ['Connections', connection ?? 'Unavailable until a preset is set', openConnection],
-    ['Calls', undefined, () => onSectionChange('calls')],
+    ['actions', action ?? 'Choose a default action', openAction],
+    ['models', preset ?? 'Choose a compatible preset', openPreset],
+    ['connections', connection ?? 'Unavailable until a preset is set', openConnection],
+    ['calls', undefined, () => onSectionChange('calls')],
   ] as const;
   return (
     <SettingsSection label="Overview" visible={visible}>
       <div className="settings-overview">
-        <AppVersion />
-        {links.map(([label, value, open]) => (
-          <button key={label} type="button" className="settings-link" onClick={open}>
-            <span>{label}</span>
+        {links.map(([symbol, value, open]) => (
+          <button key={symbol} type="button" className="settings-link" onClick={open}>
+            <ControlLabel symbol={symbol} />
             <span className="settings-link-value">
               <span>{value}</span>
               <span aria-hidden="true">›</span>
             </span>
           </button>
         ))}
+        <AppVersion />
       </div>
     </SettingsSection>
   );

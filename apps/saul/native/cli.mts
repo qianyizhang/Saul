@@ -85,7 +85,7 @@ function overview() {
   return [
     'Saul local browser tools',
     'Usage: saul <command> [arguments]',
-    'Pairing\n  saul pair <name> [--request]  Prepare a 10-minute request or print a public code for Settings → Integrations. Use SAUL_INTEGRATION=<name> with CLI or MCP.',
+    'Pairing\n  saul pair <name> [--request]  Prepare a 10-minute request or print a public code for Settings → Preferences → Agent access. Use SAUL_INTEGRATION=<name> with CLI or MCP.',
     ...Array.from(nouns).flatMap((noun) => {
       const entries = catalog.filter(
         ({ command }) => command === noun || command.startsWith(noun + ' '),

@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import { useEffect, useState } from 'react';
 import {
   getErrorNotificationsMuted,
@@ -49,8 +50,8 @@ export function NotificationSettings() {
   }
   return (
     <section className="settings-section" aria-label="Notifications">
-      <label className="toggle">
-        Mute error notifications
+      <label className="toggle preference-row">
+        <ControlLabel symbol="muteErrors" />
         <input
           type="checkbox"
           checked={muted === true}

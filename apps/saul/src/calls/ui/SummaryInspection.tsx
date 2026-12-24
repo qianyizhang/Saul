@@ -160,7 +160,7 @@ export function SummaryInspection({
                 aria-label="Open PDF URL"
                 title="Open PDF URL"
               >
-                <ActionLabel short="Source" full="Open PDF URL" />
+                <ActionLabel symbol="externalLink" short="Source" full="Open PDF URL" />
               </a>
               <InspectionText
                 key={view}

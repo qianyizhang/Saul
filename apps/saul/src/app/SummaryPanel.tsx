@@ -1,3 +1,4 @@
+import { ControlLabel } from '../ui/ControlLabel';
 import { ControlIcon } from '../ui/ControlIcon';
 import { AnnotationPanel } from '../annotations/AnnotationPanel';
 import { panelViewKey } from '../platform/chrome/panel-view';
@@ -134,14 +135,14 @@ export function SummaryPanel() {
           aria-current={!annotationView ? 'page' : undefined}
           onClick={() => selectView('summary')}
         >
-          Summary
+          <ControlLabel symbol="summaries" label="Summary" />
         </button>
         <button
           type="button"
           aria-current={annotationView ? 'page' : undefined}
           onClick={() => selectView('annotations')}
         >
-          Annotations
+          <ControlLabel symbol="annotations" />
         </button>
       </nav>
       {error && (

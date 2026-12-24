@@ -16,9 +16,9 @@ export function SharedCredentialSettings({
 }) {
   const connected = owner === 'saul';
   return (
-    <div className="stack">
-      <div className="row">
-        <strong>Saul credentials</strong>
+    <div>
+      <div className="row between">
+        <strong>Credential helper</strong>
         <button
           type="button"
           className="btn"
@@ -33,9 +33,10 @@ export function SharedCredentialSettings({
           {connected ? 'Disconnect helper' : 'Connect to Saul'}
         </button>
       </div>
-      <p className="small">
-        The Saul helper keeps credentials in this Mac’s Keychain. Disconnecting it here leaves the
-        shared credentials available to EZ.
+      <p className="small muted">
+        {connected
+          ? 'Disconnecting leaves the shared credentials available to EZ.'
+          : 'ChatGPT requires the helper. Credentials use this Mac’s Keychain.'}
       </p>
     </div>
   );

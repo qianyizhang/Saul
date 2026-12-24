@@ -76,14 +76,14 @@ it('keeps an explicit local API profile usable without falling back from a linke
   expect(preparePreset(value, preset).credential).toBe('fixture-key');
   const linked = { ...preset, connectionKey: 'openai-api' };
   value.connectionProfiles = { 'openai-api': 'original' };
-  expect(() => preparePreset(value, linked)).toThrow('Integrations');
+  expect(() => preparePreset(value, linked)).toThrow('Connections');
 });
 
 it('freezes the plan owner and blocks a changed route again immediately before transport', async () => {
   const value = settings();
   value.chatgptPlan = { accountId: 'account', model: 'fixture' };
   const preset = { ...value.configuration!.presets[0]!, provider: 'chatgpt-plan' as const };
-  expect(() => preparePreset(value, preset)).toThrow('Integrations');
+  expect(() => preparePreset(value, preset)).toThrow('Connections');
   const prepared = preparePreset(value, preset, 'write', true);
   value.sharedCredentials = 'saul';
   const input = { ...prepared.choices, context, systemPrompt: '', userPrompt: 'source' };
@@ -120,7 +120,7 @@ it('retries only the frozen account of an available ChatGPT plan connection', ()
     provider: 'chatgpt-plan' as const,
     connectionKey: connection.key,
   };
-  expect(() => preparePreset(value, preset)).toThrow('Integrations');
+  expect(() => preparePreset(value, preset)).toThrow('Connections');
   const local = preparePreset(value, preset, 'write', true).choices;
   value.chatgptPlan.accountId = 'other';
   expect(() => prepareFrozenPreset(value, local)).toThrow(SELECT_NEW_PRESET);

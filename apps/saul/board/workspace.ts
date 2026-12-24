@@ -1,3 +1,4 @@
+import { installControlHints } from '../browser/control-hints.ts';
 import { placeOverlay } from '../browser/viewport.ts';
 import { clipboardFeedbackMs } from '../browser/clipboard.ts';
 import { organizePermission, summaryPermission } from '../shared/protocol/local-access.mts';
@@ -59,6 +60,32 @@ function $<K extends keyof typeof tags>(id: K): HTMLElementTagNameMap[(typeof ta
   if (!node || node.tagName.toLowerCase() !== tags[id])
     throw new Error(`Missing board element: ${id}`);
   return node as HTMLElementTagNameMap[(typeof tags)[K]];
+}
+
+installControlHints(document);
+for (const [selector, symbol] of [
+  ['#composer > summary', controlSymbols.ask],
+  ['#inspect-send', controlSymbols.inspect],
+  ['#create-group', controlSymbols.add],
+  ['.help-details > summary', controlSymbols.preferences],
+  ['.mode-setting', controlSymbols.minMode],
+  ['#group-tabs', controlSymbols.groupTabs],
+  ['#undo', controlSymbols.undo],
+  ['#cancel-move', controlSymbols.close],
+] as const) {
+  const control = document.querySelector<HTMLElement>(selector);
+  if (!control) throw new Error('Missing board control: ' + selector);
+  const label = control.getAttribute('aria-label') ?? control.textContent!.trim();
+  const icon = document.createElement('span');
+  icon.className = 'minimum-only';
+  icon.dataset.controlName = label;
+  icon.setAttribute('aria-hidden', 'true');
+  icon.innerHTML = symbol.svg;
+  control.prepend(icon);
+  (control instanceof HTMLLabelElement ? control.control : control)?.setAttribute(
+    'aria-label',
+    label,
+  );
 }
 
 $('refresh').innerHTML = controlSymbols.refresh.svg;

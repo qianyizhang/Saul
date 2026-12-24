@@ -34,7 +34,7 @@
       </div>
       <details id="composer" class="composer">
         <summary aria-label="Ask Codex">
-          <span class="minimum-only">Ask</span><span class="standard-only">Ask Codex</span>
+          <span class="standard-only">Ask Codex</span>
         </summary>
         <div class="composer-fields">
           <label for="request">How would you like to organize your tabs?</label>
@@ -47,8 +47,7 @@
             <label><input id="attach-context" type="checkbox" /> Attach browser selection</label
             ><button id="ask" class="primary" aria-label="Send" title="Send" disabled>Send</button>
             <button id="inspect-send" type="button" disabled aria-label="Inspect send">
-              <span class="minimum-only">Inspect</span
-              ><span class="standard-only">Inspect send</span>
+              <span class="standard-only">Inspect send</span>
             </button>
           </div>
         </div>
@@ -62,7 +61,8 @@
         Drag tabs to arrange; drag window headers to reorder the board.
       </p>
       <div class="row manual-feedback">
-        <span id="manual-notice" role="status"></span><button id="undo" hidden>Undo</button
+        <span id="manual-notice" role="status"></span
+        ><button id="undo" hidden><span class="standard-only">Undo</span></button
         ><button id="active-summary" hidden></button>
       </div>
       <section
@@ -73,10 +73,10 @@
       >
         <div class="row">
           <strong id="moving-title"></strong>
-          <button id="group-tabs">Group</button>
+          <button id="group-tabs"><span class="standard-only">Group</span></button>
           <select id="destination" aria-label="Move to"></select>
           <button id="summarize" title="Run the selected Call on these tabs">Summarize</button>
-          <button id="cancel-move">Clear</button>
+          <button id="cancel-move"><span class="standard-only">Clear</span></button>
         </div>
         <p id="pin-reason" class="muted" hidden>
           Pinned tabs can be summarized. Deselect them to group or move.
@@ -90,7 +90,7 @@
           />
           <select id="group-window" aria-label="Group destination window"></select>
           <button id="create-group" type="button" aria-label="Create group">
-            <span class="minimum-only">Create</span><span class="standard-only">Create group</span>
+            <span class="standard-only">Create group</span>
           </button>
           <select id="existing-group" aria-label="Add to group"></select>
         </div>
@@ -100,10 +100,11 @@
       </div>
       <details class="help-details">
         <summary aria-label="View options">
-          <span class="minimum-only">View</span><span class="standard-only">View options</span>
+          <span class="standard-only">View options</span>
         </summary>
         <label class="mode-setting"
-          ><span>Min Mode</span><input id="minimum-mode" type="checkbox" checked
+          ><span class="standard-only">Min Mode</span
+          ><input id="minimum-mode" type="checkbox" checked
         /></label>
         <p id="preference-error" role="alert" hidden></p>
         <details class="standard-only">

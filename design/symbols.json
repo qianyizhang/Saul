@@ -166,5 +166,229 @@
     "meaning": "View or work with an image.",
     "web": "Image",
     "native": "photo"
+  },
+  {
+    "id": "overview",
+    "label": "Overview",
+    "meaning": "Review the default reading setup.",
+    "web": "LayoutGrid",
+    "native": "square.grid.2x2"
+  },
+  {
+    "id": "models",
+    "label": "Models",
+    "meaning": "Configure saved model presets.",
+    "web": "Box",
+    "native": "cube"
+  },
+  {
+    "id": "actions",
+    "label": "Actions",
+    "meaning": "Choose or configure an Action.",
+    "web": "MousePointerClick",
+    "native": "cursorarrow.click"
+  },
+  {
+    "id": "calls",
+    "label": "Calls",
+    "meaning": "Configure page Calls.",
+    "web": "Workflow",
+    "native": "point.3.connected.trianglepath.dotted"
+  },
+  {
+    "id": "preferences",
+    "label": "Preferences",
+    "meaning": "Adjust presentation and local access.",
+    "web": "SlidersHorizontal",
+    "native": "slider.horizontal.3"
+  },
+  {
+    "id": "connections",
+    "label": "Connections",
+    "meaning": "Manage accounts, endpoints and credentials.",
+    "web": "Plug",
+    "native": "powerplug"
+  },
+  {
+    "id": "minMode",
+    "label": "Min Mode",
+    "meaning": "Hide control captions and secondary guidance.",
+    "web": "Focus",
+    "native": "viewfinder"
+  },
+  {
+    "id": "muteErrors",
+    "label": "Mute error notifications",
+    "meaning": "Silence notifications while keeping inline errors.",
+    "web": "BellOff",
+    "native": "bell.slash"
+  },
+  {
+    "id": "deepDives",
+    "label": "Deep dives",
+    "meaning": "Review saved Deep dives or configure their instruction.",
+    "web": "Telescope",
+    "native": "binoculars"
+  },
+  {
+    "id": "shortcuts",
+    "label": "Shortcuts",
+    "meaning": "Review the current keyboard assignments.",
+    "web": "Keyboard",
+    "native": "keyboard"
+  },
+  {
+    "id": "agentAccess",
+    "label": "Agent access",
+    "meaning": "Manage agent pairings and their permissions.",
+    "web": "Bot",
+    "native": "person.badge.key"
+  },
+  {
+    "id": "localTools",
+    "label": "Local tool access",
+    "meaning": "Allow local programs to access this browser profile.",
+    "web": "SquareTerminal",
+    "native": "terminal"
+  },
+  {
+    "id": "helperSetup",
+    "label": "Helper setup",
+    "meaning": "Find helper installation commands and diagnostics.",
+    "web": "Wrench",
+    "native": "wrench"
+  },
+  {
+    "id": "history",
+    "label": "History",
+    "meaning": "Open saved work.",
+    "web": "Clock3",
+    "native": "clock"
+  },
+  {
+    "id": "tabs",
+    "label": "Window",
+    "meaning": "Organize tabs in the current window.",
+    "web": "PanelsTopLeft",
+    "native": "macwindow.on.rectangle"
+  },
+  {
+    "id": "settings",
+    "label": "Settings",
+    "meaning": "Open settings for the indicated app or feature.",
+    "web": "Settings",
+    "native": "gearshape"
+  },
+  {
+    "id": "passages",
+    "label": "Passages",
+    "meaning": "Browse saved passages.",
+    "web": "BookOpen",
+    "native": "book"
+  },
+  {
+    "id": "summaries",
+    "label": "Summaries",
+    "meaning": "Read page summaries.",
+    "web": "FileText",
+    "native": "doc.text"
+  },
+  {
+    "id": "deleted",
+    "label": "Recently deleted",
+    "meaning": "Review items available for restoration.",
+    "web": "Archive",
+    "native": "archivebox"
+  },
+  {
+    "id": "annotations",
+    "label": "Annotations",
+    "meaning": "Review notes and captured evidence.",
+    "web": "MessageSquareText",
+    "native": "text.bubble"
+  },
+  {
+    "id": "answer",
+    "label": "Answer",
+    "meaning": "Read the answer from this attempt.",
+    "web": "MessageCircle",
+    "native": "bubble.left"
+  },
+  {
+    "id": "inspect",
+    "label": "Inspect",
+    "meaning": "Inspect the recorded input and output.",
+    "web": "ScanText",
+    "native": "text.viewfinder"
+  },
+  {
+    "id": "save",
+    "label": "Save",
+    "meaning": "Save the current draft.",
+    "web": "Save",
+    "native": "square.and.arrow.down"
+  },
+  {
+    "id": "discard",
+    "label": "Discard",
+    "meaning": "Discard pending edits to the identified draft.",
+    "web": "Undo2",
+    "native": "arrow.uturn.backward"
+  },
+  {
+    "id": "undo",
+    "label": "Undo",
+    "meaning": "Reverse the last completed change.",
+    "web": "Undo",
+    "native": "arrow.uturn.left"
+  },
+  {
+    "id": "previous",
+    "label": "Previous",
+    "meaning": "Return to the previous page or enclosing list.",
+    "web": "ChevronLeft",
+    "native": "chevron.left"
+  },
+  {
+    "id": "next",
+    "label": "Next",
+    "meaning": "Continue to the next page.",
+    "web": "ChevronRight",
+    "native": "chevron.right"
+  },
+  {
+    "id": "groupTabs",
+    "label": "Group",
+    "meaning": "Group the selected tabs.",
+    "web": "FolderPlus",
+    "native": "folder.badge.plus"
+  },
+  {
+    "id": "ask",
+    "label": "Ask Codex",
+    "meaning": "Open the conversation composer.",
+    "web": "MessagesSquare",
+    "native": "bubble.left.and.bubble.right"
+  },
+  {
+    "id": "openNotes",
+    "label": "Open",
+    "meaning": "Filter annotations by status (Open).",
+    "web": "Circle",
+    "native": "circle"
+  },
+  {
+    "id": "doneNotes",
+    "label": "Done",
+    "meaning": "Filter annotations by status (Done).",
+    "web": "CircleCheck",
+    "native": "checkmark.circle"
+  },
+  {
+    "id": "allNotes",
+    "label": "All",
+    "meaning": "Filter annotations by status (All).",
+    "web": "List",
+    "native": "list.bullet"
   }
 ]

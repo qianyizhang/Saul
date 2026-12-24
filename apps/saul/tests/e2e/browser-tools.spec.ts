@@ -46,7 +46,6 @@ test('page access is opt-in; reads, previews, fills, clicks and navigation rejec
   );
   await popup.goto(popup.url().replace('popup.html', 'library.html') + '#settings');
   await settingsSection(popup, 'Preferences');
-  await popup.getByText('Integrations', { exact: true }).click();
   const pages = popup.getByRole('combobox', { name: 'Pages', exact: true });
   await pages.selectOption('read');
   let read = await call(popup, 'saul_page_read', { tabId });

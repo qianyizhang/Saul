@@ -262,7 +262,7 @@ export function CallSettings({
       )}
       <details>
         <summary aria-label="Customize Scripts" title="Customize Scripts">
-          <ActionLabel short="Customize" full="Customize Scripts" />
+          <ActionLabel symbol="edit" short="Customize" full="Customize Scripts" />
         </summary>
         <div className="stack settings-disclosure" aria-label="Customize call">
           {(!state || state.blocked) && (
@@ -311,7 +311,7 @@ export function CallSettings({
                 aria-label="Stop creation"
                 title="Stop creation"
               >
-                <ActionLabel short="Stop" full="Stop creation" />
+                <ActionLabel symbol="stop" short="Stop" full="Stop creation" />
               </button>
             )}
           </div>

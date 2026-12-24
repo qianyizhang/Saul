@@ -211,7 +211,6 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     }, content);
     await popup.goto(popup.url().replace('popup.html', 'library.html') + '#settings');
     await settingsSection(popup, 'Preferences');
-    await popup.getByText('Integrations', { exact: true }).click();
     const panel = popup.getByRole('region', { name: 'Agent access' });
     await expect(panel.getByLabel('Public pairing code')).toBeHidden();
     const request = async (name: string) =>
@@ -221,7 +220,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
       };
     const invitation = await request('alpha');
     expect(invitation.expiresInMinutes).toBe(10);
-    await panel.getByText('Agent access', { exact: true }).click();
+    await panel.locator('summary.preference-row').click();
     const approve = panel.getByRole('button', { name: 'Pair for sharing' });
     const refresh = panel.getByRole('button', { name: 'Check again' });
     await expect(panel.getByText(invitation.confirmation, { exact: true })).toBeVisible();
@@ -236,7 +235,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await expect(panel.getByRole('checkbox')).toHaveCount(0);
     await panel.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
     await expect(approve).toBeHidden();
-    await panel.getByText('Agent access', { exact: true }).press('Enter');
+    await panel.locator('summary.preference-row').press('Enter');
     await expect(panel.getByText(invitation.confirmation, { exact: true })).toBeVisible();
     await request('beta');
     await approve.click();
@@ -717,10 +716,9 @@ test('paired settings edits and authorized model calls use reviewed settings and
   try {
     await popup.goto(popup.url().replace('popup.html', 'library.html') + '#settings');
     await settingsSection(popup, 'Preferences');
-    await popup.getByText('Integrations', { exact: true }).click();
     const panel = popup.getByRole('region', { name: 'Agent access' });
     await expect(panel.getByLabel('Public pairing code')).toBeHidden();
-    await panel.getByText('Agent access', { exact: true }).click();
+    await panel.locator('summary.preference-row').click();
     await panel.getByText('Pair manually', { exact: true }).click();
     await panel.getByLabel('Public pairing code').fill(await cli('alpha', 'pair', 'alpha'));
     await panel.getByRole('button', { name: 'Pair for sharing' }).click();
@@ -887,8 +885,7 @@ test('paired settings edits and authorized model calls use reviewed settings and
     expect(JSON.parse(await apply(current.review))).toMatchObject({ scope: 'shared', saved: true });
     await popup.reload();
     await settingsSection(popup, 'Preferences');
-    await popup.getByText('Integrations', { exact: true }).click();
-    await panel.getByText('Agent access', { exact: true }).click();
+    await panel.locator('summary.preference-row').click();
     await panel.getByText('Permissions', { exact: true }).click();
     expect(await callMcp('saul_settings_read', { actionId })).toMatchObject({
       action: { target: { presetId: work.id }, instructions: edit.patch.instructions },

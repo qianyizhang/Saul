@@ -79,7 +79,7 @@ export function CallResults({ batch }: { batch: DigestBatch }) {
                   item.summary.question) && (
                   <details>
                     <summary aria-label="Go deeper" title="Go deeper">
-                      <ActionLabel short="More" full="Go deeper" />
+                      <ActionLabel symbol="deepDives" short="More" full="Go deeper" />
                     </summary>
                     {[
                       ...item.summary.flow,

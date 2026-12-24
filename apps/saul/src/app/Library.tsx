@@ -1,3 +1,4 @@
+import { ControlLabel } from '../ui/ControlLabel';
 import { HistoryEntry } from '../reading/ui/HistoryEntry';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -256,7 +257,7 @@ export function Library({
             title="Export Library to Markdown"
             onClick={() => action(async () => downloadMarkdown(await exportKnowledgeMarkdown()))}
           >
-            Export Library
+            <ControlLabel symbol="download" label="Export Library" />
           </button>
         )}
       </div>
@@ -264,7 +265,7 @@ export function Library({
         <Notice tone="danger">
           {actionError || error}{' '}
           <button className="btn" onClick={() => refresh((n) => n + 1)}>
-            Refresh
+            <ControlLabel symbol="refresh" />
           </button>
           {retry && (
             <button className="btn" disabled={actionBusy} onClick={() => moveHistory(retry)}>
@@ -369,7 +370,7 @@ export function Library({
             disabled={!page || busy}
             onClick={() => setCursors((previous) => previous.slice(0, -1))}
           >
-            Previous
+            <ControlLabel symbol="previous" />
           </button>
           <span className="small muted">Page {page + 1}</span>
           <button
@@ -377,7 +378,7 @@ export function Library({
             disabled={!nextCursor || busy}
             onClick={() => nextCursor && setCursors((previous) => [...previous, nextCursor])}
           >
-            Next
+            <ControlLabel symbol="next" />
           </button>
         </div>
       )}

@@ -45,9 +45,6 @@ test('permission effects follow access levels in both modes and helper setup rep
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Preferences');
   const toggle = popup.getByRole('checkbox', { name: 'Min Mode', exact: true });
-  const integrations = popup.getByText('Integrations', { exact: true });
-  await integrations.focus();
-  await integrations.press('Enter');
   const master = popup.getByRole('checkbox', { name: 'Local tool access', exact: true });
   const organize = popup.getByRole('checkbox', { name: 'Organize tabs and windows', exact: true });
   const pages = popup.getByRole('combobox', { name: 'Pages', exact: true });
@@ -66,7 +63,7 @@ test('permission effects follow access levels in both modes and helper setup rep
   ] as const;
   for (const minimum of [true, false]) {
     await toggle.setChecked(minimum);
-    await expect(popup.getByText(/leaves the shared credentials available to EZ/)).toBeVisible();
+    await expect(popup.getByText(/Allows local apps to read tab titles/)).toBeVisible();
     await expect(popup.getByText('Incognito tabs are excluded')).toBeVisible({ visible: !minimum });
     for (const [level, pageEffect, annotationEffect] of effects) {
       await pages.selectOption(level);
@@ -98,16 +95,16 @@ test('permission effects follow access levels in both modes and helper setup rep
   if (reviewScreenshots)
     await localTools.screenshot({ path: info.outputPath('integrations-min-narrow-dark.png') });
   await localTools.getByRole('button', { name: 'Set up tab helper', exact: true }).press('Enter');
-  const setup = localTools.getByLabel('Local tool setup and diagnostics', { exact: true });
+  const setup = localTools.locator('summary.preference-row').filter({ hasText: 'Helper setup' });
   await expect(setup).toBeFocused();
   await expect(
     localTools.getByRole('button', { name: 'Copy setup command', exact: true }),
   ).toBeVisible();
   // A pairing alone must allow reconnection, without enabling profile-wide tools.
   await master.uncheck();
-  await expect(localTools.getByRole('status')).toHaveText('Bridge off');
+  await expect(localTools.getByText('Bridge off')).toBeHidden();
   const agent = popup.getByRole('region', { name: 'Agent access' });
-  await agent.getByText('Agent access', { exact: true }).click();
+  await agent.locator('summary.preference-row').click();
   await agent.getByText('Pair manually', { exact: true }).click();
   const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   await agent
@@ -165,14 +162,14 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
     `Version ${identity.version} · Build ${identity.build}`,
   );
   await expect(popup.getByLabel('Model name', { exact: true })).toBeHidden();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await popup.getByRole('button', { name: 'Saul illustration', exact: true }).click();
   await expect(popup.getByLabel('Preset name', { exact: true })).toHaveValue('Saul illustration');
   await settingsSection(popup, 'Overview');
   const overview = popup.getByRole('region', { name: 'Overview' });
-  await expect(overview.getByRole('button', { name: /^Model Presets Current/ })).toBeVisible();
+  await expect(overview.getByRole('button', { name: /^Models Current/ })).toBeVisible();
   await expect(overview.getByRole('button', { name: /^Connections Default/ })).toBeVisible();
-  await overview.getByRole('button', { name: /^Model Presets Current/ }).click();
+  await overview.getByRole('button', { name: /^Models Current/ }).click();
   await expect(popup.getByLabel('Preset name', { exact: true })).toHaveValue('Current');
   await popup.getByLabel('Model name', { exact: true }).fill('');
   await popup.getByLabel('Model name', { exact: true }).pressSequentially('draft-model');
@@ -190,14 +187,16 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await expect(popup.getByLabel('Response language', { exact: true })).toBeVisible();
   const actionList = popup.getByRole('list', { name: 'Reading actions', exact: true });
   await expect(actionList).toHaveCSS('list-style-type', 'none');
-  await expect(popup.getByText('Model Preset', { exact: true })).toBeVisible();
-  const edit = popup.getByText('Edit action', { exact: true });
-  expect(await edit.innerText()).toBe('Edit action');
+  await expect(
+    popup.locator('.action-binding-columns').getByText('Preset', { exact: true }),
+  ).toBeVisible();
+  const edit = popup.getByLabel('Edit action', { exact: true });
+  await expect(edit.locator('svg')).toBeVisible();
   await edit.focus();
   await popup.keyboard.press('Enter');
   await expect(popup.getByLabel('Template syntax', { exact: true })).toBeHidden();
   await popup.getByLabel('Action name', { exact: true }).fill('Careful reading');
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('draft-model');
   await expect(popup.getByLabel('Action name', { exact: true })).toBeHidden();
   await settingsSection(popup, 'Actions');
@@ -207,7 +206,7 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await popup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
   await popup.reload();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await expect(popup.getByRole('combobox', { name: 'Connection', exact: true })).toHaveValue(
     'openai-compatible',
   );
@@ -222,7 +221,7 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await expect(popup.getByLabel('Section heading', { exact: true })).not.toBeChecked();
   for (const section of [
     'Overview',
-    'Model Presets',
+    'Models',
     'Actions',
     'Calls',
     'Preferences',
@@ -231,12 +230,13 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
     await settingsSection(popup, section);
     for (const width of [390, 640, 1100]) {
       await popup.setViewportSize({ width, height: 720 });
-      if (section === 'Model Presets') {
-        const heading = popup.getByRole('heading', { name: 'Model Presets', exact: true });
+      if (section === 'Models') {
+        const heading = popup.getByRole('heading', { name: 'Models', exact: true });
         await expect(heading).toHaveCount(1);
         const picker = popup.getByRole('combobox', { name: 'Settings section', exact: true });
         const compact = await picker.isVisible();
-        expect(compact).toBe(width === 390);
+        expect(compact).toBe(false);
+        await expect(popup.getByRole('navigation', { name: 'Settings sections' })).toBeVisible();
         expect((await heading.boundingBox())!.height > 1).toBe(!compact);
         await expect(popup.getByLabel('Preset name', { exact: true })).toBeVisible();
       }
@@ -255,7 +255,7 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
           );
           await popup.screenshot({
             path: info.outputPath(
-              `settings-${section === 'Model Presets' ? 'Presets' : section}-${width}-${colorScheme}.png`,
+              `settings-${section === 'Models' ? 'Presets' : section}-${width}-${colorScheme}.png`,
             ),
             animations: 'disabled',
           });
@@ -278,7 +278,7 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await popup.getByLabel('Action capability', { exact: true }).selectOption('draw');
   await settingsSection(popup, 'Overview');
   const missingPreset = overview.getByRole('button', {
-    name: /^Model Presets Choose a compatible preset/,
+    name: /^Models Choose a compatible preset/,
   });
   await expect(missingPreset).toBeVisible();
   await expect(
@@ -321,7 +321,7 @@ test('short workspace keeps the settings navigation reachable and both editors c
   await expect(last).toBeInViewport({ ratio: 1 });
   expect(await nav.evaluate((el) => el.clientHeight <= innerHeight)).toBe(true);
   await workspace.setViewportSize({ width: 1000, height: 720 });
-  await settingsSection(workspace, 'Model Presets');
+  await settingsSection(workspace, 'Models');
   const add = workspace.getByRole('button', { name: 'Add preset', exact: true });
   const options = workspace.locator('.compact-preset select option');
   const initial = await options.count();
@@ -406,4 +406,61 @@ test('toolbar popup opens at a usable default width', async ({ sandbox }, info) 
     body: JSON.stringify(bounds),
     contentType: 'application/json',
   });
+});
+
+test('icon navigation names, focus, hover and separate instruction drafts survive view changes', async ({
+  sandbox,
+  fixtureServer,
+}) => {
+  const { popup } = await sandbox.launch();
+  await configureFixtureProvider(popup, fixtureServer.origin);
+  await popup.setViewportSize({ width: 390, height: 640 });
+  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  const nav = popup.getByRole('navigation', { name: 'Settings sections' });
+  const models = nav.getByRole('button', { name: 'Models' });
+  const prefs = nav.getByRole('button', { name: 'Preferences' });
+  const hint = popup.getByRole('tooltip');
+  await expect(nav.getByRole('button')).toHaveCount(6);
+  await expect(nav.getByRole('button', { name: 'Actions' }).locator('svg')).toHaveClass(
+    /mouse-pointer-click/,
+  );
+  await models.hover();
+  await expect(hint).toHaveText('Models');
+  await hint.hover();
+  await expect(hint).toBeVisible();
+  await popup.keyboard.press('Escape');
+  await expect(hint).toBeHidden();
+  await popup.mouse.move(1, 1);
+  await models.focus();
+  await popup.keyboard.press('Tab');
+  await expect(hint).toHaveText('Actions');
+  await popup.keyboard.press('Escape');
+  await expect(hint).toBeHidden();
+  await expect(nav.getByRole('button', { name: 'Actions' })).toBeFocused();
+  await models.click();
+  await popup.getByLabel('Preset name', { exact: true }).fill('Reading');
+  await prefs.click();
+  const minimum = popup.getByRole('checkbox', { name: 'Min Mode', exact: true });
+  await expect(minimum.locator('..').locator('svg')).toHaveClass(/lucide-focus/);
+  await minimum.uncheck();
+  const picker = popup.getByRole('combobox', { name: 'Settings section' });
+  await expect(picker).toHaveValue('preferences');
+  await expect(nav).toBeHidden();
+  await minimum.check();
+  await expect(prefs).toHaveAttribute('aria-current', 'page');
+  const deep = popup.locator('[data-deep-dive-settings] > summary');
+  await deep.press('Enter');
+  const instruction = popup.getByRole('textbox', { name: 'Deep dive instruction', exact: true });
+  await instruction.fill('Compare the claims.');
+  await deep.press('Enter');
+  await popup.getByRole('button', { name: 'Save settings', exact: true }).click();
+  await expect(popup.getByRole('button', { name: 'Save settings', exact: true })).toBeHidden();
+  await expect(deep.getByText('Unsaved')).toBeVisible();
+  await popup.getByRole('button', { name: 'History', exact: true }).click();
+  await expect(popup.getByRole('dialog')).toContainText('Deep dives instruction');
+  await popup.keyboard.press('Escape');
+  await deep.click();
+  await expect(instruction).toHaveValue('Compare the claims.');
+  await popup.getByRole('button', { name: 'Save instruction' }).click();
+  await expect(deep.getByText('Unsaved')).toHaveCount(0);
 });

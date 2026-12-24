@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import { isActiveReading } from '../../../shared/model/reading.ts';
 import type { HistoryItem, RunResult } from '../../../shared/protocol/history-types.ts';
 import { answerText, parseTerms } from '../../../shared/model/tag-stream-parser.ts';
@@ -103,7 +104,7 @@ export function HistoryEntry({
             )}
             <AnnotatedTextView segments={segments} />
           </AttemptReader>
-          <Disclosure label="More" className="history-more">
+          <Disclosure label={<ControlLabel symbol="more" />} className="history-more">
             {earlierRuns.map((run) => (
               <Disclosure
                 key={run.id}

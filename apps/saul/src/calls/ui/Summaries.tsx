@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { AttemptReader } from '../../ui/AttemptReader';
 import { CopyButton } from '../../ui/CopyButton';
@@ -270,7 +271,7 @@ export function SummaryReader({
           aria-label="← Saved summaries"
           title="← Saved summaries"
         >
-          <ActionLabel short="← Summaries" full="← Saved summaries" />
+          <ActionLabel symbol="previous" short="← Summaries" full="← Saved summaries" />
         </a>
         {onClose && (
           <button
@@ -504,7 +505,7 @@ export function SummaryReader({
             <p role="status">{statusLabel}</p>
             {running && (
               <button className="btn" disabled={busy} onClick={() => void control('stop')}>
-                Stop
+                <ControlLabel symbol="stop" />
               </button>
             )}
             {!running &&
@@ -518,7 +519,7 @@ export function SummaryReader({
                   aria-label="Retry unfinished"
                   title="Retry unfinished"
                 >
-                  <ActionLabel short="Retry" full="Retry unfinished" />
+                  <ActionLabel symbol="retry" short="Retry" full="Retry unfinished" />
                 </button>
               )}
           </div>
@@ -569,7 +570,7 @@ export function SummaryReader({
                     disabled={busy || Boolean(setup)}
                     onClick={() => void runAgain()}
                   >
-                    {busy ? 'Starting…' : 'Run again'}
+                    {busy ? 'Starting…' : <ControlLabel symbol="run" label="Run again" />}
                   </button>
                 )}
                 <OverflowMenu className="summary-tools">

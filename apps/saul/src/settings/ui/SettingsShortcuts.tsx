@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import {
   explainSelectionShortcuts,
   togglePageExplanationsShortcut,
@@ -42,7 +43,9 @@ export function SettingsShortcuts({ visible }: { visible: boolean }) {
   }, []);
   return (
     <details hidden={!visible} className="panel shortcuts">
-      <summary>Shortcuts</summary>
+      <summary className="preference-row">
+        <ControlLabel symbol="shortcuts" />
+      </summary>
       <dl>
         <div>
           <dt>Run Action…</dt>
@@ -80,7 +83,7 @@ export function SettingsShortcuts({ visible }: { visible: boolean }) {
         aria-label="Configure Chrome shortcuts"
         title="Configure Chrome shortcuts"
       >
-        <ActionLabel short="Configure" full="Configure Chrome shortcuts" />
+        <ActionLabel symbol="settings" short="Configure" full="Configure Chrome shortcuts" />
       </button>
     </details>
   );

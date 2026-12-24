@@ -218,7 +218,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
   );
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await popup.getByLabel('Connection', { exact: true }).selectOption('gpt-plan');
   await popup.getByLabel('ChatGPT model', { exact: true }).selectOption('plan-fixture-model');
   await popup
@@ -231,7 +231,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
   await expect(popup.getByText('Saved', { exact: true })).toBeVisible();
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await expect(popup.getByLabel('Connection', { exact: true })).toHaveValue('gpt-plan');
   await expect(popup.getByLabel('ChatGPT model', { exact: true })).toHaveValue(
     'plan-fixture-model',
@@ -391,7 +391,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
   expect(fixtureServer.requests).toHaveLength(initialApiRequests); // No API-key fallback.
 });
 
-test('missing signed credential helper preserves local settings and offers Integrations recovery', async ({
+test('missing signed credential helper preserves local settings and offers recovery in Connections', async ({
   sandbox,
 }) => {
   const { popup, worker } = await sandbox.launch();
@@ -401,8 +401,7 @@ test('missing signed credential helper preserves local settings and offers Integ
     );
   const before = await saved();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Preferences');
-  await popup.getByText('Integrations', { exact: true }).click();
+  await settingsSection(popup, 'Connections');
   await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).click();
   await expect(
     popup.getByRole('alert').filter({ hasText: 'Chrome couldn’t find Saul’s credential helper' }),

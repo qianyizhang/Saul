@@ -14,7 +14,7 @@ test('saved on-device selection shows a recovery choice without silently switchi
   }, DEFAULT_CONFIGURATION);
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await expect(popup.getByLabel('Connection', { exact: true })).toHaveValue('chrome-ai');
   await expect(
     popup.getByText('Chrome on-device AI has been retired.', { exact: false }),
@@ -28,7 +28,7 @@ test('saved on-device selection shows a recovery choice without silently switchi
       (await chrome.storage.local.get('saul_user_settings')).saul_user_settings as Configuration,
   );
   expect(original.configuration?.presets[0]?.provider).toBe('chrome-ai');
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await popup.getByLabel('Connection', { exact: true }).selectOption('openai-compatible');
   await popup.getByLabel('Model name', { exact: true }).fill('fixture-model');
   await popup.getByRole('button', { name: 'Save', exact: true }).click();
@@ -44,7 +44,7 @@ test('saved on-device selection shows a recovery choice without silently switchi
   });
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await expect(popup.getByLabel('Connection', { exact: true })).toHaveValue('openai-compatible');
   await expect(popup.getByLabel('Model name', { exact: true })).toHaveValue('fixture-model');
 });

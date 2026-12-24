@@ -118,7 +118,7 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
   const page = await context.newPage();
   await page.goto(popup.url().replace('popup.html', 'library.html'));
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(page, 'Model Presets');
+  await settingsSection(page, 'Models');
   await page.getByRole('button', { name: 'Illustration', exact: true }).click();
   await expect(page.getByLabel('Image model', { exact: true })).toHaveValue('gpt-image-2.5-flare');
   await expect(page.getByLabel('Model name', { exact: true })).toBeHidden();
@@ -227,7 +227,7 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
   await expect(page.getByRole('button', { name: 'Add action', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Add local', exact: true }).click();
-  await page.getByText('Edit action', { exact: true }).click();
+  await page.getByLabel('Edit action', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Copy to Shared', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeEnabled();
 });

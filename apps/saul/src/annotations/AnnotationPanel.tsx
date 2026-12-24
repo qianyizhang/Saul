@@ -1,3 +1,4 @@
+import { ControlLabel } from '../ui/ControlLabel';
 import { sendAnnotationTab } from './messages';
 import { annotationLabels } from './labels';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -83,8 +84,7 @@ export function AnnotationPanel({ windowId }: { windowId: number }) {
                 disabled={!page}
                 onClick={() => void session.capture()}
               >
-                <ControlIcon symbol="add" />
-                Annotate
+                <ControlLabel symbol="add" label="Annotate" />
               </button>
               <button
                 type="button"
@@ -118,7 +118,18 @@ export function AnnotationPanel({ windowId }: { windowId: number }) {
                 title={key === 'deleted' ? 'Recently deleted' : undefined}
                 onClick={() => session.setFilter(key)}
               >
-                {label}
+                <ControlLabel
+                  symbol={
+                    key === 'open'
+                      ? 'openNotes'
+                      : key === 'done'
+                        ? 'doneNotes'
+                        : key === 'deleted'
+                          ? 'deleted'
+                          : 'allNotes'
+                  }
+                  label={label}
+                />
               </button>
             ))}
           </nav>
@@ -211,7 +222,7 @@ export function AnnotationPanel({ windowId }: { windowId: number }) {
               }}
             >
               <span aria-hidden="true">←</span>
-              All annotations
+              <ControlLabel symbol="previous" label="All annotations" />
             </button>
             <span className="small muted truncate" title={page?.title}>
               {page?.title}
@@ -707,7 +718,7 @@ function AnnotationAttemptView({
       <Notice tone="danger">
         <span>{result.error}</span>
         <button type="button" className="btn" onClick={() => setRetry((previous) => previous + 1)}>
-          Retry
+          <ControlLabel symbol="retry" />
         </button>
       </Notice>
     ) : (
@@ -723,7 +734,7 @@ function AnnotationAttemptView({
         {run.presetName && <span className="small muted truncate">{run.presetName}</span>}
         {(run.status === 'queued' || run.status === 'running') && (
           <button type="button" className="btn danger" onClick={stop}>
-            Stop
+            <ControlLabel symbol="stop" />
           </button>
         )}
       </div>

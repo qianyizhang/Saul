@@ -58,13 +58,9 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   const positions = await Promise.all(destinations.map((button) => button.boundingBox()));
   expect(new Set(positions.map((box) => box?.y)).size).toBe(1);
   const summaries = historyNavigation.getByRole('button', { name: 'Summaries', exact: true });
-  expect(
-    await summaries.evaluate((button) => {
-      const label = document.createRange();
-      label.selectNodeContents(button);
-      return label.getClientRects().length;
-    }),
-  ).toBe(1);
+  await expect(summaries.locator('svg')).toBeVisible();
+  await expect(summaries.locator('.control-caption')).toHaveCSS('inline-size', '1px');
+  expect(await summaries.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true);
   const deleted = historyNavigation.getByRole('button', { name: 'Recently deleted' });
   await deleted.press('Enter');
   await expect(deleted).toBeFocused();
@@ -83,32 +79,31 @@ test('compact workspace supports reading, tab controls and reachable settings @s
     .check();
   await expect(popup.getByRole('button', { name: 'Group', exact: true })).toBeEnabled();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Model Presets');
-  const picker = popup.getByRole('combobox', { name: 'Settings section', exact: true });
-  await picker.focus();
-  await expect(picker).toBeFocused();
-  await picker.selectOption('preferences');
-  await expect(picker).toHaveValue('preferences');
-  await popup.getByText('Integrations', { exact: true }).click();
+  await settingsSection(popup, 'Models');
+  const prefs = popup.getByRole('button', { name: 'Preferences', exact: true });
+  await prefs.focus();
+  await expect(prefs).toBeFocused();
+  await prefs.press('Enter');
+  await expect(prefs).toHaveAttribute('aria-current', 'page');
   await expect(popup.getByLabel('Local tool access')).toBeVisible();
-  await popup.getByLabel('Local tool setup and diagnostics', { exact: true }).click();
+  await popup.locator('summary.preference-row').filter({ hasText: 'Helper setup' }).click();
   await expect(
     popup
       .locator('code')
       .filter({ hasText: 'node scripts/setup.mts --components tabs --extension-id' }),
   ).toBeVisible();
-  await popup.getByLabel('Local tool setup and diagnostics', { exact: true }).click();
+  await popup.locator('summary.preference-row').filter({ hasText: 'Helper setup' }).click();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await expect(popup.getByLabel('Connection', { exact: true })).toBeVisible();
   const save = popup.getByRole('button', { name: 'Save', exact: true });
   await expect(save).toBeInViewport();
   if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('05-settings.png') });
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await popup.getByLabel('Model name', { exact: true }).fill('');
   await save.click();
   await expect(popup.getByRole('alert')).toBeInViewport();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await popup.getByLabel('Model name', { exact: true }).fill('changed-model');
   await popup.getByRole('button', { name: 'Window', exact: true }).click();
   await popup
@@ -350,11 +345,11 @@ test('answer metadata stays aligned and readable in cards and history at compact
   const { popup, context } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   const longModel = 'test-model-with-a-deliberately-long-identifier-for-wrapping';
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await popup.getByLabel('Model name', { exact: true }).fill(longModel);
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await popup
     .getByLabel('Preset name', { exact: true })
     .fill('Careful reading with a deliberately long preset name');

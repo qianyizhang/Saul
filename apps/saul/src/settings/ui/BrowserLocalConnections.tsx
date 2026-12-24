@@ -30,7 +30,7 @@ export function BrowserLocalConnections({
   manageConnection,
   onDirty,
   visible,
-  integrations,
+  showHelper,
 }: {
   actions: SettingsOperations;
   settings: DraftInspectionSettings;
@@ -44,7 +44,7 @@ export function BrowserLocalConnections({
   manageConnection: (change: ConnectionChange) => Promise<void>;
   onDirty: (dirty: boolean) => void;
   visible: boolean;
-  integrations: () => void;
+  showHelper: () => void;
 }) {
   const connections = allConnections ? [] : settings.connections;
   const [key, setKey] = useState(initialProfileId ? 'local-api-connections' : 'gpt-plan'),
@@ -138,7 +138,7 @@ export function BrowserLocalConnections({
           </div>
         </div>
         <div className="stack preset-editor">
-          <label className="field compact-preset">
+          <label className="field compact-preset connection-picker">
             Library connection
             <select disabled={disabled} value={key} onChange={(e) => setKey(e.target.value)}>
               {options.map((p) => (
@@ -152,7 +152,7 @@ export function BrowserLocalConnections({
           {connection && (
             <>
               <label className="field">
-                Library connection name
+                Name
                 <input
                   aria-label="Library connection name"
                   value={connection.name}
@@ -171,14 +171,7 @@ export function BrowserLocalConnections({
               </dl>
             </>
           )}
-          {connection?.kind === 'chatgpt-plan' ? (
-            <div className="stack">
-              <p className="notice">ChatGPT uses the signed Saul helper.</p>
-              <button type="button" className="btn" onClick={integrations}>
-                Open Integrations
-              </button>
-            </div>
-          ) : (
+          {connection?.kind !== 'chatgpt-plan' && (
             <fieldset className="stack settings-fields" disabled={disabled}>
               <div className="row">
                 <label className="field grow">
@@ -244,8 +237,8 @@ export function BrowserLocalConnections({
                         This connection uses the shared API key. Connect the Saul helper to manage
                         it.
                       </p>
-                      <button type="button" className="btn" onClick={integrations}>
-                        Open Integrations
+                      <button type="button" className="btn" onClick={showHelper}>
+                        Credential helper
                       </button>
                     </div>
                   ) : (

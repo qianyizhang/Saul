@@ -78,7 +78,7 @@ Run these commands from the repository root.
 Include `tabs` in step 3 for either access mode. For agent-initiated pairing,
 update the extension, tabs and storage helpers together. Ask the agent to
 run `saul pair codex --request`, then match the code in **Preferences →
-Integrations → Agent access** and select **Pair for sharing**. For [saved context](../apps/saul/docs/native-messaging.md#read-saved-context), update `extension,tabs,chatgpt` together. For articles, [pair an integration and register its dedicated MCP server](../apps/saul/docs/native-messaging.md#pair-an-integration). Use `--codex` only to create a new `saul-tabs` registration for the [profile-wide Tab board](../apps/saul/docs/native-messaging.md#connect-and-verify). To use a ChatGPT plan, follow [plan setup](../apps/saul/docs/chatgpt-plan.md#setup).
+Agent access** and select **Pair for sharing**. For [saved context](../apps/saul/docs/native-messaging.md#read-saved-context), update `extension,tabs,chatgpt` together. For articles, [pair an integration and register its dedicated MCP server](../apps/saul/docs/native-messaging.md#pair-an-integration). Use `--codex` only to create a new `saul-tabs` registration for the [profile-wide Tab board](../apps/saul/docs/native-messaging.md#connect-and-verify). To use a ChatGPT plan, follow [plan setup](../apps/saul/docs/chatgpt-plan.md#setup).
 
 ### EZ for macOS
 
@@ -167,6 +167,6 @@ node scripts/setup.mts --components ez --verify
 ## Shared Saul credentials on macOS
 
 - **Installation and update order** — Stop active shared runs and finish or review pending setup. Follow the [coordinated upgrade requirements](../contracts/credentials.md#shared-connection-setup-and-execution) and [Apple signing setup](../apps/ez/docs/releasing.md#local-signing-and-installation). Reload the extension and relaunch EZ.
-- **Binding** — Chrome uses **Settings → Preferences → Integrations → Connect to Saul** with its existing extension ID. EZ uses the same owner. Either UI can run alone.
+- **Binding** — Chrome uses **Settings → Connections → Connect to Saul** with its existing extension ID. EZ uses the same owner. Either UI can run alone.
 - **Migration** — Shared registrations and pauses stay available. Old credential records remain untouched. For a standalone-only registration, sign in through Connections and choose the account explicitly.
 - **Ownership** — [Credential compatibility and retry](../contracts/credentials.md#retirement-and-removal).

@@ -9,7 +9,6 @@ export const localToolAccess = z.object({
   annotations: accessLevel,
 });
 
-export const localAccessSettingsPath =
-  'Saul → Settings → Preferences → Integrations → Local tool access';
+export const localAccessSettingsPath = 'Saul → Settings → Preferences → Local tool access';
 export const organizePermission = `Enable Organize tabs and windows in ${localAccessSettingsPath}.`;
 export const summaryPermission = `Set Pages to Write in ${localAccessSettingsPath} to start a Summary from the Tab board.`;

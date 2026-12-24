@@ -38,7 +38,7 @@ function validateSelection(
       selected.provider === 'openai-compatible' &&
       !!selected.preset?.connectionKey)
   )
-    throw new Error('Connect this app in Settings → Preferences → Integrations.');
+    throw new Error('Connect this app in Settings → Connections → Connect to Saul.');
   if (selected.provider === 'chrome-ai') throw new Error(CHROME_AI_RETIRED_MESSAGE);
   if (selected.provider === 'chatgpt-plan') {
     if (!selected.plan?.accountId || !selected.plan.model.trim())
@@ -185,6 +185,6 @@ function credentialForChoices(settings: Configuration, input: FrozenModel): stri
 
 export function prepareWritePreset(settings: Configuration, presetId: string) {
   const preset = configurationFor(settings).presets.find((p) => p.id === presetId);
-  if (!preset) throw new Error('Choose an existing saved preset in Settings → Model Presets.');
+  if (!preset) throw new Error('Choose an existing saved preset in Settings → Models.');
   return preparePreset(settings, preset, 'write');
 }

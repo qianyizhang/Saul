@@ -1,5 +1,6 @@
 import { installAnnotationCapture } from '../src/annotations/capture';
-import { createRoot, type Root } from 'react-dom/client';
+import { installControlHints } from '../browser/control-hints';
+import { createRoot } from 'react-dom/client';
 import { SaulRoot } from '../src/reading/ui/SaulRoot';
 import '../assets/design-tokens.css';
 import '../assets/primitives.css';
@@ -19,10 +20,15 @@ export default defineContentScript({
       onMount: (container: HTMLElement) => {
         const root = createRoot(container);
         root.render(<SaulRoot isContextValid={() => ctx.isValid} />);
-        return root;
+        const scope = container.getRootNode();
+        const dispose = scope instanceof ShadowRoot ? installControlHints(scope) : undefined;
+        return () => {
+          dispose?.();
+          root.unmount();
+        };
       },
-      onRemove: (root: Root | undefined) => {
-        root?.unmount();
+      onRemove: (dispose: (() => void) | undefined) => {
+        dispose?.();
       },
     });
 

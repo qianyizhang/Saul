@@ -136,7 +136,7 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   const { context, worker, popup } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await popup.getByRole('button', { name: 'Preferences', exact: true }).click();
-  await popup.getByText('Deep dives', { exact: true }).click();
+  await popup.locator('[data-deep-dive-settings] > summary').click();
   const instruction = popup.getByRole('textbox', { name: 'Deep dive instruction' });
   const instructionSettings = popup.getByRole('form', { name: 'Deep dive settings' });
   const dataSharing = instructionSettings.getByText(
@@ -255,12 +255,12 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   const dive = restarted.popup.getByRole('listitem').filter({
     has: restarted.popup.getByRole('link', { name: 'Open ChatGPT' }),
   });
-  await dive.getByText('More', { exact: true }).click();
+  await dive.getByLabel('More', { exact: true }).click();
   await dive.getByRole('button', { name: 'Remove…' }).click();
   const remove = restarted.popup.getByRole('dialog', { name: 'Remove saved deep dive?' });
   await remove.getByRole('button', { name: 'Cancel' }).click();
   await expect(dive).toBeVisible();
-  await dive.getByText('More', { exact: true }).click();
+  await dive.getByLabel('More', { exact: true }).click();
   await dive.getByRole('button', { name: 'Remove…' }).click();
   await remove.getByRole('button', { name: 'Remove' }).click();
   await expect(dive).toHaveCount(0);

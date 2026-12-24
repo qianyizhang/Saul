@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import type { useMinimumMode } from '../../ui/useMinimumMode';
 
 export function PresentationSettings({
@@ -7,8 +8,8 @@ export function PresentationSettings({
 }) {
   return (
     <section className="settings-section" aria-label="Appearance">
-      <label className="toggle" title="Hide secondary labels and descriptions.">
-        <strong>Min Mode</strong>
+      <label className="toggle preference-row">
+        <ControlLabel symbol="minMode" />
         <input
           type="checkbox"
           aria-label="Min Mode"

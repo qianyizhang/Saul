@@ -66,7 +66,7 @@ export async function retryCallCredential(
   const route = originalSummaryPlan(batch);
   const saved = await settings();
   if (saved.sharedCredentials !== 'saul')
-    throw new Error('Connect this app in Settings → Preferences → Integrations.');
+    throw new Error('Connect this app in Settings → Connections → Connect to Saul.');
   if (route.binding.kind === 'connection') {
     const key = route.binding.key;
     const connection = saved.connections.find((c) => c.key === key);

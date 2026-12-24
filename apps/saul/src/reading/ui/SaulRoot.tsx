@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import { DEFAULT_IMAGE_OPTIONS } from '../../../shared/model/presets.ts';
 import { placeNotification, reserveBottom } from '../../../browser/viewport.ts';
 import { useSyncExternalStore } from 'react';
@@ -62,6 +63,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
     <>
       {captured && !busy && (
         <FloatingTrigger
+          minimum={minimum}
           range={captured.range}
           onAnnotate={() => {
             annotateRange(captured.range);
@@ -128,7 +130,7 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
         />
       )}
       {(hasExplanations || hasAnnotations) && (
-        <div className="reading-dock">
+        <div className="reading-dock" data-minimum={minimum}>
           {list && (
             <section aria-label="Page explanations" className="reading-dock-list saul-elevated">
               <h2 className="reading-dock-title">On this page</h2>
@@ -179,7 +181,9 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
                 }}
               >
                 <span className="reading-dock-dot" aria-hidden="true" />
-                <span>Annotations {annotationCount}</span>
+                <span>
+                  <ControlLabel symbol="annotations" /> {annotationCount}
+                </span>
               </button>
             )}
           </div>

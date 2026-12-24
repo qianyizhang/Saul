@@ -64,15 +64,9 @@ test('credential disconnects show recovery and disclose Chrome’s error', async
     await popup.emulateMedia({ colorScheme: enabled ? 'dark' : 'light' });
     await popup.reload();
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Preferences');
+    await settingsSection(popup, 'Connections');
     const connect = popup.getByRole('button', { name: 'Connect to Saul', exact: true });
-    const shown = popup.getByRole('button', {
-      name: enabled ? 'Disconnect helper' : 'Connect to Saul',
-      exact: true,
-    });
-    if (!(await shown.isVisible())) await popup.getByText('Integrations', { exact: true }).click();
     if (enabled) {
-      await settingsSection(popup, 'Connections');
       await popup.getByText('Shared OpenAI API key', { exact: true }).click();
     } else await connect.click();
     const scope = enabled
@@ -92,7 +86,6 @@ test('credential disconnects show recovery and disclose Chrome’s error', async
     await summary.press('Enter');
     await expect(details.getByText(failure, { exact: true })).toBeHidden();
     if (enabled) {
-      await settingsSection(popup, 'Connections');
       const api = popup.getByRole('article', { name: 'OpenAI API', exact: true });
       await expect(api.getByRole('alert')).toHaveText(recovery);
       await api.getByText('Details', { exact: true }).click();
@@ -228,11 +221,9 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   }, DEFAULT_CONFIGURATION);
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await popup.getByRole('button', { name: 'Inspect custom', exact: true }).click();
-  await settingsSection(popup, 'Preferences');
-  if (!(await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).isVisible()))
-    await popup.getByText('Integrations', { exact: true }).click();
+  await settingsSection(popup, 'Connections');
   await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).click();
   await expect(
     popup.getByRole('alert').filter({ hasText: 'Synthetic Keychain denial' }),
@@ -254,11 +245,9 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
       false;
   });
   await popup.getByRole('button', { name: 'Reload saved settings', exact: true }).click();
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await popup.getByRole('button', { name: 'Inspect custom', exact: true }).click();
-  await settingsSection(popup, 'Preferences');
-  if (!(await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).isVisible()))
-    await popup.getByText('Integrations', { exact: true }).click();
+  await settingsSection(popup, 'Connections');
   await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).click();
   await settingsSection(popup, 'Connections');
   await popup.getByText('Shared OpenAI API key', { exact: true }).click();
@@ -269,7 +258,7 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   expect(adopted.saul_user_settings.openaiCompatible.apiKey).toBe('fixture-official-key');
   expect(adopted.saul_user_settings.activeProfileId).toBe('official');
   expect(adopted.saul_user_settings.openaiCompatible.baseUrl).toBe('https://api.openai.com/v1');
-  await settingsSection(popup, 'Model Presets');
+  await settingsSection(popup, 'Models');
   await expect(popup.getByLabel('Model Preset', { exact: true })).toHaveValue('inspect-custom');
   expect(adopted.saul_user_settings.profiles!.find((p) => p.id === 'custom')!.config.apiKey).toBe(
     'fixture-custom-key',
@@ -290,7 +279,7 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   await expect(api.getByRole('button', { name: 'Set up', exact: true })).toBeVisible();
   await expect(api.getByRole('status')).toHaveText('Not set up');
   await popup.screenshot({ path: info.outputPath('shared-credentials.png') });
-  await settingsSection(popup, 'Preferences');
+  await settingsSection(popup, 'Connections');
   await popup.getByRole('button', { name: 'Disconnect helper', exact: true }).click();
   await expect(popup.getByRole('button', { name: 'Connect to Saul', exact: true })).toBeVisible();
   expect((await state()).saul_user_settings.sharedCredentials).toBe('disconnected');

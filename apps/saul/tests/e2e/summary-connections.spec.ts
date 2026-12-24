@@ -163,7 +163,7 @@ test('Write setup retains the choice on save failure and opens the broken preset
   const opened = context.waitForEvent('page');
   await reader.getByRole('link', { name: 'Edit preset' }).click();
   const settings = await opened;
-  await expect(settings.getByRole('region', { name: 'Model Presets', exact: true })).toBeVisible();
+  await expect(settings.getByRole('region', { name: 'Models', exact: true })).toBeVisible();
   await expect(settings.getByLabel('ChatGPT model', { exact: true })).toHaveValue(work.model);
   await expect(settings.getByLabel('Connection', { exact: true })).toHaveValue(work.connectionKey);
   await worker.evaluate(() => {

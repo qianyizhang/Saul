@@ -560,7 +560,8 @@ textarea::placeholder,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sr-only {
+.sr-only,
+[data-minimum='true'] .control-caption {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
@@ -737,4 +738,30 @@ summary:focus-visible {
 .history-kinds button:is(:hover, [aria-pressed='true']) {
   background: var(--design-color-subtle);
   color: var(--ink);
+}
+
+.control-label {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+[data-minimum='true'] .control-label > .minimum-only {
+  display: inline-flex;
+}
+[data-minimum='true'] .btn:has(.control-label) {
+  min-width: var(--design-space-control-row);
+  padding-inline: 6px;
+}
+.control-hint {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: min(24rem, calc(100vw - 2 * var(--design-space-sm)));
+  padding: var(--design-space-xs) var(--design-space-sm);
+  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: var(--design-radius-control);
+  background: var(--ink);
+  color: var(--design-color-canvas);
+  font: var(--design-size-caption)/1.5 var(--design-font-control);
 }

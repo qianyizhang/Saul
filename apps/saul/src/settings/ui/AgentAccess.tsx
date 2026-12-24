@@ -1,3 +1,4 @@
+import { ControlLabel } from '../../ui/ControlLabel';
 import { pairedGrants } from '../../../shared/protocol/paired-tools.mts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -101,17 +102,15 @@ export function AgentAccess() {
           }
         }}
       >
-        <summary>
-          <span>Agent access</span>
-          <span className="agent-summary">
-            {' '}
-            ·{' '}
+        <summary className="preference-row">
+          <ControlLabel symbol="agentAccess" />
+          <span className="agent-summary small muted">
             {entries.length
               ? entries
                   .filter((e) => e.enabled)
                   .map((e) => e.name)
                   .join(', ') || 'Paused'
-              : 'Connect…'}
+              : 'No agents'}
           </span>
         </summary>
         <div className="stack">
