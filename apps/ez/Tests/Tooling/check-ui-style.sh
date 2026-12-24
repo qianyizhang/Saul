@@ -20,6 +20,16 @@ Text("Label").font(AppStyle.control).foregroundColor(.secondary)
 Text("Label").font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
 Text("Caption").foregroundStyle(.secondary).font(AppStyle.caption)
 Text("Body").font(AppStyle.body).foregroundStyle(.secondary)
+ControlLabel(symbol: .run, iconOnly: model.minimumMode)
+ControlLabel(symbol: section.symbol, iconOnly: true)
+Text("Open Settings → Preferences → Credential helper")
+Text("Settings → Shortcuts")
+Button("Recipe") {}
+Text("Quick Look")
+ControlLabel(symbol: .run, iconOnly: false)
+Text("Quick Lookup")
+let savedID = "recipe1"
+Text("Settings → Preferences → Shortcuts")
 SWIFT
 cat > "$fixture/DesignTokens.swift" <<'SWIFT'
 let exempt = Color.blue
@@ -34,5 +44,8 @@ done
 for line in 11 13 15 16; do
     grep -q "/View.swift:$line: error: Use AppStyle.secondaryText" "$fixture/diagnostics"
 done
-[[ "$(wc -l < "$fixture/diagnostics" | tr -d '[:space:]')" == 12 ]]
+for line in 17 18; do grep -q "/View.swift:$line: error: Keep destination" "$fixture/diagnostics"; done
+for line in 19 20; do grep -q "/View.swift:$line: error: Use current Settings" "$fixture/diagnostics"; done
+for line in 21 22; do grep -q "/View.swift:$line: error: Use Action" "$fixture/diagnostics"; done
+[[ "$(wc -l < "$fixture/diagnostics" | tr -d '[:space:]')" == 18 ]]
 printf '%s\n' 'Verified EZ UI style rule diagnostics.'

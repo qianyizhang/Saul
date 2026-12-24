@@ -150,7 +150,19 @@ import SaulNativeValues
     }
     @Published private var retryPreparation: RetryPreparation?
     var retryPreparingID: UUID? { retryPreparation?.entryID }
-    @Published var showsMainComposer = false
+    enum LookupView: String { case compose, read, editDraft }
+    @Published private var editingDraft = false
+    private var touchedInput = false
+    var lookupView: LookupView {
+        guard selectedEntry != nil else { return .compose }
+        return editingDraft ? .editDraft : .read
+    }
+    func editDraft() {
+        guard selectedEntry != nil, !busy, hasRetainedDraft else { return }
+        followUpTargetID = nil
+        editingDraft = true
+    }
+    func backToAnswer() { editingDraft = false }
     struct RetryFailure {
         let entryID: UUID
         let message: String
@@ -226,7 +238,8 @@ import SaulNativeValues
     }
 
     private func prepareSelectionChange() {
-        showsMainComposer = false
+        editingDraft = false
+        followUpTargetID = nil
         cancelRetryPreparation()
         cancelSavedImageRestore(needsRecovery: true)
         cancelPreviousAnswer()
@@ -242,7 +255,7 @@ import SaulNativeValues
         switch command {
         case .send:
             if let id = followUpTargetID { return canSendFollowUp(id) }
-            return canSend
+            return lookupView != .read && canSend
         case .stop: return canStop
         case .newLookup: return !busy
         case .nextRecipe, .previousRecipe, .lastRecipe:
@@ -293,18 +306,24 @@ import SaulNativeValues
             || overridePresetID != nil || outputFormatOverride != nil
             || (usesSketch && (sketch.canUndo || sketch.canRedo))
     }
-    func hasSeparateDraft(for entry: HistoryEntry) -> Bool {
-        guard entry.status == "completed", hasRetainedDraft, !busy else { return false }
-        let matchesInput =
-            entry.inputValues.map { $0 == inputValues }
-            ?? (inputFields.count == 1 && query == entry.displayQuery)
-        return !matchesInput
-            || entry.actionSnapshot.map { $0 != currentAction } == true
-            || entry.presetSnapshot.map { $0 != currentPreset } == true
-            || (entry.capability == .draw && outputFormat != entry.imageOptions.outputFormat)
-            || inputImage?.name != entry.inputImage?.name
-    }
     var currentPreset: ModelPreset? { draft.preset(in: configuration) }
+    enum PresetSource: String {
+        case `default`, override, replay, unavailable
+        var label: String {
+            switch self {
+            case .default: "Action default"
+            case .override: "Run with override"
+            case .replay: "Saved request"
+            case .unavailable: "Unavailable"
+            }
+        }
+    }
+    var presetSource: PresetSource {
+        if currentPreset == nil { return .unavailable }
+        if overridePresetID != nil { return .override }
+        if replayEntry?.presetSnapshot != nil { return .replay }
+        return .default
+    }
     var inputFields: [String] { currentAction.flatMap { try? PromptTemplate($0.template).fields } ?? [] }
 
     var query: String {
@@ -314,6 +333,7 @@ import SaulNativeValues
     func setInput(_ value: String, for field: String) {
         guard inputFields.contains(field) else { return }
         cancelRetryPreparation()
+        touchedInput = true
         draft.setValue(value, for: field)
     }
     func chooseOutputFormat(_ format: String) {
@@ -324,11 +344,17 @@ import SaulNativeValues
         draft.setFormat(format)
     }
     var fast: Bool { currentPreset?.fast ?? false }
-    var requestIssue: String? {
+    private var requestFailure: Error? {
         do {
             _ = try prepareDraftRequest().compile()
             return nil
-        } catch { return error.localizedDescription }
+        } catch { return error }
+    }
+    var requestIssue: String? { requestFailure?.localizedDescription }
+    var visibleRequestIssue: String? {
+        let failure = requestFailure
+        if !touchedInput, inputValues.isEmpty, (failure as? EZError)?.missingInput != nil { return nil }
+        return failure?.localizedDescription
     }
 
     private func resolveRoute(_ preset: ModelPreset) throws -> LookupRoute {
@@ -420,7 +446,7 @@ import SaulNativeValues
             currentAction?.capability == .write && inputFields == ["text"]
             && next?.capability == .write && (try? next?.validatedTemplate().fields) == ["text"]
         let text = compatible ? draft.values["text"] : nil
-        resetDraft(actionID: id)
+        resetDraft(actionID: id, keepAnswer: lookupView == .editDraft)
         if let text { draft.setValue(text, for: "text") }
     }
     func chooseLookupPreset(_ id: UUID?) {
@@ -494,7 +520,7 @@ import SaulNativeValues
         resetDraft(actionID: action.id)
         draft.choosePreset(presetID)
         draft.setValues(values)
-        showsMainComposer = true
+        touchedInput = true
         refreshActiveConnection(preferred: currentConnection)
     }
 
@@ -654,12 +680,13 @@ import SaulNativeValues
         }
         refreshActiveConnection(preferred: currentConnection)
     }
-    private func resetDraft(actionID: UUID?) {
+    private func resetDraft(actionID: UUID?, keepAnswer: Bool = false) {
         cancelRetryPreparation()
         cancelSavedImageRestore()
         draft.reset(actionID: actionID)
+        touchedInput = false
         inputImageError = nil
-        selection = nil
+        if !keepAnswer { selection = nil }
         error = nil
     }
     func canReuse(_ entry: HistoryEntry) -> Bool {

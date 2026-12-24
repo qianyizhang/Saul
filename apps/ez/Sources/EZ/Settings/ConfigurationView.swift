@@ -10,18 +10,20 @@ struct ConfigurationView: View {
             VStack(alignment: .leading, spacing: 18) {
                 if let error = model.configurationError {
                     AppNotice(message: error, tone: .danger)
+                    Button("Reload saved settings") { edits.request(.reload, model: model) }
                 }
                 if model.settingsSection == .actions {
                     ActionsSettingsView(model: model, edits: $edits)
-                } else {
+                } else if model.settingsSection == .models {
                     PresetsSettingsView(model: model, edits: $edits)
                 }
             }.padding(24)
-        }.onAppear {
-            edits.open(model.configuration)
-        }
+        }.id(
+            model.settingsSection.rawValue + (edits.action?.id.uuidString ?? "")
+                + (edits.preset?.id.uuidString ?? "")
+        )
         .task(id: "\(model.settingsSection.rawValue):\(edits.preset?.connectionKey ?? "")") {
-            if model.settingsSection == .configuration,
+            if model.settingsSection == .models,
                 let connection = model.configuration.connections.first(where: {
                     $0.key == edits.preset?.connectionKey
                 })
@@ -30,6 +32,8 @@ struct ConfigurationView: View {
             }
         }
         .onChange(of: model.settingsPresetID, initial: true) { _, id in
+            guard id != nil else { return }
+            model.settingsPresetID = nil
             if let chosen = model.configuration.presets.first(where: { $0.id == id }) {
                 edits.request(.preset(chosen), model: model)
             }
@@ -41,7 +45,7 @@ struct ConfigurationView: View {
             Button("Keep", role: .cancel) { edits.keepEditing() }
             Button("Discard", role: .destructive) { edits.discardAndContinue(model: model) }
         } message: {
-            Text("Reloading or switching items will discard changes that you have not saved.")
+            Text(edits.discardMessage)
         }
     }
 

@@ -9,10 +9,10 @@ needs no Codex, Node, Python, Electron or webview runtime.
 | Boundary | Owner |
 | --- | --- |
 | Windows, menu bar and Services | `EZApp`, [Quick Lookup controller](../Sources/EZ/Lookup/QuickLookupController.swift) and [Services](../Sources/EZ/SelectedTextService.swift) |
-| Quick Lookup sizing | [QuickLookupLayout](../Sources/EZ/Lookup/QuickLookupLayout.swift) derives the minimum and proposed frame from measured controls, reader mode and display bounds. The controller converts and applies AppKit frames. |
+| Quick Lookup sizing | [QuickLookupLayout](../Sources/EZ/Lookup/QuickLookupLayout.swift) derives the minimum and proposed frame from measured controls, display bounds and the settled content height. A settled answer fits once between 168 and 312 points of reader space. Ignore streaming deltas and respect manual resizing. The controller converts and applies AppKit frames. |
 | Answer text | [AnswerDocument](../Sources/EZ/Reader/AnswerDocument.swift) parses Markdown and maps selections to source text. [AnswerText](../Sources/EZ/Reader/AnswerText.swift) renders and copies it. [PronunciationPlayer](../Sources/EZ/Reader/Pronunciation.swift) owns speech playback. |
 | App composition and navigation | [EZComposition](../Sources/EZ/EZComposition.swift) assembles installed adapters. [AppModel](../Sources/EZ/AppModel.swift) coordinates the workspace, Settings and shutdown. |
-| Lookup workflow | [LookupSession](../Sources/EZ/Lookup/LookupSession.swift) owns the [draft](../Sources/EZ/Lookup/LookupDraft.swift), prepares Send, Follow-up, Retry and Reuse, and cancels superseded preparation. Lookup views observe the session directly. |
+| Lookup workflow | [LookupSession](../Sources/EZ/Lookup/LookupSession.swift) owns the [draft](../Sources/EZ/Lookup/LookupDraft.swift), prepares Send, Follow-up, Retry and Reuse, and cancels superseded preparation. Both windows and authorized draft responses use its lookup view. View changes leave the draft revision and submission state intact. |
 | Frozen submission | `LookupRequest` / `LookupRoute` |
 | Settings and connection session | [ConfigurationEditor](../Sources/EZ/Settings/ConfigurationEditor.swift), [ConfigurationStore](../Sources/EZCore/Configuration/ConfigurationStore.swift), [ConnectionEditor](../Sources/EZ/Connections/ConnectionEditor.swift), [ConnectionSession](../Sources/EZ/Connections/ConnectionSession.swift) and `ConnectionChecks` |
 | Attempt and history | [AttemptExecution](../Sources/EZCore/AttemptExecution.swift) decides when to send and what to save. [HistoryCollection](../Sources/EZ/History/HistoryCollection.swift) owns refresh and deletion; [HistoryWriter](../Sources/EZCore/HistoryWriter.swift) serializes SQLite changes. |
@@ -179,7 +179,7 @@ owns the divider treatment.
 [Shared configuration](../../../contracts/configuration.md) owns atomic revisioned
 saves and compatibility. EZ seeds the initial Current preset from prior
 model/effort/Fast settings. The editor preserves current lookup overrides and
-historical actions; a failed save retains the original item and draft. Reload
+historical Actions. Independent Action and Model Preset edits retain their originals across section switches and failed saves. Reload
 explicitly adopts newest settings. Shortcut storage is separate: corrupted or
 unsupported bindings retain their file and use defaults pending explicit restore.
 See [selectors and shortcuts](surfaces.md#selectors-and-shortcuts).

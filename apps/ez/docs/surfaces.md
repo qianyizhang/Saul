@@ -19,7 +19,7 @@ agent uses the same lookup session and can show a draft without running it.
   preserves work. Switching surfaces never sends.
 - Make meme shares one Sketch draft. The main window owns the canvas; Quick Lookup
   can preview, paste or run, and Edit sketch opens the same draft in the main window.
-  After a run, Edit draft shows the canvas again; Hide draft returns to the answer.
+  After a run, Edit draft shows the canvas again. Back to answer keeps the Sketch.
 - [Shared Action input](../../../contracts/presentation.md#shared-action-input) stays
   in the current draft when switching between Write Actions that take only
   `{{text}}`. Use **Expand** beside the character count to review long input.
@@ -31,21 +31,25 @@ agent uses the same lookup session and can show a draft without running it.
   Editing or replacing the draft, applying new configuration, or quitting releases it.
   Selection autofill counts as a replacement. An interrupted saved image load
   requires recovery before Run. [Draft tests](../Tests/EZStateChecks/QuickLookupStateChecks.swift)
-- Both composers put Action and Preset above inputs. Edit/Hide keeps the draft;
+- Both composers put Action and Preset above inputs. Edit draft and Back to answer preserve the draft.
   Reuse opens saved text without sending. Keep editing while an attached image
   loads. Run becomes available after image recovery and the other request checks.
-- The main reader shows Copy or Download beside the answer. **More** holds
-  **Reuse request**, **Export Markdown…** and **Delete** when available.
-  Answer contains the reading view and eligible follow-up.
-  Use the [shared History reader](../../../contracts/presentation.md#history-reader) tabs to inspect the selected attempt.
-  Quick Lookup hides inputs while reading in Min Mode and keeps its utilities
-  menu and workspace handoff. New/Stop remain reachable.
+- Compose shows the lookup input, route, billing and Run. Empty inputs block Run
+  immediately. Defer empty-field guidance until editing. Show setup failures at once.
+- Read shows a single answer and eligible follow-up. The [History reader](../../../contracts/presentation.md#history-reader)
+  puts Details and Inspect beside Copy or Download. **More** holds Reuse request,
+  Export Markdown and Delete when available. Quick Lookup keeps Inspect inside Details.
+- **Edit draft** replaces the answer with retained inputs in either mode. **Back to
+  answer** restores reading. The follow-up belongs to its answer. The Run shortcut
+  cannot submit a hidden draft. Stop remains available during generation.
 - Settings → Preferences and the panel menu change the same local
   [Min Mode](design.md#min-mode-and-settings) preference. Details retains exact
   model, tier and metrics.
 - Compact layout grows for forms/results/notices; long content scrolls while
   Run/Stop stay reachable. The composer shows the preset and requested speed.
-  While reading in Min Mode, the saved action and preset are in Details.
+  Fit a settled answer once within the reader limits. Preserve the top edge
+  where the display allows and respect manual sizing within the same answer.
+  Streaming text does not resize the panel. Details shows the saved Action and preset.
 - Both surfaces offer follow-ups for saved completed native Write answers and
   Previous answer navigation. Previous answer opens the saved parent even when
   the current History page or search omits it. If the parent is unavailable,
@@ -86,7 +90,7 @@ subject to the available screen height.
 
 ## Connections and actions
 
-Add a text Action to share it with Saul when a Write Model Preset is available. Choose **EZ only** for local forms. **Copy to Shared** keeps the local original. A [shared Action](../../../contracts/actions-and-attempts.md#action-preparation) takes one text field. **Run with** overrides its default for the draft. Editing the shared definition affects new runs in both apps.
+With shared settings and a Write Model Preset, choose **Add shared action** to share a text Action with Saul. Choose **Add EZ only** for local forms. **Copy to Shared** keeps the local original. A [shared Action](../../../contracts/actions-and-attempts.md#action-preparation) takes one text field. **Run with** overrides its default for the draft. Editing the shared definition affects new runs in both apps.
 
 In **Settings → Connections**, choose **Sign in** on a saved connection
 or **Add connection → ChatGPT plan** to use another account. Follow the shared
@@ -95,9 +99,15 @@ Account eligibility and rollout govern access. **More → Usage**
 opens the plan allowance view; Fast can consume more allowance without guaranteeing
 latency. There is no fallback API billing.
 
-The Settings toolbar runs left to right through Overview, Models, Actions,
-Preferences, Connections and Shortcuts. The underline marks the current section.
-A dot marks unsaved edits. Hover or focus an icon to reveal its name.
+Settings opens on **Actions**, then **Models**, **Connections** and **Preferences**.
+An underline marks the active section and dots mark unsaved edits. Preferences
+contains Min Mode, History file, Shortcuts, Agent access and version information.
+
+Choose an Action by name, default preset and scope, or a Model Preset by model,
+connection and Fast status. Open a row to edit it in place. **Back** leaves a
+clean editor. **Cancel** asks before discarding that item. **Save** returns to
+the list on success and keeps edits on failure. Under **More**, Remove requires
+confirmation and Reload replaces both editors after confirming unsaved changes.
 
 Connections shows capability, account or endpoint/key suffix, status and Check.
 Add a connection for another identity. Use **More** to rename a connection,
@@ -108,7 +118,7 @@ discovery for its connection; a successful plan Check clears only that
 account's pause and leaves Retry to the user. A sign-out warning about remote
 revocation stays beside the locally signed-out account.
 **History file** in Preferences reveals the file in Finder. Open **History** to read saved answers.
-Connect or disconnect the shared helper in Preferences → Credential helper. See the
+Connect or disconnect the shared helper in Connections → Credential helper. See the
 [shared contract](../../../contracts/configuration.md#connections-and-presets) for identity,
 catalog and preset guarantees.
 
@@ -211,7 +221,7 @@ Draw actions. See [input limits and persistence](architecture.md#web-search-and-
 
 While EZ runs, press **⌃⌥Space** or use the menu-bar **Quick Lookup** command.
 Use the panel's history button to open the main window and its actions menu for
-Settings. Enable optional selected-text capture through **Settings → Shortcuts →
+Settings. Enable optional selected-text capture through **Settings → Preferences → Shortcuts →
 Accessibility settings**; unsupported apps leave the input empty. The invocation
 table above defines draft and request handling. Shortcut conflicts show a warning;
 menu access remains available.
@@ -240,7 +250,7 @@ Action/Preset choosers in both composers open searchable popovers. Scroll over a
 choice to step through enabled options; selection clamps at the ends and ignores
 momentum. Settings retains native dropdowns for other choices. Labels do not change
 the click/scroll target. The [keyboard reference](../../../design/keyboard.md)
-owns defaults, editing and fixed commands. **Settings → Shortcuts** records,
+owns defaults, editing and fixed commands. **Settings → Preferences → Shortcuts** records,
 clears or restores bindings; valid changes save immediately. Menus and hints reflect
 custom bindings. Settings and modal sheets take priority over lookup shortcuts.
 An open chooser gives search/navigation priority. Escape and preset selection

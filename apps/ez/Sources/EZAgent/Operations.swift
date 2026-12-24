@@ -94,7 +94,7 @@ public enum AgentOperation: String, CaseIterable, Sendable {
         case .status: return "Check EZ listener and protocol version without reading personal data."
         case .capabilities: return "Inspect this pairing’s current grants and available operations."
         case .preflight:
-            return "Check grants, text Actions and draft readiness without returning prompts or inputs."
+            return "Check grants, text Actions, lookup view and draft readiness without prompts or inputs."
         case .settingsRead:
             return "Inspect saved Actions and Model Presets. Supply actionId for prompt details."
         case .settingsPreview:
@@ -107,12 +107,18 @@ public enum AgentOperation: String, CaseIterable, Sendable {
         case .libraryPreview: return "Review a bookmark or reversible deletion or restore."
         case .libraryApply:
             return "Apply one reviewed Library change. Deleted entries are retained for 365 days."
-        case .draftRead: return "Inspect the live draft, revision, inputs, readiness and effective preset."
+        case .draftRead:
+            return
+                "Inspect the retained draft, lookup view, revision, inputs, readiness and effective Model Preset."
         case .draftPrepare:
             return
                 "Prepare a model-backed text Action without search or images. Pass revision from draft read. Never submits. Only replace occupied text with explicit user authorization."
-        case .windowShow: return "Show the existing draft in the requested window."
-        case .actionsPreview: return "Review the current text draft, Action and model before sending."
+        case .windowShow:
+            return
+                "Open Quick Lookup (quick) or the main window (main) in the current view. Keeps the draft and selected answer. Never submits."
+        case .actionsPreview:
+            return
+                "Review the retained text draft, Action and Model Preset before sending. Check ready and submitted."
         case .actionsRun:
             return "Send the reviewed draft to its model and save the result in Library. May incur charges."
         case .actionsStatus:
@@ -165,6 +171,9 @@ public enum AgentOperation: String, CaseIterable, Sendable {
         case .actionsStatus: return ["runId?": .text]
         case .actionsStop: return ["runId": .text]
         }
+    }
+    public var commandSchema: Object {
+        schema.merging(["command": rawValue]) { _, command in command }
     }
     public var schema: Object {
         [

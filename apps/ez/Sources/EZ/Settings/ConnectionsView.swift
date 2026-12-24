@@ -10,6 +10,41 @@ struct ConnectionsView: View {
     @StateObject private var editor = ConnectionEditor()
     @State private var management:
         (connection: ConnectionDefinition, action: ConnectionManagementView.Action)?
+    @State private var showsHelper = false
+    private var helperStatus: String { model.sharedCredentialsConnected ? "Connected" : "Disconnected" }
+    private var credentialHelper: some View {
+        VStack(alignment: .leading) {
+            SettingsDestination(
+                name: "Credential helper",
+                value: helperStatus,
+                icon: NativeSymbol.credentials.rawValue,
+                trailing: showsHelper ? .chevronDown : .chevronRight
+            ) {
+                showsHelper.toggle()
+            }
+            .accessibilityValue(helperStatus + (showsHelper ? ", Expanded" : ", Collapsed"))
+
+            if showsHelper {
+                HStack {
+                    Text(
+                        model.sharedCredentialsConnected
+                            ? "Disconnecting EZ keeps credentials available to Saul."
+                            : "Use shared sign-in and API keys from this Mac’s Keychain."
+                    )
+                    .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                    Spacer()
+                    Button(model.sharedCredentialsConnected ? "Disconnect helper" : "Connect helper") {
+                        if model.sharedCredentialsConnected {
+                            model.disconnectCredentials()
+                        } else {
+                            Task { await model.connectCredentials() }
+                        }
+                    }
+                }.disabled(busy)
+            }
+        }.onAppear { showsHelper = !model.sharedCredentialsConnected }
+            .onChange(of: model.sharedCredentialsConnected) { _, connected in showsHelper = !connected }
+    }
     private var busy: Bool { model.credentialBusy }
     @State private var remoteSetups: [SharedConnectionSetup] = []
     @State private var managementDirty = false
@@ -68,7 +103,7 @@ struct ConnectionsView: View {
                                 editor.open(nil, kind: .customEndpoint, using: model)
                             }
                         } label: {
-                            ControlLabel(symbol: .add, title: "Add connection")
+                            ControlLabel(symbol: .add, title: "Add connection", iconOnly: false)
                         }
                         .controlHint("Add connection")
                         .disabled(
@@ -88,6 +123,7 @@ struct ConnectionsView: View {
                     Button("Cancel sign-in") { editor.cancelSignIn() }
                 }
                 if !editorOpen {
+                    credentialHelper
                     ForEach(remoteSetups.filter { $0.origin == "saul" }) { reservation in
                         HStack {
                             Text(
@@ -289,20 +325,12 @@ struct ConnectionsView: View {
                 .menuStyle(.borderlessButton).fixedSize().controlHint("More for \(connection.name)")
                 .disabled(busy || pending || model.configurationLocked)
             }
-            HStack(spacing: 8) {
-                ForEach(connection.capabilities, id: \.self) { capability in
-                    Text(capability.name)
-                        .font(AppStyle.caption)
-                        .foregroundStyle(AppStyle.secondaryText)
-                        .padding(.horizontal, 5).padding(.vertical, 2)
-                        .background(DesignTokens.subtle, in: RoundedRectangle(cornerRadius: 4))
-                }
-            }
-            let accountIdentity = identity(connection, status: status)
-            if accountIdentity != connection.name {
-                Text(accountIdentity).font(AppStyle.caption).textSelection(.enabled)
-            }
             HStack {
+                let account = identity(connection, status: status)
+                if account != connection.name { Text(account).textSelection(.enabled) }
+                Text(connection.capabilities.map(\.name).joined(separator: " · ")).foregroundStyle(
+                    AppStyle.secondaryText)
+                Spacer()
                 if checking { ProgressView().controlSize(.small) }
                 Text(
                     !model.sharedCredentialsConnected
@@ -315,15 +343,12 @@ struct ConnectionsView: View {
                                     ? "Needs attention" : connected ? "Connected" : "Not set up"
                 )
                 .font(.callout).foregroundStyle(problem != nil ? DesignTokens.danger : .primary)
-                Spacer()
-                if !model.sharedCredentialsConnected {
-                    Button(AppModel.setupLabel(for: .preferences)) { model.settingsSection = .preferences }
-                } else if canCheck {
+                if model.sharedCredentialsConnected && canCheck {
                     CommandButton(.refresh, "Check \(connection.name)", caption: "Check") {
                         Task { await model.refreshConnection(connection, intent: .check) }
                     }
                     .disabled(checkingExplicitly || busy)
-                } else if !connected && canManageCredential {
+                } else if model.sharedCredentialsConnected && !connected && canManageCredential {
                     Button(
                         connection.kind == .chatGPTPlan && connection.accountId != nil
                             ? "Sign in" : "Set up"
@@ -331,7 +356,7 @@ struct ConnectionsView: View {
                         editor.open(connection, using: model)
                     }.disabled(busy)
                 }
-            }
+            }.font(AppStyle.caption)
             if let problem {
                 AppNotice(message: problem, tone: .danger)
             }

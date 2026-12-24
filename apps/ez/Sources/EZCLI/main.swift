@@ -90,7 +90,7 @@ func main() throws {
         return
     }
     if args == ["tools"] {
-        output(AgentOperation.allCases.map { $0.schema.merging(["command": $0.rawValue]) { a, _ in a } })
+        output(AgentOperation.allCases.map(\.commandSchema))
         return
     }
     if args.first == "pair", args.count == 2 || (args.count == 3 && args.last == "--request") {
@@ -118,7 +118,7 @@ func main() throws {
             return
         }
         guard let op = AgentOperation(rawValue: topic) else { throw AgentError.invalid }
-        output(op.schema)
+        output(op.commandSchema)
         return
     }
     guard

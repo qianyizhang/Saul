@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- Agent access **Done** returns to the draft unless Settings has unsaved edits.
+- Read answers and edit retained drafts separately in both windows. Find Details
+  beside Copy. Quick Lookup fits short answers after streaming.
+- Settings opens on Actions. Open a row to edit it. Shortcuts moved to Preferences
+  and Credential helper moved to Connections.
+- CLI help and MCP use the same operation descriptions. Authorized agents can
+  distinguish the current lookup view, preset source and draft blockers.
+- Agent access **Done** returns to the current lookup unless Settings has unsaved edits.
   Unchanged text keeps its submission status. `ez actions status` can recover
   the pairing’s latest run without a saved ID.
 

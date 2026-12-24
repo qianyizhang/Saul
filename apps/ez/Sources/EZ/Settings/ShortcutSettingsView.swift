@@ -50,8 +50,10 @@ struct ShortcutSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SettingsPageHeader("Shortcuts")
-                Text("Switching actions clears the draft and loads the new default preset.")
-                    .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                Text(
+                    "Switching Actions resets the preset. Two Write Actions keep your text if both use only {{text}}."
+                )
+                .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 VStack(spacing: 0) {
                     ForEach(LookupCommand.allCases, id: \.rawValue) { command in
                         HStack {

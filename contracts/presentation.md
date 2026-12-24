@@ -40,9 +40,8 @@ and [EZ](../apps/ez/docs/agent-access.md) for scope.
 ## History reader
 
 History in both apps and the Saul explanation card open on **Answer**.
-EZ History uses **Answer**, **Details** and **Inspect** tabs in that order.
-Saul places **Details** and **Inspect** beside answer actions. **Answer** or
-Escape returns from inspection. The popup focuses one passage at a time and
+In both apps put **Details** and **Inspect** beside answer actions. **Answer**
+returns to reading. Saul also supports Escape. Its popup focuses one passage and
 the workspace expands it inline. Keep the selected record, current draft and
 earlier attempts reachable through view changes. Opening a different record
 selects Answer. Changing views or opening **Previous answer** reads saved
@@ -54,9 +53,9 @@ state without sending a provider request.
 | Details | Recorded choices and observed metrics for the displayed attempt. Draft choices belong with the composer.                                 |
 | Inspect | Literal recorded instructions, user prompt, response and context. Preserve whitespace. Identify what is pending, partial or unavailable. |
 
-Use one visible essential status or error across tabs. Quick Lookup keeps
-its native **Details** popover with an Inspect view beside the answer and
-composer. Main and Quick Lookup load a saved previous answer by identity.
+Show essential status or errors once per view. In Quick Lookup put **Details**
+beside Copy or Download and nest Inspect inside its popover. Keep the next
+lookup’s choices separate from the saved answer. Main and Quick Lookup load a saved previous answer by identity.
 If that answer is unavailable, report it and keep the current draft.
 
 ## Recorded details
@@ -96,7 +95,7 @@ There is no automatic browser-to-EZ transfer.
 
 ## Status and recovery
 
-The [presentation fixture](fixtures/presentation.json) defines equivalent
+The [presentation fixture](fixtures/presentation.json) defines the order and labels of Settings destinations, plus equivalent
 execution labels, save states, tones and options. App-specific execution
 states include Saul’s **Reading page…** and **Page unavailable** and EZ’s
 pending lookups. Use the warning tone for a skipped page in Saul’s single-page
@@ -119,7 +118,11 @@ review and **Save and select**. Closing its builder does not approve code.
 Failed saves keep the draft. On conflict or uncertain delivery, **Review
 latest** stays reachable in the editor or beside the immediate change.
 Discard must reconcile with a fresh read before clearing an uncertain outcome.
-EZ keeps its Overview and native configuration workflow.
+Both apps open Settings on **Actions**, followed by **Models**, **Connections**
+and **Preferences**. In EZ, open one item from a list. Save returns to that list
+only after persistence succeeds. Failed saves preserve edits. A section change
+preserves each editor independently. Confirm before discarding dirty edits.
+See [EZ Settings](../apps/ez/docs/surfaces.md#connections-and-actions).
 
 Local Saul Actions use Response language. For
 [shared text Actions](actions-and-attempts.md#action-preparation), instructions

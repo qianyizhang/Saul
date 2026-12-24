@@ -7,8 +7,8 @@ import SwiftUI
 
 @MainActor enum ReaderChecks {
     static func cases() -> [CheckCase] {
-        let readerTabs = [true, false].map { minimum in
-            CheckCase("reader tabs: scoped answer actions in \(minimum ? "Min Mode" : "Standard")") {
+        let readerPages = [true, false].map { minimum in
+            CheckCase("reader navigation: scoped answer actions in \(minimum ? "Min Mode" : "Standard")") {
                 directory in
                 let model = fixtureModel(directory: directory)
                 defer { model.shutdown() }
@@ -76,7 +76,7 @@ import SwiftUI
                 try await focus(window)
                 try await Task.sleep(for: .milliseconds(200))
                 // The answer menu moves just the displayed idle record, with no confirmation.
-                try await chooseMenuItem("Delete", in: window, at: NSPoint(x: 880, y: 494))
+                try await chooseMenuItem("Delete", in: window, at: NSPoint(x: 880, y: 567))
                 try await expectMasked(entry, in: store)
                 try expect(window.attachedSheet == nil, "Idle Delete opened a modal")
                 let firstMask = try store.get(entry.recordID, visibility: .masked)?.maskedAt
@@ -112,7 +112,7 @@ import SwiftUI
                 try expect(!librarySheet.isVisible, "Recently deleted did not close")
             }
         }
-        return readerTabs + bulkMove + [
+        return readerPages + bulkMove + [
             CheckCase("history keyboard: Delete edits search and advances through focused rows") {
                 directory in
                 let store = try HistoryStore(directory: directory)
@@ -278,6 +278,18 @@ import SwiftUI
                 try expectEqual(window.contentMinSize, minimum, "Old measurements survived cleared controls")
 
                 entry.id = UUID()
+                window.setContentSize(NSSize(width: minimum.width, height: minimum.height + 100))
+                try await rendered(host)
+                try expect(window.frame.height > minimum.height + 75, "Reflow lost the user’s frame")
+                entry.response = "Short answer."
+                model.showHistory([entry])
+                model.lookup.selection = entry.id
+                try await rendered(host)
+                try expect(
+                    abs(window.contentRect(forFrameRect: window.frame).height - window.contentMinSize.height)
+                        < 2,
+                    "A short answer did not fit the measured viewport")
+                entry.id = UUID()
                 entry.sourceID = "browser-fixture"
                 model.showHistory([entry])
                 model.lookup.selection = entry.id
@@ -419,7 +431,7 @@ import SwiftUI
         try await click(window, at: point)
     }
 
-    private static func chooseAlertButton(_ title: String) async throws {
+    static func chooseAlertButton(_ title: String) async throws {
         func findButton(in view: NSView) -> NSButton? {
             if let button = view as? NSButton, button.title == title { return button }
             return view.subviews.lazy.compactMap { findButton(in: $0) }.first
@@ -436,7 +448,12 @@ import SwiftUI
             }
             try await Task.sleep(for: .milliseconds(40))
         }
-        throw CheckFailure("Could not find the native alert button: \(title)")
+        func buttons(in view: NSView) -> [String] {
+            if let button = view as? NSButton { return [button.title] }
+            return view.subviews.flatMap { buttons(in: $0) }
+        }
+        let labels = NSApp.windows.filter(\.isVisible).compactMap(\.contentView).flatMap { buttons(in: $0) }
+        throw CheckFailure("Could not find the native alert button: \(title) in \(labels)")
     }
 
     private static func expectMasked(_ entry: HistoryEntry, in store: HistoryStore) async throws {

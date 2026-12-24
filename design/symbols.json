@@ -168,13 +168,6 @@
     "native": "photo"
   },
   {
-    "id": "overview",
-    "label": "Overview",
-    "meaning": "Review the default reading setup.",
-    "web": "LayoutGrid",
-    "native": "square.grid.2x2"
-  },
-  {
     "id": "models",
     "label": "Models",
     "meaning": "Configure saved model presets.",

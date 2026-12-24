@@ -22,7 +22,11 @@ The [native QA runbook](ui-qa.md#fixed-journey) records the repeatable journeys.
 Notebook, Quick Lookup and Settings share [Min Mode](../../../DESIGN.md#min-mode).
 Use the [shared symbols](../../../design/symbols.json) for common commands and
 [NativeSymbol](../Sources/EZ/DesignSystem/NativeSymbol.swift) for Mac controls.
-Hover or focus an icon to see its name. Standard mode restores captions.
+Keep text on the four Settings destinations, preference rows and disclosure
+triggers. Give common toolbar icons names on hover and focus. Keep consequences
+visible before a click. [Style checks](../scripts/check-ui-style.swift) flag
+hidden labels, retired routes and obsolete control names. The
+[offline fixtures](../Tests/Tooling/check-ui-style.sh) cover valid exceptions.
 Keep input names, current choices, costs and permission effects visible.
 **History file** in **Settings → Preferences** opens Finder. See
 [surfaces](surfaces.md) for Settings and the reading journeys.
@@ -43,9 +47,10 @@ Keep input names, current choices, costs and permission effects visible.
   first-text and total time.
 - Main composer information describes Next lookup. Quick Lookup shows Answer
   details when selected, with Next lookup collapsed in both modes.
-- Quick Lookup uses **Draft** and **Earlier answer** when both are visible.
-  The pencil opens the retained draft. Keep **New lookup** in the header
-  with **Undo** beside it when available.
+- Show one writing surface. Keep **Edit draft** next to the answer actions
+  and **Back to answer** in the editor. Keep **New lookup** and conditional
+  **Undo** in the header. An empty follow-up uses a one-line prompt with an
+  accessible name. When filled it retains its label and grows to four lines.
   [Recovery and lifetime](surfaces.md#shared-workspace)
 - Give every draft field a persistent name, including a single text input. Apply the
   [Notebook editor](../../../DESIGN.md#notebook) to the composer and follow-ups.
@@ -84,7 +89,7 @@ The [generated sheet](../../../design/symbols.html) previews the symbols.
 
 ## Speak preview
 
-Presets uses a saved Realtime model and strict voice choice. Show API billing
+Speak preview in Models uses a saved Realtime model and strict voice choice. Show API billing
 and AI-generated audio with Generate/Stop and deliberate playback. The
 [client](../Sources/EZCore/SpeechPreviewClient.swift) receives only short-lived
 authorization, bounds the stream and creates WAV only after completion.

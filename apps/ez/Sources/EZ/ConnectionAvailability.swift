@@ -15,12 +15,12 @@ extension AppModel {
             return .init(message: warning, section: .connections)
         }
         guard lookup.currentAction != nil else { return nil }
-        if let configurationError { return .init(message: configurationError, section: .configuration) }
+        if let configurationError { return .init(message: configurationError, section: .models) }
         guard let preset else {
-            return .init(message: "Choose a preset in Settings → Models.", section: .configuration)
+            return .init(message: "Choose a preset in Settings → Models.", section: .models)
         }
         guard let issue = presetIssue(preset) else { return nil }
-        return .init(message: issue, section: .configuration, editPreset: true)
+        return .init(message: issue, section: .models, editPreset: true)
     }
 
     func refreshActiveConnection(preferred: ConnectionDefinition? = nil) {
@@ -133,8 +133,8 @@ extension LookupSession {
         }
         if !connections.connected {
             return ConnectionGuidance(
-                message: "Choose Connect helper in Settings → Preferences → Credential helper.",
-                section: .preferences)
+                message: "Choose Connect helper in Settings → Connections → Credential helper.",
+                section: .connections)
         }
         guard let preset else { return nil }
         guard let connection = configuration.connections.first(where: { $0.key == preset.connectionKey })
@@ -145,7 +145,7 @@ extension LookupSession {
             return ConnectionGuidance(
                 message:
                     "Connection ‘\(connection.name)’ cannot \(preset.capability.rawValue). Choose a compatible preset.",
-                section: .configuration)
+                section: .models)
         }
         if connection.kind == .chatGPTPlan && connection.accountId == nil {
             return setup("Choose an account for this connection in Settings → Connections.")

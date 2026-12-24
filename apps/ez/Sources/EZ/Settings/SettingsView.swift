@@ -2,11 +2,11 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
-    @State private var configurationEditor = ConfigurationEditor()
+    @State var configurationEditor = ConfigurationEditor()
     @State private var connectionDirty = false
     private var hasUnsavedChanges: Bool { configurationEditor.hasUnsavedChanges || connectionDirty }
     @State private var confirmDiscard = false
-    @State private var showsHelper = false
+    @State var showsShortcuts = false
     @Environment(\.dismiss) private var dismiss
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Development"
@@ -28,8 +28,7 @@ struct SettingsView: View {
             toolbar
             ForEach(
                 model.configuration.presets.filter { preset in
-                    if model.settingsSection == .configuration && preset.id == configurationEditor.preset?.id
-                    {
+                    if model.settingsSection == .models && preset.id == configurationEditor.preset?.id {
                         return false
                     }
                     guard let catalog = model.connectionCatalog(preset.connectionKey),
@@ -45,8 +44,8 @@ struct SettingsView: View {
                     Spacer()
                     CommandButton(.edit, "Edit preset") {
                         model.settingsPresetID = preset.id
-                        model.settingsSection = .configuration
-                    }.buttonStyle(SettingsButtonStyle(iconOnly: model.minimumMode))
+                        model.settingsSection = .models
+                    }.buttonStyle(SettingsButtonStyle())
                 }.padding(.horizontal, 22).padding(.bottom, 8)
             }
             Divider()
@@ -66,11 +65,12 @@ struct SettingsView: View {
                 .allowsHitTesting(model.settingsSection == .connections)
                 .disabled(model.settingsSection != .connections)
                 .accessibilityHidden(model.settingsSection != .connections)
-                if model.settingsSection == .shortcuts {
-                    ShortcutSettingsView(model: model)
-
-                } else if model.settingsSection == .overview {
-                    overviewBody
+                if model.settingsSection == .preferences && showsShortcuts {
+                    VStack(alignment: .leading) {
+                        Button("Back to Preferences") { showsShortcuts = false }.padding(.leading, 24)
+                            .padding(.top, 16)
+                        ShortcutSettingsView(model: model)
+                    }
                 } else if model.settingsSection == .preferences {
                     preferencesBody
                 }
@@ -103,12 +103,12 @@ struct SettingsView: View {
                 )
             }
     }
-    private var isConfiguration: Bool { [.configuration, .actions].contains(model.settingsSection) }
+    private var isConfiguration: Bool { [.models, .actions].contains(model.settingsSection) }
 
     private func hasUnsavedChanges(in section: SettingsSection) -> Bool {
         switch section {
         case .actions: configurationEditor.actionIsDirty
-        case .configuration: configurationEditor.presetIsDirty
+        case .models: configurationEditor.presetIsDirty
         case .connections: connectionDirty
         default: false
         }
@@ -125,15 +125,16 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .keyboardShortcut(.cancelAction)
             }
-            HStack(spacing: model.minimumMode ? 10 : 4) {
+            HStack(spacing: 4) {
                 ForEach(SettingsSection.allCases, id: \.self) { section in
                     let selected = model.settingsSection == section
                     let dirty = hasUnsavedChanges(in: section)
                     FullRowButton {
+                        showsShortcuts = false
                         model.settingsSection = section
                     } label: {
-                        ControlLabel(symbol: section.symbol, iconOnly: model.minimumMode)
-                            .frame(minWidth: model.minimumMode ? 26 : nil, minHeight: 38)
+                        Text(section.title).font(AppStyle.control)
+                            .frame(width: 104, height: 34)
                             .notebookRow(selected: selected)
                             .foregroundStyle(selected ? DesignTokens.ink : AppStyle.secondaryText)
                             .overlay(alignment: .bottom) {
@@ -156,46 +157,18 @@ struct SettingsView: View {
         .padding(.horizontal, 22).frame(height: 60)
     }
 
-    private var overviewBody: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsPageHeader("Overview").padding(.bottom, 14)
-            overviewRow(
-                "Action", value: model.lookup.currentAction?.name ?? "Unavailable", destination: .actions)
-            Divider()
-            overviewRow(
-                "Model Preset", value: model.lookup.currentPreset?.name ?? "Unavailable",
-                destination: .configuration)
-            Divider()
-            overviewRow(
-                "Connection", value: model.lookup.currentConnection?.name ?? "Unavailable",
-                destination: .connections)
-            Text(versionLabel).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
-                .textSelection(.enabled).padding(.top, 16)
-                .accessibilityLabel(versionLabel).accessibilityIdentifier("ez-version")
-            Spacer()
-        }.settingsColumn()
-    }
-
-    private func overviewRow(_ label: String, value: String, destination: SettingsSection) -> some View {
-        SettingsDestination(name: label, value: value, icon: destination.symbol.systemImage) {
-            model.settingsSection = destination
-        }
-    }
-
-    private var helperStatus: String { model.sharedCredentialsConnected ? "Connected" : "Disconnected" }
-
     private var preferencesBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsPageHeader("Preferences").padding(.bottom, 14)
             Toggle(isOn: $model.minimumMode) {
                 HStack {
-                    ControlLabel(symbol: .minMode, iconOnly: model.minimumMode)
+                    ControlLabel(symbol: .minMode, iconOnly: false, showsIconWithTitle: true)
                         .frame(minWidth: 34)
                     Spacer()
                 }.contentShape(Rectangle())
             }
             .toggleStyle(.switch).frame(height: 56)
-            .controlHint(ControlSymbol.minMode.label, help: "Min Mode · Hide captions and secondary guidance")
+            .controlHint(ControlSymbol.minMode.label, help: "Min Mode · Hide secondary guidance")
             Divider()
             SettingsDestination(
                 name: "History file",
@@ -205,33 +178,11 @@ struct SettingsView: View {
             ) {
                 model.showHistoryFileInFinder()
             }.disabled(model.historyFileForFinder == nil)
+            Divider()
             SettingsDestination(
-                name: "Credential helper",
-                value: helperStatus,
-                icon: NativeSymbol.credentials.rawValue,
-                trailing: showsHelper ? .chevronDown : .chevronRight
+                name: ControlSymbol.shortcuts.label, value: "", icon: ControlSymbol.shortcuts.systemImage
             ) {
-                showsHelper.toggle()
-            }
-            .accessibilityValue(helperStatus + (showsHelper ? ", Expanded" : ", Collapsed"))
-            .padding(.top, 22)
-            if showsHelper {
-                HStack {
-                    Text(
-                        model.sharedCredentialsConnected
-                            ? "Disconnecting EZ keeps credentials available to Saul."
-                            : "Use shared sign-in and API keys from this Mac’s Keychain."
-                    )
-                    .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
-                    Spacer()
-                    Button(model.sharedCredentialsConnected ? "Disconnect helper" : "Connect helper") {
-                        if model.sharedCredentialsConnected {
-                            model.disconnectCredentials()
-                        } else {
-                            Task { await model.connectCredentials() }
-                        }
-                    }
-                }.padding(.bottom, 12)
+                showsShortcuts = true
             }
             if let agents = model.agents {
                 Divider()
@@ -239,6 +190,9 @@ struct SettingsView: View {
                     if !hasUnsavedChanges { dismiss() }
                 }
             }
+            Text(versionLabel).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                .textSelection(.enabled).padding(.top, 16)
+                .accessibilityLabel(versionLabel).accessibilityIdentifier("ez-version")
             Spacer()
         }.settingsColumn()
     }

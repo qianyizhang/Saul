@@ -15,7 +15,28 @@ enum AttemptReaderPage: String, CaseIterable {
     }
 }
 
-/// History uses tabs. Quick Lookup shares the answer and puts details in its popover.
+struct ReaderNavigation: View {
+    @Binding var page: AttemptReaderPage
+    var body: some View {
+        ForEach(AttemptReaderPage.allCases.filter { $0 != page }, id: \.self) { item in
+            Button {
+                page = item
+            } label: {
+                ControlLabel(symbol: item.symbol, iconOnly: false)
+            }.buttonStyle(.borderless).controlHint(item.rawValue)
+        }
+    }
+}
+
+struct EditDraftButton: View {
+    @ObservedObject var lookup: LookupSession
+    var body: some View {
+        if lookup.hasRetainedDraft && !lookup.busy {
+            Button("Edit draft") { lookup.editDraft() }.buttonStyle(.borderless)
+        }
+    }
+}
+
 struct AttemptReaderView<Actions: View>: View {
     @ObservedObject var model: AppModel
     @ObservedObject var lookup: LookupSession
@@ -35,27 +56,13 @@ struct AttemptReaderView<Actions: View>: View {
                 if comparison == nil, !entry.displayQuery.isEmpty {
                     ReaderQuery(text: entry.displayQuery)
                 }
-                HStack(spacing: 4) {
-                    ForEach(AttemptReaderPage.allCases, id: \.self) { item in
-                        let selected = page.wrappedValue == item
-                        FullRowButton {
-                            page.wrappedValue = item
-                        } label: {
-                            ControlLabel(symbol: item.symbol, iconOnly: model.minimumMode).frame(minWidth: 24)
-                                .notebookRow(selected: selected)
-                                .overlay(alignment: .bottom) {
-                                    if selected {
-                                        Rectangle().fill(DesignTokens.ink).frame(height: 2)
-                                            .padding(.horizontal, 10).padding(.bottom, 3)
-                                            .allowsHitTesting(false)
-                                    }
-                                }
-                        }
-                        .controlHint(item.rawValue)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
+                if currentPage != .answer {
+                    HStack(spacing: 14) {
+                        ReaderNavigation(page: page)
+                        Spacer()
+                        Text(currentPage.rawValue).font(AppStyle.heading)
                     }
                 }
-                Divider()
             }
             switch currentPage {
             case .answer:
@@ -87,7 +94,7 @@ struct AttemptReaderView<Actions: View>: View {
                             Text("Opening previous answer…")
                         } else {
                             ControlLabel(
-                                symbol: .previous, title: "Previous answer", iconOnly: model.minimumMode)
+                                symbol: .previous, title: "Previous answer", iconOnly: false)
                         }
                     }
                     .controlHint("Previous answer")

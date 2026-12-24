@@ -14,6 +14,19 @@ let textFont = #"\.font\(\s*AppStyle\.(?:control|caption|body)\s*\)"#
 let secondary = #"\.foreground(?:Style|Color)\(\s*\.secondary\s*\)"#
 let rules = [
     Rule(
+        pattern:
+            #"ControlLabel\(\s*symbol:\s*(?:section\.symbol|item\.symbol|\.(?:minMode|run|stop|save|inspect|actions|models|connections|preferences))\s*,[^)]*?iconOnly:\s*(?!\s*false\b)\S+"#,
+        except: nil, message: "Keep destination, preference and consequential command labels visible."),
+    Rule(
+        pattern:
+            #""[^"\n]*(?:Settings\s*→\s*(?:Overview|Shortcuts)|Preferences\s*→\s*Credential helper|Models & Actions|Switching actions clears the draft)"#,
+        except: nil, message: "Use current Settings routes and draft behavior from docs/surfaces.md."),
+    Rule(
+        pattern:
+            #"\b(?:Text|Button|Label|Toggle|DisclosureGroup|controlHint|accessibilityLabel)\(\s*"(?:Recipe|Recipes|Quick Look)\b"#,
+        except: nil,
+        message: "Use Action and Quick Lookup in visible controls. Keep stored identifiers stable."),
+    Rule(
         pattern: #"\#(textFont)\s*\#(secondary)|\#(secondary)\s*\#(textFont)"#,
         except: nil, message: "Use AppStyle.secondaryText for readable text in both appearances."),
     Rule(

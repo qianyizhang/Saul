@@ -8,6 +8,7 @@ extension EnvironmentValues {
 struct CommandButton: View {
     @Environment(\.iconFirst) private var compact
     private var help: String?
+    private var needsCaption = false
     private let image: String
     private let name: String
     private let caption: String
@@ -17,6 +18,7 @@ struct CommandButton: View {
         _ symbol: ControlSymbol, _ name: String? = nil, caption: String? = nil,
         action: @escaping () -> Void
     ) {
+        needsCaption = [.save, .run, .stop, .edit].contains(symbol)
         self.image = symbol.systemImage
         self.name = name ?? symbol.label
         self.caption = caption ?? name ?? symbol.label
@@ -36,7 +38,7 @@ struct CommandButton: View {
 
     var body: some View {
         Button(action: action) {
-            if compact {
+            if compact && !needsCaption {
                 Label(name, systemImage: image).labelStyle(.iconOnly)
                     .frame(minWidth: 24, minHeight: 24).contentShape(Rectangle())
             } else {

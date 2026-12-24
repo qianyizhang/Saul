@@ -7,7 +7,7 @@ import SaulNativeValues
     enum Destination {
         case preset(ModelPreset)
         case action(Action)
-        case reload
+        case actionsList, modelsList, reload
     }
 
     private var originalPreset: ModelPreset?
@@ -24,10 +24,13 @@ import SaulNativeValues
     var actionIsDirty: Bool { action != originalAction }
     var hasUnsavedChanges: Bool { presetIsDirty || actionIsDirty }
     var needsDiscard: Bool { pending != nil }
-
-    mutating func open(_ configuration: Configuration) {
-        if preset == nil { setPreset(configuration.presets.first, in: configuration) }
-        if action == nil { setAction(configuration.actions.first, in: configuration) }
+    var discardMessage: String {
+        switch pending {
+        case .reload: "Reload saved settings and discard all Action and preset edits?"
+        case .action, .actionsList: "Discard changes to this Action?"
+        case .preset, .modelsList: "Discard changes to this preset?"
+        case nil: ""
+        }
     }
 
     mutating func syncSavedPreset(_ configuration: Configuration) {
@@ -46,6 +49,8 @@ import SaulNativeValues
         case .action(let next):
             guard next.id != action?.id else { return }
             dirty = actionIsDirty
+        case .actionsList: dirty = actionIsDirty
+        case .modelsList: dirty = presetIsDirty
         case .reload:
             dirty = hasUnsavedChanges
         }
@@ -68,11 +73,13 @@ import SaulNativeValues
         switch destination {
         case .preset(let next): setPreset(next, in: model.configuration)
         case .action(let next): setAction(next, in: model.configuration)
+        case .actionsList: setAction(nil, in: model.configuration)
+        case .modelsList: setPreset(nil, in: model.configuration)
         case .reload:
             model.refreshConfiguration()
             guard model.configurationError == nil else { return }
-            setPreset(model.configuration.presets.first, in: model.configuration)
-            setAction(model.configuration.actions.first, in: model.configuration)
+            setPreset(nil, in: model.configuration)
+            setAction(nil, in: model.configuration)
         }
     }
 
@@ -86,7 +93,7 @@ import SaulNativeValues
             guard index.map({ updated.presets[$0] }) == originalPreset else { throw changed("preset") }
             if let index { updated.presets[index] = item } else { updated.presets.append(item) }
             try model.saveConfiguration(updated)
-            setPreset(model.configuration.presets.first { $0.id == item.id }, in: model.configuration)
+            setPreset(nil, in: model.configuration)
             presetMessage = "Preset saved."
         } catch {
             presetMessage = error.localizedDescription
@@ -109,7 +116,7 @@ import SaulNativeValues
             guard index.map({ updated.actions[$0] }) == originalAction else { throw changed("action") }
             if let index { updated.actions[index] = item } else { updated.actions.append(item) }
             try model.saveConfiguration(updated)
-            setAction(model.configuration.actions.first { $0.id == item.id }, in: model.configuration)
+            setAction(nil, in: model.configuration)
             actionMessage = "Action saved."
         } catch {
             actionMessage = error.localizedDescription
@@ -131,7 +138,7 @@ import SaulNativeValues
             }
             updated.presets.removeAll { $0.id == originalPreset.id }
             try model.saveConfiguration(updated)
-            setPreset(model.configuration.presets.first, in: model.configuration)
+            setPreset(nil, in: model.configuration)
             presetMessage = "Preset removed."
         } catch {
             presetMessage = error.localizedDescription
@@ -147,7 +154,7 @@ import SaulNativeValues
             else { throw changed("action") }
             updated.actions.removeAll { $0.id == originalAction.id }
             try model.saveConfiguration(updated)
-            setAction(model.configuration.actions.first, in: model.configuration)
+            setAction(nil, in: model.configuration)
             actionMessage = "Action removed."
         } catch {
             actionMessage = error.localizedDescription

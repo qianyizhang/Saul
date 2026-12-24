@@ -69,14 +69,18 @@ full-text Copy. The native layout and compact panel adaptation are described in
 
 ## Min Mode
 
-Default to [icons without captions](docs/adr/0011-icon-first-min-mode.md)
-for main navigation and common toolbar commands in Saul and EZ. Saul keeps
-text on the four Settings destinations and on Details and Inspect. Keep concise
-1–2 word labels beside symbols on Saul Settings rows and disclosure triggers so
-preference rows, section links and expandable editors stay readable without
-hover. Omit secondary descriptions and guidance, including inside expanded
-menus and Settings. Standard view may show full captions, brief guidance and
-secondary metadata.
+Use [icons without captions](docs/adr/0011-icon-first-min-mode.md) for familiar
+toolbar commands and compact main navigation. In both apps keep the names
+**Actions**, **Models**, **Connections** and **Preferences** visible in Settings.
+Keep short text on preference rows, disclosures, inspection destinations and
+consequential choices such as Run, Save and permission changes. Remove repeated
+descriptions before removing names. Standard view adds guidance and metadata.
+
+Give the current task one writing surface. When reading an answer, group
+inspection with Copy or Download and leave space for a follow-up. Return to a
+retained draft explicitly. Switching views preserves inputs and never submits.
+Use [shared terms](GLOSSARY.md) in the UI, command help and tool descriptions.
+Distinguish what is visible from what is saved, ready or authorized to run.
 
 Keep the active destination, field names, current values and essential state
 visible in both modes. This includes errors, unsaved work even when collapsed,
@@ -121,7 +125,9 @@ Details belongs beside the answer and outside More. Use native sidebar controls 
 
 ## Settings
 
-Keep main Settings screens focused on scanning, toggles and selections. In Saul, open a
+Keep main Settings screens focused on scanning, toggles and selections. In EZ,
+replace the list with a native editor for one Action or Model Preset. Keep
+independent edits across sections and show Save when dirty. In Saul, open a
 dedicated dialog for creating or editing a Model Preset, Action, Connection,
 endpoint profile, Script or Deep dive instruction. Place Add beside the
 collection heading or list. Put advanced options in named disclosures. Keep the

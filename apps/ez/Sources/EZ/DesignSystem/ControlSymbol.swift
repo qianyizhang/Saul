@@ -26,7 +26,6 @@ enum ControlSymbol: String, CaseIterable {
     case pin
     case requiresPermission
     case image
-    case overview
     case models
     case actions
     case calls
@@ -86,7 +85,6 @@ enum ControlSymbol: String, CaseIterable {
         case .pin: return "Pinned"
         case .requiresPermission: return "Requires permission"
         case .image: return "Image"
-        case .overview: return "Overview"
         case .models: return "Models"
         case .actions: return "Actions"
         case .calls: return "Calls"
@@ -148,7 +146,6 @@ enum ControlSymbol: String, CaseIterable {
         case .pin: return "pin"
         case .requiresPermission: return "lock"
         case .image: return "photo"
-        case .overview: return "square.grid.2x2"
         case .models: return "cube"
         case .actions: return "cursorarrow.click"
         case .calls: return "point.3.connected.trianglepath.dotted"

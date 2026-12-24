@@ -17,11 +17,24 @@ extension SettingsPageHeader where Trailing == EmptyView {
     init(_ title: String) { self.init(title: title) { EmptyView() } }
 }
 
-struct SettingsCard<Content: View>: View {
-    @ViewBuilder var content: () -> Content
+struct SettingsItemRow: View {
+    let name: String
+    let detail: String
+    let status: String
+    let warning: Bool
+    let open: () -> Void
 
     var body: some View {
-        GroupBox { content().padding(10) }
+        FullRowButton(action: open) {
+            HStack(spacing: 12) {
+                Text(name).font(AppStyle.control).frame(width: 208, alignment: .leading)
+                Text(detail).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                Spacer(minLength: 8)
+                Text(status).font(AppStyle.caption).foregroundStyle(
+                    warning ? DesignTokens.danger : AppStyle.secondaryText)
+                NativeSymbol.chevronRight.image
+            }.frame(minHeight: 40).notebookRow(selected: false)
+        }
     }
 }
 
@@ -136,20 +149,11 @@ struct SettingsButtonStyle: ButtonStyle {
     }
 }
 
-struct SettingsReloadButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            ControlLabel(symbol: .reload, title: "Reload saved settings")
-        }
-        .controlHint("Reload saved settings")
-    }
-}
-
 struct SettingsEditButtons: View {
     let item: String
-    let minimum: Bool
+    let locked: Bool
+    let back: () -> Void
+    let reload: () -> Void
     let dirty: Bool
     let saved: Bool
     let save: () -> Void
@@ -158,18 +162,24 @@ struct SettingsEditButtons: View {
 
     var body: some View {
         HStack {
-            if saved {
-                Button(minimum ? "Remove" : "Remove \(item)", role: .destructive) {
-                    confirmsRemoval = true
-                }.help("Remove \(item)").accessibilityLabel("Remove \(item)")
-            }
+            Button(dirty ? "Cancel" : "Back", action: back)
             Spacer()
-            CommandButton(.save, "Save \(item)", action: save)
-                .buttonStyle(SettingsButtonStyle(primary: true, iconOnly: minimum)).disabled(!dirty)
+            Menu {
+                Button("Reload saved settings", action: reload)
+                if saved {
+                    Button("Remove \(item)…", role: .destructive) { confirmsRemoval = true }.disabled(
+                        dirty || locked)
+                }
+            } label: {
+                ControlLabel(symbol: .more)
+            }
+            .menuStyle(.borderlessButton).fixedSize().controlHint("More options")
+            if dirty {
+                Button("Save", action: save).disabled(locked).accessibilityLabel("Save \(item)")
+                    .buttonStyle(SettingsButtonStyle(primary: true))
+            }
         }
         .buttonStyle(SettingsButtonStyle())
-        .padding(.top, DesignTokens.spaceMd)
-        .overlay(alignment: .top) { Divider() }
         .alert("Remove \(item)?", isPresented: $confirmsRemoval) {
             Button("Remove", role: .destructive, action: remove)
             Button("Cancel", role: .cancel) {}
@@ -179,9 +189,7 @@ struct SettingsEditButtons: View {
     }
 }
 
-/// The leading icon names the setting. Values remain visible in either mode.
 struct SettingsDestination: View {
-    @Environment(\.iconFirst) private var compact
     let name: String
     let value: String
     let icon: String
@@ -192,11 +200,8 @@ struct SettingsDestination: View {
     var body: some View {
         FullRowButton(action: action) {
             HStack(spacing: 12) {
-                if compact {
-                    NativeSymbol.actionImage(named: icon).font(.system(size: 16)).frame(width: 34)
-                } else {
-                    Text(name).font(AppStyle.control)
-                }
+                NativeSymbol.actionImage(named: icon).font(.system(size: 16)).frame(width: 34)
+                Text(name).font(AppStyle.control)
                 Spacer(minLength: 4)
                 if !value.isEmpty {
                     Text(value).lineLimit(2).font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)

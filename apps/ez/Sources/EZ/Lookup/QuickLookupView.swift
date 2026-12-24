@@ -3,10 +3,15 @@ import SaulNativeValues
 import SwiftUI
 
 private struct ReaderBounds: PreferenceKey {
-    static let defaultValue: Anchor<CGRect>? = nil
-
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
-        value = nextValue() ?? value
+    struct Bounds {
+        var viewport: Anchor<CGRect>?
+        var content: Anchor<CGRect>?
+    }
+    static var defaultValue: Bounds { Bounds() }
+    static func reduce(value: inout Bounds, nextValue: () -> Bounds) {
+        let next = nextValue()
+        value.viewport = next.viewport ?? value.viewport
+        value.content = next.content ?? value.content
     }
 }
 
@@ -15,21 +20,17 @@ struct QuickLookupView: View {
     @ObservedObject var lookup: LookupSession
     @ObservedObject var controller: QuickLookupController
     @State private var showDetails = false
-    @State private var showsComposer = false
-    private var showsInputs: Bool { !model.minimumMode || lookup.selectedEntry == nil || showsComposer }
-    private var showsSeparateDraft: Bool {
-        showsInputs && (lookup.selectedEntry.map { lookup.hasSeparateDraft(for: $0) } ?? false)
-    }
+    private var showsInputs: Bool { lookup.lookupView != .read }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             controls.fixedSize(horizontal: false, vertical: true)
-            if let entry = lookup.selectedEntry {
+            if !showsInputs, let entry = lookup.selectedEntry {
                 answerSection(entry)
             } else {
                 HistoryDetailNotice(model: model).fixedSize(horizontal: false, vertical: true)
             }
-            if !model.minimumMode, let entry = lookup.selectedEntry {
+            if !showsInputs, !model.minimumMode, let entry = lookup.selectedEntry {
                 LookupStatusLine(entry: entry).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -37,8 +38,10 @@ struct QuickLookupView: View {
         .backgroundPreferenceValue(ReaderBounds.self) { bounds in
             GeometryReader { geometry in
                 let layout = QuickLookupLayout(
-                    height: geometry.size.height, readerHeight: bounds.map { geometry[$0].height },
-                    showsInputs: showsInputs)
+                    height: geometry.size.height, readerHeight: bounds.viewport.map { geometry[$0].height },
+                    showsInputs: showsInputs,
+                    settledAnswer: !showsInputs && !lookup.busy ? lookup.selectedEntry?.id : nil,
+                    contentHeight: bounds.content.map { geometry[$0].height })
                 Color.clear.onChange(of: layout, initial: true) { _, layout in
                     controller.resizeContent(layout)
                 }
@@ -52,24 +55,28 @@ struct QuickLookupView: View {
         .iconPresentation(model.minimumMode)
         .disclosureGroupStyle(FullRowDisclosureStyle())
         .ignoresSafeArea(.container, edges: .top)
-        .onChange(of: lookup.selection) { _, _ in showsComposer = false }
+        .onChange(of: lookup.selection) { _, _ in showDetails = false }
     }
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             if showsInputs {
-                if showsSeparateDraft { sectionHeading("Draft") }
+                if lookup.lookupView == .editDraft {
+                    Button("Back to answer") { lookup.backToAnswer() }.buttonStyle(.borderless)
+                }
                 LookupChoices(model: model, lookup: model.lookup)
                 ActionInputs(
                     model: model, lookup: model.lookup, compact: true, presentation: controller.presentation,
                     onConfigure: { controller.showMain(settings: true) },
                     onEditSketch: {
-                        lookup.showsMainComposer = true
                         controller.showMain()
                     })
+                HStack {
+                    Spacer()
+                    LookupComposerFooter(model: model, lookup: lookup) { detailsButton }.controlSize(.small)
+                }
             }
-            actions
             if let runIssue {
                 Text(runIssue).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -84,35 +91,35 @@ struct QuickLookupView: View {
         }
     }
 
-    private func sectionHeading(_ title: String) -> some View {
-        Text(title).font(AppStyle.heading).accessibilityAddTraits(.isHeader)
-    }
-
     private func answerSection(_ entry: HistoryEntry) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             ThinkingDivider(activity: controller.isVisible ? lookup.selectedResponseActivity : nil)
-            if showsSeparateDraft {
-                sectionHeading("Earlier answer")
-            }
             ScrollView {
-                AttemptReaderView(
-                    model: model, lookup: lookup, entry: entry, compact: true,
-                    onReview: { controller.showMain() }
-                ) {
-                    if entry.capability == .draw, model.imageData(for: entry) != nil {
-                        Button {
-                            model.downloadImage(entry)
-                        } label: {
-                            ControlLabel(symbol: .download, title: "Download image")
-                        }.buttonStyle(.borderless).controlHint("Download image")
-                    } else if entry.capability == .write, !entry.response.isEmpty {
-                        CopyButton(text: entry.citedResponse, title: "Copy answer")
+                VStack(alignment: .leading, spacing: 10) {
+                    AttemptReaderView(
+                        model: model, lookup: lookup, entry: entry, compact: true,
+                        onReview: { controller.showMain() }
+                    ) {
+                        HStack(spacing: 12) {
+                            if entry.capability == .draw, model.imageData(for: entry) != nil {
+                                Button {
+                                    model.downloadImage(entry)
+                                } label: {
+                                    ControlLabel(symbol: .download, title: "Download image")
+                                }.buttonStyle(.borderless).controlHint("Download image")
+                            } else if entry.capability == .write, !entry.response.isEmpty {
+                                CopyButton(text: entry.citedResponse, title: "Copy answer")
+                            }
+                            detailsButton
+                            Spacer()
+                            EditDraftButton(lookup: lookup)
+                        }.buttonStyle(.borderless)
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                HistoryDetailNotice(model: model)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    HistoryDetailNotice(model: model)
+                }.anchorPreference(key: ReaderBounds.self, value: .bounds) { .init(content: $0) }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .anchorPreference(key: ReaderBounds.self, value: .bounds) { $0 }
+                .transformAnchorPreference(key: ReaderBounds.self, value: .bounds) { $0.viewport = $1 }
             FollowUpComposer(lookup: lookup, entry: entry)
                 .fixedSize(horizontal: false, vertical: true).id(entry.id)
         }
@@ -126,6 +133,7 @@ struct QuickLookupView: View {
             ) { controller.newQuery() }
             .disabled(!lookup.commandEnabled(.newLookup))
             UndoNewLookupButton(lookup: lookup)
+            if !showsInputs && lookup.busy { AttemptControls(model: model, lookup: lookup) }
             Spacer(minLength: 0)
             Button {
                 controller.showMain()
@@ -153,36 +161,20 @@ struct QuickLookupView: View {
         }.buttonStyle(.borderless).controlSize(.small)
     }
 
-    private var actions: some View {
-        HStack {
-            if model.minimumMode && lookup.selectedEntry != nil && !lookup.busy
-                && (showsComposer || lookup.hasRetainedDraft)
-            {
-                if showsInputs {
-                    CommandButton(native: .hideDraft, "Hide draft") { showsComposer.toggle() }
-                        .buttonStyle(.borderless)
-                } else {
-                    CommandButton(.edit, "Edit draft") { showsComposer.toggle() }
-                        .buttonStyle(.borderless)
+    private var detailsButton: some View {
+        Button {
+            showDetails.toggle()
+        } label: {
+            ControlLabel(symbol: .details, iconOnly: showsInputs).frame(minWidth: 24, minHeight: 24)
+                .contentShape(Rectangle())
+        }.buttonStyle(.borderless).controlHint(showsInputs ? "Next lookup details" : "Details")
+            .popover(isPresented: $showDetails) {
+                RequestDetails(model: model, lookup: lookup, showsAnswer: !showsInputs) {
+                    showDetails = false
+                    model.settingsPresetID = lookup.currentPreset?.id
+                    controller.showMain(settings: true, section: .models)
                 }
             }
-            Spacer()
-            LookupComposerFooter(model: model, lookup: lookup, showsRun: showsInputs) {
-                Button {
-                    showDetails.toggle()
-                } label: {
-                    ControlLabel(symbol: .details).frame(width: 24, height: 24)
-                        .contentShape(Rectangle())
-                }.buttonStyle(.borderless).controlHint("Details")
-                    .popover(isPresented: $showDetails) {
-                        RequestDetails(model: model, lookup: lookup) {
-                            showDetails = false
-                            model.settingsPresetID = lookup.currentPreset?.id
-                            controller.showMain(settings: true, section: .configuration)
-                        }
-                    }
-            }
-        }.controlSize(.small)
     }
 
     private var noticeContent: some View {
@@ -194,7 +186,7 @@ struct QuickLookupView: View {
             }
             if let section = setupSection {
                 Button(AppModel.setupLabel(for: section)) {
-                    if section == .configuration { model.settingsPresetID = lookup.currentPreset?.id }
+                    if section == .models { model.settingsPresetID = lookup.currentPreset?.id }
                     controller.showMain(settings: true, section: section)
                 }.controlSize(.small)
             }
@@ -217,6 +209,6 @@ struct QuickLookupView: View {
     private var runIssue: String? {
         guard showsInputs, !lookup.busy, model.lookupGuidance == nil
         else { return nil }
-        return lookup.requestIssue
+        return lookup.visibleRequestIssue
     }
 }

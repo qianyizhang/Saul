@@ -29,6 +29,7 @@ private struct PresentationFixture: Decodable {
         let served: String
     }
 
+    let settingsSections: [String]
     let executionStatus: [Status]
     let saveState: [Status]
     let options: [Option]
@@ -95,6 +96,8 @@ private struct PresentationFixture: Decodable {
                 .standardizedFileURL
             let data = try Data(contentsOf: fixture)
             let examples = try JSONDecoder().decode(PresentationFixture.self, from: data)
+            try expectEqual(
+                SettingsSection.allCases.map(\.title), examples.settingsSections, "Settings destinations")
             for row in examples.executionStatus where row.app == nil || row.app == "ez" {
                 let presentation = Presentation.status(row.state)
                 try expectEqual(presentation?.label, row.label, "Status label for \(row.state)")
@@ -149,30 +152,27 @@ private struct PresentationFixture: Decodable {
                 lookup.requestIssue, "Enter a value for ‘fuzzy term’ before running.",
                 "Custom input validation lost its name")
         },
-        stateCase("Quick Lookup only labels an earlier saved answer when the draft differs") { fixture in
-            let lookup = fixture.model.lookup
-            lookup.chooseAction(fixture.single.id)
-            lookup.query = "Serendipity"
-            let preset = fixture.configuration.presets[0]
-            var entry = try fixture.single.prepare(
-                values: lookup.inputValues, preset: preset, models: fixture.model.modelsForPreset(preset),
-                provider: .chatGPTPlan)
-            entry.status = "completed"
-            try expect(!lookup.hasSeparateDraft(for: entry), "The current answer was labeled as earlier")
-            lookup.chooseLookupPreset(fixture.alternate.id)
-            try expect(lookup.hasSeparateDraft(for: entry), "The changed Run preset was ignored")
-            lookup.chooseLookupPreset(nil)
-            lookup.query = "A different question"
-            lookup.followUpDrafts[entry.id] = "A separate follow-up"
-            try expect(lookup.hasSeparateDraft(for: entry), "Distinct draft and earlier answer were combined")
-            for status in ["pending", "unsaved"] {
-                entry.status = status
-                try expect(
-                    !lookup.hasSeparateDraft(for: entry), "Current \(status) result was labeled as earlier")
-            }
-            try expectEqual(lookup.query, "A different question", "The new draft changed")
-            try expectEqual(
-                lookup.followUpDrafts[entry.id], "A separate follow-up", "The follow-up draft changed")
+        stateCase("Editing a retained draft preserves the answer, override and follow-up") { f in
+            let lookup = f.model.lookup
+            let entry = try f.selectLookup()
+            lookup.query = "Another draft"
+            lookup.chooseLookupPreset(f.alternate.id)
+            lookup.followUpDrafts[entry.id] = "For this answer"
+            let revision = lookup.inputRevision
+            lookup.editDraft()
+            try expectEqual(lookup.lookupView, .editDraft, "Did not enter Edit draft")
+            lookup.backToAnswer()
+            try expectEqual(lookup.lookupView, .read, "Did not return to Read")
+            try expectEqual(lookup.inputRevision, revision, "Navigation changed agent revision")
+            try expectEqual(lookup.currentPreset, f.alternate, "Lost the override")
+            try expectEqual(lookup.presetSource, .override, "Inspector lost preset source")
+            try expectEqual(lookup.query, "Another draft", "Lost the draft")
+            try expectEqual(lookup.followUpDrafts[entry.id], "For this answer", "Lost the follow-up")
+            lookup.editDraft()
+            lookup.chooseAction(f.multi.id)
+            try expectEqual(lookup.selection, entry.id, "Action change lost the selected answer")
+            lookup.backToAnswer()
+            try expectEqual(lookup.lookupView, .read, "Action change broke Back to answer")
         },
         CheckCase("state: Details retains partial telemetry and observed zeros") { _ in
             var entry = HistoryEntry(

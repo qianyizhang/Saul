@@ -1,4 +1,5 @@
 {
+  "settingsSections": ["Actions", "Models", "Connections", "Preferences"],
   "executionStatus": [
     { "state": "capturing", "label": "Reading page…", "tone": "info", "app": "saul" },
     { "state": "skipped", "label": "Page unavailable", "tone": "warning", "app": "saul" },

@@ -54,5 +54,14 @@ footer that disappears make room for these labels.
 
 Saul shows Details and Inspect beside the answer. The popup focuses one
 passage because list controls pushed the answer below the midpoint of the
-window. The wider workspace keeps the list available for browsing. EZ retains
+window. The wider workspace keeps the list available for browsing. EZ initially retained
 its native tabs and Overview. See the [reader contract](../../contracts/presentation.md#history-reader).
+
+## EZ amendment (2026-12-24)
+
+EZ adopts the same labelled Settings destinations. Direct lists replace Overview
+and the always-open editor so readers can compare names, routing and sharing
+before editing. Quick Lookup has room for one writing task at a time. It keeps
+Inspect inside Details while the main window exposes both beside Copy.
+This preserves the native panel and makes the same draft reachable in either
+window. The [design principles](../../DESIGN.md#min-mode) own the current rules.

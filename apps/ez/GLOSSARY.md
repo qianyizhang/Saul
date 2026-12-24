@@ -18,10 +18,17 @@ The compact lookup surface available while working in another app.
 _Avoid_: Lite app, quick app, Quick Look
 
 
-
 **Lookup**:
-One independent request and its answer, using an action, input values, and a preset.
-
+One independent request and its answer, using an Action, input values and a Model Preset.
 
 **Model Preset override**:
-A temporary preset choice for the current lookup, replacing the action's default.
+A temporary preset choice for the current lookup, replacing the Action's default.
+
+**Lookup view** describes the shared task in both windows. Compose prepares a
+new lookup. Read shows the selected answer. Edit draft opens the retained
+inputs. Back to answer keeps edits. Reuse request loads recorded inputs.
+The [agent guide](docs/agent-access.md#draft-state) maps these names to wire values.
+
+**EZ only** and **Shared** name Action scope. **Models** lists Model Presets.
+**History** shows entries from the **Library**. CLI operations keep the
+`library` noun because they also address records outside the current History list.

@@ -7,12 +7,37 @@ import SaulTestSupport
 
 @MainActor func quickLookupStateChecks() -> [CheckCase] {
     [
+        stateCase("Default Settings destination and empty form guidance") { f in
+            try expectEqual(f.model.settingsSection, .actions, "Settings default")
+            let lookup = f.model.lookup
+            lookup.chooseAction(f.single.id)
+            try expect(
+                lookup.visibleRequestIssue == nil && !lookup.canSend,
+                "Empty draft showed guidance or allowed Run")
+            lookup.chooseLookupPreset(f.alternate.id)
+            try expect(lookup.visibleRequestIssue == nil, "Choosing a preset showed a premature warning")
+            lookup.query = "A"
+            lookup.query = ""
+            try expect(lookup.visibleRequestIssue != nil && !lookup.canSend, "Clearing input lost guidance")
+        },
         CheckCase("Quick Lookup sizing: measured reflow, user resizing and display changes") { _ in
             let display = CGRect(x: -1200, y: 25, width: 1200, height: 900)
             let frame = CGRect(x: -800, y: 160, width: 600, height: 650)
             let reader = QuickLookupLayout(height: 480, readerHeight: 300, showsInputs: false)
             let resized = QuickLookupLayout(height: 650, readerHeight: 470, showsInputs: false)
             try expectEqual(reader, resized, "Reader height fed back into controls")
+            let id = UUID()
+            let fitted = QuickLookupLayout(
+                height: 480, readerHeight: 300, showsInputs: false, settledAnswer: id, contentHeight: 112)
+            let short = fitted.resolve(current: frame, display: display, previous: reader)
+            try expectEqual(short.frame.height, 348, "Short answer kept long viewport")
+            try expectEqual(short.frame.maxY, frame.maxY, "Fitting moved the top edge")
+            try expectEqual(
+                fitted.resolve(current: frame, display: display, previous: reader, manuallyResized: true)
+                    .frame, frame, "Settling reset user sizing")
+            try expectEqual(
+                fitted.resolve(current: frame, display: display, previous: fitted).frame, frame,
+                "Reflow reset manual height")
             let steady = resized.resolve(current: frame, display: display, previous: reader)
             try expectEqual(steady.frame, frame, "Reflow reset the user's frame")
             let warning = QuickLookupLayout(height: 650, readerHeight: 60, showsInputs: false)

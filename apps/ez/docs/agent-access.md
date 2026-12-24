@@ -2,7 +2,7 @@
 
 Ask your agent to connect to EZ. In **Settings → Preferences → Agent access**,
 choose **Connect…**. Match the name and short code with the agent's request
-and choose **Allow draft access**. EZ returns to the draft. If other Settings
+and choose **Allow draft access**. EZ returns to the current lookup. If other Settings
 edits are unsaved, finish them first. Reuse this pairing for later tasks.
 
 **Allow draft access** lets the integration read saved settings and prompts, inspect
@@ -49,10 +49,37 @@ Use `ez preflight` or `ez_preflight` for permitted Action metadata and draft
 readiness. [Check both apps](../../../docs/setup.md#check-both-apps) in one command.
 [Read, Prepare and Run](../../../contracts/presentation.md#agent-permissions) replace this pairing’s permissions only on Apply.
 
-Tools and help work offline. Status checks the listener. Capabilities lists
+Tools and help work offline. Each entry from `ez tools` matches `ez help COMMAND`.
+The `command` field is the CLI spelling. The remaining schema matches the MCP
+tool, including its name, description, arguments and read-only hint. Status checks the listener. Capabilities lists
 the operations actually authorized for this key. When no socket is available,
 check the app, registration and local sandbox access. A disabled listener and
 a closed app both return `app_not_running`. No command launches the app.
+
+## Draft state
+
+With draft read access, `preflight` returns `lookupView` and an optional
+`blocker` alongside the existing `draft` flags. It omits input values and
+prompts. `draft read`, `draft prepare` and `actions preview` return those
+fields with the actual draft. A blocked draft includes a human-readable `reason`.
+
+- `compose` shows the new lookup. `read` shows the selected answer. `editDraft`
+  shows retained inputs while preserving the answer. `window show` opens Quick
+  Lookup (`quick`) or the main window (`main`) in the current view. It never sends.
+- `presetSource` describes the effective Model Preset in a draft response.
+  Next lookup shows Action default (`default`), Run with override (`override`) or
+  Saved request (`replay`). A missing preset reports `unavailable`. The Action inventory
+  uses `local` for EZ only and `shared` for Shared.
+- For `settings_open` or `busy`, wait for the user or current lookup. For
+  `missing_inputs`, inspect `missing`. For `unsupported_draft`, `preset_unavailable`,
+  `connection`, `invalid_request` or `unavailable`, follow `reason` and recheck.
+  Never change sharing or billing to bypass a blocker.
+- `ready` evaluates the retained draft independently of the visible answer,
+  grants and prior submission. Check `submitted` and review the exact values
+  before an authorized Run. A view change alone leaves the revision intact.
+
+[CLI and MCP checks](../Tests/EZStateChecks/AgentChecks.swift) exercise discovery,
+permissions and review tokens against disposable data.
 
 ## Prepare and verify
 

@@ -24,7 +24,7 @@ struct ContentView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         if let entry = lookup.selectedEntry {
-                            if lookup.usesSketch && lookup.showsMainComposer {
+                            if lookup.lookupView == .editDraft {
                                 composer
                             } else {
                                 answer(entry)
@@ -54,29 +54,13 @@ struct ContentView: View {
                     AppNotice(message: error, tone: .danger) { model.error = nil }
                         .padding(.horizontal, 20)
                 }
-                if lookup.selectedEntry != nil && lookup.showsMainComposer && !lookup.usesSketch {
-                    Divider()
-                    composer.padding(20).frame(maxWidth: 664)
-                } else if lookup.selectedEntry != nil && !lookup.showsMainComposer {
-                    if lookup.busy {
-                        HStack {
-                            Spacer()
-                            AttemptControls(model: model, lookup: model.lookup)
-                        }.padding(.horizontal, 24).padding(.vertical, 12)
-                    } else if lookup.hasRetainedDraft {
-                        Divider()
-                        HStack {
-                            if !model.minimumMode {
-                                Text("Retained draft").foregroundStyle(AppStyle.secondaryText)
-                            }
-                            Spacer()
-                            CommandButton(.edit, "Edit draft", caption: "Edit") {
-                                lookup.showsMainComposer = true
-                            }
-                        }.font(AppStyle.caption).padding(.horizontal, 24).padding(.vertical, 10)
-                    }
+                if lookup.lookupView == .read && lookup.busy {
+                    HStack {
+                        Spacer()
+                        AttemptControls(model: model, lookup: lookup)
+                    }.padding(.horizontal, 24).padding(.vertical, 12)
                 }
-                if !model.minimumMode, let entry = lookup.selectedEntry {
+                if !model.minimumMode, lookup.lookupView == .read, let entry = lookup.selectedEntry {
                     LookupStatusLine(entry: entry)
                         .padding(.horizontal, 20).padding(.vertical, 7)
                 }
@@ -217,8 +201,7 @@ struct ContentView: View {
                 }
                 Spacer(minLength: 0)
                 CommandButton(.settings) {
-                    model.openSettings(
-                        lookup.connectionGuidance(for: lookup.currentPreset)?.section ?? .overview)
+                    model.openSettings()
                 }
             }
             .buttonStyle(.borderless).frame(minHeight: AppStyle.rowHeight)
@@ -237,7 +220,7 @@ struct ContentView: View {
     }
     private func answer(_ entry: HistoryEntry) -> some View {
         AttemptReaderView(model: model, lookup: lookup, entry: entry, page: $page) {
-            if entry.status != "pending" { answerActions(entry) }
+            answerActions(entry)
             FollowUpComposer(lookup: lookup, entry: entry).id(entry.id)
         }
     }
@@ -247,40 +230,40 @@ struct ContentView: View {
         let allowsCopy = entry.capability == .write && !entry.response.isEmpty
         let allowsReuse = lookup.canReuse(entry)
         let allowsDelete = model.canDeleteLookup(entry.recordID)
-        if allowsDownload || allowsCopy || allowsReuse || entry.capability == .write || allowsDelete {
-            HStack(spacing: 12) {
-                if allowsDownload {
-                    Button {
-                        model.downloadImage(entry)
-                    } label: {
-                        ControlLabel(symbol: .download, title: "Download image")
-                    }.controlHint("Download image")
-                }
-                if allowsCopy {
-                    CopyButton(text: entry.citedResponse, title: "Copy answer")
-                }
-                Spacer(minLength: 4)
-                if allowsReuse || entry.capability == .write || allowsDelete {
-                    Menu {
-                        if allowsReuse {
-                            Button("Reuse request") { lookup.reuse(entry) }
-                        }
-                        if entry.capability == .write {
-                            Button("Export Markdown…") { model.export(entry) }
-                        }
-                        if allowsDelete {
-                            if allowsReuse || entry.capability == .write { Divider() }
-                            deleteButton(HistoryRow(entry))
-                        }
-                    } label: {
-                        ControlLabel(symbol: .more)
-                    }
-                    .menuStyle(.borderlessButton).fixedSize()
-                    .controlHint("Answer actions")
-                }
+        HStack(spacing: 12) {
+            if allowsDownload {
+                Button {
+                    model.downloadImage(entry)
+                } label: {
+                    ControlLabel(symbol: .download, title: "Download image")
+                }.controlHint("Download image")
             }
-            .buttonStyle(.borderless).tint(.primary).font(AppStyle.control)
+            if allowsCopy {
+                CopyButton(text: entry.citedResponse, title: "Copy answer")
+            }
+            ReaderNavigation(page: $page)
+            Spacer(minLength: 4)
+            EditDraftButton(lookup: lookup)
+            if allowsReuse || entry.capability == .write || allowsDelete {
+                Menu {
+                    if allowsReuse {
+                        Button("Reuse request") { lookup.reuse(entry) }
+                    }
+                    if entry.capability == .write {
+                        Button("Export Markdown…") { model.export(entry) }
+                    }
+                    if allowsDelete {
+                        if allowsReuse || entry.capability == .write { Divider() }
+                        deleteButton(HistoryRow(entry))
+                    }
+                } label: {
+                    ControlLabel(symbol: .more)
+                }
+                .menuStyle(.borderlessButton).fixedSize()
+                .controlHint("Answer actions")
+            }
         }
+        .buttonStyle(.borderless).tint(.primary).font(AppStyle.control)
     }
 
     private func requestDeletion(_ entry: HistoryRow) {
@@ -302,17 +285,8 @@ struct ContentView: View {
     }
     private var composer: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if lookup.selectedEntry != nil {
-                HStack {
-                    if !model.minimumMode {
-                        Text("Draft").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
-                    }
-                    Spacer()
-                    CommandButton(native: .hideDraft, "Hide draft", caption: "Hide") {
-                        lookup.showsMainComposer = false
-                    }
-                    .buttonStyle(.borderless)
-                }
+            if lookup.lookupView == .editDraft {
+                Button("Back to answer") { lookup.backToAnswer() }.buttonStyle(.borderless)
             }
             LookupChoices(model: model, lookup: model.lookup)
             Divider()
@@ -323,13 +297,13 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 let guidance = model.lookupGuidance
-                if let message = guidance?.message ?? lookup.requestIssue {
+                if let message = guidance?.message ?? lookup.visibleRequestIssue {
                     Text(message).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let guidance, let section = guidance.section {
                     Button(guidance.editPreset ? "Edit preset" : AppModel.setupLabel(for: section)) {
-                        if section == .configuration { model.settingsPresetID = lookup.currentPreset?.id }
+                        if section == .models { model.settingsPresetID = lookup.currentPreset?.id }
                         model.openSettings(section)
                     }.disabled(guidance.editPreset && lookup.busy)
                 }

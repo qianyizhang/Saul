@@ -21,13 +21,13 @@ SwiftUI/AppKit controls.
 | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Connection recovery → Repair key → enter `fixture-repair` | The pending setup clears and the offline custom endpoint appears as connected. |
 | Signed out → Settings → Connections                                                                            | Clear connection route and readable blockers; offline account mutations disabled.                                                                                                             |
-| Empty → type/clear; Two inputs → fill using Tab                                                              | Equal Action/Preset buttons above the full-width fields. Check stable labels, ordered field focus and a message near Run that updates as each required field is filled.                                                           |
+| Empty → type/clear; Two inputs → fill using Tab                                                              | Equal Action/Preset buttons above the full-width fields. Check stable labels, ordered field focus and empty-input guidance that appears only after editing. Setup errors remain visible.                                                           |
 | Many inputs → Tab through all eight, then Shift-Tab                                                          | Focused input scrolls into view; Run remains outside the scrolling form.                                                                                                                      |
 | Two inputs → Show Quick Lookup → change preset → Details → main window → reopen → Esc                        | Draft/override survive; Details adds no duplicate selector. New resets draft/override.                                                                                                        |
-| [Answer → Details → Inspect → Answer](../../../contracts/presentation.md#history-reader); Retained draft → Edit → Hide → Reuse | Verify three sibling tabs and one copy of each recorded prompt and raw output. Choosing another history row returns to Answer. Edit opens the separate draft. Choose More → Reuse request to restore the saved request without sending. In Quick Lookup, open Inspect from Details. |
+| [Answer → Details → Inspect → Answer](../../../contracts/presentation.md#history-reader); Retained draft → Edit draft → Back to answer → Reuse request | Verify labelled Details and Inspect beside Copy and one copy of each recorded prompt and raw output. Choosing another history row returns to Answer. Edit draft replaces the answer. Back preserves both drafts. Choose More → Reuse request to restore the saved request without sending. In Quick Lookup, open Inspect from Details. |
 | Answer → absent search → clear → Export/Cancel → Delete/Cancel                                               | Explicit no-results; clear restores rows; native save dialog; Cancel preserves history.                                                                                                       |
-| Settings → Models → edit → switch item/Add → Keep → Actions/Connections/Shortcuts → return → Done/Keep → Save | Section changes preserve drafts; item changes/dismissal cannot discard silently. Save disables on success. Repeat for Actions; check invalid template/save failure when changing those paths. |
-| Settings → Shortcuts → record New → Esc                                                                      | Recording cancels; no lookup action or binding change.                                                                                                                                        |
+| Settings → Models → open row → edit → Cancel → Keep → Actions/Connections/Preferences → return → Done/Keep → Save | Section changes preserve drafts; item changes/dismissal cannot discard silently. Save returns to the list on success. Repeat for Actions; check invalid template/save failure when changing those paths. |
+| Settings → Preferences → Shortcuts → record New → Esc                                                                      | Recording cancels; no lookup action or binding change.                                                                                                                                        |
 | Blocked; No actions → configuration                                                                          | Answer remains readable beside errors; one useful route from empty configuration.                                                                                                             |
 | Waiting/Thinking/Streaming → Stop; light/dark, Reduce Motion, narrow/wide                                    | Distinct waiting/thinking, reachable Stop, no duplicate spinner; stationary reduced-motion light. Fixtures do not prove live streaming/system motion settings.                                |
 | Empty/Answer → toggle Min Mode in Settings and panel                                                         | Shared mode preserves draft/override/selection; routine hints/metrics hide, Details and blockers remain.                                                                                      |
@@ -54,7 +54,7 @@ suite opens, searches, dismisses and reopens the chooser in production Notebook
 and Quick Lookup windows. Focus returns to the control after Escape.
 
 In Quick Lookup, compare **Retained draft**, **Streaming** and **Unsaved**.
-Check the distinct Run and follow-up fields on the retained draft. Streaming
+Check that Edit draft replaces the follow-up with Run. Return to the answer and verify both drafts. Compare a short answer with a long one, then manually resize the panel. Streaming
 and unsaved results keep their own state. The synthetic capture command covers
 these cases at the narrow viewport.
 
@@ -67,7 +67,7 @@ bash scripts/preview.sh --capture ../../.artifacts/ez/lookup-capture all --unsav
 Use isolated account and endpoint fixtures when checking authenticated states.
 Assign different connections to two Write presets and switch between them
 while a status or catalog request is pending. Main and Quick Lookup must show
-the selected preset's connection; Presets must keep a last good list visible
+the selected preset's connection; Models must keep a last good list visible
 with its refresh error. In Connections, start Check while a passive refresh is
 pending. Check remains available until the explicit request starts. Verify
 that it never sends a lookup. Confirm sign-out and verify that a remote
@@ -104,7 +104,7 @@ Run `make test-ui`, then check both modes and appearances:
   Check the active underline, unsaved dots and gaps between buttons.
 - Hover and keyboard-focus icons in both lookup windows, History, Sketch and
   Settings. Check names, visible values, focus rings and Standard captions.
-- Check the sidebar footer, History rows and New lookup, plus Overview routes.
+- Check the sidebar footer, History rows and New lookup, plus Settings repair links and the nested Shortcuts page.
 - Click disclosure chevron, label and far edge: one toggle. Expanded content must
   remain interactive without collapsing the header.
 - Use **Selector hitboxes** in both windows, including **Minimum panel** (420 pt).

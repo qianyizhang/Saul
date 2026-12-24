@@ -12,7 +12,6 @@ enum NativeSymbol: String, CaseIterable {
     case select = "cursorarrow"
     case duplicate = "plus.square.on.square"
     case restore = "arrow.counterclockwise.circle"
-    case hideDraft = "rectangle.bottomhalf.inset.filled"
     case search = "magnifyingglass"
     case pronounce = "speaker.wave.2.fill"
     case chevronRight = "chevron.right"

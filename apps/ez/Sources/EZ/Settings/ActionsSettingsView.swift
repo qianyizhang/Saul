@@ -12,55 +12,58 @@ struct ActionsSettingsView: View {
     }
 
     var body: some View {
-        SettingsCard {
-            VStack(alignment: .leading, spacing: 14) {
-                SettingsPageHeader(title: "Actions") {
+        VStack(alignment: .leading, spacing: 10) {
+            if let message = edits.actionMessage {
+                AppNotice(message: message, tone: edits.actionMessageTone)
+            }
+            if let item = action {
+                SettingsEditButtons(
+                    item: "action", locked: model.configurationLocked,
+                    back: { edits.request(.actionsList, model: model) },
+                    reload: { edits.request(.reload, model: model) }, dirty: edits.actionIsDirty,
+                    saved: model.configuration.actions.contains { $0.id == action?.id },
+                    save: { edits.saveAction(model: model) }, remove: { edits.removeAction(model: model) })
+
+                actionEditor(item).disabled(model.configurationLocked)
+            } else {
+                HStack {
                     Button {
                         createAction(shared: model.configuration.sharedPresetRevision != nil)
                     } label: {
-                        ControlLabel(symbol: .add, title: "Add action")
-                    }.controlHint("Add action").disabled(
-                        model.configurationLocked || model.configuration.presets.isEmpty)
+                        Text(
+                            model.configuration.sharedPresetRevision != nil
+                                ? "Add shared action" : "Add action")
+                    }.disabled(
+                        model.configurationLocked || model.configuration.presets.isEmpty
+                            || (model.configuration.sharedPresetRevision != nil
+                                && !model.configuration.presets.contains { $0.capability == .write })
+                    )
                     if model.configuration.sharedPresetRevision != nil {
-                        Button("EZ only") { createAction(shared: false) }
+                        Button("Add EZ only") { createAction(shared: false) }
                             .buttonStyle(SettingsButtonStyle())
                             .disabled(model.configurationLocked || model.configuration.presets.isEmpty)
                     }
-                    Spacer(minLength: 8)
-                    SettingsReloadButton { edits.request(.reload, model: model) }
-                }.buttonStyle(SettingsButtonStyle(iconOnly: true))
-                HStack(alignment: .top, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(model.configuration.actions) { item in
-                            FullRowButton {
-                                selectAction(item)
-                            } label: {
-                                Label {
-                                    Text(item.name + (item.sharedTarget == nil ? "" : " · Shared"))
-                                } icon: {
-                                    NativeSymbol.actionImage(named: item.symbol)
-                                }
-                                .labelStyle(EverydayLabelStyle(minimum: model.minimumMode))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .notebookRow(selected: action?.id == item.id)
-                            }
-                            .accessibilityAddTraits(action?.id == item.id ? .isSelected : [])
-                        }
-                        if model.configuration.actions.isEmpty {
-                            Text("No actions yet").foregroundStyle(.secondary)
-                        }
-                    }.frame(width: 145)
-                    Divider()
-                    if let item = action {
-                        actionEditor(item)
-                    } else if !model.minimumMode {
-                        Text("Add an action with a prompt and a default preset.").foregroundStyle(.secondary)
+
+                    Spacer()
+                }.buttonStyle(SettingsButtonStyle())
+                if model.configuration.actions.isEmpty {
+                    Text("No actions yet").foregroundStyle(AppStyle.secondaryText)
+                }
+                VStack(spacing: 0) {
+                    ForEach(model.configuration.actions) { item in
+                        let target = model.configuration.presets.first { $0.id == item.presetID }
+                        let scope = item.sharedTarget == nil ? "EZ only" : "Shared"
+                        SettingsItemRow(
+                            name: item.name,
+                            detail: (target?.name ?? "Missing preset")
+                                + (item.webSearch ? " · Web search" : ""),
+                            status: scope, warning: target == nil
+                        ) { selectAction(item) }
+
                     }
                 }.disabled(model.configurationLocked)
-                if let message = edits.actionMessage {
-                    AppNotice(message: message, tone: edits.actionMessageTone)
-                }
             }
+
         }
     }
 
@@ -134,13 +137,13 @@ struct ActionsSettingsView: View {
                 (compatible.contains { $0.id == action?.presetID }
                     ? []
                     : [
-                        .init(value: action!.presetID, title: "Unavailable preset", enabled: false)
+                        .init(value: item.presetID, title: "Unavailable preset", enabled: false)
                     ]) + compatible.map { .init(value: $0.id, title: $0.name) }
             SelectorPicker(
                 "Default Model Preset",
                 options: presetOptions,
                 selection: Binding(
-                    get: { action!.presetID },
+                    get: { action?.presetID ?? item.presetID },
                     set: {
                         action?.presetID = $0
                         if action?.sharedTarget == .agent { action?.sharedTarget = .model }
@@ -178,19 +181,17 @@ struct ActionsSettingsView: View {
                 SettingsTextEditor(label: "System prompt", text: actionBinding(\.systemPrompt), height: 125)
             }
             let parsed = Result { try item.validatedTemplate() }
-            if action?.sharedTarget != nil {
-                DisclosureGroup("Prompt template", isExpanded: $showTemplate) {
-                    SettingsTextEditor(
-                        label: "Use {{text}} only", text: actionBinding(\.template), height: 64)
-                }
-                .onChange(of: item.id, initial: true) { _, _ in
-                    if case .failure = parsed { showTemplate = true } else { showTemplate = false }
-                }
-            } else {
+            DisclosureGroup("Prompt template", isExpanded: $showTemplate) {
                 SettingsTextEditor(
-                    label: action?.capability == .draw ? "Image prompt template" : "User input template",
-                    text: actionBinding(\.template), height: action?.capability == .draw ? 125 : 64)
-                if !model.minimumMode { SettingsFieldRow { templateHint } }
+                    label: item.sharedTarget != nil
+                        ? "Use {{text}} only"
+                        : item.capability == .draw ? "Image prompt template" : "User input template",
+                    text: actionBinding(\.template), height: item.capability == .draw ? 125 : 64)
+                if item.sharedTarget == nil && !model.minimumMode { SettingsFieldRow { templateHint } }
+            }
+            .onChange(of: item.id, initial: true) { _, _ in
+                showTemplate = item.template != "{{text}}"
+                if case .failure = parsed { showTemplate = true }
             }
             switch parsed {
             case .success(let template):
@@ -209,10 +210,6 @@ struct ActionsSettingsView: View {
             case .failure(let error):
                 AppNotice(message: error.localizedDescription, tone: .warning)
             }
-            SettingsEditButtons(
-                item: "action", minimum: model.minimumMode, dirty: edits.actionIsDirty,
-                saved: model.configuration.actions.contains { $0.id == action?.id },
-                save: { edits.saveAction(model: model) }, remove: { edits.removeAction(model: model) })
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 

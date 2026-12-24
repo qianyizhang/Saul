@@ -32,6 +32,24 @@ import SwiftUI
                 }
             })
         checks.append(
+            CheckCase("Settings: Add, discard and Save return to the list") { directory in
+                let model = fixtureModel(directory: directory, includesLibrary: true)
+                defer { model.shutdown() }
+                let initial = model.configuration.actions.count
+                let host = ClickHost(SettingsView(model: model), width: 880, height: 720)
+                defer { host.close() }
+                try await host.ready()
+                let leading = NSPoint(x: 60, y: 620)
+                try await host.click(leading)
+                try await host.click(leading)
+                try await ReaderChecks.chooseAlertButton("Discard")
+                try expectEqual(model.configuration.actions.count, initial, "Cancel wrote the Action")
+                try await host.click(leading)
+                try await host.click(NSPoint(x: 820, y: 620))
+                try expectEqual(model.configuration.actions.count, initial + 1, "Save failed")
+                try expect(!model.lookup.busy, "Settings submitted a lookup")
+            })
+        checks.append(
             CheckCase("Settings: toolbar and both modes retain the draft") { directory in
                 let model = fixtureModel(directory: directory, includesLibrary: true)
                 defer { model.shutdown() }
@@ -41,10 +59,10 @@ import SwiftUI
                 defer { host.close() }
                 try await host.ready()
                 for (index, section) in SettingsSection.allCases.enumerated().reversed() {
-                    try await host.click(NSPoint(x: 310 + 52 * index, y: 690))
+                    try await host.click(NSPoint(x: 254 + 124 * index, y: 690))
                     try expectEqual(model.settingsSection, section, "Wrong toolbar destination")
                 }
-                try await host.click(NSPoint(x: 466, y: 690))
+                try await host.click(NSPoint(x: 626, y: 690))
                 for minimum in [false, true] {
                     try await host.click(NSPoint(x: 684, y: 552))
                     try expectEqual(model.minimumMode, minimum, "Min Mode switch failed")
@@ -70,7 +88,7 @@ import SwiftUI
                 try await host.ready()
                 model.openSettings(.preferences)
                 let settings = try await host.sheet(on: host.window)
-                try await host.click(NSPoint(x: 680, y: 361), in: settings)
+                try await host.click(NSPoint(x: 680, y: 383), in: settings)
                 let manager = try await host.sheet(on: settings)
                 try await ReaderChecks.chooseMenuItem("Run", in: manager, at: NSPoint(x: 116, y: 464))
                 try expectEqual(

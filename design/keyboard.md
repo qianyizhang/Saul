@@ -1,7 +1,7 @@
 # Keyboard reference
 
-For current assignments, open **Settings → Shortcuts** (EZ) or
-**Settings → Preferences → Shortcuts** (Saul). EZ records replacements there;
+Both apps list current assignments in **Settings → Preferences → Shortcuts**.
+EZ records replacements there.
 Saul opens Chrome's shortcut editor for browser commands.
 
 ## Editing a draft
@@ -15,17 +15,17 @@ to the browser. Keep inline shortcut hints out of Min Mode.
 
 ## EZ
 
-| Command                              | Key         | Binding         |
-| ------------------------------------ | ----------- | --------------- |
-| Run action or send focused follow-up | ⌘Return     | Configurable    |
-| Stop generating                      | ⌘.          | Configurable    |
-| New lookup (when idle)               | ⌘N          | Configurable    |
-| Previous / next action (wraps)       | ⌘⇧[ / ⌘⇧]   | Configurable    |
-| Action 1–8 / Last action             | ⌘1–8 / ⌘9   | Configurable    |
-| Toggle Quick Lookup                  | ⌃⌥Space     | Fixed, global   |
-| Hide Quick Lookup (work continues)   | Escape / ⌘W | Fixed, in panel |
-| Open Settings                        | ⌘,          | Fixed           |
-| Delete selected History row          | Delete      | In History list |
+| Command                                     | Key         | Binding         |
+| ------------------------------------------- | ----------- | --------------- |
+| Run visible draft or send focused follow-up | ⌘Return     | Configurable    |
+| Stop generating                             | ⌘.          | Configurable    |
+| New lookup (when idle)                      | ⌘N          | Configurable    |
+| Previous / next action (wraps)              | ⌘⇧[ / ⌘⇧]   | Configurable    |
+| Action 1–8 / Last action                    | ⌘1–8 / ⌘9   | Configurable    |
+| Toggle Quick Lookup                         | ⌃⌥Space     | Fixed, global   |
+| Hide Quick Lookup (work continues)          | Escape / ⌘W | Fixed, in panel |
+| Open Settings                               | ⌘,          | Fixed           |
+| Delete selected History row                 | Delete      | In History list |
 
 macOS **Services → Look Up in EZ** can also fill a draft without submitting it.
 In Shortcuts, **Use Chrome navigation** assigns ⌘⌥← / ⌘⌥→ to previous/next action.

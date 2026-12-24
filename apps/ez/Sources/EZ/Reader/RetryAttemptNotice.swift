@@ -35,7 +35,6 @@ struct RetryAttemptNotice: View {
                     AppNotice(message: failure.message, tone: .danger)
                     Button("Review request") {
                         lookup.reuse(entry)
-                        lookup.showsMainComposer = true
                         onReview()
                     }.disabled(!lookup.canRetry(entry))
                 }

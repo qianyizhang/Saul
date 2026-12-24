@@ -97,12 +97,23 @@ import SaulTestSupport
             try expect(!f.model.lookup.hasRetainedDraft, "History selection was mistaken for a draft")
 
             f.model.lookup.query = "Unrelated draft"
-            f.model.lookup.showsMainComposer = true
-            f.model.lookup.showsMainComposer = false
+            let lookup = f.model.lookup
+            lookup.followUpDrafts[answer.id] = "Related"
+            lookup.followUpTargetID = answer.id
+            lookup.editDraft()
+            try expect(
+                lookup.lookupView == .editDraft && lookup.followUpTargetID == nil, "Edit kept follow-up focus"
+            )
+            lookup.backToAnswer()
+            lookup.performLookupCommand(.send)
+            try expect(
+                lookup.lookupView == .read && !lookup.commandEnabled(.send) && !lookup.busy,
+                "Sent a hidden draft")
+            try expectEqual(lookup.followUpDrafts[answer.id], "Related", "Follow-up lost on return")
             try expect(
                 f.model.lookup.hasRetainedDraft && f.model.lookup.query == "Unrelated draft",
-                "Edit/Hide lost the draft")
-            try expectEqual(f.model.lookup.selection, answer.id, "Edit/Hide replaced the viewed answer")
+                "Edit/Back lost the draft")
+            try expectEqual(f.model.lookup.selection, answer.id, "Edit/Back replaced the viewed answer")
 
             for status in ["pending", "unsaved"] {
                 var unavailable = answer

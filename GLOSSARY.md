@@ -33,10 +33,10 @@ editable in Saul and EZ. An Action can run within a page-level **Call**.
 The [Saul glossary](apps/saul/GLOSSARY.md) describes other Call choices.
 
 Use Settings, History, Details, More, Save, Cancel, Copy and Stop consistently.
-Explain submits a captured passage; Run executes an EZ action; Send submits a
+Explain submits a captured passage; Run executes an EZ Action; Send submits a
 message or follow-up. Reuse restores an editable draft. Run again starts a fresh
 attempt from current input. Regenerate starts another attempt from the recorded
 input. Retry uses the recorded input of an unsuccessful attempt.
 
-**Min Mode** is the compact everyday presentation with [secondary labels and descriptions omitted](DESIGN.md#min-mode).
+**Min Mode** is the compact everyday presentation with [secondary descriptions omitted](DESIGN.md#min-mode).
 **Refresh** reads current state; **Reload** reads saved settings. Neither generates.

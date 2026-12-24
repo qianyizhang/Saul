@@ -217,7 +217,14 @@ import SaulTestSupport
         stateCase("settings keeps the edited item through failed Save and confirms discard before switching")
         { f in
             var editor = ConfigurationEditor()
-            editor.open(f.model.configuration)
+            try expect(editor.preset == nil && editor.action == nil, "Settings should start in the lists")
+            editor.request(.preset(f.model.configuration.presets[0]), model: f.model)
+            editor.request(.action(f.model.configuration.actions[0]), model: f.model)
+            editor.action?.name = "Independent edit"
+            editor.request(.actionsList, model: f.model)
+            try expect(editor.needsDiscard && editor.actionIsDirty, "Cancel silently discarded edits")
+            editor.discardAndContinue(model: f.model)
+            try expect(editor.action == nil && editor.preset != nil, "Cancel changed another editor")
             let original = editor.preset!
             editor.preset?.name = "Keep this edit"
             let destination = ConfigurationEditor.Destination.preset(f.alternate)
@@ -242,7 +249,7 @@ import SaulTestSupport
                 !editor.hasUnsavedChanges && original.id != editor.preset?.id, "Discard left stale state")
             editor.preset?.name = "New saved name"
             editor.savePreset(model: f.model)
-            try expect(!editor.presetIsDirty, "Acknowledged save left the draft dirty")
+            try expect(editor.preset == nil && !editor.presetIsDirty, "Save did not return to the list")
             try expectEqual(
                 try ConfigurationStore(directory: f.directory).load()?.presets.last?.name,
                 "New saved name", "Editor did not persist the acknowledged choice")

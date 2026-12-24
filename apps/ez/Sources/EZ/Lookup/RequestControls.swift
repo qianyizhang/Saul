@@ -117,7 +117,8 @@ struct NextLookupDetailsButton: View {
         .popover(isPresented: $showDetails) {
             RequestDetails(model: model, lookup: model.lookup, showsAnswer: false) {
                 showDetails = false
-                model.openSettings(.configuration)
+                model.settingsPresetID = lookup.currentPreset?.id
+                model.openSettings(.models)
             }
         }
     }
@@ -143,7 +144,7 @@ struct RequestDetails: View {
                     Text("Next lookup").font(AppStyle.heading)
                     draftDetails
                 }
-                CommandButton(.settings, "Models & Actions…", action: onConfigure)
+                Button("Models…", action: onConfigure)
             }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
         }.frame(width: 380).frame(maxHeight: 520).iconPresentation(model.minimumMode)
             .disclosureGroupStyle(FullRowDisclosureStyle())
@@ -153,6 +154,7 @@ struct RequestDetails: View {
         VStack(alignment: .leading, spacing: 8) {
             if let preset = lookup.currentPreset {
                 MetadataRow("Model Preset", value: preset.name)
+                MetadataRow("Preset source", value: lookup.presetSource.label)
                 MetadataRow("Model", value: preset.model)
                 if let connection = lookup.currentConnection {
                     MetadataRow("Provider", value: connection.providerDisplayName)
@@ -322,17 +324,16 @@ struct ActionInputs: View {
 struct LookupComposerFooter<Details: View>: View {
     @ObservedObject var model: AppModel
     @ObservedObject var lookup: LookupSession
-    var showsRun = true
     @ViewBuilder var details: () -> Details
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
-                if showsRun { LookupBillingLabel(lookup: lookup) }
+                LookupBillingLabel(lookup: lookup)
                 controls
             }
             VStack(alignment: .trailing, spacing: 4) {
-                if showsRun { LookupBillingLabel(lookup: lookup) }
+                LookupBillingLabel(lookup: lookup)
                 controls
             }
         }
@@ -343,11 +344,11 @@ struct LookupComposerFooter<Details: View>: View {
             details()
             if lookup.busy {
                 AttemptControls(model: model, lookup: lookup)
-            } else if showsRun {
+            } else {
                 Button {
                     lookup.send()
                 } label: {
-                    ControlLabel(symbol: .run, iconOnly: model.minimumMode, showsIconWithTitle: true)
+                    ControlLabel(symbol: .run, iconOnly: false, showsIconWithTitle: true)
                 }
                 .controlHint("Run action", help: "Run · \(model.shortcuts.binding(for: .send).display)")
                 .buttonStyle(.borderedProminent).disabled(!lookup.canSend)

@@ -41,9 +41,12 @@ extension AgentAccess {
         }
         if pair.grants.contains(.draft) {
             let lookup = model.lookup
+            let blocker = draftBlocker(model)
+            result["lookupView"] = lookup.lookupView.rawValue
+            result["blocker"] = blocker?.code
             result["draft"] = [
                 "occupied": lookup.hasRetainedDraft, "submitted": lookup.draftSubmitted,
-                "ready": agentDraftReady(model), "settingsOpen": model.showSettings, "busy": lookup.busy,
+                "ready": blocker == nil, "settingsOpen": model.showSettings, "busy": lookup.busy,
             ]
         }
         return result

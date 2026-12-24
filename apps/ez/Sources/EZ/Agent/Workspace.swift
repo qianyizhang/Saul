@@ -24,16 +24,37 @@ extension AgentAccess {
     private func supportsDraft(_ lookup: LookupSession) -> Bool {
         lookup.currentAction?.supportsAgentText == true && !lookup.hasImageInput && lookup.replayEntry == nil
     }
-    func agentDraftReady(_ model: AppModel) -> Bool {
-        supportsDraft(model.lookup) && model.lookup.canSend && !model.showSettings
+    private func missingInputs(_ lookup: LookupSession) -> [String] {
+        lookup.inputFields.filter {
+            (lookup.inputValues[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
     }
+
+    // Preflight may expose these codes, never the underlying inputs, provider errors or prompt.
+    func draftBlocker(_ model: AppModel) -> (code: String, reason: String)? {
+        let lookup = model.lookup
+        if model.showSettings { return ("settings_open", "Finish editing and close Settings.") }
+        if lookup.busy { return ("busy", "Wait for the current lookup to finish.") }
+        if !supportsDraft(lookup) {
+            return ("unsupported_draft", "Choose a text Action without search, images or saved replay.")
+        }
+        if lookup.canSend { return nil }
+        if !missingInputs(lookup).isEmpty { return ("missing_inputs", "Fill the missing inputs.") }
+        if lookup.currentPreset == nil {
+            return ("preset_unavailable", "Check the Action’s default preset in Settings → Actions.")
+        }
+        if lookup.connectionIssue != nil { return ("connection", "Check Settings → Connections.") }
+        if lookup.requestIssue != nil {
+            return ("invalid_request", "Review the inputs and Model Preset in EZ.")
+        }
+        return ("unavailable", "Wait for EZ to finish saving or check Library availability.")
+    }
+
     private func draft(_ model: AppModel, _ pair: AgentPair) throws -> Object {
         let lookup = model.lookup
         let values = lookup.inputValues
-        let missing = lookup.inputFields.filter {
-            (values[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
-        let ready = agentDraftReady(model)
+        let missing = missingInputs(lookup)
+        let blocker = draftBlocker(model)
         let stamp = try revision([
             pair.revision.wireID, lookup.inputRevision.wireID,
             try object(JSONEncoder().encode(model.configuration)),
@@ -41,23 +62,17 @@ extension AgentAccess {
         var view: Object = [
             "revision": stamp, "values": values, "fields": lookup.inputFields, "missing": missing,
             "inputBytes": values.values.reduce(0) { $0 + $1.utf8.count }, "occupied": lookup.hasRetainedDraft,
-            "ready": ready, "submitted": lookup.draftSubmitted, "busy": lookup.busy,
+            "ready": blocker == nil, "lookupView": lookup.lookupView.rawValue,
+            "settingsOpen": model.showSettings, "submitted": lookup.draftSubmitted, "busy": lookup.busy,
         ]
         view["actionId"] = lookup.currentAction?.id.wireID
         view["actionName"] = lookup.currentAction?.name
         view["presetId"] = lookup.currentPreset?.id.wireID
         view["modelPreset"] = lookup.currentPreset?.name
         view["model"] = lookup.currentPreset?.model
-        if !ready {
-            view["reason"] =
-                model.showSettings
-                ? "Close Settings first."
-                : !supportsDraft(lookup)
-                    ? "Choose a text Action without search, images or saved replay."
-                    : !missing.isEmpty
-                        ? "Fill the missing inputs."
-                        : "Check the selected model and connection in EZ or wait for active work."
-        }
+        view["presetSource"] = lookup.presetSource.rawValue
+        view["blocker"] = blocker?.code
+        view["reason"] = blocker?.reason
         return view
     }
     func workspace(_ op: AgentOperation, _ args: Object, _ pair: AgentPair, _ model: AppModel) async throws

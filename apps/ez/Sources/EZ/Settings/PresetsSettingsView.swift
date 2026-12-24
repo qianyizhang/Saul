@@ -17,9 +17,21 @@ struct PresetsSettingsView: View {
     }
 
     var body: some View {
-        SettingsCard {
-            VStack(alignment: .leading, spacing: 14) {
-                SettingsPageHeader(title: "Models") {
+        VStack(alignment: .leading, spacing: 10) {
+            if let message = edits.presetMessage {
+                AppNotice(message: message, tone: edits.presetMessageTone)
+            }
+            if preset != nil {
+                SettingsEditButtons(
+                    item: "preset", locked: model.configurationLocked,
+                    back: { edits.request(.modelsList, model: model) },
+                    reload: { edits.request(.reload, model: model) }, dirty: edits.presetIsDirty,
+                    saved: model.configuration.presets.contains { $0.id == preset?.id },
+                    save: { edits.savePreset(model: model) }, remove: { edits.removePreset(model: model) })
+
+                presetEditor.disabled(model.configurationLocked)
+            } else {
+                HStack {
                     Button {
                         var draft = ModelPreset(name: "New preset", model: "", effort: "", fast: false)
                         let options = model.modelsForPreset(draft)
@@ -33,37 +45,33 @@ struct PresetsSettingsView: View {
                         }
                         selectPreset(draft)
                     } label: {
-                        ControlLabel(symbol: .add, title: "Add preset")
+                        Text("Add preset")
                     }.controlHint("Add preset").disabled(model.configurationLocked)
-                    Spacer(minLength: 8)
-                    SettingsReloadButton { edits.request(.reload, model: model) }
-                }.buttonStyle(SettingsButtonStyle(iconOnly: true))
-                HStack(alignment: .top, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(model.configuration.presets) { item in
-                            FullRowButton {
-                                selectPreset(item)
-                            } label: {
-                                Text(item.name).frame(maxWidth: .infinity, alignment: .leading)
-                                    .notebookRow(selected: preset?.id == item.id)
-                            }
-                            .accessibilityAddTraits(preset?.id == item.id ? .isSelected : [])
+
+                    Spacer()
+                }.buttonStyle(SettingsButtonStyle())
+                if model.configuration.presets.isEmpty {
+                    Text("No presets yet").foregroundStyle(AppStyle.secondaryText)
+                }
+                VStack(spacing: 0) {
+                    ForEach(model.configuration.presets) { item in
+                        let connection = model.configuration.connections.first {
+                            $0.key == item.connectionKey
                         }
-                        if model.configuration.presets.isEmpty {
-                            Text("No presets yet").foregroundStyle(.secondary)
-                        }
-                    }.frame(width: 145)
-                    Divider()
-                    if preset != nil {
-                        presetEditor
-                    } else if !model.minimumMode {
-                        Text("Add a preset to choose a model, effort, and speed.").foregroundStyle(.secondary)
+                        let issue =
+                            model.lookup.connectionIssue(for: item) ?? model.connectionError(
+                                item.connectionKey) ?? model.presetIssue(item)
+                        SettingsItemRow(
+                            name: item.name,
+                            detail: "\(item.model) · \(connection?.name ?? item.connectionKey)"
+                                + (item.fast ? " · Fast" : ""),
+                            status: issue == nil ? "" : "Needs attention", warning: issue != nil
+                        ) { selectPreset(item) }
+
                     }
                 }.disabled(model.configurationLocked)
-                if let message = edits.presetMessage {
-                    AppNotice(message: message, tone: edits.presetMessageTone)
-                }
             }
+
         }
     }
 
@@ -188,10 +196,6 @@ struct PresetsSettingsView: View {
             {
                 AppNotice(message: issue, tone: .warning)
             }
-            SettingsEditButtons(
-                item: "preset", minimum: model.minimumMode, dirty: edits.presetIsDirty,
-                saved: model.configuration.presets.contains { $0.id == preset?.id },
-                save: { edits.savePreset(model: model) }, remove: { edits.removePreset(model: model) })
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 

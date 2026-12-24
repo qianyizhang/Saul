@@ -46,6 +46,29 @@ import SaulTestSupport
 }
 @MainActor func agentChecks() -> [CheckCase] {
     [
+        CheckCase("agent: CLI help, tools and MCP discovery agree for every operation") { directory in
+            let cli = Client(home: directory)
+            let operations = AgentOperation.allCases
+            try expectEqual(Set(operations.map(\.tool)).count, operations.count, "Duplicate tool name")
+            let tools = try await cli.run(["tools"])
+            let advertised = try JSONSerialization.jsonObject(with: tools)
+            try expectEqual(try encoded(advertised), try encoded(operations.map(\.commandSchema)), "CLI list")
+            let request = try encoded(["jsonrpc": "2.0", "id": 1, "method": "tools/list"] as Object)
+            let reply = try object(await cli.run(["mcp"], stdin: request + Data([10])))
+            guard let result = reply["result"] as? Object, let schemas = result["tools"] as? [Object] else {
+                throw CheckFailure("No MCP tools")
+            }
+            try expectEqual(try encoded(schemas), try encoded(operations.map(\.schema)), "MCP list")
+            for (op, schema) in zip(operations, schemas) {
+                let data = try await cli.run(["help"] + op.rawValue.components(separatedBy: " "))
+                var topic = try object(data)
+                try expectEqual(topic.removeValue(forKey: "command") as? String, op.rawValue, "CLI name")
+                try expectEqual(try encoded(topic), try encoded(schema), op.rawValue)
+                try expectEqual(
+                    try schema.string("name"), "ez_" + op.rawValue.replacingOccurrences(of: " ", with: "_"),
+                    "MCP name")
+            }
+        },
         CheckCase("agent: shared command examples agree with Saul") { _ in
             let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(
                 "../../../../contracts/fixtures/agent-operations.json")
@@ -72,7 +95,9 @@ import SaulTestSupport
             access.pair(code)
             model.lookup.query = "Private input"
             let empty = try await cli.request("preflight")
-            try expect(empty["draft"] == nil && empty["actions"] == nil, "Preflight leaked ungranted data")
+            try expect(
+                empty["draft"] == nil && empty["actions"] == nil && empty["lookupView"] == nil
+                    && empty["blocker"] == nil, "Preflight leaked ungranted data")
             let initial = access.entries[0]
             access.apply(.read, to: initial)
             access.apply(.run, to: initial)
@@ -257,6 +282,15 @@ import SaulTestSupport
                 "actionId": id, "values": ["text": text], "revision": try draft.string("revision"),
             ]
             let ready = try await cli.request("draft prepare", prepare)
+            try expectEqual(try ready.string("lookupView"), "compose", "Prepared view")
+            try expectEqual(try ready.string("presetSource"), "default", "Default preset source")
+            try expect(ready["blocker"] == nil, "Ready draft reported blocked")
+            model.showSettings = true
+            let blocked = try await cli.request("draft read")
+            let check = try await cli.request("preflight")
+            try expectEqual(try blocked.string("blocker"), "settings_open", "Missing recovery")
+            try expectEqual(try check.string("blocker"), try blocked.string("blocker"), "Readiness mismatch")
+            model.showSettings = false
             try expectEqual(ready["inputBytes"] as? Int, text.utf8.count, "Input length")
             try expectEqual(ready["submitted"] as? Bool, false, "Prepared only")
             _ = try await cli.request("draft prepare", prepare, error: "conflict")
@@ -283,6 +317,13 @@ import SaulTestSupport
             // The composer can write back its binding when focus returns from Settings.
             model.lookup.setInput(text, for: "text")
             let echoed = try await cli.request("draft read")
+            try expectEqual(try echoed.string("lookupView"), "read", "Agent missed the selected answer")
+            model.lookup.editDraft()
+            let editing = try await cli.request("draft read")
+            try expectEqual(try editing.string("lookupView"), "editDraft", "Agent missed the retained editor")
+            try expectEqual(
+                try editing.string("revision"), try echoed.string("revision"), "Edit changed the revision")
+            model.lookup.backToAnswer()
             try expectEqual(echoed["submitted"] as? Bool, true, "Identical binding lost submission")
             try expectEqual(try echoed.string("revision"), try ready.string("revision"), "Input drift")
             try model.saveConfiguration(model.configuration)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The reader absorbs spare height. Its contents never determine the window size.
+/// Fit a settled answer once. Streaming and reflow cannot continually resize the panel.
 struct QuickLookupLayout: Equatable {
     static let defaultWidth: CGFloat = 460
     static let minimumWidth: CGFloat = 420
@@ -29,14 +29,28 @@ struct QuickLookupLayout: Equatable {
     private let showsAnswer: Bool
     private let showsInputs: Bool
 
-    init(height: CGFloat, readerHeight: CGFloat?, showsInputs: Bool) {
+    private let settledAnswer: UUID?
+    private let preferredHeight: CGFloat
+
+    init(
+        height: CGFloat, readerHeight: CGFloat?, showsInputs: Bool, settledAnswer: UUID? = nil,
+        contentHeight: CGFloat? = nil
+    ) {
+        self.settledAnswer = (contentHeight ?? 0) > 0 ? settledAnswer : nil
+        preferredHeight =
+            self.settledAnswer == nil
+            ? Self.preferredReaderHeight
+            : min(Self.preferredReaderHeight, max(Self.minimumReaderHeight, ceil(contentHeight ?? 0)))
         // Never feed the flexible viewport back into the minimum on the next pass.
         controlsHeight = ceil(max(0, height - (readerHeight ?? 0)))
         showsAnswer = readerHeight != nil
         self.showsInputs = showsInputs
     }
 
-    func resolve(current: CGRect, display: CGRect?, previous: Self?, center: Bool = false) -> Sizing {
+    func resolve(
+        current: CGRect, display: CGRect?, previous: Self?, center: Bool = false,
+        manuallyResized: Bool = false
+    ) -> Sizing {
         let maxWidth = display?.width ?? .greatestFiniteMagnitude
         let maxHeight = display?.height ?? .greatestFiniteMagnitude
         let required = controlsHeight + (showsAnswer ? Self.minimumReaderHeight : 0)
@@ -44,11 +58,13 @@ struct QuickLookupLayout: Equatable {
             width: min(Self.minimumWidth, maxWidth),
             height: min(max(Self.initialHeight, required), maxHeight))
         let changedMode = previous?.showsAnswer != showsAnswer || previous?.showsInputs != showsInputs
-        let preferred = controlsHeight + (showsAnswer ? Self.preferredReaderHeight : 0)
+        let fitAnswer = settledAnswer != nil && previous?.settledAnswer != settledAnswer && !manuallyResized
+        let preferred = controlsHeight + (showsAnswer ? preferredHeight : 0)
         // Within one mode, preserve user sizing unless more room is required.
         let size = CGSize(
             width: min(maxWidth, max(minimum.width, current.width)),
-            height: min(maxHeight, max(minimum.height, changedMode ? preferred : current.height)))
+            height: min(maxHeight, max(minimum.height, changedMode || fitAnswer ? preferred : current.height))
+        )
         var origin = CGPoint(x: current.minX, y: current.maxY - size.height)
         if let display {
             if center {

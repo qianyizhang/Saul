@@ -8,7 +8,7 @@ public enum LookupCommand: String, Codable, CaseIterable {
     public var title: String {
         switch self {
         case .newLookup: return "New lookup"
-        case .send: return "Run action"
+        case .send: return "Run or send follow-up"
         case .stop: return "Stop generating"
         case .nextRecipe: return "Next action"
         case .previousRecipe: return "Previous action"

@@ -333,6 +333,13 @@ private struct SurfacePreviewControls: View {
                     QuickLookupView(model: model, lookup: model.lookup, controller: controller),
                     surface: "quick-lookup", name: "retained-draft-minimum-narrow",
                     size: NSSize(width: 420, height: 500), root: root)
+                model.lookup.editDraft()
+                guard model.lookup.lookupView == .editDraft else { throw EZError("Draft editor missing") }
+                try await capture(
+                    QuickLookupView(model: model, lookup: model.lookup, controller: controller),
+                    surface: "quick-lookup", name: "edit-draft-minimum-narrow",
+                    size: NSSize(width: 420, height: 500), root: root)
+                model.lookup.backToAnswer()
                 let retained = model.lookup.inputValues
                 controller.newQuery()
                 guard model.lookup.canUndoNewQuery, !retained.isEmpty, model.lookup.inputValues.isEmpty
@@ -393,7 +400,7 @@ private struct SurfacePreviewControls: View {
                     model.settingsSection = section
                     try await capture(
                         SettingsView(model: model), surface: "settings",
-                        name: section == .configuration ? "presets" : section.title.lowercased(),
+                        name: section.rawValue,
                         size: NSSize(width: 900, height: 750), root: root)
                 }
                 try AgentWire.ensureDirectory(socketHome)
@@ -429,9 +436,18 @@ private struct SurfacePreviewControls: View {
                 item.includeContext = false
                 configuration.actions = [item]
                 try preview.saveConfiguration(configuration)
-                preview.settingsSection = .actions
+                preview.settingsSection = .models
+                var selected = ConfigurationEditor()
+                selected.request(.preset(configuration.presets[0]), model: preview)
                 try await capture(
-                    SettingsView(model: preview), surface: "settings", name: "shared-action",
+                    SettingsView(model: preview, configurationEditor: selected), surface: "settings",
+                    name: "preset-editor",
+                    size: NSSize(width: 900, height: 750), root: root)
+                preview.settingsSection = .actions
+                selected.request(.action(item), model: preview)
+                try await capture(
+                    SettingsView(model: preview, configurationEditor: selected), surface: "settings",
+                    name: "shared-action",
                     size: NSSize(width: 900, height: 750), root: root)
                 var edits = ConfigurationEditor()
                 var copy = configuration.actions[0]
@@ -444,11 +460,15 @@ private struct SurfacePreviewControls: View {
                     name: "shared-action-repair", size: NSSize(width: 900, height: 750), root: root,
                     settles: true)
                 preview.shutdown()
-                model.settingsSection = .shortcuts
+                model.settingsSection = .preferences
+                try await capture(
+                    SettingsView(model: model, showsShortcuts: true), surface: "settings", name: "shortcuts",
+                    size: NSSize(width: 900, height: 750), root: root)
                 model.minimumMode = false
                 try model.saveShortcut(.init(key: "1", modifiers: 5), for: .recipe1)
                 try await capture(
-                    SettingsView(model: model), surface: "settings", name: "shortcuts-standard-overridden",
+                    SettingsView(model: model, showsShortcuts: true), surface: "settings",
+                    name: "shortcuts-standard-overridden",
                     size: NSSize(width: 900, height: 750), root: root)
             }
             if CommandLine.arguments.contains("--connection-recovery"), surface != "notebook",
@@ -492,8 +512,8 @@ private struct SurfacePreviewControls: View {
             else {
                 throw EZError("The \(scenario.lowercased()) preview did not reach its expected result.")
             }
-            guard !model.lookup.hasSeparateDraft(for: entry) else {
-                throw EZError("The \(scenario.lowercased()) preview was labeled as an earlier answer.")
+            guard model.lookup.lookupView == .read else {
+                throw EZError("The \(scenario.lowercased()) preview did not open for reading.")
             }
             try await capture(
                 QuickLookupView(model: model, lookup: model.lookup, controller: controller),

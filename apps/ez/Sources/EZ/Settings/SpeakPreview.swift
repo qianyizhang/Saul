@@ -69,7 +69,7 @@ struct SpeakPreview: View {
         .onDisappear { stop() }
         .onChange(of: preset) { _, _ in stop() }
         .onChange(of: model.settingsSection) { _, section in
-            if section != .configuration { stop() }
+            if section != .models { stop() }
         }
     }
 

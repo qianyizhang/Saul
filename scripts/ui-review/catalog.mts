@@ -312,6 +312,7 @@ const journeys: CaseRule[] = [
       [/^article-draft$/, 'article', 'Review a long draft'],
       [/^two-inputs$/, 'inputs', 'Fill multiple inputs'],
       [/^answer$/, 'answer', 'Read the saved answer'],
+      [/^edit-draft-minimum-narrow$/, 'edit-draft', 'Edit a retained draft'],
       [/^retained-draft-(?:minimum|standard)-narrow$/, 'draft', 'Return to a retained draft'],
       [/^undo-new-minimum-narrow$/, 'undo-new', 'Restore a cleared draft'],
       [/^current-streaming-standard-narrow$/, 'streaming', 'Read a streaming result'],
@@ -355,7 +356,8 @@ const journeys: CaseRule[] = [
     [
       [/^overview$/, 'overview', 'Overview'],
       [/^connections$/, 'connections', 'Connections'],
-      [/^presets$/, 'presets', 'Models'],
+      [/^(?:models|presets)$/, 'presets', 'Models'],
+      [/^preset-editor$/, 'preset-editor', 'Edit a Model Preset'],
       [/^actions$/, 'actions', 'Actions'],
       [/^shared-action$/, 'shared-action', 'Shared Action'],
       [/^shared-action-repair$/, 'shared-action-repair', 'Repair a shared copy'],
@@ -381,7 +383,8 @@ const dimensions = (width: number, height: number): Dimensions => ({ width, heig
 function nativeViewport(surface: string, stem: string) {
   if (surface === 'settings') return dimensions(900, 750);
   if (surface === 'quick-lookup') {
-    if (/^(retained-draft|undo-new)-minimum-narrow$/.test(stem)) return dimensions(420, 500);
+    if (/^(retained-draft|edit-draft|undo-new)-minimum-narrow$/.test(stem))
+      return dimensions(420, 500);
     if (/^(retained-draft|current-)/.test(stem)) return dimensions(420, 650);
     return dimensions(440, 600);
   }

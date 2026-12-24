@@ -12,6 +12,7 @@ import SwiftUI
     @Published private(set) var isVisible = false
     private let model: AppModel
     private var panel: QuickLookupPanel?
+    private var resizedAnswer: UUID?
     private var lastLayout: QuickLookupLayout?
     private var hotKey: EventHotKeyRef?
     private var eventHandler: EventHandlerRef?
@@ -104,6 +105,10 @@ import SwiftUI
             panel.hidesOnDeactivate = false
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             panel.isReleasedWhenClosed = false
+            panel.delegate = panel
+            panel.onManualResize = { [weak self] in
+                self?.resizedAnswer = self?.model.lookup.selectedEntry?.id
+            }
             self.panel = panel
             let host = NSHostingView(
                 rootView: QuickLookupView(model: model, lookup: model.lookup, controller: self))
@@ -188,7 +193,8 @@ import SwiftUI
         let sizing = layout.resolve(
             current: panel.contentRect(forFrameRect: panel.frame),
             display: screen.map { panel.contentRect(forFrameRect: $0.visibleFrame) },
-            previous: lastLayout, center: center)
+            previous: lastLayout, center: center,
+            manuallyResized: resizedAnswer != nil && resizedAnswer == model.lookup.selection)
         panel.contentMinSize = sizing.minimum
         let frame = panel.frameRect(forContentRect: sizing.frame)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
@@ -201,7 +207,7 @@ import SwiftUI
         presentation += 1
     }
 
-    func showMain(settings: Bool = false, section: SettingsSection = .configuration) {
+    func showMain(settings: Bool = false, section: SettingsSection = .actions) {
         hide()
         openMain?()
         NSApp.activate(ignoringOtherApps: true)
@@ -223,7 +229,9 @@ import SwiftUI
     }
 }
 
-private final class QuickLookupPanel: NSPanel {
+private final class QuickLookupPanel: NSPanel, NSWindowDelegate {
+    var onManualResize: (() -> Void)?
+    func windowDidEndLiveResize(_ notification: Notification) { onManualResize?() }
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }

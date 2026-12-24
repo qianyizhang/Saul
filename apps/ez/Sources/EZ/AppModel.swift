@@ -5,15 +5,13 @@ import SaulCredentialClient
 import SaulNativeValues
 
 enum SettingsSection: String, CaseIterable {
-    case overview, configuration, actions, preferences, connections, shortcuts
+    case actions, models, connections, preferences
     var symbol: ControlSymbol {
         switch self {
-        case .overview: .overview
-        case .configuration: .models
+        case .models: .models
         case .actions: .actions
         case .preferences: .preferences
         case .connections: .connections
-        case .shortcuts: .shortcuts
         }
     }
 
@@ -25,7 +23,7 @@ enum SettingsSection: String, CaseIterable {
         weak var model: AppModel?
     }
 
-    @Published var settingsSection: SettingsSection = .overview
+    @Published var settingsSection: SettingsSection = .actions
     @Published var settingsPresetID: UUID?
     @Published private(set) var configuration = Configuration() {
         didSet {
@@ -240,7 +238,7 @@ enum SettingsSection: String, CaseIterable {
         shortcutSettingsError = nil
     }
 
-    func openSettings(_ section: SettingsSection = .overview) {
+    func openSettings(_ section: SettingsSection = .actions) {
         if !showSettings { refreshConfiguration() }
         settingsSection = section
         showSettings = true

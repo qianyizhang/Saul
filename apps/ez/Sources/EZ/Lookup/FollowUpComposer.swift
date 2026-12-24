@@ -11,10 +11,12 @@ struct FollowUpComposer: View {
     var body: some View {
         if FollowUp(entry).issue == nil {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Ask a follow-up").font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
+                if !draft.isEmpty {
+                    Text("Ask a follow-up").font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
+                }
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField(
-                        "",
+                        "Ask a follow-up",
                         text: Binding(
                             get: { lookup.followUpDrafts[entry.id] ?? "" },
                             set: { lookup.followUpDrafts[entry.id] = $0 }

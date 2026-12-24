@@ -203,7 +203,7 @@ public struct PromptTemplate {
         for field in fields {
             guard let value = values[field], !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else {
-                throw EZError("Enter a value for ‘\(fieldLabel(field))’ before running.")
+                throw EZError(missingInput: field, label: fieldLabel(field))
             }
         }
         return parts.map { part in
