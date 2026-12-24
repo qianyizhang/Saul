@@ -65,12 +65,6 @@ export class HistoryConfigService {
       case 'presets-import':
         emit({ type: 'result', library: this.presets.import(request.presets) });
         return;
-      case 'presets-save':
-        emit({
-          type: 'result',
-          library: this.presets.save(request.revision, request.presets, request.connections),
-        });
-        return;
     }
   }
 }

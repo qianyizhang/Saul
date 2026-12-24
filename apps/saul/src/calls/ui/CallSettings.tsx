@@ -104,9 +104,7 @@ export function CallSettings({
   onBuildingChange?: (building: boolean) => void;
   children: ReactNode;
 }) {
-  const writePresets = presets.filter(
-    (p) => (p.capability ?? 'write') === 'write' && p.provider !== 'chrome-ai',
-  );
+  const writePresets = presets.filter((p) => (p.capability ?? 'write') === 'write');
   const [status, setStatus] = useState<StatusSnapshot<CallEditorState>>({});
   const { value: state, error: readError } = status;
   const [form, setForm] = useState(readForm);

@@ -58,7 +58,10 @@ private func canonical(_ url: URL) throws -> URL {
       try await authorized.wait()
       if let loginFailure { throw loginFailure }
 
-      let apiRequest = try request(["action": "api-key-save", "key": "fixture-api-key"])
+      let apiRequest = try request([
+        "action": "connection-key-save", "connectionKey": "openai-api",
+        "endpoint": "https://api.openai.com/v1", "key": "fixture-api-key",
+      ])
       let savingKey = Task {
         do { try await api.run(apiRequest) } catch {
           await apiFinished.signal()

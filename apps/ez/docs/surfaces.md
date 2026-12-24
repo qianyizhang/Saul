@@ -156,7 +156,7 @@ Copying a text selection also restores the original IPA and spacing for each
 selected speaker, in both plain and rich text.
 
 Dictionary asks for English headword pronunciations. Lookup, Ask and ordinary
-follow-ups can also mark unfamiliar terms. Unchanged starter prompts upgrade
+follow-ups can also mark unfamiliar terms. Existing prompts stay unchanged
 on launch. For a custom action, request a bold English term followed by its
 IPA, such as `**ephemeral** /ɪˈfɛmərəl/`. Ambiguous slash text stays visible.
 The [reader checks](../Tests/EZUIChecks/ReaderChecks.swift) exercise both accents, selection copying and panel resizing.

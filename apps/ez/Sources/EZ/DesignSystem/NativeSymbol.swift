@@ -17,7 +17,6 @@ enum NativeSymbol: String, CaseIterable {
     case chevronRight = "chevron.right"
     case chevronDown = "chevron.down"
     case newDraft = "square.and.pencil"
-    case gear = "gearshape"
     case book = "text.book.closed"
     case addText = "textformat"
     case undo = "arrow.uturn.backward"

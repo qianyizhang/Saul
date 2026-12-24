@@ -29,8 +29,7 @@ To save a default for **Summarize**, choose **Default Model Preset** in
 to the current run. Custom Call presets retain the runtime
 model preset chosen at approval. The preset's connection determines the account.
 A removed, signed-out or permission-disabled account blocks without a fallback.
-See [Calls and summaries](calls.md#start-stop-and-reopen) for migration of older
-summary choices.
+See [Calls and summaries](calls.md#start-stop-and-reopen) for saved choices and Retry.
 
 Standalone ChatGPT sign-in is retired. If you only had a standalone account,
 sign in through the signed owner and bind the connection in Settings. Legacy
@@ -45,7 +44,6 @@ browser-owned API connections. See [installation](../../../docs/setup.md).
 | ----------------- | -------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------- |
 | ChatGPT plan      | OAuth authorization code with PKCE and validated OIDC identity | Public `/v1/responses`, HTTP/SSE | [Chrome plan request](#chrome-plan-request)          |
 | OpenAI compatible | Profile-specific API key or unauthenticated loopback           | `/chat/completions`, HTTP/SSE    | Existing model, temperature and token-limit behavior |
-| Chrome on-device  | Retired                                                        | Legacy saved selections only     | Choose ChatGPT plan or OpenAI compatible explicitly  |
 
 ### Chrome plan request
 

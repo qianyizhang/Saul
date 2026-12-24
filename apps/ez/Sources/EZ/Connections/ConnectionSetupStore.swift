@@ -9,11 +9,6 @@ import SaulNativeValues
 
     func load(in directory: URL) throws {
         var current: [String: ConnectionSetup] = [:]
-        let legacy = legacyURL(in: directory)
-        if FileManager.default.fileExists(atPath: legacy.path) {
-            let setup = try read(legacy)
-            current[setup.definition.key] = setup
-        }
         let root = setupDirectory(in: directory)
         if FileManager.default.fileExists(atPath: root.path) {
             for file in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
@@ -39,12 +34,6 @@ import SaulNativeValues
             at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try AtomicFile.write(
             JSONEncoder().encode(setup), to: setupURL(setup.definition.key, in: directory))
-        let legacy = legacyURL(in: directory)
-        if FileManager.default.fileExists(atPath: legacy.path),
-            try read(legacy).definition.key == setup.definition.key
-        {
-            try FileManager.default.removeItem(at: legacy)
-        }
         try load(in: directory)
     }
 
@@ -58,12 +47,6 @@ import SaulNativeValues
 
     func remove(_ setup: ConnectionSetup, in directory: URL) throws {
         _ = try require(setup.id, phase: setup.phase, in: directory)
-        let legacy = legacyURL(in: directory)
-        if FileManager.default.fileExists(atPath: legacy.path),
-            try read(legacy).definition.key == setup.definition.key
-        {
-            try FileManager.default.removeItem(at: legacy)
-        }
         let url = setupURL(setup.definition.key, in: directory)
         if FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
@@ -84,10 +67,6 @@ import SaulNativeValues
             throw EZError("Unfinished connection setup requires a newer version of EZ.")
         }
         return setup
-    }
-
-    private func legacyURL(in directory: URL) -> URL {
-        directory.appendingPathComponent("connection-setup.json")
     }
 
     private func setupDirectory(in directory: URL) -> URL {

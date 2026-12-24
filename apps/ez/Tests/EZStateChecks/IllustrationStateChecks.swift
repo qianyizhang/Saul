@@ -6,6 +6,7 @@ import SaulNativeValues
 import SaulTestSupport
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 private actor IllustrationKeyFixture {
     var key: String? = "sk-offline-fixture"

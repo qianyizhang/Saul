@@ -50,7 +50,10 @@ private func savedCatalogs(_ path: URL) throws -> [String: Any] {
       let client = try credentialConnection(directory: directory, http: http)
       let path = directory.appendingPathComponent("connection-catalogs.json")
       try AtomicFile.write(Data("broken cache".utf8), to: path)
-      _ = try await client.call(["action": "api-key-save", "key": "replacement"])
+      _ = try await client.call([
+        "action": "connection-key-save", "connectionKey": "openai-api",
+        "endpoint": "https://api.openai.com/v1", "key": "replacement",
+      ])
       try expect(try savedCatalogs(path).isEmpty, "Key replacement did not discard broken cache")
       let catalog = try await apiCatalog(client)
       try expectEqual(catalog.models.map(\.id), ["gpt-replacement"], "Cold discovery failed")
@@ -65,7 +68,7 @@ private func savedCatalogs(_ path: URL) throws -> [String: Any] {
       }
       defer { http.close() }
       let client = try credentialConnection(directory: directory, http: http)
-      _ = try await client.call(["action": "api-key-status"])
+      _ = try await client.call(["action": "connection-status", "connectionKey": "openai-api"])
       let path = directory.appendingPathComponent("connection-catalogs.json")
       let corrupt = Data("broken cache".utf8)
       try corrupt.write(to: path)
@@ -79,7 +82,10 @@ private func savedCatalogs(_ path: URL) throws -> [String: Any] {
         CredentialStorageError.self,
         matching: { $0.localizedDescription.contains("read the model cache") }
       ) {
-        _ = try await client.call(["action": "api-key-save", "key": "replacement"])
+        _ = try await client.call([
+          "action": "connection-key-save", "connectionKey": "openai-api",
+          "endpoint": "https://api.openai.com/v1", "key": "replacement",
+        ])
       }
       try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path.path)
       try fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
@@ -87,7 +93,10 @@ private func savedCatalogs(_ path: URL) throws -> [String: Any] {
         CredentialStorageError.self,
         matching: { $0.localizedDescription.contains("write the model cache") }
       ) {
-        _ = try await client.call(["action": "api-key-save", "key": "replacement"])
+        _ = try await client.call([
+          "action": "connection-key-save", "connectionKey": "openai-api",
+          "endpoint": "https://api.openai.com/v1", "key": "replacement",
+        ])
       }
       try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
       try expectEqual(try Data(contentsOf: path), corrupt, "Failed recovery replaced the original")
@@ -108,7 +117,10 @@ private func savedCatalogs(_ path: URL) throws -> [String: Any] {
         CredentialStorageError.self,
         matching: { $0.localizedDescription.contains("read the model cache") }
       ) {
-        _ = try await client.call(["action": "api-key-save", "key": "replacement"])
+        _ = try await client.call([
+          "action": "connection-key-save", "connectionKey": "openai-api",
+          "endpoint": "https://api.openai.com/v1", "key": "replacement",
+        ])
       }
       try expectEqual(
         try Data(contentsOf: target), data, "Catalog repair replaced an unrelated file")

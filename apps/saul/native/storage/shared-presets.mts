@@ -1,7 +1,6 @@
 import { actionSection, type SharedAction } from '../../shared/model/action.ts';
 import { withConnectionSettingsWrite } from './connection-coordination.ts';
 import type { SetupFence } from '../../shared/protocol/connection-coordination.mts';
-import { upgradeConnectionDocument } from './connection-migration.mts';
 import {
   mkdirSync,
   readFileSync,
@@ -56,7 +55,7 @@ export class SharedPresetsStore {
       chmodSync(lockPath, 0o600);
       lock.exec('PRAGMA busy_timeout=5000; BEGIN IMMEDIATE');
       try {
-        const document = upgradeConnectionDocument(this.document());
+        const document = this.document();
         const before = this.library(document).connections;
         const result = change(document);
         const after = this.library(document).connections;
@@ -80,18 +79,15 @@ export class SharedPresetsStore {
       throw error;
     }
     if (!isRecord(value)) throw new Error('Shared settings must be a JSON object.');
+    if (value.apps !== undefined && !isRecord(value.apps)) throw new Error('Invalid app settings.');
+    if (isRecord(value.modelPresets) && 'providers' in value.modelPresets)
+      throw new Error('Unsupported settings format. Existing settings preserved.');
     return value;
-  }
-  private readDocument(): Record<string, unknown> {
-    const original = this.document();
-    const upgraded = upgradeConnectionDocument(original);
-    if (JSON.stringify(original) === JSON.stringify(upgraded)) return original;
-    return this.update((document) => document);
   }
   readScope(
     section: string,
   ): import('../../shared/protocol/shared-presets-contract.mts').ScopedConfig {
-    return this.scope(this.readDocument(), section);
+    return this.scope(this.document(), section);
   }
   private scope(
     document: Record<string, unknown>,
@@ -148,7 +144,7 @@ export class SharedPresetsStore {
     }
   }
   read(): SharedPresets {
-    return this.library(this.readDocument());
+    return this.library(this.document());
   }
   private library(document: Record<string, unknown>): SharedPresets {
     const value = document.modelPresets;

@@ -72,7 +72,6 @@ export async function inspectSettings(
       effort: p.effort,
       fast: p.fast ?? false,
       temperature: p.temperature,
-      topK: p.topK,
       ...(p.imageOptions && {
         imageOptions: {
           size: p.imageOptions.size,

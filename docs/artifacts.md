@@ -50,8 +50,15 @@ After an interruption, confirm producers have exited before running recovery.
 ### Agent access and legacy evidence
 
 Open **Manifest** or read `.artifacts/shared/screenshots/manifest.json`.
-Keep the [manifest and linked WebPs](ui-review-spec.md#manifest-and-links)
-together. Use source PNGs when scaling hides detail. Headless EZ captures omit
+Keep the manifest and linked WebPs together. The viewer and agents share
+the [version 1 model](../scripts/ui-review/model.mts) and
+[capture catalog](../scripts/ui-review/catalog.mts). Compare the same fixture
+and page, holding other dimensions constant. Never substitute another frame
+for a missing counterpart. Exact links use `left` and `right` frame IDs or
+`none`. Follow each frame’s `variant` and `image` in the manifest. WebP paths
+are relative to the manifest, source paths to the repository. Each distinct
+image has one content-addressed WebP. Fit the whole frame to logical pixels
+up to 1,400 px wide, preserving aspect ratio without upscaling. Use source PNGs when scaling hides detail. Headless EZ captures omit
 window chrome, native menus and OS compositing. A selected Notebook row can
 appear as a solid fill.
 
@@ -66,6 +73,12 @@ checkout before importing.
 
 Retain legacy and pixel-review originals while in use. Follow
 [periodic cleanup](#periodic-cleanup) for source runs and the collection.
+
+When changing UI Review, compare **Shared saved answer** across apps in
+Dark. Navigate Answer → Details → Inspect and back. Check zoom, pairing and
+exact links against the manifest before and after partial capture and promotion.
+Exercise missing frames, partial failures, legacy links, narrow and long pages,
+image decoding and duplicate reuse.
 
 ### Visual QA rubric
 
@@ -92,9 +105,14 @@ repeated issues once and link their affected frames.
 | Reference                                                                                                                                                   | Evidence                                                                                                                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Behavior Atlas](https://github.com/qianyizhang/Saul/blob/bc6e18e964e68d752ea4ebb6d4dcbdded08e1431/design/behavior-atlas/README.md)                         | Point-in-time maps and accepted comparisons                                                                                                  |
-| [UI remediation](ui-remediation-history.md)                                                                                                                 | Original audit, accepted scope, finding dispositions and verification at the recorded revisions                                              |
-| [Architecture consolidation](architecture-consolidation.md)                                                                                                 | Ownership decisions, import measurements and delivery checks from `e741632` through `4cf42ec`                                                |
+| [UI remediation](https://github.com/qianyizhang/Saul/blob/070f271e12d57fb9a8846daf585d73d7f01e1ed2/docs/ui-remediation-history.md)                          | Original audit, accepted scope, finding dispositions and verification at the recorded revisions                                              |
+| [Architecture consolidation](https://github.com/qianyizhang/Saul/blob/070f271e12d57fb9a8846daf585d73d7f01e1ed2/docs/architecture-consolidation.md)          | Ownership decisions, import measurements and delivery checks from `e741632` through `4cf42ec`                                                |
 | [Archived runtime explainer](https://github.com/qianyizhang/Saul/blob/57a4558bd1d0427754ca0b93fef054561f5a8e05/docs/explainers/runtime-lifecycle/README.md) | Provenance and checks at `57a4558bd1d0427754ca0b93fef054561f5a8e05`. Open `docs/explainers/runtime-lifecycle/index.html` from that revision. |
+
+The monorepo migration record is at `070f271:docs/migration.md`. For the
+agent access plan through 4F, acceptance cases and prior art, see
+`c8f3c24:docs/agent-native-campaign.md` and `c8f3c24:docs/research/`.
+These describe source work. Installed and live acceptance require separate evidence.
 
 - **Keep** — Unique evidence, original baseline, checks and limits. Compact routine records in their owning doc.
 - **Freeze** — Preserve old diagrams, anchors, examples, comparisons and technical details. Label historical bundles in the README and direct entry page. Use the [living owners](architecture.md#documentation-ownership) for current behavior.
@@ -119,7 +137,7 @@ yourself. **Full cleanup deletes the collection and its source runs too.**
 ## Outside this cleanup boundary
 
 - **Toolchain outputs** — Leave `apps/saul/.output`, `apps/saul/.wxt`, `apps/saul/.build/native`, `apps/ez/.build`, `apps/ez/dist`, `node_modules` and `.cache` to their build workflows. Installed apps may depend on a built path. [Helper delivery](architecture.md#typescript-maintenance)
-- **Installed and recovery state** — Keep the loaded root `.output/chrome-mv3`, signing pin, Keychain, installed helper directories and original EZ checkout outside cleanup. [Installation and migration](migration.md#installed-identities-and-artifacts)
+- **Installed and recovery state** — Keep the loaded root `.output/chrome-mv3`, signing pin, Keychain, installed helper directories and original EZ checkout outside cleanup. [Installation and migration](setup.md#existing-installations-and-repository-migration)
 
 Restore the historical Behavior Atlas under a scratch directory from the pinned
 revision if you need its source or linked fixtures:

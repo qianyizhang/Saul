@@ -48,81 +48,13 @@ import SaulTestSupport
                 accountID: "chosen-registration", consent: true, authorize: { _ in false })
             try expectEqual(requests[2]["consent"] as? Bool, true, "Explicit Enable plan use omitted consent")
         },
-        CheckCase("connections: stored names upgrade once without losing identity or conflicting originals") {
-            directory in
+        CheckCase("connections: unsupported settings stay intact") { directory in
             let url = directory.appendingPathComponent("settings.json")
-            let original = Data(
-                #"{"modelPresets":{"revision":7,"providers":[{"key":"personal","name":"Personal","kind":"chatgpt-plan","accountId":"account-one"}],"presets":[{"id":"c14b29f3-3ec2-4efc-8bed-e05531aef2cb","name":"Saved","model":"saved-model","effort":"","fast":false,"providerKey":"personal"}]},"appearance":{"theme":"dark"}}"#
-                    .utf8)
+            let original = Data(#"{"modelPresets":{"revision":7,"providers":[],"presets":[]}}"#.utf8)
             try original.write(to: url)
             let store = SharedPresetsStore(url: url)
-            let ownerView = try SharedSettingsDocument.readLibrary(at: url)
-            try expectEqual(
-                try Data(contentsOf: url), original, "Credential owner projection rewrote settings")
-            let saved = try store.read()
-            try expectEqual(
-                saved.connections, ownerView.connections, "Owner and store decoded different routes")
-            try expectEqual(saved.revision, 7, "Upgrade changed the editor revision")
-            try expectEqual(saved.presets[0].connectionKey, "personal", "Upgrade lost the preset binding")
-            try expectEqual(saved.connections[0].accountId, "account-one", "Upgrade lost the account")
-            let upgraded = try Data(contentsOf: url)
-            try expect(
-                !String(decoding: upgraded, as: UTF8.self).contains("providerKey"), "Old field survived")
-            _ = try store.read()
-            try expectEqual(try Data(contentsOf: url), upgraded, "Unchanged read rewrote settings")
-            guard var conflict = try JSONSerialization.jsonObject(with: original) as? [String: Any],
-                var library = conflict["modelPresets"] as? [String: Any]
-            else { throw CheckFailure("Invalid settings fixture") }
-            library["connections"] = []
-            conflict["modelPresets"] = library
-            let conflicting = try JSONSerialization.data(withJSONObject: conflict)
-            try conflicting.write(to: url)
             try expectThrows(NativeValueError.self) { _ = try store.read() }
-            try expectEqual(try Data(contentsOf: url), conflicting, "Conflicting original was overwritten")
-            let malformed = Data(
-                #"{"apps":"invalid","modelPresets":{"revision":0,"presets":[],"providers":[]}}"#.utf8)
-            try malformed.write(to: url)
-            try expectThrows(NativeValueError.self) { _ = try store.read() }
-            try expectEqual(try Data(contentsOf: url), malformed, "Malformed app scope was discarded")
-        },
-        CheckCase("connections: history upgrades only connection fields and rolls back conflicting snapshots")
-        { directory in
-            let path = try historyVersionFourFixture(directory)
-            let id = UUID().uuidString
-            let legacy = """
-                {"schemaVersion":1,"id":"\(id)","createdAt":"2026-11-25T06:00:00Z","mode":"Ask",
-                 "status":"completed","query":"Saved","response":"Answer","model":"saved-model","effort":"",
-                 "providerSnapshot":{"key":"personal","name":"Personal","kind":"chatgpt-plan","accountId":"account-one"},
-                 "inputValues":{"providerKey":"literal input"}}
-                """
-            _ = try historySQL(
-                path, "INSERT INTO ez_entry(id,created_at,data) VALUES ('\(id.lowercased())',1,'\(legacy)')")
-            _ = try historySQL(path, "PRAGMA user_version=3")
-            let reopened = try HistoryStore(directory: directory)
-            let restored = try reopened.load()[0]
-            try expectEqual(restored.connectionSnapshot?.accountId, "account-one", "History identity changed")
-            try expectEqual(restored.inputValues?["providerKey"], "literal input", "User input was renamed")
-            try expectEqual(
-                try historySQL(path, "PRAGMA user_version"), "5", "History upgrade was not recorded")
-
-            let conflictDirectory = directory.appendingPathComponent("conflicting")
-            let conflict = try historyVersionFourFixture(conflictDirectory)
-            _ = try historySQL(
-                conflict,
-                "INSERT INTO ez_entry(id,created_at,data) VALUES ('\(id.lowercased())',1,'\(legacy)')")
-            _ = try historySQL(
-                conflict,
-                "UPDATE ez_entry SET data=json_set(data,'$.connectionSnapshot',json_extract(data,'$.providerSnapshot'))"
-            )
-            _ = try historySQL(conflict, "PRAGMA user_version=3")
-            let before = try historySQL(conflict, "SELECT data FROM ez_entry")
-            try expectThrows(EZError.self) { _ = try HistoryStore(directory: conflictDirectory) }
-            try expectEqual(
-                try historySQL(conflict, "SELECT data FROM ez_entry"), before,
-                "Failed upgrade rewrote history")
-            try expectEqual(
-                try historySQL(conflict, "PRAGMA user_version"), "3",
-                "Failed upgrade advanced schema")
+            try expectEqual(try Data(contentsOf: url), original, "Rewrote unsupported settings")
         },
         CheckCase(
             "connections: live catalogs retain last good data and distinguish removal from failed refresh"
@@ -137,7 +69,8 @@ import SaulTestSupport
             let connection = try credentialConnection(directory: directory, http: http)
             @MainActor func catalog(force: Bool) async throws -> ConnectionCatalog {
                 let reply = try await connection.call([
-                    "action": "connection-catalog", "connectionKey": "openai-api", "force": force,
+                    "action": "connection-catalog", "connectionKey": "openai-api",
+                    "intent": force ? "refresh" : "display",
                 ])
                 return try JSONDecoder().decode(
                     ConnectionCatalog.self, from: JSONSerialization.data(withJSONObject: reply["catalog"]!))
@@ -220,7 +153,10 @@ import SaulTestSupport
             let connection = try credentialConnection(directory: directory, http: http)
             let request = ["action": "connection-catalog", "connectionKey": "openai-api"]
             _ = try await connection.call(request)
-            _ = try await connection.call(["action": "api-key-save", "key": "replacement"])
+            _ = try await connection.call([
+                "action": "connection-key-save", "connectionKey": "openai-api",
+                "endpoint": "https://api.openai.com/v1", "key": "replacement",
+            ])
             let reply = try await connection.call(request)
             let catalog = try JSONDecoder().decode(
                 ConnectionCatalog.self, from: JSONSerialization.data(withJSONObject: reply["catalog"]!))
@@ -229,9 +165,13 @@ import SaulTestSupport
             let path = directory.appendingPathComponent("connection-catalogs.json")
             let corrupt = Data("unreadable catalog".utf8)
             try corrupt.write(to: path)
-            let removed = try await connection.call(["action": "api-key-remove"])
+            let removed = try await connection.call([
+                "action": "connection-key-remove", "connectionKey": "openai-api",
+                "endpoint": "https://api.openai.com/v1",
+            ])
             try expectEqual(
-                removed["apiConnected"] as? Bool, false, "Damaged catalog blocked API key removal")
+                (removed["connection"] as? [String: Any])?["connected"] as? Bool, false,
+                "Damaged catalog blocked API key removal")
             let repaired = try JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: Any]
             try expect(repaired?.isEmpty == true, "Removal did not discard the corrupt derived cache")
             try await expectAsyncThrows(CredentialStorageError.self) {

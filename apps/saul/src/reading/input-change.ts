@@ -18,11 +18,7 @@ export function compareRunInput(
       input.preset?.connectionKey,
       input.preset?.profileId,
       input.preset?.imageOptions,
-      input.provider === 'chatgpt-plan'
-        ? input.plan
-        : input.provider === 'chrome-ai'
-          ? input.local
-          : input.remote,
+      input.provider === 'chatgpt-plan' ? input.plan : input.remote,
     ]);
   if (profile(before) !== profile(after)) fields.push('Model settings');
   return { text: compareText(before.userPrompt, after.userPrompt), fields };

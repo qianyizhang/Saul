@@ -5,6 +5,7 @@ import SaulNativeValues
 import SaulTestSupport
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 @MainActor func historyStateChecks() -> [CheckCase] {
     [
@@ -83,7 +84,7 @@ import SaulTestSupport
         ) {
             directory in
             let folder = directory.appendingPathComponent("shared")
-            let url = try historyVersionFourFixture(folder, seed: true)
+            let url = try seedBrowserHistory(folder)
             let model = fixtureModel(directory: directory, historyDirectory: folder, includesLibrary: true)
             defer { model.shutdown() }
             await model.refreshHistory()?.value
@@ -128,7 +129,7 @@ import SaulTestSupport
         ) {
             directory in
             let folder = directory.appendingPathComponent("shared")
-            let url = try historyVersionFourFixture(folder, seed: true)
+            let url = try seedBrowserHistory(folder)
             let model = fixtureModel(directory: directory, historyDirectory: folder, includesLibrary: true)
             defer { model.shutdown() }
             guard let library = model.library else { throw CheckFailure("Missing Library maintenance") }

@@ -7,9 +7,9 @@ if [[ $# -ne 0 && "${1:-}" != --capture ]]; then
 fi
 label="EZ Surface Preview"
 executable="EZSurfacePreview"
-source scripts/lib/swift-build.sh
-ez_build_product EZ
-ez_link_modules EZ EZApplication EZAgent EZCore SaulCredentialClient SaulNativeValues SaulConnectionCoordination
+./scripts/swift.sh build --product "$executable"
+ez_bin_dir=$(./scripts/swift.sh build --show-bin-path)
+[[ -n "$ez_bin_dir" ]] || { printf 'Swift build directory is empty.\n' >&2; exit 1; }
 mkdir -p dist
 preview="$PWD/dist/$label.app"
 staging=$(mktemp -d "$PWD/dist/.ez-preview.XXXXXX")
@@ -28,8 +28,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir -p "$staged_app/Contents/MacOS" "$staged_app/Contents/Resources"
 cp -R "$ez_bin_dir/EZ_EZCore.bundle" "$staged_app/Contents/Resources/"
-ez_compile_library Tests/Previews/surface.swift Tests/EZStateChecks/FixtureComposition.swift "${ez_objects[@]}" \
-    -o "$staged_app/Contents/MacOS/$executable"
+cp "$ez_bin_dir/$executable" "$staged_app/Contents/MacOS/$executable"
 cat > "$staged_app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

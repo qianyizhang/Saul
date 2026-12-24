@@ -105,7 +105,7 @@ enum SettingsSection: String, CaseIterable {
     init(
         directory: URL, historyDirectory: URL, session: ConnectionSession,
         configurationStore configStore: ConfigurationStore, initialConfiguration: Configuration,
-        historyPreparation: HistoryCollection.Preparation, upgradeActions: Bool = false,
+        historyPreparation: HistoryCollection.Preparation,
         minimumMode: Bool = true, setMinimumMode: @escaping @MainActor (Bool) -> Void = { _ in },
         attemptExecution: AttemptExecution? = nil,
         readHistory: @escaping @MainActor (String, HistoryCursor?) async throws -> HistoryPage,
@@ -171,12 +171,6 @@ enum SettingsSection: String, CaseIterable {
             do {
                 configuration = try configStore.load() ?? configStore.save(initialConfiguration)
                 configurationLoaded = true
-                if upgradeActions {
-                    var upgraded = configuration
-                    upgraded.addSearchAndMeme()
-                    upgraded.updateStarterPrompts()
-                    if upgraded != configuration { configuration = try configStore.save(upgraded) }
-                }
                 connectionChecks.reconcile(configuration.connections)
                 lookup.initializeDraft(actionID: configuration.actions.first?.id)
             } catch {

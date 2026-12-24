@@ -130,15 +130,17 @@ import SaulTestSupport
                 try expectEqual(oldSaul, newSaul, "Saving EZ changed Saul's scope")
             }
         },
-        CheckCase("configuration: shared presets migrate once and reject stale edits") { directory in
+        CheckCase("configuration: shared presets ignore standalone files and reject stale edits") {
+            directory in
             let shared = SharedPresetsStore(url: directory.appendingPathComponent("settings.json"))
             try Data("{\"appearance\":{\"theme\":\"dark\"}}".utf8).write(to: shared.url)
             let local = ConfigurationStore(directory: directory.appendingPathComponent("ez"))
             let config = Configuration.starters(model: "fixture", effort: "low", fast: false)
             try local.save(config)
             let ez = ConfigurationStore(directory: directory.appendingPathComponent("ez"), shared: shared)
-            var loaded = try ez.load()!
-            try expectEqual(loaded.presets, config.presets, "Migration changed preset identity")
+            try expect(try ez.load() == nil, "Read obsolete standalone settings")
+            var loaded = try ez.save(config)
+            try expectEqual(loaded.presets, config.presets, "Save changed preset identity")
             try FileManager.default.removeItem(at: local.url)
             try expectEqual(
                 try ez.load()!.actions, config.actions, "Scoped actions depended on the legacy file")

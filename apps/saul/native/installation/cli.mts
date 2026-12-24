@@ -21,14 +21,12 @@ async function main() {
       'restore-generation': { type: 'string' },
       components: { type: 'string' },
       'dry-run': { type: 'boolean' },
-      'migrate-legacy': { type: 'boolean' },
-      chatgpt: { type: 'boolean' },
       help: { type: 'boolean' },
     },
   });
   if (values.help) {
     console.log(
-      'Usage: pnpm native:install --extension-id <ID> [--components tabs,chatgpt,actions] [--chatgpt] [--dry-run]\nAdvanced: --browser chrome --install-dir <directory> --manifest-dir <NativeMessagingHosts directory>\nLegacy upgrades require a disconnect/reconnect maintenance window and --migrate-legacy.\nExplicit recovery: --install-dir <directory> --restore-generation <printed generation ID>.',
+      'Usage: pnpm native:install --extension-id <ID> [--components tabs,chatgpt,actions] [--dry-run]\nAdvanced: --browser chrome --install-dir <directory> --manifest-dir <NativeMessagingHosts directory>\nExplicit recovery: --install-dir <directory> --restore-generation <printed generation ID>.',
     );
     return;
   }
@@ -36,11 +34,9 @@ async function main() {
     if (
       !values['install-dir'] ||
       values.components ||
-      values.chatgpt ||
       values['extension-id'] ||
       values['manifest-dir'] ||
-      values['dry-run'] ||
-      values['migrate-legacy']
+      values['dry-run']
     )
       throw new Error('Recovery uses only --install-dir and --restore-generation.');
     const restored = restoreGeneration(values['install-dir'], values['restore-generation']);
@@ -49,15 +45,12 @@ async function main() {
     );
     return;
   }
-  if (values.components && values.chatgpt)
-    throw new Error('Choose --components or --chatgpt, not both.');
   const options = {
     extensionId: values['extension-id'],
     browser: values.browser,
     installDir: values['install-dir'],
     manifestDir: values['manifest-dir'],
-    migrateLegacy: values['migrate-legacy'],
-    components: values.components?.split(',') ?? [values.chatgpt ? 'chatgpt' : 'tabs'],
+    components: values.components?.split(',') ?? ['tabs'],
   };
   const plans = options.components.map((component) => {
     if (!['tabs', 'chatgpt', 'actions'].includes(component))
@@ -65,7 +58,6 @@ async function main() {
     return installationPlan({
       ...options,
       component: component as Component,
-      chatgpt: component === 'chatgpt',
     });
   });
   if (values['dry-run']) {
@@ -83,10 +75,6 @@ async function main() {
   if (result.previous)
     console.log(
       `Previous generation retained: ${result.previous}\nExplicit recovery: pnpm native:install --install-dir ${shellQuote(result.root)} --restore-generation ${result.previous}`,
-    );
-  if (result.legacyBackup)
-    console.log(
-      `Legacy files retained at ${result.root}/${result.legacyBackup}. Credentials stayed in their existing directory.`,
     );
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

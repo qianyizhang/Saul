@@ -4,6 +4,7 @@ import SaulTestSupport
 import SwiftUI
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 @MainActor enum ReaderChecks {
     static func cases() -> [CheckCase] {

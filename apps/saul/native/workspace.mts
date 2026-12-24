@@ -20,8 +20,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { callTool } from './client.mts';
 import { appRequest } from '../shared/protocol/app-protocol.mts';
 import { fixedInProposal as fixed, tabLayoutRevision } from '../shared/model/tab-layout.mts';
-import { createWindowLabels } from './window-labels.mts';
-import { runtimeDirectory } from './transport.mts';
 
 const ordered = (snapshot: TabSnapshot, windowId: number | string | undefined) =>
   snapshot.tabs.filter((t) => t.windowId === windowId).sort((a, b) => a.index - b.index);
@@ -193,8 +191,7 @@ export function closedSnapshot(before: TabSnapshot, tabId: number) {
 export function createWorkspace({
   call = callTool,
   now = Date.now,
-  labels = createWindowLabels(call === callTool ? runtimeDirectory() : undefined),
-}: { call?: ToolCaller; now?: () => number; labels?: ReturnType<typeof createWindowLabels> } = {}) {
+}: { call?: ToolCaller; now?: () => number } = {}) {
   const interactions = new Map<string, { token: string; expiresAt: number }>();
   const undos = new Map<string, string>();
   const plans = new Map<string, PrivateProposal>(); // Ephemeral; no browser inventory or approval token written to disk.
@@ -205,13 +202,6 @@ export function createWorkspace({
         plan.status = 'expired';
         delete plan.approvalToken;
       }
-  };
-  const withLabels = (snapshot: TabSnapshot, session: string) => {
-    const titles = labels.get(session);
-    for (const window of snapshot.windows)
-      if (window.title === undefined && titles[window.id] !== undefined)
-        window.title = titles[window.id];
-    return snapshot;
   };
   const withProposal = <T extends Omit<WorkspaceState, 'proposal'>>(
     current: T,
@@ -231,7 +221,7 @@ export function createWorkspace({
     const sessions = discovered ?? (await call('saul_sessions')).sessions;
     if (!sessions.some((s) => s.session === session))
       throw new Error('Browser session disconnected; refresh and select a connected session');
-    const snapshot = withLabels(await call('saul_tabs_list', { session }), session);
+    const snapshot = await call('saul_tabs_list', { session });
     let summary = null;
     try {
       summary = await call('saul_summary_status', { session });
@@ -352,8 +342,7 @@ export function createWorkspace({
             (current.snapshot.windows.find((x) => x.id === w.windowId)?.title ||
               `Window ${current.snapshot.windows.findIndex((x) => x.id === w.windowId) + 1}`),
       );
-      const importingLabels = Object.keys(labels.get(args.session)).length > 0;
-      if (!moves.length && !renamed && !duplicates.length && !importingLabels) {
+      if (!moves.length && !renamed && !duplicates.length) {
         plans.delete(args.session);
         return response(withProposal(current));
       }
@@ -391,10 +380,7 @@ export function createWorkspace({
     const appliedWindows: { id: number | undefined; title: string }[] = [];
     const destinations = new Map<number | string, number | undefined>();
     const check = async () => {
-      const actual = withLabels(
-        await call('saul_tabs_list', { session: args.session }),
-        args.session,
-      );
+      const actual = await call('saul_tabs_list', { session: args.session });
       if (
         expected.nativeNames?.status === 'available' &&
         actual.nativeNames?.status !== 'available'
@@ -489,12 +475,6 @@ export function createWorkspace({
           if (titles[window.id] !== undefined) window.title = titles[window.id];
         await check();
       }
-      // Retire helper-only labels after importing them into extension session state.
-      labels.save(
-        args.session,
-        {},
-        current.sessions.map((s) => s.session),
-      );
       plan.projected = plan.projected.map((w) => ({
         ...w,
         id: destinations.get(w.id) ?? w.id,

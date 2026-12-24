@@ -157,7 +157,7 @@ test('The reader uses the saved shared selection when Chrome cannot mirror the c
       // Replace the shared config transport only. Module loading still uses the
       // real local action helper and page execution uses the real history path.
       const write = chrome.storage.local.set.bind(chrome.storage.local);
-      await write({ saul_calls_unified: true, saul_summary_action_v1: {} });
+      await write({ saul_calls_unified: true });
       let value: unknown = { schema: 2, library: [] };
       let revision = 1;
       setStorageControlFixture(
@@ -174,7 +174,7 @@ test('The reader uses the saved shared selection when Chrome cannot mirror the c
         },
       );
       chrome.storage.local.set = (async (values: Record<string, unknown>) => {
-        if (revision > 1 && ('saul_summary_action_v1' in values || 'saul_call_draft_v1' in values))
+        if (revision > 1 && 'saul_call_draft_v1' in values)
           throw new Error('Builder draft storage unavailable');
         await write(values);
       }) as typeof chrome.storage.local.set;

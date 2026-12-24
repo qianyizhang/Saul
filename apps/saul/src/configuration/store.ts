@@ -32,7 +32,6 @@ export function createConfigurationStore(
   storage: ConfigurationStorage,
   shared?: SharedConfigurationAccess,
   credentials?: CredentialAccess,
-  callsMigrated?: () => Promise<boolean>,
 ): (request: unknown, inspectOnly?: boolean) => Promise<SettingsState> {
   let pending: Promise<unknown> = Promise.resolve();
   return (value, inspectOnly = false) => {
@@ -91,14 +90,10 @@ export function createConfigurationStore(
         // Normalize and validate in the write owner, not only in the form.
         // The revision token names the loaded state. A draft cannot pick a
         // different shared revision or bypass the shared commit by omitting it.
-        const keepLegacyCalls =
-          (loaded?.summaryPresetId || loaded?.summaryConnectionKey) && !(await callsMigrated?.());
         let settings = decodeConfiguration(
           Object.assign({}, request.settings, {
             sharedPresetRevision: loaded?.sharedPresetRevision,
             scopedConfigRevision: loaded?.scopedConfigRevision,
-            summaryPresetId: keepLegacyCalls ? loaded?.summaryPresetId : undefined,
-            summaryConnectionKey: keepLegacyCalls ? loaded?.summaryConnectionKey : undefined,
           }),
         );
         validateSettingsConnections(settings);

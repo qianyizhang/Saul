@@ -94,7 +94,6 @@ journeys in both lookup surfaces.
 
 Follow the [shared control rules](../../../DESIGN.md#controls) and use the
 native mapping in the [symbol registry](../../../design/symbols.json).
-The [generated sheet](../../../design/symbols.html) previews the symbols.
 
 ## Speak preview
 

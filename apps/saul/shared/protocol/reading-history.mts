@@ -12,7 +12,7 @@ import {
 const id = z.string().min(1);
 const optionalText = z.string().optional();
 const offset = z.number().int().nonnegative();
-const provider = z.enum(['openai-compatible', 'chatgpt-plan', 'chrome-ai']);
+const provider = z.enum(['openai-compatible', 'chatgpt-plan']);
 const credentialOwner = z.enum(['local', 'saul']).optional();
 const runId = { runId: id };
 

@@ -382,7 +382,6 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
         effort: choices.effort,
         fast: choices.fast,
         temperature: choices.temperature,
-        topK: choices.topK,
         shared: draft.retained.sharedPresetRevision !== undefined,
         connectionKey: connection.key,
         provider:
@@ -420,7 +419,6 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
         effort: choices.effort,
         fast: choices.fast,
         temperature: choices.temperature,
-        topK: choices.topK,
       };
       const next = {
         ...settings,

@@ -9,9 +9,6 @@ public struct SaulAccount: Codable, Equatable, Sendable, Identifiable {
 
 @MainActor public final class SaulConnection {
   public private(set) var accounts: [SaulAccount] = []
-  public private(set) var selectedID: String?
-  public private(set) var apiConnected = false
-  public var selected: SaulAccount? { accounts.first { $0.id == selectedID } }
   private let transport: @MainActor (Data) throws -> NativeCredentialReplies
   public init(
     transport: @escaping @MainActor (Data) throws -> NativeCredentialReplies = SaulNativePipe.events
@@ -22,7 +19,7 @@ public struct SaulAccount: Codable, Equatable, Sendable, Identifiable {
   public func load() async throws {
     let result = try await call(["action": "status"])
     guard let accounts = result["accounts"] as? [[String: Any]],
-      let connected = result["apiConnected"] as? Bool
+      result["apiConnected"] is Bool
     else {
       throw CredentialStorageError("Saul returned an invalid connection status.")
     }
@@ -33,16 +30,6 @@ public struct SaulAccount: Codable, Equatable, Sendable, Identifiable {
       throw CredentialStorageError("Saul returned an unknown selected account.")
     }
     self.accounts = profiles
-    selectedID = selected
-    apiConnected = connected
-  }
-  public func keyStatus() async throws -> Bool {
-    let result = try await call(["action": "api-key-status"])
-    guard let connected = result["apiConnected"] as? Bool else {
-      throw CredentialStorageError("Saul returned an invalid API connection status.")
-    }
-    apiConnected = connected
-    return connected
   }
   /// Reauthorize an existing registration unless the user explicitly adds an account.
   public func signIn(

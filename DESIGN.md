@@ -120,8 +120,7 @@ Keep a direct alternative to dragging across windows or opening folded targets.
 Use at most one prose tooltip per window. Control names are exempt.
 Keep facts people need to act, understand effects or recover visible.
 
-Details belongs beside the answer and outside More. Use native sidebar controls on macOS. The
-[generated symbol sheet](design/symbols.html) shows the available controls.
+Details belongs beside the answer and outside More. Use native sidebar controls on macOS.
 
 ## Settings
 

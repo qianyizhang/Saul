@@ -1,6 +1,6 @@
 # Pair local integrations within the macOS account
 
-**Accepted design decision for the [agent-native campaign](../agent-native-campaign.md).**
+**Accepted.**
 See [paired article access](../../apps/saul/docs/native-messaging.md#pair-an-integration) for the implemented rules. The existing [Saul local tools](../../apps/saul/docs/native-messaging.md#local-tool-permissions)
 still use profile-wide permissions.
 
@@ -56,5 +56,4 @@ the trust limit.
 This was an isolated feasibility test. No real keys, Chrome profile, agent
 grants or account data were used. It does not establish transport security,
 credential storage, Chrome interoperability or production authorization.
-The [campaign gates](../agent-native-campaign.md#increment-1-release-gates)
-require real implementation tests before article delivery.
+Check the [installed integrations](../setup.md#check-both-apps) separately.

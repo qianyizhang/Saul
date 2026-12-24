@@ -50,7 +50,7 @@ extension AgentAccess {
                 visibility: view)
         }
         let page = try await reader.list(
-            .library, search: query, visibility: view, after: cursor, limit: limit, record: id,
+            search: query, visibility: view, after: cursor, limit: limit, record: id,
             bookmarksOnly: args["bookmarksOnly"] as? Bool == true)
         var value: Object = ["items": page.rows.map(\.summary)]
         if let next = page.next {
@@ -65,7 +65,7 @@ extension AgentAccess {
     {
         guard
             let row = try await reader.list(
-                .library, visibility: deleted ? .masked : .visible, limit: 1, record: id
+                visibility: deleted ? .masked : .visible, limit: 1, record: id
             ).rows.first, row.recordID == id
         else { throw AgentError.missing }
         return row

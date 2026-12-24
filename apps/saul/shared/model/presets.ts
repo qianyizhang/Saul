@@ -15,7 +15,7 @@ export const DEFAULT_IMAGE_OPTIONS = {
 } as const satisfies SharedImageOptions;
 export const DEFAULT_VOICE = 'marin';
 
-export type ProviderType = 'openai-compatible' | 'chrome-ai' | 'chatgpt-plan';
+export type ProviderType = 'openai-compatible' | 'chatgpt-plan';
 
 export interface ModelPreset {
   id: string;
@@ -24,7 +24,6 @@ export interface ModelPreset {
   model: string;
   profileId?: string;
   temperature?: number;
-  topK?: number;
   effort?: string;
   fast?: boolean;
   connectionKey?: string;

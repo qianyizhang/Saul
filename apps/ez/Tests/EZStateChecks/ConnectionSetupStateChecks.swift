@@ -5,6 +5,7 @@ import SaulNativeValues
 import SaulTestSupport
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 @MainActor func connectionSetupStateChecks() -> [CheckCase] {
     [
@@ -25,9 +26,7 @@ import SaulTestSupport
                 let setup = ConnectionSetup(
                     id: UUID(), phase: scenario.phase, definition: fixture.definition,
                     previous: nil, confirmedName: nil)
-                try AtomicFile.write(
-                    JSONEncoder().encode(setup),
-                    to: folder.appendingPathComponent("connection-setup.json"))
+                try ConnectionSetupStore().remember(setup, in: folder)
                 var credentialWrites = 0
                 var settingsWrites = 0
                 let session = ConnectionSession(
@@ -103,25 +102,25 @@ import SaulTestSupport
             try await expectAsyncThrows(CredentialStorageError.self) { try await start() }
             try expect(session.pendingSetups.isEmpty, "Definite denial retained the new intent")
 
-            let legacy = ConnectionSetup(
+            let pendingSetup = ConnectionSetup(
                 id: UUID(), phase: .credential, definition: fixture.connection, previous: nil,
                 confirmedName: nil)
-            try AtomicFile.write(
-                JSONEncoder().encode(legacy), to: directory.appendingPathComponent("connection-setup.json"))
+            try ConnectionSetupStore().remember(pendingSetup, in: directory)
             rejectionReason = "connection_reserved"
             try await expectAsyncThrows(CredentialStorageError.self) {
-                try await fixture.save(.resume(legacy.id, phase: legacy.phase), on: session)
+                try await fixture.save(.resume(pendingSetup.id, phase: pendingSetup.phase), on: session)
             }
-            try expectEqual(session.pendingSetups, [legacy], "Definite denial changed the previous intent")
+            try expectEqual(
+                session.pendingSetups, [pendingSetup], "Definite denial changed the previous intent")
 
             rejectionReason = nil
             try await expectAsyncThrows(CredentialStorageError.self) {
-                try await fixture.save(.resume(legacy.id, phase: legacy.phase), on: session)
+                try await fixture.save(.resume(pendingSetup.id, phase: pendingSetup.phase), on: session)
             }
             try expectEqual(
-                session.pendingSetups.map(\.id), [legacy.id], "Uncertain admission lost its identity")
+                session.pendingSetups.map(\.id), [pendingSetup.id], "Uncertain admission lost its identity")
             try expectEqual(
-                session.pendingSetups.first { $0.id == legacy.id }?.protectionVersion, 1,
+                session.pendingSetups.first { $0.id == pendingSetup.id }?.protectionVersion, 1,
                 "Uncertain admission was forgotten")
             try expectEqual(fixture.keyWrites, 0, "Rejected admission touched the credential")
         },

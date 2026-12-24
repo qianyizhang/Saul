@@ -8,8 +8,6 @@ import { CallEditor } from '../src/calls/editor';
 import { createCustomActionStore } from '../src/custom-actions/store';
 import type { streamModel } from '../src/providers/stream';
 import { actionHost } from '../src/custom-actions/host-client';
-import { LEGACY_CALL_STATE_KEY } from '../src/custom-actions/contract';
-import type { CallEditorState } from '../src/calls/contract';
 import { ActionStore } from '../.build/native/action-store.mjs';
 import { ActionRuntime } from '../.build/native/action-runtime.mjs';
 import type { DbCall, RunInput } from '../shared/protocol/history-types.ts';
@@ -19,14 +17,10 @@ import { starterConfiguration } from '../src/configuration/definition';
 import { prepareFrozenPreset, prepareWritePreset } from '../src/configuration/resolver';
 
 vi.mock('../src/custom-actions/host-client', () => ({ actionHost: vi.fn() }));
-let saved: CallEditorState;
 let local: Record<string, unknown>;
 function readLocal(keys: string | string[]) {
   return Object.fromEntries(
-    (typeof keys === 'string' ? [keys] : keys).map((key) => [
-      key,
-      key === LEGACY_CALL_STATE_KEY ? saved : local[key],
-    ]),
+    (typeof keys === 'string' ? [keys] : keys).map((key) => [key, local[key]]),
   );
 }
 function writeLocal(values: Record<string, unknown>) {
@@ -62,7 +56,6 @@ function editor(generate?: typeof streamModel) {
 const db = vi.fn(async () => ['a'.repeat(64)]) as unknown as DbCall;
 beforeEach(async () => {
   vi.clearAllMocks();
-  saved = {};
   local = {};
   root = await mkdtemp(join(tmpdir(), 'saul-call-editor-'));
   store = new ActionStore(join(root, 'revisions'));
@@ -104,12 +97,12 @@ it('distinguishes a lost status read from a saved record that needs repair', asy
   await expect(manager.request({ action: 'status' })).rejects.toThrow('Choice storage offline');
   await expect(manager.request({ action: 'status' })).resolves.toMatchObject({ building: false });
 
-  const damaged = { selected: 7 };
+  const damaged = { revision: 1, value: { schema: 2, library: [], selected: 7 } };
   local.saul_call_choices_v1 = damaged;
   await expect(manager.request({ action: 'status' })).resolves.toMatchObject({
     blocked: true,
     building: false,
-    error: 'Invalid action preset reference.',
+    error: 'A saved Call choice is missing from the library.',
   });
   expect(local.saul_call_choices_v1).toEqual(damaged);
 });
@@ -280,7 +273,7 @@ it('a failed initial builder save preserves idle state and never starts inferenc
   expect(generate).not.toHaveBeenCalled();
 });
 it('reconciles an interrupted builder without resending and cancels explicit creation', async () => {
-  saved = { building: true, raw: 'partial candidate' };
+  local.saul_call_draft_v1 = { building: true, raw: 'partial candidate' };
   const generate = vi.fn(async function* (
     _input: ModelRequest,
     _credential: string,
@@ -392,26 +385,6 @@ it('keeps every saved call preset selectable across restart and built-in selecti
   const last = prunes.at(-1)![0];
   if (last.action !== 'prune') throw new Error('Expected prune');
   for (const choice of choices) expect(last.protect).toContain(choice.revision.revision);
-});
-
-it('adopts both choices from the old Chrome record without letting it become a second authority', async () => {
-  const original = await store.stage(module);
-  const next = await store.stage({ ...module, source: 'export default async () => "next";' });
-  const previous = { revision: await runtime.load(original.revision), presetId: 'previous' };
-  const selected = { revision: await runtime.load(next.revision), presetId: 'selected' };
-  saved = { selected, previous };
-  expect(await editor().request({ action: 'status' })).toMatchObject({
-    selected,
-    previous,
-    library: [previous, selected],
-  });
-  expect(saved).toEqual({ selected, previous });
-  saved = { selected: previous };
-  expect(await editor().request({ action: 'status' })).toMatchObject({
-    selected,
-    previous,
-    library: [previous, selected],
-  });
 });
 
 it('stores custom choices once and keeps the built-in model across custom selection and restore', async () => {

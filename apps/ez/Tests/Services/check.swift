@@ -4,6 +4,7 @@ import SaulNativeValues
 import SaulTestSupport
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 /// A host-native check: uses private pasteboards and never modifies the clipboard.
 @main struct ServicesCheck {

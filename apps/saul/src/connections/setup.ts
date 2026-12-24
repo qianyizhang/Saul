@@ -19,8 +19,7 @@ import { CredentialRequestError, type nativeCredentialCall } from '../native/cre
 import type { holdConnection } from './credential-hold';
 import type { SettingsState } from '../settings/contract';
 
-export const legacyConnectionSetupKey = 'saul_pending_connection_setup';
-const connectionSetupKey = 'saul_pending_connection_setups';
+export const connectionSetupKey = 'saul_pending_connection_setups';
 export const connectionSetupLock = (key: string) => connectionSetupKey + ':' + key;
 /** Public data only. The key supplied to save never enters a recovery record. */
 export interface ConnectionSetup {
@@ -104,22 +103,16 @@ function decodeSetup(value: unknown): ConnectionSetup {
 }
 
 export async function readConnectionSetups(): Promise<ConnectionSetup[]> {
-  const data = await chrome.storage.local.get([connectionSetupKey, legacyConnectionSetupKey]);
+  const data = await chrome.storage.local.get(connectionSetupKey);
   const raw: unknown = data[connectionSetupKey];
   if (raw !== undefined && !isRecord(raw))
     throw new Error('The unfinished connection setup could not be read.');
-  const setups = new Map<string, ConnectionSetup>();
-  if (data[legacyConnectionSetupKey] !== undefined) {
-    const legacy = decodeSetup(data[legacyConnectionSetupKey]);
-    setups.set(legacy.definition.key, legacy);
-  }
-  for (const [key, value] of Object.entries(raw ?? {})) {
+  return Object.entries(raw ?? {}).map(([key, value]) => {
     const setup = decodeSetup(value);
     if (setup.definition.key !== key)
       throw new Error('The unfinished connection setup could not be read.');
-    setups.set(key, setup);
-  }
-  return [...setups.values()];
+    return setup;
+  });
 }
 
 export async function readConnectionSetup(key: string) {
@@ -129,7 +122,7 @@ export async function readConnectionSetup(key: string) {
 /** Observe recovery changes, including a submission that finishes before the next read. */
 export function observeConnectionSetups(changed: (recordedIds: ReadonlySet<string>) => void) {
   const onChanged = (items: Record<string, chrome.storage.StorageChange>) => {
-    if (!(connectionSetupKey in items || legacyConnectionSetupKey in items)) return;
+    if (!(connectionSetupKey in items)) return;
     const raw: unknown = items[connectionSetupKey]?.newValue;
     const recordedIds = new Set<string>();
     if (isRecord(raw)) {
@@ -150,14 +143,7 @@ async function writeConnectionSetup(key: string, setup?: ConnectionSetup) {
     );
     if (setup) pending.set(key, setup);
     else pending.delete(key);
-    // Import a legacy single slot before removing the old copy. It held no credential material.
-    const legacy = (await chrome.storage.local.get(legacyConnectionSetupKey))[
-      legacyConnectionSetupKey
-    ];
-    if (legacy !== undefined && !setup && decodeSetup(legacy).definition.key === key)
-      await chrome.storage.local.remove(legacyConnectionSetupKey);
     await chrome.storage.local.set({ [connectionSetupKey]: Object.fromEntries(pending) });
-    if (legacy !== undefined) await chrome.storage.local.remove(legacyConnectionSetupKey);
   });
 }
 

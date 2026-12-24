@@ -15,7 +15,7 @@ const sharedEZInputs = ezBuildInputs.filter((path) => path.startsWith('native/cr
 const nativePaths = [
   [/^apps\/ez\/(?:Sources\/EZ\/|Tests\/EZ(?:State|UI)Checks\/)/u, ['state']],
   [/^apps\/ez\/(?:Sources\/EZCore\/|Tests\/EZChecks\/)/u, ['core', 'state']],
-  [/^apps\/ez\/(?:scripts\/|Resources\/|integrations\/|Tests\/Tooling\/)/u, ['install']],
+  [/^apps\/ez\/(?:scripts\/|Resources\/|Tests\/Tooling\/)/u, ['install']],
   [/^apps\/ez\/Tests\/Previews\//u, []],
 ] as const satisfies ReadonlyArray<readonly [RegExp, readonly NativeCheck[]]>;
 

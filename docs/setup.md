@@ -48,6 +48,11 @@ Only the Saul CLI uses the combined option, calling the installed
 `~/.local/bin/ez preflight`. For custom installations or MCP, use each app's
 `preflight` independently. [Permission presets](../contracts/presentation.md#agent-permissions)
 
+For production acceptance, exercise a real pairing with denied access, explicit
+grants and revocation. Check article reading and the same shared text Action
+on the same input in both apps. Use reversible edits, verify the saved result
+and restore the original choices. Record installed and live outcomes separately.
+
 ### Install the skill
 
 The optional skill installs independently. Rerun the first command to update.
@@ -109,12 +114,18 @@ builds may show **Invalid ChatGPT request.** when a retired helper rejects a
 local storage operation such as saving an annotation. After updating the
 helper, reload Saul in `chrome://extensions` and refresh the affected page.
 
-### One-time helper migration
+### Supported installations
 
-- **Goal** — Convert the old flat `bridge/` layout to generations while preserving installed payloads and credentials.
-- **Required window** — Disconnect native connections in Saul Settings and stop Saul MCP in Codex. Select every installed helper. Running or uncertain legacy processes block activation.
-- **Example** — `node scripts/setup.mts --components chatgpt,tabs --extension-id YOUR_ID --migrate-legacy`
-- **Outcome** — Old directories retained at the printed `.legacy-<id>/` path. Reconnect after success. The flag confirms the manual disconnect and process inspection cannot prevent a race with a new connection.
+Use a fresh installation or an existing managed generation. The installer
+rejects a flat `bridge/` and preserves its files. For a pre-generation
+installation, finish migration with the earlier installer and its instructions
+at `c8f3c24:docs/setup.md` before updating. Resolve any interrupted legacy
+migration with that version first. Use `--components chatgpt` for the storage helper.
+
+Before updating both apps and their helpers, finish pending setup and check
+the [settings cutoff](../contracts/configuration.md#connection-data-upgrades).
+The current build cannot convert older data. Keep a private backup before
+using a previous build for conversion.
 
 ### Failed preparation and explicit recovery
 
@@ -140,7 +151,7 @@ pnpm --dir apps/saul native:install --install-dir "$HOME/.saul" --restore-genera
 ### Shared history upgrade
 
 - **Compatibility** — Upgrade both apps and Saul’s history helper together before reopening a changed schema.
-- **Schema v5** — The first updated writer converts the existing shared SQLite database in a single transaction. It carries forward mappable saved work, attachments and bookmarks. Ambiguous legacy rows can be skipped. Reopening the database uses its schema version. Older standalone browser and EZ stores are outside this [cutover](../contracts/history.md#personal-data-cutover).
+- **Schema v5** — Both writers initialize empty databases and reopen v5. Earlier databases require conversion with the previous release or source revision `c8f3c24`. [History cutoff](../contracts/history.md#personal-data-cutover)
 
 ## Verify and remove
 
@@ -149,7 +160,7 @@ pnpm --dir apps/saul native:install --install-dir "$HOME/.saul" --restore-genera
 | Publish a delivered app version | Saul uses [package.json](../apps/saul/package.json). EZ uses [Info.plist](../apps/ez/Resources/Info.plist), with separate numeric `CFBundleVersion`. Use numeric MAJOR.MINOR.PATCH. Bump patch for fixes, minor for compatible features and major for breaking changes. Bump each affected app independently of protocol and schema versions. |
 | Identify an exact build         | App-owned input lists include dirty and untracked source. Extend them for new inputs. [Saul inputs](../apps/saul/build-inputs.json), [EZ inputs](../apps/ez/build-inputs.json), [Version · Build display](../DESIGN.md#settings)                                                                                                              |
 | Verify extension or EZ payload  | Build from current inputs first. `--verify` checks missing, changed and extra files and checks EZ’s signature separately. Pass `--extension-dir` for an established different load path. Read-only checks accept Saul’s direct WXT output.                                                                                                    |
-| Verify installed helpers        | `--verify` compares the generation inventory, hashes and registrations against a current `build:native` receipt. Legacy file/registration checks lack generation freshness.                                                                                                                                                                   |
+| Verify installed helpers        | `--verify` compares the generation inventory, hashes and registrations against a current `build:native` receipt. Flat installations are unsupported.                                                                                                                                                                                          |
 | Remove an app or profile        | Shared history and credentials remain. Use explicit history deletion or account sign-out.                                                                                                                                                                                                                                                     |
 | Unregister the history helper   | Disconnect the extension. Remove only `com.saul.chatgpt.json` from the printed native-host directory. Preserve legacy credential files and [managed generations](../apps/saul/docs/native-messaging.md#access-and-troubleshooting).                                                                                                           |
 

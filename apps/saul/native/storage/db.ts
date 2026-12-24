@@ -18,7 +18,6 @@ import {
 } from '../../shared/model/image.ts';
 import { digestStore } from './call-batches.ts';
 import type { SqlDatabase, SqlValue, Row } from './sql.ts';
-import { nanoid } from 'nanoid';
 import { searchableResponse } from './search.ts';
 import type {
   DbOperations,
@@ -137,7 +136,14 @@ export class SaulDatabase {
       }
       this.write(
         `INSERT INTO page (id,url,canonical_url,title,first_seen_at,last_seen_at) VALUES (?,?,?,?,?,?) ON CONFLICT(url) DO UPDATE SET title=excluded.title,last_seen_at=excluded.last_seen_at`,
-        [nanoid(), s.page.url, s.page.canonicalUrl || null, s.page.title, s.capturedAt, Date.now()],
+        [
+          crypto.randomUUID(),
+          s.page.url,
+          s.page.canonicalUrl || null,
+          s.page.title,
+          s.capturedAt,
+          Date.now(),
+        ],
       );
       const pageId = this.rows('SELECT id FROM page WHERE url=?', [s.page.url])[0]!.id!;
       const key = this.anchorKey(s);
@@ -148,7 +154,7 @@ export class SaulDatabase {
           "SELECT id FROM selection WHERE id=? UNION SELECT id FROM history_tombstone WHERE collection='library-browser' AND id=?",
           [s.id, s.id],
         )
-          ? nanoid()
+          ? crypto.randomUUID()
           : s.id);
       const prior = known
         ? this.rows(
@@ -199,18 +205,14 @@ export class SaulDatabase {
             key,
           ],
         );
-      const runId = nanoid();
+      const runId = crypto.randomUUID();
       this.write(
         `INSERT INTO llm_run (id,selection_id,widget_id,provider,model,prompt_version,prompt_raw,context_json,response_raw,status,created_at,submission_id,input_json,owner,admission_source_id) VALUES (?,?,'explain',?,?,'2',?,?,'','queued',?,?,?,?,?)`,
         [
           runId,
           selectionId,
           input.provider,
-          input.provider === 'chrome-ai'
-            ? 'gemini-nano'
-            : input.provider === 'chatgpt-plan'
-              ? input.plan?.model || 'ChatGPT'
-              : input.remote.model,
+          input.provider === 'chatgpt-plan' ? input.plan?.model || 'ChatGPT' : input.remote.model,
           input.systemPrompt,
           JSON.stringify(input.context),
           Date.now(),

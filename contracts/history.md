@@ -111,19 +111,11 @@ child masks. Masked items are excluded from automatic reuse. Restore never runs 
 
 ## Personal-data cutover
 
-Upgrade Saul, its history helper and EZ together. From the current shared SQLite schema, do one
-transactional, best-effort conversion. Carry forward readily mappable records, IDs, timestamps,
-attachments and reply order. Coalesce replies with attempts only on a proven identity. Import a
-known final state without inventing prior events. Unmappable or ambiguous legacy data may be
-dropped. An I/O or transaction failure rolls back the conversion. Use the database schema version
-to distinguish a completed cutover on reopen.
-
-Fold browser `bookmark.created_at` into nullable `selection.bookmarked_at`. Repeated bookmarking
-preserves the original timestamp. Retire `interaction` and its old rows. Retire OPFS and JSONL
-history imports, `history_migration`, and their compatibility-only messages and fixtures at the
-cutover. Older standalone sources fall outside this conversion. Carry forward the browser profile
-identity used for ownership even after removing the import handshake. This cutoff applies only
-to history data. Settings, credentials and installation identities have separate contracts.
+Saul, its history helper and EZ require schema v5. Writers initialize an
+empty database in one transaction. Readers require an initialized database.
+Reject other versions and nonempty unversioned databases without conversion.
+Keep browser profile ownership and the original `selection.bookmarked_at`
+timestamp when bookmarking repeatedly. [Upgrade instructions](../docs/setup.md#shared-history-upgrade)
 
 ## Acceptance
 
@@ -131,7 +123,7 @@ Run shared fixtures through the Node and Swift production adapters where both su
 and feature fixtures through their owning interface. Verify ordered replies mixed with failed
 attempts, concurrency and uncertain acknowledgements, visible/masked reads and attachments,
 Recently deleted on both surfaces, 365-day expiry, bulk mask receipt replay, stop-before-delete, scoped purge, masked
-reuse exclusion, and a lightweight cutover that reopens without legacy import state. Exercise
+reuse exclusion, fresh initialization, v5 reopen and refusal of unsupported databases. Exercise
 old rows missing a newly added field. Preserve the search, paging, frozen-input and reopen
 guarantees described above. [History fixtures](fixtures/history.json) ·
 [Attempt fixtures](fixtures/attempts.json) · [Execution contract](actions-and-attempts.md#execution)

@@ -11,19 +11,13 @@ type RetainedSettings = Pick<
   | 'activeProvider'
   | 'activeProfileId'
   | 'openaiCompatible'
-  | 'chromeAi'
   | 'sharedPresetRevision'
   | 'scopedConfigRevision'
 >;
 
 export type SettingsValues = Omit<
   Configuration,
-  | keyof RetainedSettings
-  | 'chatgptPlan'
-  | 'connections'
-  | 'connectionProfiles'
-  | 'summaryPresetId'
-  | 'summaryConnectionKey'
+  keyof RetainedSettings | 'chatgptPlan' | 'connections' | 'connectionProfiles'
 > & {
   connections: BoundConnection[];
   profiles: NonNullable<Configuration['profiles']>;
@@ -50,13 +44,10 @@ export function decodeDraftSettings(
 ): Pick<SettingsDraft, 'values' | 'retained'> {
   const saved = structuredClone(source);
   // The Calls scope owns the current defaults. These are only legacy migration inputs.
-  delete saved.summaryPresetId;
-  delete saved.summaryConnectionKey;
   const {
     activeProvider,
     activeProfileId: savedProfileId,
     openaiCompatible,
-    chromeAi,
     chatgptPlan,
     sharedPresetRevision,
     scopedConfigRevision,
@@ -85,7 +76,6 @@ export function decodeDraftSettings(
       activeProvider,
       activeProfileId,
       openaiCompatible,
-      chromeAi,
       sharedPresetRevision,
       scopedConfigRevision,
       ...(chatgptPlan
@@ -140,7 +130,6 @@ export function draftInspectionSettings(draft: SettingsDraft): DraftInspectionSe
     activeProvider,
     activeProfileId,
     openaiCompatible,
-    chromeAi,
     sharedPresetRevision,
     scopedConfigRevision,
     planOptions,
@@ -150,7 +139,6 @@ export function draftInspectionSettings(draft: SettingsDraft): DraftInspectionSe
     activeProvider,
     activeProfileId,
     openaiCompatible,
-    chromeAi,
     sharedPresetRevision,
     scopedConfigRevision,
     ...(planOptions || planAccountId !== undefined

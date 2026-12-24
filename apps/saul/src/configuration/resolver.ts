@@ -10,7 +10,6 @@ import {
 import { officialOpenAI } from '../../shared/protocol/credentials-contract.mts';
 import { inspectPreset, type PresetInspection } from './inspect';
 import { activeConnections } from './connections';
-import { CHROME_AI_RETIRED_MESSAGE } from '../../shared/model/retired-provider.ts';
 
 export interface PreparedModel {
   choices: FrozenModel;
@@ -39,7 +38,6 @@ function validateSelection(
       !!selected.preset?.connectionKey)
   )
     throw new Error('Connect this app in Settings → Connections → Connect to Saul.');
-  if (selected.provider === 'chrome-ai') throw new Error(CHROME_AI_RETIRED_MESSAGE);
   if (selected.provider === 'chatgpt-plan') {
     if (!selected.plan?.accountId || !selected.plan.model.trim())
       throw new Error('Choose a ChatGPT account and model.');
@@ -113,7 +111,6 @@ export function preparePreset(
   const choices: FrozenModel = {
     provider: selected.provider,
     remote,
-    local: structuredClone(selected.local),
     preset: {
       ...structuredClone(preset),
       ...(selected.provider === 'openai-compatible' ? { profileId: selected.profileId } : {}),

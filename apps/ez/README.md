@@ -19,6 +19,16 @@
 - **Credentials** — Shared signed owner with Keychain storage. [Keychain access](docs/keychain.md)
 - **Data boundaries** — [Shared ownership](../../docs/architecture.md#data-ownership).
 
+Provider actions send the compiled prompt to the preset’s endpoint even with
+`store: false`. EZ does not request ChatGPT conversation access or offer
+model-controlled local tools. For suspected token exposure, see
+[shared sign-out](docs/keychain.md#history-and-sign-out).
+
+Use synthetic text in reports and logs. Omit credentials, authorization URLs,
+local history, private prompts and request bodies. Keep error codes and OpenAI
+request IDs. Establish a private reporting channel before
+[external distribution](docs/releasing.md#distribution).
+
 ## Development
 
 | Goal                                       | Owner                                                          |

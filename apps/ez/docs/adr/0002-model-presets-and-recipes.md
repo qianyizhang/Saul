@@ -9,7 +9,8 @@ Separate model presets from editable prompt templates, originally called Recipes
 and now Actions. Presets name model, effort and Fast/Standard; actions reference a
 default preset by stable ID. Dictionary, Spell Check, Ask and two-field Lookup
 were the original editable/removable starters. Initial seeding occurs only when
-configuration is absent, never merely empty; later starters use versioned migrations.
+configuration is absent, never merely empty; later starters originally used versioned migrations.
+[Current configuration rules](../../../../contracts/configuration.md#connection-data-upgrades) retire those upgrades.
 
 Templates substitute literal `{{field name}}` values once. Fields are required,
 unique and ordered by first appearance; names may contain spaces. Values are not
@@ -32,7 +33,7 @@ The original owner-only `configuration.json` and independent lookup model have
 since evolved:
 
 - [Unified configuration](../architecture.md#unified-configuration) owns shared
-  presets, scoped actions, revision checks and one-time imports. Persisted
+  presets, scoped actions, revision checks and initial seeding. Persisted
   `recipes`/`recipeSnapshot` keys remain compatibility contracts.
 - [Connections and Illustration](../architecture.md#connections-and-illustration)
   adds typed providers and Draw. The former Raycast integration was retired.

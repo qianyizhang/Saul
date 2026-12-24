@@ -42,13 +42,7 @@ export type StorageHelperRequest =
       presets: SharedPreset[];
       connections?: ConnectionDefinition[];
     }
-  | { action: 'presets-import'; presets: SharedPreset[] }
-  | {
-      action: 'presets-save';
-      revision: number;
-      presets: SharedPreset[];
-      connections?: ConnectionDefinition[];
-    };
+  | { action: 'presets-import'; presets: SharedPreset[] };
 export interface StorageResults {
   'pair-request': { invitation: PairingRequest | null };
   history: { value: unknown; revision?: number };
@@ -58,7 +52,6 @@ export interface StorageResults {
   'config-commit': { config: ScopedConfig; library: SharedPresets };
   'presets-read': { library: SharedPresets };
   'presets-import': { library: SharedPresets };
-  'presets-save': { library: SharedPresets };
 }
 export type StorageResult<T extends StorageHelperRequest = StorageHelperRequest> = {
   type: 'result';
@@ -93,7 +86,6 @@ export function validateStorageHelperRequest(v: unknown): asserts v is StorageHe
     'connection-settings-capabilities': [],
     'presets-read': [],
     'presets-import': ['presets'],
-    'presets-save': ['revision', 'presets', 'connections'],
   };
   const keys =
     typeof v.action === 'string' && Object.hasOwn(operations, v.action)
@@ -137,17 +129,7 @@ export function validateStorageHelperRequest(v: unknown): asserts v is StorageHe
     }
     return;
   }
-  if (v.action === 'presets-read') return;
-  if (v.action === 'presets-import' || v.action === 'presets-save') {
-    validateSharedPresets(v.presets);
-    if (v.connections !== undefined) validateConnections(v.connections);
-    if (
-      v.action === 'presets-save' &&
-      (!Number.isSafeInteger(v.revision) || Number(v.revision) < 0)
-    )
-      throw new Error('Invalid shared preset revision.');
-    return;
-  }
+  if (v.action === 'presets-import') validateSharedPresets(v.presets);
 }
 const record = isRecord;
 export function validateStorageResult<T extends StorageHelperRequest>(
@@ -174,7 +156,6 @@ export function validateStorageResult<T extends StorageHelperRequest>(
     'config-commit': (v) => validScopedConfig(v.config) && sharedLibrary(v),
     'presets-read': sharedLibrary,
     'presets-import': sharedLibrary,
-    'presets-save': sharedLibrary,
   };
   if (
     !record(value) ||

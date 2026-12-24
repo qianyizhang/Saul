@@ -126,7 +126,11 @@ import SaulTestSupport
                 var value = preset
                 value["imageOptions"] = options
                 try JSONSerialization.data(withJSONObject: [
-                    "modelPresets": ["revision": 0, "presets": [value]]
+                    "modelPresets": [
+                        "revision": 0, "presets": [value],
+                        "connections": try JSONSerialization.jsonObject(
+                            with: JSONEncoder().encode(ConnectionDefinition.defaults)),
+                    ]
                 ]).write(to: store.url)
             }
             for options in valid {

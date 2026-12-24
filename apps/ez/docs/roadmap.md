@@ -1,8 +1,7 @@
 # Roadmap
 
-The [agent-native campaign](../../../docs/agent-native-campaign.md)
-includes [independent EZ access](agent-access.md) and shared Actions.
-Concrete agent delegation is deferred.
+[EZ agent access](agent-access.md) is available. Agent delegation remains
+[deferred](../../../docs/architecture.md#optional-shared-capabilities).
 
 Candidates, not commitments:
 

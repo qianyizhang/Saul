@@ -77,18 +77,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
             sections[request.section] = { revision: request.revision + 1, value: request.value };
             return { id: message.id, event: { type: 'result', config: sections[request.section] } };
           }
-          if (request.action === 'presets-save') {
-            if (request.revision !== library.revision)
-              return {
-                id: message.id,
-                event: { type: 'error', message: 'Shared presets changed. Reload saved settings.' },
-              };
-            library = {
-              revision: library.revision + 1,
-              presets: request.presets,
-              connections: request.connections || library.connections,
-            };
-          } else if (request.action === 'presets-import') {
+          if (request.action === 'presets-import') {
             library = {
               revision: library.revision + 1,
               presets: [...library.presets, ...request.presets],
@@ -147,7 +136,6 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
                   emit({ type: 'result', connectionSetups: [] });
                   break;
                 case 'status':
-                case 'api-key-status':
                   emit({ type: 'result', accounts: [account], apiConnected: false });
                   break;
                 case 'connection-status':

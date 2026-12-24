@@ -8,6 +8,10 @@ let values = Target.Dependency.product(name: "SaulNativeValues", package: "crede
 let tests = Target.Dependency.product(name: "SaulTestSupport", package: "credentials")
 let ownerTests = Target.Dependency.product(name: "SaulCredentialTestSupport", package: "credentials")
 
+let fixtureDependencies: [Target.Dependency] = [
+    "EZApplication", "EZAgent", "EZCore", "EZFixtureSupport", values, tests,
+]
+
 let package = Package(
     name: "EZ",
     platforms: [.macOS(.v14)],
@@ -23,13 +27,18 @@ let package = Package(
             name: "EZApplication", dependencies: ["EZCore", "EZAgent", credentials, values],
             path: "Sources/EZ"),
         .executableTarget(name: "EZ", dependencies: ["EZApplication"], path: "Sources/EZEntry"),
+        .target(
+            name: "EZFixtureSupport", dependencies: ["EZApplication", "EZCore", values, tests],
+            path: "Tests/Fixtures"),
         .executableTarget(
-            name: "EZStateChecks",
-            dependencies: [
-                "EZApplication", "EZAgent", "EZCore", "EZCheckSupport", values, credentials, tests,
-            ],
+            name: "EZStateChecks", dependencies: fixtureDependencies + ["EZCheckSupport", credentials],
             path: "Tests/EZStateChecks"),
-        .target(name: "EZCheckSupport", dependencies: [sqlite, tests], path: "Tests/Support"),
+        .executableTarget(
+            name: "EZServicesChecks", dependencies: fixtureDependencies, path: "Tests/Services"),
+        .executableTarget(name: "EZUIChecks", dependencies: fixtureDependencies, path: "Tests/EZUIChecks"),
+        .executableTarget(
+            name: "EZSurfacePreview", dependencies: fixtureDependencies, path: "Tests/Previews"),
+        .target(name: "EZCheckSupport", dependencies: ["EZCore", sqlite, tests], path: "Tests/Support"),
         .executableTarget(
             name: "EZChecks",
             dependencies: ["EZCore", "EZCheckSupport", values, credentials, tests, ownerTests],

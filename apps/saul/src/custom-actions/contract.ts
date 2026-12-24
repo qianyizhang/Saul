@@ -20,7 +20,6 @@ export type SavedCallDraft = CallDraft & { building?: boolean };
 export type CallChoiceSource = {
   kind: 'chrome' | 'shared';
   revision: number;
-  migrationBlocked?: string;
 };
 export type SavedCallChoices = { source: CallChoiceSource } & (
   | { state: 'ready'; choices: CallChoices }
@@ -32,7 +31,6 @@ export interface CallEditorStorage {
   readDraft(): Promise<SavedCallDraft>;
   saveDraft(draft: SavedCallDraft): Promise<void>;
 }
-export const LEGACY_CALL_STATE_KEY = 'saul_summary_action_v1';
 export const ACTION_BUILDER_PROMPT_LIMIT = 8000;
 export const ACTION_PRESET_ID_LIMIT = 128;
 

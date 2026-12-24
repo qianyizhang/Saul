@@ -21,12 +21,12 @@ public struct CredentialRequest: Sendable {
       let frame = try JSONSerialization.jsonObject(with: data) as? [String: Any],
       Set(frame.keys) == ["version", "id", "request"],
       let version = frame["version"] as? NSNumber, CFGetTypeID(version) != CFBooleanGetTypeID(),
-      version.doubleValue == 1 || version.doubleValue == Double(Self.version),
+      version.doubleValue == Double(Self.version),
       let id = frame["id"] as? String, !id.isEmpty, id.utf8.count <= 128,
       let value = frame["request"] as? [String: Any], let action = value["action"] as? String
     else { throw invalid() }
     let operations: [String: Set<String>] = [
-      "accounts": [], "status": [], "select": ["accountId"],
+      "accounts": [], "status": [],
       "login": ["accountId", "consent", "suggestedAppName", "setupToken"],
       "logout": ["accountId", "setupToken"],
       "confirm-app-name": ["accountId", "suggestedAppName", "setupToken"],
@@ -40,9 +40,8 @@ public struct CredentialRequest: Sendable {
         "accountId", "model", "effort", "fast", "systemPrompt", "userPrompt", "attachments",
         "images", "connectionKey", "runGeneration",
       ],
-      "api-key-status": [], "api-key-save": ["key"], "api-key-remove": [],
       "connection-status": ["connectionKey"],
-      "connection-catalog": ["connectionKey", "force", "intent"],
+      "connection-catalog": ["connectionKey", "intent"],
       "connection-key-save": ["connectionKey", "endpoint", "key", "setupToken"],
       "connection-key-remove": ["connectionKey", "endpoint", "setupToken"],
       "connection-key-status": ["connectionKey", "endpoint"],
@@ -71,13 +70,13 @@ public struct CredentialRequest: Sendable {
       guard let text = raw as? String else { return false }
       return (empty || !text.isEmpty) && text.utf8.count <= max
     }
-    for flag in ["consent", "fast", "force"] where value[flag] != nil {
+    for flag in ["consent", "fast"] where value[flag] != nil {
       guard let number = value[flag] as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID()
       else { throw invalid() }
 
     }
     if let intent = value["intent"] {
-      guard version.doubleValue == Double(Self.version), value["force"] == nil,
+      guard
         let intent = intent as? String, CredentialCatalogIntent(rawValue: intent) != nil
       else { throw invalid() }
     }
@@ -97,7 +96,7 @@ public struct CredentialRequest: Sendable {
         action != "connection-key-save" || text("key", max: 512, empty: true)
       else { throw invalid() }
     }
-    if ["select", "logout", "models", "generate", "confirm-app-name"].contains(action),
+    if ["logout", "models", "generate", "confirm-app-name"].contains(action),
       !text("accountId", max: 256)
     {
       throw invalid()
@@ -120,25 +119,10 @@ public struct CredentialRequest: Sendable {
         generation.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil
       else { throw invalid() }
     }
-    if ([
-      "connection-capabilities", "connection-setups", "connection-run-hold",
-      "connection-setup-hold",
-      "connection-setup-release",
-    ].contains(action) || value["setupToken"] != nil || value["runGeneration"] != nil)
-      && version.doubleValue != Double(Self.version)
-    {
-      throw invalid()
-    }
     if let raw = value["suggestedAppName"] {
-      guard version.doubleValue == Double(Self.version),
-        action != "login" || value["accountId"] == nil,
+      guard action != "login" || value["accountId"] == nil,
         let name = raw as? String, name.utf8.count == 17,
         name.range(of: "^Saul [0-9A-F]{12}$", options: .regularExpression) != nil
-      else { throw invalid() }
-    }
-    if action == "api-key-save" {
-      guard text("key", max: 512), let key = value["key"] as? String,
-        key.utf8.allSatisfy({ $0 > 32 && $0 < 127 })
       else { throw invalid() }
     }
     if ["generate", "api-chat"].contains(action) {
@@ -270,7 +254,6 @@ public struct CredentialRequest: Sendable {
       return try .connectionSetupRelease(key: string("connectionKey"), token: id("token"))
     case "accounts": return .accounts
     case "status": return .status
-    case "select": return try .select(accountID: string("accountId"))
     case "login":
       return .login(
         accountID: account, consent: value["consent"] as? Bool == true,
@@ -287,14 +270,12 @@ public struct CredentialRequest: Sendable {
           systemPrompt: string("systemPrompt"), userPrompt: string("userPrompt"),
           images: value["images"] as? [String] ?? [],
           pdfURLs: (value["attachments"] as? [[String: String]] ?? []).compactMap { $0["url"] }))
-    case "api-key-status": return .apiKeyStatus
-    case "api-key-save", "api-key-remove": return .apiKey(value["key"] as? String)
     case "connection-status": return try .connectionStatus(key: string("connectionKey"))
     case "connection-catalog":
       let supplied = (value["intent"] as? String).flatMap(CredentialCatalogIntent.init(rawValue:))
       return try .connectionCatalog(
         key: string("connectionKey"),
-        intent: supplied ?? (value["force"] as? Bool == true ? .refresh : .display),
+        intent: supplied ?? .display,
         includeDefault: supplied != nil)
     case "connection-key-status":
       return try .connectionKeyStatus(id: string("connectionKey"), endpoint: string("endpoint"))

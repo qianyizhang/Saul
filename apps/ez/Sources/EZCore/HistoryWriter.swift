@@ -21,11 +21,6 @@ public actor HistoryWriter {
     }
 
     public func discard(_ id: HistoryStore.RecordID) throws { try connection().discardPending(id) }
-    public func commit(_ id: HistoryStore.RecordID, snapshot: HistoryEntry, write: HistoryWrite) throws
-        -> HistoryAcknowledgement
-    {
-        try connection().commit(id, snapshot: snapshot, write: write)
-    }
     public func bookmark(_ record: HistoryStore.RecordID, enabled: Bool, write: HistoryWrite) throws
         -> HistoryAcknowledgement
     {

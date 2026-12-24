@@ -30,10 +30,11 @@ public final class HistoryStore {
             try execute("PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;")
             try transaction {
                 let version = try rows("PRAGMA user_version").first?["user_version"] as? Int64 ?? 0
-                guard [0, 3, 4, 5].contains(version) else {
-                    throw EZError("Unsupported shared history version.")
+                if version == 5 { return }
+                guard version == 0, try rows("SELECT 1 FROM sqlite_schema LIMIT 1").isEmpty else {
+                    throw EZError("Unsupported shared history version. History requires schema v5.")
                 }
-                if version < 5 { try upgradeSchema(from: version) }
+                try createSchema()
             }
             try expireMasks()
         } catch {
@@ -79,55 +80,14 @@ public final class HistoryStore {
     }
     deinit { sqlite3_close(database) }
 
-    private func upgradeSchema(from version: Int64) throws {
+    private func createSchema() throws {
         let installed = Bundle.main.resourceURL.flatMap {
             Bundle(url: $0.appendingPathComponent("EZ_EZCore.bundle"))
         }
         guard let schema = (installed ?? Bundle.module).url(forResource: "history", withExtension: "sql")
         else { throw EZError("Shared history schema is missing.") }
-        let sections = try String(contentsOf: schema, encoding: .utf8)
-            .components(separatedBy: "\n-- Migrate v4 to v5\n")
-        guard sections.count == 2 else { throw EZError("Shared history schema is incomplete.") }
-        let upgrade = sections[1].components(separatedBy: "\n-- Shared history v5\n")
-        guard upgrade.count == 2 else { throw EZError("Shared history schema is incomplete.") }
-        if version == 0 {
-            try execute(sections[0])
-        } else {
-            if version == 3 { try upgradeConnectionNames() }
-            try execute(upgrade[0])
-        }
-        try execute(upgrade[1])
+        try execute(String(contentsOf: schema, encoding: .utf8))
         try execute("PRAGMA user_version=5")
-    }
-
-    private func upgradeConnectionNames() throws {
-        for (table, field, upgrade) in [
-            ("ez_entry", "data", HistoryConnectionMigration.history),
-            ("llm_run", "input_json", HistoryConnectionMigration.run),
-        ] {
-            for row in try rows("SELECT id,\(field) AS value FROM \(table) WHERE \(field) IS NOT NULL") {
-                guard let json = row["value"] as? String,
-                    let value = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
-                else { throw EZError("Invalid stored history. Original data preserved.") }
-                let data = try JSONSerialization.data(withJSONObject: upgrade(value))
-                try execute(
-                    "UPDATE \(table) SET \(field)=? WHERE id=?",
-                    [String(decoding: data, as: UTF8.self), row["id"]])
-            }
-        }
-        for row in try rows("SELECT id,data FROM digest_batch") {
-            guard let json = row["data"] as? String,
-                var value = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
-            else { throw EZError("Invalid stored summary. Original data preserved.") }
-            if var action = value["action"] as? [String: Any], let input = action["input"] as? [String: Any] {
-                action["input"] = try HistoryConnectionMigration.run(input)
-                value["action"] = action
-            }
-            let data = try JSONSerialization.data(withJSONObject: value)
-            try execute(
-                "UPDATE digest_batch SET data=? WHERE id=?",
-                [String(decoding: data, as: UTF8.self), row["id"]])
-        }
     }
 
     public func recoverInterrupted() throws {

@@ -4,7 +4,6 @@ import { SETTINGS_TARGET, type SettingsState } from '../src/settings/contract';
 import { readCredentialRoute } from '../src/providers/credential-route';
 import { initAnnotations } from '../src/annotations/background';
 import { createCustomActionStore } from '../src/custom-actions/store';
-import { legacySummaryPreset } from '../src/calls/choice-migration';
 import { captureTab, verifyCaptureTab } from '../src/calls/capture/capture';
 import { validateCallControl, validateCallLaunch } from '../src/calls/batch-messages';
 import {
@@ -47,14 +46,11 @@ import { WINDOW_TARGET, workspaceCall } from '../src/native/workspace';
 import { offscreenSender, workspaceSender } from '../src/platform/chrome/sender';
 
 const db: RunnerDbCall = (message) => runnerRequest({ operation: 'db', message });
-const actionStore = createCustomActionStore(async () =>
-  legacySummaryPreset(await currentSettings()),
-);
+const actionStore = createCustomActionStore();
 const settingsOwner = createConfigurationStore(
   chromeConfigurationStorage,
   sharedPresets,
   nativeCredentialAccess,
-  actionStore.migrationComplete,
 );
 const connections = createConnectionService(settingsOwner);
 const launchCall = createCallAdmission({

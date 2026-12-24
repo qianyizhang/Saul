@@ -21,7 +21,6 @@ export function inspectPreset(
       profileId: settings.activeProfileId,
       remote: structuredClone(settings.openaiCompatible),
       plan: structuredClone(settings.chatgptPlan),
-      local: structuredClone(settings.chromeAi),
     };
   const { connection, profileId, localProfile } = activePresetBinding(
     settings,
@@ -77,13 +76,6 @@ export function inspectPreset(
             model: preset.model,
             ...(preset.effort === undefined ? {} : { effort: preset.effort }),
             ...(preset.fast === undefined ? {} : { fast: preset.fast }),
-          },
-    local:
-      preset.provider !== 'chrome-ai'
-        ? structuredClone(settings.chromeAi)
-        : {
-            temperature: preset.temperature ?? settings.chromeAi.temperature,
-            topK: preset.topK ?? settings.chromeAi.topK,
           },
     ...(issue ? { issue } : {}),
   };

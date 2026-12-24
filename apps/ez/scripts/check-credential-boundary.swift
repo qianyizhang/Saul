@@ -15,11 +15,12 @@ struct DescriptionFailed: Error {
     let status: Int32
 }
 
-func describe(_ command: String, in directory: URL) throws -> PackageDescription {
+func describe(in directory: URL, credentials: Bool = false) throws -> PackageDescription {
+    let command = "scripts/swift.sh"
     let process = Process()
     let output = Pipe()
     process.executableURL = directory.appendingPathComponent(command)
-    process.arguments = ["package", "describe", "--type", "json"]
+    process.arguments = (credentials ? ["--credentials"] : []) + ["package", "describe", "--type", "json"]
     process.standardOutput = output
     try process.run()
     let data = output.fileHandleForReading.readDataToEndOfFile()
@@ -38,8 +39,8 @@ let apiWrapper = "\(credentials)/Sources/SaulCredentialOwner/KeychainRecords.swi
 let recordAPI = #"\bSecItem(?:Add|CopyMatching|Update|Delete)\b"#
 
 func check() throws -> [String] {
-    let ez = try describe("scripts/swift.sh", in: app)
-    let owner = try describe("scripts/credentials-swift.sh", in: app)
+    let ez = try describe(in: app)
+    let owner = try describe(in: app, credentials: true)
     let appTargets = ez.targets.filter { $0.productMemberships?.contains("EZ") == true }
     guard !appTargets.isEmpty,
         let ownerProducts = owner.targets.first(where: { $0.name == "SaulCredentialOwner" })?

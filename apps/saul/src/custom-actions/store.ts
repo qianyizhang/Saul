@@ -3,14 +3,11 @@ import { isRecord as record } from '../../shared/model/value.mts';
 import type { ActionChoice } from '../../shared/model/custom-action.ts';
 import {
   deserializeChoices,
-  legacyChoices,
-  LEGACY_CHOICE_FIELDS,
   recoverChoices,
   serializeChoices,
   validatePart,
 } from './choice-record';
 import {
-  LEGACY_CALL_STATE_KEY,
   type CallChoiceSource,
   type CallChoices,
   type CallEditorStorage,
@@ -22,15 +19,6 @@ const CHOICES_KEY = 'saul_call_choices_v1';
 const DRAFT_KEY = 'saul_call_draft_v1';
 const UNIFIED_KEY = 'saul_calls_unified';
 const DRAFT_FIELDS = ['candidate', 'prompt', 'raw', 'error', 'building'] as const;
-
-async function legacyPart(keys: readonly string[]) {
-  const data = await chrome.storage.local.get(LEGACY_CALL_STATE_KEY);
-  const value: unknown = data[LEGACY_CALL_STATE_KEY];
-  if (value === undefined) return {};
-  return record(value)
-    ? Object.fromEntries(Object.entries(value).filter(([key]) => keys.includes(key)))
-    : value;
-}
 
 function localRecord(value: unknown): { revision: number; value: unknown } {
   if (
@@ -44,16 +32,12 @@ function localRecord(value: unknown): { revision: number; value: unknown } {
   return { revision: 0, value };
 }
 
-function isCurrent(value: unknown) {
-  return record(value) && Object.hasOwn(value, 'schema');
-}
-
 function choiceRecord(source: CallChoiceSource, value: unknown): SavedCallChoices {
   try {
     return {
       state: 'ready',
       source,
-      choices: isCurrent(value) ? deserializeChoices(value) : legacyChoices(value),
+      choices: value === undefined ? { library: [] } : deserializeChoices(value),
     };
   } catch (error) {
     return {
@@ -65,12 +49,9 @@ function choiceRecord(source: CallChoiceSource, value: unknown): SavedCallChoice
   }
 }
 
-/** The background serializes choice migrations and writes. Draft writes never touch choices. */
-export function createCustomActionStore(
-  readLegacyBuiltinPresetId?: () => Promise<string | undefined>,
-): CallEditorStorage & {
+/** Serialize choice writes independently from drafts. */
+export function createCustomActionStore(): CallEditorStorage & {
   readLibrary(): Promise<ActionChoice[]>;
-  migrationComplete(): Promise<boolean>;
 } {
   let pending: Promise<unknown> = Promise.resolve();
   function choiceOperation<T>(work: () => Promise<T>) {
@@ -80,7 +61,6 @@ export function createCustomActionStore(
   }
 
   async function saveChoices(source: CallChoiceSource, choices: CallChoices) {
-    if (source.migrationBlocked) throw new Error(source.migrationBlocked);
     const value = serializeChoices(choices);
     const data = await chrome.storage.local.get([CHOICES_KEY, UNIFIED_KEY]);
     if (source.kind === 'chrome') {
@@ -133,48 +113,24 @@ export function createCustomActionStore(
             if (data[UNIFIED_KEY] !== 'pending') throw error;
           }
         }
-        if (!config.value && data[UNIFIED_KEY] === true) return choiceRecord(source, {});
+        if (!config.value && data[UNIFIED_KEY] === true) return choiceRecord(source, undefined);
         configValue = config.value;
       } catch (error) {
         if (data[UNIFIED_KEY] || !(error instanceof ConfigUnavailableError)) throw error;
         source = { kind: 'chrome', revision: local.revision };
       }
 
-      const value =
-        configValue ??
-        (local.value !== undefined ? local.value : await legacyPart(LEGACY_CHOICE_FIELDS));
-      const saved = choiceRecord(source, value);
-      if (saved.state !== 'ready') return saved;
-      if (isCurrent(value)) {
-        if (source.kind === 'chrome' || configValue !== undefined) return saved;
-        // Promote the existing Chrome selection before exposing a shared revision.
-        await saveChoices(source, saved.choices);
-        return { ...saved, source: { ...source, revision: source.revision + 1 } };
-      }
-      let builtinPresetId: string | undefined;
-      if (readLegacyBuiltinPresetId) {
-        try {
-          builtinPresetId = await readLegacyBuiltinPresetId();
-        } catch (error) {
-          // A legacy custom choice still identifies its saved attempts.
-          // Keep the unconverted record intact until the legacy settings can be read.
-          return {
-            ...saved,
-            source: {
-              ...source,
-              migrationBlocked: error instanceof Error ? error.message : String(error),
-            },
-          };
-        }
-      } else if (Object.keys(value as object).length === 0) return saved;
-
-      const choices = { ...saved.choices, builtinPresetId };
-      await saveChoices(source, choices);
-      return {
-        state: 'ready',
-        source: { ...source, revision: source.revision + 1 },
-        choices,
-      };
+      const saved = choiceRecord(source, configValue ?? local.value);
+      if (
+        saved.state !== 'ready' ||
+        source.kind === 'chrome' ||
+        configValue !== undefined ||
+        local.value === undefined
+      )
+        return saved;
+      // Promote the current Chrome selection before exposing a shared revision.
+      await saveChoices(source, saved.choices);
+      return { ...saved, source: { ...source, revision: source.revision + 1 } };
     });
 
   return {
@@ -186,29 +142,10 @@ export function createCustomActionStore(
         : [];
     },
     saveChoices: (source, choices) => choiceOperation(() => saveChoices(source, choices)),
-    async migrationComplete() {
-      // This check can run inside a Settings commit. Do not wait on the choice
-      // lane because a choice migration may be waiting to read Settings.
-      const data = await chrome.storage.local.get([CHOICES_KEY, UNIFIED_KEY]);
-      let value: unknown;
-      try {
-        const config = await scopedCall({ action: 'config-read', section: 'calls' });
-        if (!config.value && data[UNIFIED_KEY] === true) return true;
-        value = config.value;
-      } catch (error) {
-        if (data[UNIFIED_KEY] || !(error instanceof ConfigUnavailableError)) return false;
-        value = localRecord(data[CHOICES_KEY]).value;
-      }
-      return (
-        isCurrent(value) && choiceRecord({ kind: 'chrome', revision: 0 }, value).state === 'ready'
-      );
-    },
     async readDraft() {
       const data = await chrome.storage.local.get(DRAFT_KEY);
-      const draft = data[DRAFT_KEY] ?? (await legacyPart(DRAFT_FIELDS));
+      const draft = data[DRAFT_KEY] ?? {};
       validatePart(draft, DRAFT_FIELDS);
-      if (data[DRAFT_KEY] === undefined && record(draft) && Object.keys(draft).length)
-        await chrome.storage.local.set({ [DRAFT_KEY]: draft });
       return draft as SavedCallDraft;
     },
     async saveDraft(draft) {

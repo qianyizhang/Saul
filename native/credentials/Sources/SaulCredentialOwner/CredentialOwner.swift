@@ -109,7 +109,6 @@ import SaulNativeValues
     }
     switch request.operation {
     case .connectionKey(let key, _, _): return try mutation(api(key))
-    case .apiKey: return try mutation(api(nil))
     case .login(let account, _, _):
       return try mutation(ConnectionBinding(key: nil, accountID: account))
     case .logout(let account), .confirmAppName(let account, _):
@@ -216,12 +215,6 @@ import SaulNativeValues
       result(["connection": status])
     case .status, .accounts:
       emit(try await locked { try self.status($0) })
-    case .select(let id):
-      emit(
-        try await locked { auth in
-          try auth.select(id)
-          return try self.status(auth)
-        })
     case .login(let id, let consent, let suggestedAppName):
       if let id { try await withLease { try self.invalidatePlanCatalog(id) } }
       let auth = ChatGPTAuth(storage: storage, signInLeaseDirectory: storage.directory)
@@ -277,17 +270,6 @@ import SaulNativeValues
       try await streamResponses(
         JSONSerialization.data(withJSONObject: body), token: admission.token,
         accountID: text.accountID, native: false)
-    case .apiKeyStatus:
-      let connected = try await withLease { try storage.records.contains(.openAI) }
-      result(["apiConnected": connected])
-    case .apiKey(let key):
-      let connected = try await withLease {
-        if key != nil { try invalidateAPICatalog("openai-api") }
-        try storage.saveKey(key)
-        if key == nil { try? invalidateAPICatalog("openai-api") }
-        return try storage.records.contains(.openAI)
-      }
-      result(["apiConnected": connected])
     case .apiChat(let chat):
       let connection = try await apiAdmission(
         connectionKey: chat.connectionKey, model: chat.model, capability: .write)

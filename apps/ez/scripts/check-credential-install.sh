@@ -7,9 +7,10 @@ trap 'rm -rf "$fixture"' EXIT
 mkdir -p "$fixture/scripts" "$fixture/bin" "$fixture/.build/release"
 cp scripts/{build-credentials,install-credentials,signing}.sh "$fixture/scripts/"
 printf new > "$fixture/.build/release/SaulCredentials"
-cat > "$fixture/scripts/credentials-swift.sh" <<'BUILD'
+cat > "$fixture/scripts/swift.sh" <<'BUILD'
 #!/bin/bash
-if [[ "${4:-}" == --show-bin-path ]]; then printf '%s\n' "$PWD/.build/release"; fi
+[[ "$1" == --credentials ]] || exit 1
+if [[ "${5:-}" == --show-bin-path ]]; then printf '%s\n' "$PWD/.build/release"; fi
 BUILD
 cat > "$fixture/bin/security" <<'SECURITY'
 #!/bin/bash
@@ -39,7 +40,7 @@ if [[ "$1" == */.upgrade.*/Saul.app ]]; then
 fi
 exec /bin/mv "$@"
 MOVE
-chmod +x "$fixture/bin/"* "$fixture/scripts/credentials-swift.sh"
+chmod +x "$fixture/bin/"* "$fixture/scripts/swift.sh"
 export PATH="$fixture/bin:$PATH"
 export EZ_SIGNING_IDENTITY=1111111111111111111111111111111111111111
 export SAUL_EXTENSION_ID=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

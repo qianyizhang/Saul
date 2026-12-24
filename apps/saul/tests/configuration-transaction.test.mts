@@ -48,6 +48,9 @@ it('commits both revisions together and leaves the exact document intact on reje
       presets: [],
     } as const;
     validateStorageHelperRequest(request);
+    expect(() =>
+      validateStorageHelperRequest({ action: 'presets-save', revision: 1, presets: [] }),
+    ).toThrow('Unsupported storage operation');
     validateStorageResult(request, { type: 'result', ...saved });
     expect(() => validateStorageHelperRequest({ ...request, presetRevision: -1 })).toThrow(
       'transaction',
@@ -55,6 +58,20 @@ it('commits both revisions together and leaves the exact document intact on reje
     expect(() =>
       validateStorageResult(request, { type: 'result', library: saved.library }),
     ).toThrow('invalid reply');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('refuses obsolete provider fields on read and write without changing settings', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'obsolete-settings-'));
+  try {
+    const store = new SharedPresetsStore(join(directory, 'settings.json'));
+    const original = JSON.stringify({ modelPresets: { revision: 1, providers: [], presets: [] } });
+    writeFileSync(store.path, original);
+    expect(() => store.read()).toThrow('Unsupported settings format');
+    expect(() => store.commit('settings', 0, {}, 1, [])).toThrow('Unsupported settings format');
+    expect(readFileSync(store.path, 'utf8')).toBe(original);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

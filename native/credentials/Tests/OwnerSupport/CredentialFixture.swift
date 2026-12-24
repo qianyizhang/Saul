@@ -7,9 +7,18 @@ import SaulTestSupport
 package final class FixtureCredentialRecords: CredentialRecords, @unchecked Sendable {
   package init() {}
   package var values: [CredentialRecord: Data] = [:]
-  package func read(_ record: CredentialRecord) throws -> Data? { values[record] }
+  package var rejectReads = false
+  package var rejectWrites = false
+  package var corruptWrite = false
+  package func read(_ record: CredentialRecord) throws -> Data? {
+    if rejectReads { throw CredentialStorageError("Synthetic denied read") }
+    return values[record]
+  }
   package func contains(_ record: CredentialRecord) throws -> Bool { values[record] != nil }
-  package func write(_ data: Data?, to record: CredentialRecord) throws { values[record] = data }
+  package func write(_ data: Data?, to record: CredentialRecord) throws {
+    if rejectWrites { throw CredentialStorageError("Synthetic denied write") }
+    values[record] = corruptWrite && data != nil ? Data("damaged".utf8) : data
+  }
 }
 
 @MainActor public func credentialConnection(

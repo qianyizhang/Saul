@@ -326,14 +326,16 @@ test('the toolbar opens recovery in a persistent Connections tab before sign-in'
   await configureConnections(worker);
   await worker.evaluate(async () => {
     await chrome.storage.local.set({
-      saul_pending_connection_setup: {
-        id: 'toolbar-recovery',
-        phase: 'settings',
-        definition: {
-          key: 'toolbar-recovery',
-          name: 'Toolbar recovery',
-          kind: 'chatgpt-plan',
-          accountId: 'fixture-spare',
+      saul_pending_connection_setups: {
+        'toolbar-recovery': {
+          id: 'toolbar-recovery',
+          phase: 'settings',
+          definition: {
+            key: 'toolbar-recovery',
+            name: 'Toolbar recovery',
+            kind: 'chatgpt-plan',
+            accountId: 'fixture-spare',
+          },
         },
       },
     });
@@ -677,16 +679,18 @@ test('Plan setup recovery enables the original account through explicit consent 
   await configureConnections(worker);
   await worker.evaluate(async () => {
     await chrome.storage.local.set({
-      saul_pending_connection_setup: {
-        id: 'connection-recover-plan',
-        phase: 'settings',
-        definition: {
-          key: 'connection-recover-plan',
-          name: 'Recovered plan',
-          kind: 'chatgpt-plan',
-          accountId: 'fixture-spare',
+      saul_pending_connection_setups: {
+        'connection-recover-plan': {
+          id: 'connection-recover-plan',
+          phase: 'settings',
+          definition: {
+            key: 'connection-recover-plan',
+            name: 'Recovered plan',
+            kind: 'chatgpt-plan',
+            accountId: 'fixture-spare',
+          },
+          confirmedName: 'Saul AABBCCDDEEFF',
         },
-        confirmedName: 'Saul AABBCCDDEEFF',
       },
     });
   });
@@ -752,14 +756,16 @@ for (const end of ['cancel sign-in', 'close the Settings window'] as const) {
     await worker.evaluate(async () => {
       (globalThis as FixtureGlobal).connectionFixture.holdLoginReply = true;
       await chrome.storage.local.set({
-        saul_pending_connection_setup: {
-          id: 'pending-plan',
-          phase: 'settings',
-          definition: {
-            key: 'pending-plan',
-            name: 'Pending plan',
-            kind: 'chatgpt-plan',
-            accountId: 'fixture-spare',
+        saul_pending_connection_setups: {
+          'pending-plan': {
+            id: 'pending-plan',
+            phase: 'settings',
+            definition: {
+              key: 'pending-plan',
+              name: 'Pending plan',
+              kind: 'chatgpt-plan',
+              accountId: 'fixture-spare',
+            },
           },
         },
       });
@@ -884,14 +890,16 @@ test('Plan recovery cannot authorize an account bound elsewhere after the recove
   await configureConnections(worker);
   await worker.evaluate(async () => {
     await chrome.storage.local.set({
-      saul_pending_connection_setup: {
-        id: 'connection-old-plan',
-        phase: 'settings',
-        definition: {
-          key: 'connection-old-plan',
-          name: 'Old plan setup',
-          kind: 'chatgpt-plan',
-          accountId: 'fixture-spare',
+      saul_pending_connection_setups: {
+        'connection-old-plan': {
+          id: 'connection-old-plan',
+          phase: 'settings',
+          definition: {
+            key: 'connection-old-plan',
+            name: 'Old plan setup',
+            kind: 'chatgpt-plan',
+            accountId: 'fixture-spare',
+          },
         },
       },
     });

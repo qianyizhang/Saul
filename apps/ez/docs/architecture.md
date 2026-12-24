@@ -95,7 +95,7 @@ Its composition and undo history are draft-local; Reuse restores one frozen laye
 
 [Shared history](../../../contracts/history.md) owns storage and deletion guarantees.
 EZ commits one native snapshot entry per lookup UUID. Native `schemaVersion: 1`
-JSON and image blobs commit with the record revision and operation receipt. On launch, the writer prepares or migrates the database under the session lock
+JSON and image blobs commit with the record revision and operation receipt. On launch, the writer initializes or opens the v5 database under the session lock
 and marks abandoned EZ rows interrupted. Run and deletion wait for preparation
 to finish. Startup and activation reload History without changing Saul's execution. A serial
 reader uses a separate query-only connection. Full-detail reads pair the saved snapshot with its record revision, then decode
@@ -177,8 +177,8 @@ owns the divider treatment.
 ## Unified configuration
 
 [Shared configuration](../../../contracts/configuration.md) owns atomic revisioned
-saves and compatibility. EZ seeds the initial Current preset from prior
-model/effort/Fast settings. The editor preserves current lookup overrides and
+saves and compatibility. EZ seeds current starters only for a missing
+shared section, with the initial Current preset unassigned. The editor preserves current lookup overrides and
 historical Actions. Independent Action and Model Preset edits retain their originals across section switches and failed saves. Reload
 explicitly adopts newest settings. Shortcut storage is separate: corrupted or
 unsupported bindings retain their file and use defaults pending explicit restore.

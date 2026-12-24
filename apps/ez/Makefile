@@ -30,8 +30,8 @@ check-credential-boundary:
 	xcrun swift -module-cache-path .build/module-cache scripts/check-credential-boundary.swift
 lint-shell:
 	@test -x .build/tools/shellcheck || { echo 'Run make tools first.' >&2; exit 1; }
-	@for script in scripts/*.sh scripts/lib/*.sh Tests/Tooling/*.sh ../../scripts/*.sh; do bash -n "$$script" || exit; done
-	.build/tools/shellcheck scripts/*.sh scripts/lib/*.sh Tests/Tooling/*.sh ../../scripts/*.sh
+	@for script in scripts/*.sh Tests/Tooling/*.sh ../../scripts/*.sh; do bash -n "$$script" || exit; done
+	.build/tools/shellcheck scripts/*.sh Tests/Tooling/*.sh ../../scripts/*.sh
 lint-workflows:
 	@test -x .build/tools/actionlint || { echo 'Run make tools first.' >&2; exit 1; }
 	.build/tools/actionlint -shellcheck "$$(pwd)/.build/tools/shellcheck" ../../.github/workflows/*.yml
@@ -40,9 +40,9 @@ format:
 	xcrun swift-format format --in-place --recursive ../../native/credentials/Sources ../../native/credentials/Tests ../../native/credentials/Package.swift
 check: lint build test test-install test-tooling check-scripts test-credentials
 test-credentials:
-	./scripts/credentials-swift.sh build --product SaulCredentials
-	./scripts/credentials-swift.sh run CredentialChecks
-	./scripts/credentials-swift.sh run CredentialOwnerChecks $(CHECK_ARGS)
+	./scripts/swift.sh --credentials build --product SaulCredentials
+	./scripts/swift.sh --credentials run CredentialChecks
+	./scripts/swift.sh --credentials run CredentialOwnerChecks $(CHECK_ARGS)
 check-scripts: build
 	bash scripts/check.sh scripts
 tools:

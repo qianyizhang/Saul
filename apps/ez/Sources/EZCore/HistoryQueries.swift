@@ -95,7 +95,7 @@ extension HistoryStore {
     }
 
     public func get(
-        _ id: RecordID, view: HistoryDetailView = .lookup, visibility: HistoryVisibility = .visible
+        _ id: RecordID, visibility: HistoryVisibility = .visible
     ) throws
         -> HistoryRecord<HistoryEntry>?
     {
@@ -125,7 +125,7 @@ extension HistoryStore {
     }
 
     public func entries(
-        _ record: RecordID, view: HistoryEntryView = .attempts,
+        _ record: RecordID,
         visibility: HistoryVisibility = .visible, after cursor: HistoryEntryCursor? = nil
     ) throws -> HistoryEntryPage {
         if let cursor, cursor.record != record || cursor.visibility != visibility {
@@ -192,11 +192,11 @@ extension HistoryStore {
     }
 
     public func page(search: String = "", after cursor: HistoryCursor? = nil) throws -> HistoryPage {
-        try list(.library, search: search, after: cursor)
+        try list(search: search, after: cursor)
     }
 
     public func list(
-        _ view: HistoryListView, search: String = "", visibility: HistoryVisibility = .visible,
+        search: String = "", visibility: HistoryVisibility = .visible,
         after cursor: HistoryCursor? = nil, limit: Int = 100, record: HistoryStore.RecordID? = nil,
         bookmarksOnly: Bool = false
     ) throws -> HistoryPage {

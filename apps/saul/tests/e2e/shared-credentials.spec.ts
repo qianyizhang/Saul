@@ -66,12 +66,8 @@ test('credential disconnects show recovery and disclose Chrome’s error', async
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
     await settingsSection(popup, 'Connections');
     const connect = popup.getByRole('button', { name: 'Connect to Saul', exact: true });
-    if (enabled) {
-      await popup.getByText('Shared OpenAI API key', { exact: true }).click();
-    } else await connect.click();
-    const scope = enabled
-      ? popup.getByText('Shared OpenAI API key', { exact: true }).locator('..')
-      : popup;
+    if (!enabled) await connect.click();
+    const scope = enabled ? popup.getByRole('article', { name: 'OpenAI API', exact: true }) : popup;
     const alert = scope.getByRole('alert').filter({ hasText: recovery });
     await expect(alert).toBeVisible();
     const details = alert.locator('..').locator('details');
@@ -85,12 +81,6 @@ test('credential disconnects show recovery and disclose Chrome’s error', async
       .screenshot({ path: info.outputPath(enabled ? 'missing-helper.png' : 'exited-helper.png') });
     await summary.press('Enter');
     await expect(details.getByText(failure, { exact: true })).toBeHidden();
-    if (enabled) {
-      const api = popup.getByRole('article', { name: 'OpenAI API', exact: true });
-      await expect(api.getByRole('alert')).toHaveText(recovery);
-      await api.getByText('Details', { exact: true }).click();
-      await expect(api.getByText(failure, { exact: true })).toBeVisible();
-    }
   }
 });
 
@@ -167,19 +157,6 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
                   ? { type: 'error', message: 'Synthetic Keychain denial' }
                   : { type: 'result', accounts: [], apiConnected: state.connected };
                 break;
-              case 'api-key-save':
-                if (state.denied) event = { type: 'error', message: 'Synthetic Keychain denial' };
-                else {
-                  state.connected = true;
-                  event = { type: 'result', apiConnected: true };
-                }
-                break;
-              case 'api-key-status':
-                event = {
-                  type: 'result',
-                  apiConnected: state.connected,
-                };
-                break;
               case 'connection-status':
                 event = {
                   type: 'result',
@@ -205,10 +182,6 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
                     ],
                   },
                 };
-                break;
-              case 'api-key-remove':
-                state.connected = false;
-                event = { type: 'result', apiConnected: false };
                 break;
               default:
                 event = { type: 'error', message: 'Unexpected fixture operation' };
@@ -250,8 +223,7 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   await settingsSection(popup, 'Connections');
   await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).click();
   await settingsSection(popup, 'Connections');
-  await popup.getByText('Shared OpenAI API key', { exact: true }).click();
-  await expect(popup.getByText('OpenAI API key required', { exact: true })).toBeVisible();
+  await expect(popup.getByRole('article', { name: 'OpenAI API', exact: true })).toBeVisible();
   const adopted = await state();
   await expect(popup.getByRole('alert').filter({ hasText: 'helper disconnected' })).toHaveCount(0);
   expect(adopted.saul_user_settings.sharedCredentials).toBe('saul');
@@ -290,8 +262,8 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
       (globalThis as unknown as { credentialFixture: { requests: CredentialRequest[] } })
         .credentialFixture.requests,
   );
-  expect(requests.some((r) => r.action === 'api-key-remove' || r.action === 'logout')).toBe(false);
-  expect(
-    requests.some((r) => r.action === 'api-key-save' || r.action === 'connection-key-save'),
-  ).toBe(false);
+  expect(requests.some((r) => r.action === 'connection-key-remove' || r.action === 'logout')).toBe(
+    false,
+  );
+  expect(requests.some((r) => r.action === 'connection-key-save')).toBe(false);
 });

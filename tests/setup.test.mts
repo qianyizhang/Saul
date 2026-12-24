@@ -147,17 +147,12 @@ test('tab preparation builds the board and both helpers share one activation tra
       ['pnpm', 'build:native'],
     ],
   );
-  const migration = createPlan(
-    { components: 'chatgpt,tabs', extensionId: id, migrateLegacy: true, skipBuild: true },
+  const helpers = createPlan(
+    { components: 'chatgpt,tabs', extensionId: id, skipBuild: true },
     environment,
   );
-  assert.equal(migration.commands.length, 1);
-  assert(migration.commands[0].args.includes('chatgpt,tabs'));
-  assert(migration.commands[0].args.includes('--migrate-legacy'));
-  assert.throws(() =>
-    createPlan({ components: 'tabs', prepare: true, migrateLegacy: true }, environment),
-  );
-  assert.throws(() => createPlan({ components: 'extension', migrateLegacy: true }, environment));
+  assert.equal(helpers.commands.length, 1);
+  assert(helpers.commands[0].args.includes('chatgpt,tabs'));
 });
 
 test('extension copy retains bytes, verifies artifact, and refuses to replace existing data or symlinks', async () => {

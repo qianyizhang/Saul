@@ -570,16 +570,11 @@ export function annotationAttempts(
       ]);
       for (const row of rows) {
         const a = JSON.parse(String(row.body)) as AnnotationAttempt;
-        // Legacy split writes sometimes persisted an unsaved result. Keep the record
-        // for inspection, without reviving any save-only recovery operation.
-        const legacySave = String(a.status) === 'unsaved';
-        if (!legacySave && !activeAnnotationAttempt(a)) continue;
+        if (!activeAnnotationAttempt(a)) continue;
         const recovered = {
           ...a,
-          status: legacySave ? 'failed' : 'interrupted',
-          error: legacySave
-            ? 'The reply could not be saved. Run again explicitly.'
-            : 'Runner stopped. Run again explicitly; no request was replayed.',
+          status: 'interrupted',
+          error: 'Runner stopped. Run again explicitly; no request was replayed.',
         };
         db.exec({
           sql: 'UPDATE browser_annotation_attempt SET body=? WHERE owner=? AND id=?',

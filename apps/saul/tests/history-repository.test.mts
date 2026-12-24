@@ -215,7 +215,7 @@ it('commits generated annotation replies once in posting order and pages masked 
       status: 'queued',
       revision: 1,
       input: {
-        provider: 'chrome-ai',
+        provider: 'openai-compatible',
         remote: { baseUrl: '', model: '', temperature: 0 },
         systemPrompt: '',
         userPrompt: 'Reply',

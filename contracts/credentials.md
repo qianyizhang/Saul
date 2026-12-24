@@ -55,10 +55,11 @@ credential files or old Keychain items. An app opt-in does not import an API key
 or bind an account automatically. Saved attempts remain inspectable; Retry
 cannot use a retired standalone route or switch to another registration.
 
-New clients send request envelope version 2. The new signed owner accepts both
-versions 1 and 2 for supported operations. Retired import and cleanup operations
-are rejected in either version. Owners predating envelope version 2 reject it
-before reading credentials. Some version 2 installations predate connection
+The signed owner requires request envelope version 2. Choose an account
+through its connection. Manage the built-in OpenAI key with the same
+endpoint-bound operations as other connections. The Keychain identity stays
+the same. Standalone account selection and global key operations are retired.
+Some version 2 installations predate connection
 coordination. Managed setup checks the signed owner’s capability before a
 credential change. Saul also checks its separately installed settings writer
 before setup that saves a definition.
@@ -156,9 +157,8 @@ fresh cache or refresh), `"refresh"` (force discovery, including during setup),
 or `"check"` (explicit Connections Check). Among these operations, only Check
 clears a plan usage pause. It fetches, validates and persists a complete catalog
 before clearing the bound registration’s pause under the same lease. A failed or cancelled Check leaves
-the pause in place. Check never starts generation or confirms quota. Older
-requests without `intent` keep their original model fields; legacy `force: true`
-only refreshes. An explicit `intent` opts into optional `isDefault`; EZ uses it
+the pause in place. Check never starts generation or confirms quota. Requests without
+`intent` retain their original model fields. The owner rejects `force`. An explicit `intent` opts into optional `isDefault`; EZ uses it
 when choosing the unassigned starter. Update the signed owner with clients that
 send these fields.
 

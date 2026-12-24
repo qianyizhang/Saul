@@ -6,7 +6,6 @@ import SaulNativeValues
   public var selected: AccountProfile? { state.selected }
   private let storage: CredentialStore
   private let session: URLSession
-  private var listener: LoopbackListener?
   private let signInLeaseDirectory: URL?
   private var signingIn = false
   private var refreshTask: Task<String, Error>?
@@ -74,10 +73,8 @@ import SaulNativeValues
     let nonce = try OIDC.random()
     let verifier = try OIDC.random()
     let listener = LoopbackListener()
-    self.listener = listener
     defer {
       listener.cancel()
-      self.listener = nil
     }
     let redirect = try await listener.start(state: stateToken)
     try Task.checkCancellation()
@@ -162,7 +159,6 @@ import SaulNativeValues
     profile.appNameConfirmed = true
     try upsert(profile)
   }
-  public func cancelSignIn() { listener?.cancel() }
   public func accessToken(accountID: String? = nil) async throws -> String {
     guard let profile = accountID.map({ id in state.profiles.first { $0.id == id } }) ?? selected,
       let credentials = profile.credentials

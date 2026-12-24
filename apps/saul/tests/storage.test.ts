@@ -512,56 +512,20 @@ it('rejects malformed lifecycle acknowledgements even when native storage commit
   ).rejects.toThrow('The write may have been applied.');
 });
 
-it('converts the shared v4 fixture atomically and preserves its bookmark and frozen input on reopen', async () => {
+it.each([0, 3, 4, 6])('leaves unsupported nonempty schema %i intact', (version) => {
   const directory = mkdtempSync(join(tmpdir(), 'history-cutover-'));
   roots.push(directory);
   const old = new HistoryConnection(join(directory, 'history.sqlite3'));
-  const sql = (file: string) =>
-    readFileSync(new URL('../../../contracts/fixtures/' + file, import.meta.url), 'utf8');
-  old.exec(sql('history-v4.sql'));
-  old.exec(sql('history-v4-record.sql'));
-  // A real failure after the bookmark column change must leave v4 wholly intact.
-  old.exec('CREATE TABLE history_event (unrelated TEXT)');
-  expect(() => new SharedHistory(directory)).toThrow();
-  expect(old.selectValue('PRAGMA user_version')).toBe(4);
-  expect(old.selectValue('SELECT created_at FROM bookmark')).toBe(4);
-  expect(old.selectObjects('PRAGMA table_info(selection)').map((row) => row.name)).not.toContain(
-    'bookmarked_at',
-  );
-  old.exec('DROP TABLE history_event');
-  old.close();
-  const store = new SharedHistory(directory);
-  open.push(store);
-  const owner = randomUUID();
-  const call = (command: Parameters<typeof createHistoryRequest>[2]) =>
-    valueOf(store, createHistoryRequest(owner, randomUUID(), command));
-  expect(
-    await call({
-      type: 'DB_HISTORY_PAGE',
-      payload: { searchQuery: 'Legacy', bookmarksOnly: true },
-    }),
-  ).toMatchObject({
-    items: [{ selectionId: 'shared-selection', responseRaw: 'Legacy answer 🌱' }],
-  });
-  expect(
-    await call({
-      type: 'DB_INPUT',
-      payload: { selectionId: 'shared-selection', runId: 'shared-run' },
-    }),
-  ).toMatchObject({ userPrompt: 'Exact old prompt' });
-  await call({
-    type: 'DB_SET_BOOKMARK',
-    payload: { selectionId: 'shared-selection', bookmarked: true },
-  });
-  const reopened = new SharedHistory(directory);
-  open.push(reopened);
-  expect(reopened.connection.selectValue('SELECT bookmarked_at FROM selection')).toBe(4);
-  expect(
-    reopened.connection.selectObjects(
-      "SELECT name FROM sqlite_schema WHERE name IN ('interaction','bookmark','history_migration')",
-    ),
-  ).toEqual([]);
-  expect(reopened.connection.selectValue('PRAGMA user_version')).toBe(5);
+  try {
+    old.exec(
+      `CREATE TABLE retained (id TEXT); INSERT INTO retained VALUES ('original'); PRAGMA user_version=${version}`,
+    );
+    expect(() => new SharedHistory(directory)).toThrow('Unsupported shared history version');
+    expect(old.selectValue('PRAGMA user_version')).toBe(version);
+    expect(old.selectValue('SELECT id FROM retained')).toBe('original');
+  } finally {
+    old.close();
+  }
 });
 
 it('pages visible History text without touching read state or writing to SQLite', async () => {
@@ -602,7 +566,7 @@ it('pages visible History text without touching read state or writing to SQLite'
   await expect(read()).rejects.toThrow('unavailable');
 });
 
-it('opens an initialized Library read-only and leaves initialization and migration to the apps', async () => {
+it('opens an initialized Library read-only and leaves initialization to the apps', async () => {
   const home = mkdtempSync(join(tmpdir(), 'history-tool-home-'));
   roots.push(home);
   vi.stubEnv('HOME', home);
@@ -650,8 +614,8 @@ it('opens an initialized Library read-only and leaves initialization and migrati
       }),
     );
     store.connection.exec('PRAGMA user_version=4');
-    await expect(readContext()).rejects.toThrow('Open History');
-    await expect(search()).rejects.toThrow('Open History');
+    await expect(readContext()).rejects.toThrow('schema v5');
+    await expect(search()).rejects.toThrow('schema v5');
     expect(store.connection.selectValue('PRAGMA user_version')).toBe(4);
   } finally {
     service.close();

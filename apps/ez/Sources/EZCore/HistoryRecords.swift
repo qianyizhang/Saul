@@ -27,10 +27,6 @@ public enum HistoryVisibility: String, Sendable {
     }
 }
 
-public enum HistoryListView: Sendable { case library }
-public enum HistoryDetailView: Sendable { case lookup }
-public enum HistoryEntryView: Sendable { case attempts }
-
 public struct HistoryRecord<Value: Sendable>: Sendable {
     public let id: HistoryStore.RecordID
     public let revision: Int64

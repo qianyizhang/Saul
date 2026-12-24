@@ -1,4 +1,3 @@
-import { upgradeHistoryConnections } from './connection-upgrade.ts';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -14,14 +13,9 @@ export function initializeHistorySchema(connection: SqlDatabase): void {
   connection.transaction(() => {
     const version = Number(connection.selectValue('PRAGMA user_version'));
     if (version === 5) return;
-    if (version !== 0 && version !== 3 && version !== 4)
-      throw new Error('Unsupported shared history version.');
-    const [initial, upgradeAndShared] = historySchema.split('\n-- Migrate v4 to v5\n');
-    const [upgrade, shared] = upgradeAndShared?.split('\n-- Shared history v5\n') ?? [];
-    if (!initial || !upgrade || !shared) throw new Error('Incomplete shared history schema.');
-    if (version === 3) upgradeHistoryConnections(connection, true);
-    connection.exec(version === 0 ? initial : upgrade);
-    connection.exec(shared);
+    if (version !== 0 || connection.selectValue('SELECT 1 FROM sqlite_schema LIMIT 1'))
+      throw new Error('Unsupported shared history version. History requires schema v5.');
+    connection.exec(historySchema);
     connection.exec('PRAGMA user_version=5');
   });
 }
@@ -79,7 +73,7 @@ export class HistoryConnection implements SqlDatabase {
 export function readInstalledHistory(request: unknown, directory = historyDirectory()) {
   const path = join(directory, 'history.sqlite3');
   const needsSetup =
-    'Open History in Saul or EZ to initialize or upgrade the shared Library before using History Read.';
+    'Open History in Saul or EZ to initialize the shared Library before using History Read.';
   if (!existsSync(path)) throw new Error(needsSetup);
   const parent = lstatSync(directory);
   if (!parent.isDirectory() || parent.uid !== process.getuid!() || !lstatSync(path).isFile())
@@ -88,7 +82,8 @@ export function readInstalledHistory(request: unknown, directory = historyDirect
     );
   const connection = new HistoryConnection(path, true);
   try {
-    if (connection.selectValue('PRAGMA user_version') !== 5) throw new Error(needsSetup);
+    if (connection.selectValue('PRAGMA user_version') !== 5)
+      throw new Error('Unsupported shared history version. History requires schema v5.');
     return new HistoryRepository(connection).run(request);
   } finally {
     connection.close();

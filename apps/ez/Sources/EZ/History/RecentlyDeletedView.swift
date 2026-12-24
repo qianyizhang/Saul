@@ -12,7 +12,7 @@ struct LibraryMove {
 
     func list(after cursor: HistoryCursor?) async throws -> HistoryPage {
         if cursor == nil { try await writer.pruneExpired() }
-        return try await reader.list(.library, visibility: .masked, after: cursor)
+        return try await reader.list(visibility: .masked, after: cursor)
     }
 
     func restore(_ row: HistoryRow) async throws {

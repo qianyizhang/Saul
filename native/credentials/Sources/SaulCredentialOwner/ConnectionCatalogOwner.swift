@@ -26,21 +26,18 @@ extension CredentialOwner {
     ConnectionCatalogCache(directory: storage.directory)
   }
 
-  // Credential mutations already hold the lease. Remove alias entries written by old owners too.
+  // Credential mutations already hold the lease.
   func invalidatePlanCatalog(_ id: String) throws {
-    let cache = try catalogCache.load()
-    let remaining = cache.filter { key, item in
-      key != CatalogRoute.plan(id).slot && (key.contains(":") || item.identity != id)
-    }
-    if remaining.count != cache.count { try catalogCache.save(remaining) }
+    try invalidateCatalog(CatalogRoute.plan(id).slot)
   }
 
   func invalidateAPICatalog(_ key: String) throws {
+    try invalidateCatalog("api:\(key)")
+  }
+
+  private func invalidateCatalog(_ slot: String) throws {
     var cache = try catalogCache.load()
-    let count = cache.count
-    cache.removeValue(forKey: "api:\(key)")
-    cache.removeValue(forKey: key)
-    if cache.count != count { try catalogCache.save(cache) }
+    if cache.removeValue(forKey: slot) != nil { try catalogCache.save(cache) }
   }
 
   func connectionDefinition(_ key: String) throws -> ConnectionDefinition {

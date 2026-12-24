@@ -56,10 +56,7 @@ export type CredentialRequest =
   | { action: 'connection-setup-release'; connectionKey: string; token: string }
   | { action: 'confirm-app-name'; accountId: string; suggestedAppName: string; setupToken?: string }
   | { action: 'connection-status'; connectionKey: string }
-  | ({
-      action: 'connection-catalog';
-      connectionKey: string;
-    } & ({ intent: ConnectionCatalogIntent; force?: never } | { intent?: never; force?: boolean }))
+  | { action: 'connection-catalog'; connectionKey: string; intent?: ConnectionCatalogIntent }
   | {
       action: 'connection-key-save';
       connectionKey: string;
@@ -74,9 +71,7 @@ export type CredentialRequest =
       setupToken?: string;
     }
   | { action: 'connection-key-status'; connectionKey: string; endpoint: string }
-  | { action: 'status' | 'api-key-status' | 'api-key-remove' }
-  | { action: 'select'; accountId: string }
-  | { action: 'api-key-save'; key: string }
+  | { action: 'status' }
   | {
       action: 'api-chat';
       runGeneration?: string;
@@ -111,10 +106,6 @@ type CredentialSummary = PlanResults['accounts'] & {
 };
 type CredentialResults = PlanResults & {
   status: Partial<CredentialSummary>;
-  select: CredentialSummary;
-  'api-key-status': { apiConnected: boolean };
-  'api-key-save': { apiConnected: boolean };
-  'api-key-remove': { apiConnected: boolean };
   'connection-capabilities': { connectionCoordination: 1 };
   'connection-setups': { connectionSetups: ConnectionReservation[] };
   'connection-setup-release': Record<never, never>;
@@ -151,10 +142,6 @@ const resultFields = {
   logout: 'account',
   models: 'models',
   status: undefined, // Older helpers only guaranteed a successful status acknowledgement.
-  select: 'accounts',
-  'api-key-status': 'apiConnected',
-  'api-key-save': 'apiConnected',
-  'api-key-remove': 'apiConnected',
   'connection-capabilities': 'connectionCoordination',
   'connection-setups': 'connectionSetups',
   'connection-setup-release': undefined,
@@ -213,13 +200,9 @@ export function validateCredentialRequest(value: unknown): asserts value is Cred
     'connection-run-hold': ['connectionKey', 'accountId'],
     'connection-setup-hold': ['connectionKey', 'accountId', 'operationId', 'previousToken'],
     'connection-setup-release': ['connectionKey', 'token'],
-    select: ['accountId'],
     'confirm-app-name': ['accountId', 'suggestedAppName', 'setupToken'],
-    'api-key-status': [],
-    'api-key-remove': [],
-    'api-key-save': ['key'],
     'connection-status': ['connectionKey'],
-    'connection-catalog': ['connectionKey', 'force', 'intent'],
+    'connection-catalog': ['connectionKey', 'intent'],
     'connection-key-save': ['connectionKey', 'endpoint', 'key', 'setupToken'],
     'connection-key-remove': ['connectionKey', 'endpoint', 'setupToken'],
     'connection-key-status': ['connectionKey', 'endpoint'],
@@ -274,12 +257,11 @@ export function validateCredentialRequest(value: unknown): asserts value is Cred
     (value.action === 'connection-setup-release' && !validConnectionToken(value.token))
   )
     throw new Error('Invalid connection coordination request.');
-  if (value.force !== undefined && typeof value.force !== 'boolean')
-    throw new Error('Invalid refresh request.');
   if (
     value.intent !== undefined &&
-    (value.force !== undefined ||
-      (value.intent !== 'display' && value.intent !== 'refresh' && value.intent !== 'check'))
+    value.intent !== 'display' &&
+    value.intent !== 'refresh' &&
+    value.intent !== 'check'
   )
     throw new Error('Invalid catalog intent.');
   if (value.action === 'connection-key-status' && !validConnectionEndpoint(value.endpoint))
@@ -302,12 +284,6 @@ export function validateCredentialRequest(value: unknown): asserts value is Cred
       (value.outputFormat === 'gif' && !value.model.startsWith('gpt-image-2.6-')))
   )
     throw new Error('Choose a supported Draw model and image options. GIF requires GPT Image 2.6.');
-  if (value.action === 'select' && !text(value.accountId, 256))
-    throw new Error('Choose a Saul account.');
-  if (value.action === 'api-key-save') {
-    if (!text(value.key, 512) || !/^[!-~]+$/.test(value.key))
-      throw new Error('Enter a valid OpenAI API key without spaces.');
-  }
   if (
     value.action === 'api-chat' &&
     (!text(value.model, 256) ||

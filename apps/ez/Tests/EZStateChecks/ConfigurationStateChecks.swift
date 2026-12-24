@@ -4,10 +4,11 @@ import SaulNativeValues
 import SaulTestSupport
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 @MainActor func configurationStateChecks() -> [CheckCase] {
     [
-        CheckCase("state: startup upgrades preserve shared Actions and preset bindings") { directory in
+        CheckCase("state: startup preserves shared Actions and preset bindings") { directory in
             let shared = SharedPresetsStore(url: directory.appendingPathComponent("shared.json"))
             let store = ConfigurationStore(directory: directory, shared: shared)
             var config = try store.save(Configuration.starters(model: "fixture", effort: "low", fast: false))
@@ -20,16 +21,17 @@ import SaulTestSupport
             action.includeContext = false
             config.actions.append(action)
             try store.save(config)
-            let model = fixtureModel(directory: directory, sharedSettings: shared, upgradeActions: true)
+            let model = fixtureModel(directory: directory, sharedSettings: shared)
             defer { model.shutdown() }
             try expectEqual(
-                model.configuration.actionTypesVersion, 2, model.configurationError ?? "No upgrade")
+                model.configuration.presets, config.presets,
+                model.configurationError ?? "Preset bindings changed")
             try expectEqual(
                 model.configuration.actions.filter { $0.sharedTarget != nil }, [action],
                 "Startup dropped the shared Action")
             let reopened = try ConfigurationStore(directory: directory, shared: shared).load()
             try expectEqual(
-                reopened?.actions.filter { $0.sharedTarget != nil }, [action], "Upgrade lost the saved Action"
+                reopened?.actions.filter { $0.sharedTarget != nil }, [action], "Restart lost the saved Action"
             )
         },
         CheckCase("clipboard: confirmation requires a successful write") { _ in

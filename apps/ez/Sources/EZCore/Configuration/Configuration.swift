@@ -216,10 +216,8 @@ public struct PromptTemplate {
 }
 
 public struct Configuration: Codable, Equatable {
-    private static let originalLookupInstructions =
-        "Identify the intended term from the candidate and context. Correct any confusion with a related term."
     private static let lookupInstructions =
-        originalLookupInstructions
+        "Identify the intended term from the candidate and context. Correct any confusion with a related term."
         + " Include pronunciation for the intended English term when useful."
         + QueryMode.pronunciationFormat
     private static let lookupInput = "Candidate term: {{fuzzy term}}\nContext: {{fuzzy context}}"
@@ -229,12 +227,10 @@ public struct Configuration: Codable, Equatable {
     public var actions: [Action]
     public var unassignedStarterID: UUID?
     public var connections: [ConnectionDefinition] = ConnectionDefinition.defaults
-    public var actionTypesVersion: Int?
 
     // Existing persisted keys are migration contracts, not UI vocabulary.
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, sharedPresetRevision, presets, unassignedStarterID, connections,
-            actionTypesVersion
+        case schemaVersion, sharedPresetRevision, presets, unassignedStarterID, connections
         case actions = "recipes"
     }
     public init(from decoder: Decoder) throws {
@@ -247,7 +243,6 @@ public struct Configuration: Codable, Equatable {
         connections =
             try c.decodeIfPresent([ConnectionDefinition].self, forKey: .connections)
             ?? ConnectionDefinition.defaults
-        actionTypesVersion = try c.decodeIfPresent(Int.self, forKey: .actionTypesVersion)
     }
 
     public init(presets: [ModelPreset] = [], actions: [Action] = []) {
@@ -270,41 +265,6 @@ public struct Configuration: Codable, Equatable {
         var result = Configuration(presets: [preset], actions: actions)
         if model.isEmpty { result.unassignedStarterID = preset.id }
         return result
-    }
-
-    /// Match both the original combined templates and unchanged split prompts.
-    public mutating func updateStarterPrompts() {
-        for index in actions.indices
-        where actions[index].capability == .write && actions[index].sharedTarget == nil {
-            let action = actions[index]
-            if !action.systemPrompt.isEmpty {
-                guard !action.webSearch else { continue }
-                if let mode = action.legacyMode, action.template == "{{text}}",
-                    action.systemPrompt == mode.instruction
-                {
-                    actions[index].systemPrompt = mode.starterInstruction
-                } else if action.template == Self.lookupInput,
-                    action.systemPrompt == Self.originalLookupInstructions
-                {
-                    actions[index].systemPrompt = Self.lookupInstructions
-                }
-            } else if let mode = action.legacyMode,
-                [mode.instruction, mode.starterInstruction].contains(where: {
-                    action.template == $0 + "\n\n{{text}}"
-                })
-            {
-                actions[index].systemPrompt = mode.starterInstruction
-                actions[index].template = "{{text}}"
-            } else if action.template
-                == "I am looking for {{fuzzy term}} for describing {{fuzzy context}}. Please help me find the term, or I might be mistaking it for another adjacent term; then correct me."
-            {
-                actions[index].systemPrompt = Self.lookupInstructions
-                actions[index].template = Self.lookupInput
-            } else if action.webSearch, action.template == Self.researchInstructions + "\n\n{{Question}}" {
-                actions[index].systemPrompt = Self.researchInstructions
-                actions[index].template = "{{Question}}"
-            }
-        }
     }
 
     public func validate() throws {
@@ -363,10 +323,8 @@ public struct Configuration: Codable, Equatable {
     private static let researchInstructions =
         "Search the web to answer the following question. Answer directly in the user's language, cite sources inline, and state material uncertainty."
 
-    /// Versioned seeding belongs to configuration; removed starters stay removed.
-    @discardableResult public mutating func addSearchAndMeme() -> Bool {
-        guard (actionTypesVersion ?? 0) < 2 else { return false }
-        if actionTypesVersion == nil { addIllustration() }
+    public mutating func addSearchAndMeme() {
+        addIllustration()
         let researchID = UUID(uuidString: "2C033F95-23BE-487B-A133-CC97898568C1")!
         let researchPreset = ModelPreset(
             id: UUID(uuidString: "D036EAF4-2134-4AF6-A755-0742AE678352")!,
@@ -397,8 +355,6 @@ public struct Configuration: Codable, Equatable {
                         "Turn the supplied sketch into a meme. Preserve its recognizable subjects and composition. Follow these instructions, using any quoted caption exactly:\n\n{{Instructions}}",
                     capability: .draw, imageInput: "Sketch"))
         }
-        actionTypesVersion = 2
-        return true
     }
 
     private func uniqueName(_ proposed: String, in names: [String]) -> String {

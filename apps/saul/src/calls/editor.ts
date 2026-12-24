@@ -127,7 +127,7 @@ export class CallEditor {
       choiceSource: saved && { kind: saved.source.kind, revision: saved.source.revision },
       error:
         this.error ??
-        (saved?.state === 'invalid' ? saved.error : saved?.source.migrationBlocked) ??
+        (saved?.state === 'invalid' ? saved.error : undefined) ??
         readError ??
         draft.error,
     });

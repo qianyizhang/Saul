@@ -11,7 +11,7 @@ covers the SwiftPM sandbox workaround, packaging and live acceptance.
 | Reproduce a state failure | `make test-state CHECK_ARGS='--filter "deletion"'` |
 | Check the [credential owner](../../../native/credentials/Tests) | `make test-credentials CHECK_ARGS='--filter "auth: overlapping"'` |
 | Exercise installer rollback with disposable bundles and mock signing | `make test-install` |
-| Check compiler layouts and UI style rules | `make test-tooling` |
+| Check build failure handling and UI style rules | `make test-tooling` |
 
 ## Adding a case
 
@@ -20,7 +20,7 @@ Use its disposable directory and synthetic credentials. Seed configuration befor
 creating AppModel to avoid personal defaults. Close sessions and shut down models
 with `defer`. Keep fixtures out of shipped resources.
 
-- **State** — Drive the production AppModel through [controlled adapters](EZStateChecks/FixtureComposition.swift).
+- **State** — Drive the production AppModel through [controlled adapters](Fixtures/FixtureComposition.swift).
   Supply an execution adapter for Send. Reuse [shared outcomes](../../../contracts/fixtures/attempts.json)
   for behavior common to Saul and EZ.
 - **Concurrency** — Use [session-local HTTP fixtures](../../../native/credentials/Tests/Support/HTTPFixture.swift)

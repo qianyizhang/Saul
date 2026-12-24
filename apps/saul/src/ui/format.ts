@@ -11,7 +11,6 @@ const providers: Record<string, string> = {
   'chatgpt-plan': 'ChatGPT plan',
   'openai-compatible': 'OpenAI compatible',
   'openai-api': 'OpenAI API',
-  'chrome-ai': 'Chrome on-device',
 };
 
 export const formatProvider = (provider: string) =>

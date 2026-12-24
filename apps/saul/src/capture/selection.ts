@@ -1,4 +1,3 @@
-import { nanoid } from 'nanoid';
 import type {
   SelectionSnapshot,
   ResolvedContext,
@@ -42,7 +41,11 @@ export function captureSelection(): {
   const domPath = computeDomPath(range.commonAncestorContainer);
 
   const snapshot: SelectionSnapshot = {
-    id: nanoid(),
+    id:
+      crypto.randomUUID?.() ??
+      Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+        byte.toString(16).padStart(2, '0'),
+      ).join(''),
     text,
     page: {
       url: window.location.href,

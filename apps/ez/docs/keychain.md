@@ -22,8 +22,8 @@ password; enter it only in a system Keychain dialog.
 
 The owner leaves legacy credential records untouched. Current shared
 registrations and account pauses are retained; if there is no shared sign-in,
-connect explicitly. Private `migration.json` retains prior verification metadata
-and account pauses, never tokens.
+connect explicitly. Private `migration.json` stores the policy version and account pauses.
+It contains no tokens.
 
 ## Permission choices
 

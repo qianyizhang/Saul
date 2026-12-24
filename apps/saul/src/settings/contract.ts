@@ -31,7 +31,6 @@ export function validateSettingsRequest(value: unknown): asserts value is Settin
     isRecord(value.settings) &&
     typeof value.settings.activeProvider === 'string' &&
     isRecord(value.settings.openaiCompatible) &&
-    isRecord(value.settings.chromeAi) &&
     isRecord(value.settings.contextPolicy) &&
     isRecord(value.settings.configuration)
   )

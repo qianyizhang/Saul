@@ -5,27 +5,8 @@ import SaulTestSupport
 
 @MainActor func recipeHistoryChecks() -> [CheckCase] {
     [
-        CheckCase("pronunciation: only untouched starter prompts upgrade, never frozen history") { _ in
+        CheckCase("pronunciation: starter prompts and frozen history stay independent") { _ in
             let starters = Configuration.starters(model: "fixture", effort: "", fast: false)
-            var old = starters
-            old.actions[0].systemPrompt = QueryMode.dictionary.instruction
-            old.actions[2].systemPrompt = QueryMode.ask.instruction
-            old.actions[3].systemPrompt =
-                "Identify the intended term from the candidate and context. Correct any confusion with a related term."
-            var customized = old
-            customized.actions[0].systemPrompt += " Answer in Chinese."
-            customized.actions[2].template = "Help with {{text}}"
-            customized.actions[3].template += " Extra context."
-            let saved = customized
-            customized.updateStarterPrompts()
-            try expectEqual(customized, saved, "Modified prompts or input templates were overwritten")
-            old.updateStarterPrompts()
-            try expectEqual(old, starters, "Existing split prompts did not upgrade")
-            old.actions[0].systemPrompt = ""
-            old.actions[0].template = QueryMode.dictionary.instruction + "\n\n{{text}}"
-            old.updateStarterPrompts()
-            old.updateStarterPrompts()
-            try expectEqual(old, starters, "Combined Dictionary upgrade was not stable")
             for index in [0, 2, 3] {
                 try expect(
                     starters.actions[index].systemPrompt.contains("**ephemeral** /ɪˈfɛmərəl/"),
@@ -83,16 +64,8 @@ import SaulTestSupport
         },
         CheckCase("action history: starter prompts and follow-up instructions stay out of user input") { _ in
             let f = RecipeFixture()
-            var config = Configuration.starters(model: f.preset.model, effort: "", fast: false)
+            let config = Configuration.starters(model: f.preset.model, effort: "", fast: false)
             let dictionary = config.actions[0]
-            config.actions[0].systemPrompt = ""
-            config.actions[0].template = dictionary.systemPrompt + "\n\n" + dictionary.template
-            config.actions[1].systemPrompt = ""
-            config.actions[1].template = "Custom edit {{text}}"
-            let custom = config.actions[1]
-            config.updateStarterPrompts()
-            try expectEqual(config.actions[0], dictionary, "Existing starter did not adopt the split")
-            try expectEqual(config.actions[1], custom, "Edited action changed")
             var entry = try dictionary.prepare(
                 values: ["text": "gradient"], preset: config.presets[0],
                 models: [f.option], provider: .chatGPTPlan)

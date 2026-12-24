@@ -58,12 +58,9 @@ symbols, then `pnpm design:check` to verify them. In Saul this also checks stati
 `var(--design-…)` references in stylesheets and TypeScript style strings against
 the generated CSS. Each undefined name is reported with its source file and line.
 
-After a symbol-only edit,
-`pnpm symbols:generate` runs [generate-symbols.mts](generate-symbols.mts) on
-[symbols.json](symbols.json). It emits the web and Swift mappings and the
-[symbol sheet](symbols.html). The generator checks for a source consumer in
-either app before emitting each symbol. The main generator includes this step
-via `--symbols`.
+The [symbol generator](generate-symbols.mts) checks each entry in
+[symbols.json](symbols.json) for a consumer in either app and emits the web
+and Swift mappings.
 
 `generate.mts` uses the pinned `@google/design.md@0.4.0` parser/linter and
 Prettier version pinned in the owning project's `package.json`. Native output also needs

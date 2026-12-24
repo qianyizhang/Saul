@@ -67,15 +67,9 @@ export function decodeConfiguration(value: unknown): Configuration {
   )
     throw new Error('Saved credential connection is not supported.');
   const activeProvider = stored.activeProvider ?? DEFAULT_CONFIGURATION.activeProvider;
-  if (
-    activeProvider !== 'openai-compatible' &&
-    activeProvider !== 'chrome-ai' &&
-    activeProvider !== 'chatgpt-plan'
-  )
+  if (activeProvider !== 'openai-compatible' && activeProvider !== 'chatgpt-plan')
     throw new Error('Saved provider is not supported.');
 
-  const chromeAi =
-    stored.chromeAi === undefined ? {} : record(stored.chromeAi, 'Chrome AI settings');
   const contextPolicy =
     stored.contextPolicy === undefined ? {} : record(stored.contextPolicy, 'context policy');
   const surrounding =
@@ -112,12 +106,6 @@ export function decodeConfiguration(value: unknown): Configuration {
     throw new Error('Saved PDF processing must be attachment or local.');
 
   if (stored.connections !== undefined) validateConnections(stored.connections);
-  const summaryPresetId = optionalString(stored.summaryPresetId, 'summary model preset');
-  if (summaryPresetId !== undefined && (!summaryPresetId.trim() || summaryPresetId.length > 128))
-    throw new Error('Invalid saved summary model preset.');
-  const summaryConnectionKey = optionalString(stored.summaryConnectionKey, 'summary connection');
-  if (summaryConnectionKey !== undefined && !/^[a-z][a-z0-9-]{0,63}$/.test(summaryConnectionKey))
-    throw new Error('Invalid saved summary connection key.');
   let connectionProfiles: Record<string, string> | undefined;
   if (stored.connectionProfiles !== undefined) {
     const bindings = record(stored.connectionProfiles, 'Connection profiles');
@@ -140,8 +128,6 @@ export function decodeConfiguration(value: unknown): Configuration {
     ),
     ...(connectionProfiles === undefined ? {} : { connectionProfiles }),
     summaryPdfProcessing,
-    ...(summaryPresetId === undefined ? {} : { summaryPresetId }),
-    ...(summaryConnectionKey === undefined ? {} : { summaryConnectionKey }),
     scopedConfigRevision: optionalNumber(stored.scopedConfigRevision, 'scoped config revision'),
     ...(stored.sharedPresetRevision === undefined
       ? {}
@@ -183,12 +169,6 @@ export function decodeConfiguration(value: unknown): Configuration {
                 }),
           },
         }),
-    chromeAi: {
-      temperature:
-        optionalNumber(chromeAi.temperature, 'Chrome AI temperature') ??
-        DEFAULT_CONFIGURATION.chromeAi.temperature,
-      topK: optionalNumber(chromeAi.topK, 'Chrome AI top K') ?? DEFAULT_CONFIGURATION.chromeAi.topK,
-    },
     contextPolicy: {
       includeSelection:
         optionalBoolean(contextPolicy.includeSelection, 'include-selection setting') ??

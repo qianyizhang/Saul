@@ -11,7 +11,6 @@ import { actionRevisionDirectory } from '../native/installation/paths.mts';
 import { encodeNative, nativeDecoder } from '../native/transport.mts';
 import {
   installHelpers,
-  installationPlan,
   payloadFiles,
   restoreGeneration,
   verifyInstallation,
@@ -56,7 +55,6 @@ console.log('ready');\n`,
 }
 function selected(f: ReturnType<typeof fixture>, component: Component = 'tabs') {
   const value = verifyInstallation(f.root, component);
-  if (value.legacy) throw new Error('Expected managed fixture');
   return value;
 }
 function manifest(f: ReturnType<typeof fixture>, component: Component = 'tabs') {
@@ -400,63 +398,14 @@ it('running processes keep old lazy assets while new connections select the new 
   }
 });
 
-function legacy(f: ReturnType<typeof fixture>, components = ['tabs']) {
-  fs.mkdirSync(join(f.root, 'bridge'), { recursive: true });
-  fs.mkdirSync(join(f.root, 'bin'));
-  fs.mkdirSync(f.manifests);
-  for (const component of components) {
-    for (const file of payloadFiles[component]) {
-      const target = join(f.root, 'bridge', file);
-      fs.mkdirSync(dirname(target), { recursive: true });
-      fs.copyFileSync(join(f.native, file), target);
-    }
-    const plan = installationPlan({ ...f.options, chatgpt: component === 'chatgpt' });
-    fs.writeFileSync(plan.manifest.path, '#!/bin/sh\nexit 0\n', { mode: 0o700 });
-    fs.writeFileSync(plan.manifestPath, JSON.stringify(plan.manifest));
-  }
-}
-it('legacy verification stays read-only and reports its integrity limitation', () => {
+it('refuses a flat bridge without replacing its contents', async () => {
   const f = fixture();
-  legacy(f);
-  const before = fs.readFileSync(manifest(f));
-  expect(verifyInstallation(f.root, 'tabs')).toEqual({
-    legacy: true,
-    generation: null,
-    previous: null,
-  });
-  expect(fs.lstatSync(join(f.root, 'bridge')).isDirectory()).toBe(true);
-  expect(fs.readFileSync(manifest(f))).toEqual(before);
-  expect(fs.existsSync(join(f.root, 'generations'))).toBe(false);
-  expect(() => verifyInstallation(f.root, 'chatgpt')).toThrow();
-});
-
-it('legacy migration requires all installed helpers and an explicit disconnected maintenance window', async () => {
-  const f = fixture();
-  legacy(f, ['tabs', 'chatgpt']);
-  await expect(installHelpers(f.options, f.dependencies)).rejects.toThrow(
-    'select all installed helpers',
-  );
-  const both = { ...f.options, components: ['tabs', 'chatgpt'] };
-  await expect(installHelpers(both, f.dependencies)).rejects.toThrow('maintenance window');
-  await expect(
-    installHelpers(
-      { ...both, migrateLegacy: true },
-      { ...f.dependencies, inspectLegacyProcesses: () => 1 },
-    ),
-  ).rejects.toThrow('still active');
-  await expect(
-    installHelpers(
-      { ...both, migrateLegacy: true },
-      { ...f.dependencies, inspectLegacyProcesses: () => Number.NaN },
-    ),
-  ).rejects.toThrow('activity is uncertain');
-  expect(fs.lstatSync(join(f.root, 'bridge')).isDirectory()).toBe(true);
-  const result = await installHelpers(
-    { ...both, migrateLegacy: true },
-    { ...f.dependencies, inspectLegacyProcesses: () => 0 },
-  );
-  expect(fs.existsSync(join(f.root, result.legacyBackup!, 'bridge', 'plan-host.mjs'))).toBe(true);
-  expect(command(f, 'saul-chatgpt-host')).toBe('storage-v1');
+  const bridge = join(f.root, 'bridge');
+  fs.mkdirSync(bridge, { recursive: true });
+  fs.writeFileSync(join(bridge, 'saved'), 'original');
+  expect(() => verifyInstallation(f.root, 'tabs')).toThrow('Unsupported flat');
+  await expect(installHelpers(f.options, f.dependencies)).rejects.toThrow('Unsupported flat');
+  expect(fs.readFileSync(join(bridge, 'saved'), 'utf8')).toBe('original');
 });
 
 it('recovers an interrupted transaction before starting another and never selects partial bytes', async () => {

@@ -91,8 +91,7 @@ private let planUsageLimit = """
       }
       _ = try await fixture.catalog("plan-a", intent: "display")
       _ = try await fixture.catalog("plan-a", intent: "refresh")
-      _ = try await fixture.catalog("plan-a", legacyForce: true, version: 1)
-      _ = try await fixture.run(["action": "models", "accountId": "a"], version: 1)
+      _ = try await fixture.run(["action": "models", "accountId": "a"])
       try await expectAsyncThrows(CredentialStorageError.self) {
         _ = try await fixture.generate("a")
       }
@@ -116,10 +115,9 @@ private let planUsageLimit = """
         checked.models.map(\.id), ["another", "preferred"], "Fixture did not sort default last")
       try expectEqual(checked.models.last?.isDefault, true, "Provider default was lost")
       try expect(checked.models.first?.fastTier == nil, "Missing provider tier advertised Fast")
-      let old = try await fixture.catalog("plan-a-alias", version: 1)
       let oldV2 = try await fixture.catalog("plan-a-alias")
       try expect(
-        (old.models + oldV2.models).allSatisfy { $0.isDefault == nil }, "Old clients got new fields"
+        oldV2.models.allSatisfy { $0.isDefault == nil }, "Old clients got new fields"
       )
 
       let before = http.requests.count

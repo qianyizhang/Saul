@@ -1,5 +1,9 @@
 {
   "modelPresets": {
+    "connections": [
+      { "key": "gpt-plan", "name": "ChatGPT plan", "kind": "chatgpt-plan" },
+      { "key": "openai-api", "name": "OpenAI API", "kind": "openai-api" }
+    ],
     "revision": 1,
     "presets": [
       {
@@ -45,6 +49,7 @@
       "calls": {
         "revision": 1,
         "value": {
+          "schema": 2,
           "library": []
         }
       }

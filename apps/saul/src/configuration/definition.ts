@@ -16,7 +16,6 @@ export interface ProviderDefaults {
   profileId?: string;
   remote: Configuration['openaiCompatible'];
   plan?: Configuration['chatgptPlan'];
-  local: Configuration['chromeAi'];
 }
 
 export interface APIProfile {
@@ -39,10 +38,6 @@ export interface Configuration {
   /** Per-installation choice; never portable to another machine's settings. */
   sharedCredentials?: 'saul' | 'disconnected';
   summaryPdfProcessing?: 'attachment' | 'local';
-  /** Legacy Calls migration input. Custom Actions persists the saved Call selection. */
-  summaryPresetId?: string;
-  /** Legacy Calls migration input for a connection-only summary. */
-  summaryConnectionKey?: string;
   sharedPresetRevision?: number;
   connections: ConnectionDefinition[];
   /** App-local connection key → API profile ID; contains no credential. */
@@ -60,10 +55,6 @@ export interface Configuration {
     temperature: number;
   };
   chatgptPlan?: { accountId: string; model: string; effort?: string; fast?: boolean };
-  chromeAi: {
-    temperature: number;
-    topK: number;
-  };
   contextPolicy: ContextPolicy;
   customPromptTemplate?: string;
   configuration?: ReadingConfiguration;
@@ -98,8 +89,6 @@ export function presetFromSelection(
         ...(settings.plan?.effort === undefined ? {} : { effort: settings.plan.effort }),
         ...(settings.plan?.fast === undefined ? {} : { fast: settings.plan.fast }),
       };
-    case 'chrome-ai':
-      return { id, name, provider: 'chrome-ai', model: 'gemini-nano', ...settings.local };
     case 'openai-compatible':
       return {
         id,
@@ -129,7 +118,6 @@ export function starterConfiguration(settings: Configuration): ReadingConfigurat
     {
       provider: settings.activeProvider,
       remote: settings.openaiCompatible,
-      local: settings.chromeAi,
       plan: settings.chatgptPlan,
       profileId: settings.activeProfileId,
     },
@@ -249,11 +237,7 @@ export function normalizeConfiguration(
     presets: stored.presets.map((entry) => {
       const preset = record(entry, 'Preset');
       if ('providerKey' in preset) throw new Error('Obsolete preset fields are not supported.');
-      if (
-        preset.provider !== 'openai-compatible' &&
-        preset.provider !== 'chatgpt-plan' &&
-        preset.provider !== 'chrome-ai'
-      )
+      if (preset.provider !== 'openai-compatible' && preset.provider !== 'chatgpt-plan')
         throw new Error('Preset provider is not supported.');
       if (preset.fast !== undefined && typeof preset.fast !== 'boolean')
         throw new Error('Preset Fast must be true or false.');
@@ -277,7 +261,6 @@ export function normalizeConfiguration(
         model: string(preset.model, 'Preset model', 256),
         profileId: optionalText(preset.profileId, 'Preset profile'),
         temperature: optionalNumber(preset.temperature, 'Preset temperature'),
-        topK: optionalNumber(preset.topK, 'Preset top K'),
         effort: optionalText(preset.effort, 'Preset effort'),
         fast: preset.fast as boolean | undefined,
         ...(preset.connectionKey === undefined
@@ -369,10 +352,6 @@ const DEFAULT_CONNECTION_SETTINGS: Configuration = {
     apiKey: '',
     model: '',
     temperature: 0.3,
-  },
-  chromeAi: {
-    temperature: 0.3,
-    topK: 3,
   },
   contextPolicy: {
     includeSelection: true,

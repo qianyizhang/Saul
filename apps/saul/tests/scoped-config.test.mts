@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SharedPresetsStore } from '../native/storage/shared-presets.mts';
 import { portableSettings, restoreSettings } from '../src/configuration/scoped';
-import { validateSavedActionState } from '../src/custom-actions/contract';
+import { deserializeChoices } from '../src/custom-actions/choice-record';
 import { actionHash } from '../native/action-store.mts';
 import { DEFAULT_CONFIGURATION } from '../src/configuration/definition';
 
@@ -68,8 +68,7 @@ for (const name of [
       expect(restored.configuration!.presets.every((p) => !Object.hasOwn(p, 'accountId'))).toBe(
         true,
       );
-      const calls: unknown = store.readScope('calls').value;
-      validateSavedActionState(calls);
+      const calls = deserializeChoices(store.readScope('calls').value);
       for (const choice of calls.library || []) {
         expect(choice.revision.approved).not.toBe(true);
         expect(actionHash(choice.revision)).toBe(choice.revision.revision);

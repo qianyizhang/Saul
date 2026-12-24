@@ -3,7 +3,6 @@ import Foundation
 /// Validated commands at the signed owner's interface. Callers still send the existing JSON wire.
 public enum CredentialOperation: Sendable {
   case accounts, status
-  case select(accountID: String)
   case login(accountID: String?, consent: Bool, suggestedAppName: String?)
   case confirmAppName(accountID: String, name: String)
   case logout(accountID: String)
@@ -14,8 +13,6 @@ public enum CredentialOperation: Sendable {
   case connectionSetups
   case connectionSetupRelease(key: String, token: UUID)
   case generate(PlanText)
-  case apiKeyStatus
-  case apiKey(String?)
   case connectionStatus(key: String)
   case connectionCatalog(key: String, intent: CredentialCatalogIntent, includeDefault: Bool)
   case connectionKeyStatus(id: String, endpoint: String)

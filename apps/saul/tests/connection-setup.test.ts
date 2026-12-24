@@ -9,7 +9,7 @@ import { requireConnectionSettings } from '../src/native/config-transport';
 import {
   ConnectionSetupCoordinator,
   ConnectionSetupNotAdmitted,
-  legacyConnectionSetupKey,
+  connectionSetupKey,
   readConnectionSetup,
   readConnectionSetups,
   type ConnectionSetup,
@@ -170,7 +170,7 @@ it.each(fixture.cases)(
     saved.settings.connections = scenario.savedDefinition ? [scenario.savedDefinition] : [];
     keyAvailable = scenario.keyAvailable;
     const pending = { ...setup, phase: scenario.phase };
-    storage[legacyConnectionSetupKey] = pending;
+    storage[connectionSetupKey] = { [pending.definition.key]: pending };
     const result = coordinator.save(pending, '', true);
     if (scenario.expected === 'review-credential' || scenario.expected === 'conflict') {
       await expect(result).rejects.toThrow(
@@ -242,7 +242,7 @@ it('keeps the form retryable after a definite initial admission rejection', asyn
 });
 
 it('restores a previous recovery after a definite rejection and retains uncertain admission evidence', async () => {
-  storage[legacyConnectionSetupKey] = setup;
+  storage[connectionSetupKey] = { [setup.definition.key]: setup };
   hold.mockRejectedValueOnce(
     new CredentialRequestError('Another app is setting up.', 'connection_reserved'),
   );
@@ -323,9 +323,9 @@ it.each(['finish', 'discard'] as const)(
 );
 
 it('preserves malformed receipts and rejects them before a credential mutation', async () => {
-  storage[legacyConnectionSetupKey] = { ...setup, phase: ['credential'] };
+  storage[connectionSetupKey] = { [setup.definition.key]: { ...setup, phase: ['credential'] } };
   await expect(readConnectionSetups()).rejects.toThrow('could not be read');
   await expect(saveSetup(setup, 'key', false)).rejects.toThrow('could not be read');
-  expect(storage[legacyConnectionSetupKey]).toBeDefined();
+  expect(storage[connectionSetupKey]).toBeDefined();
   expect(credential).not.toHaveBeenCalled();
 });

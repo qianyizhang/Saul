@@ -5,6 +5,7 @@ import SaulNativeValues
 import SaulTestSupport
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 @MainActor private func response(_ text: String, completed: Bool = true) throws -> ResponseAccumulator {
     var result = ResponseAccumulator()

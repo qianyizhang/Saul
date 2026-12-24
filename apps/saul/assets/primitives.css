@@ -320,17 +320,6 @@ textarea::placeholder,
   display: none;
 }
 
-.saul-inspector {
-  margin-top: 12px;
-  font: var(--design-size-control)/1.55 var(--design-font-control);
-  color: var(--design-color-ink);
-  min-width: 0;
-}
-.saul-inspector summary {
-  cursor: pointer;
-  padding: 8px 0;
-  color: var(--design-color-muted);
-}
 .saul-inspection-content {
   display: grid;
   gap: 12px;
@@ -375,28 +364,13 @@ textarea::placeholder,
   overflow-y: auto;
   user-select: text;
 }
-.saul-inspector :focus-visible {
-  outline: 2px solid var(--design-color-primary);
-  outline-offset: 2px;
-}
 @media (pointer: coarse) {
-  .saul-inspector summary,
   .saul-inspection-heading button {
     min-height: 44px;
   }
 }
 
 /* Keep the same metadata hierarchy in page overlays and the history workspace. */
-.saul-run-details {
-  margin-top: 12px;
-  font-size: var(--design-size-caption);
-  color: var(--design-color-muted);
-}
-.saul-run-details > summary {
-  min-height: 32px;
-  padding: 6px 0;
-  cursor: pointer;
-}
 .saul-metadata {
   display: grid;
   gap: 8px;
@@ -420,11 +394,6 @@ textarea::placeholder,
 }
 .saul-usage-link {
   text-decoration: underline;
-}
-@media (pointer: coarse) {
-  .saul-run-details > summary {
-    min-height: 44px;
-  }
 }
 .saul-inspection-search {
   display: grid;
@@ -471,9 +440,6 @@ textarea::placeholder,
 .saul-inspection-block mark {
   background: var(--design-color-warning-wash);
   color: var(--design-color-ink);
-}
-.saul-inspector details > summary {
-  width: 100%;
 }
 .saul-reuse {
   border-left: 3px solid var(--design-color-primary);

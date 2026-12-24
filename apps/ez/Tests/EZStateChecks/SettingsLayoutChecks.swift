@@ -3,6 +3,7 @@ import SaulTestSupport
 import SwiftUI
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 /// Measure foreground bounds in points. Comparing siblings tolerates changes to glyphs, colors
 /// and backing scale without storing screenshots or adding measurement hooks to the app.

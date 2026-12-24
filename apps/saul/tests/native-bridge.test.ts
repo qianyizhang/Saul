@@ -136,7 +136,7 @@ it('allows reconnect from an extension page and rejects webpage callers', async 
   expect(ports).toHaveLength(2);
 });
 
-it('preserves legacy grants and lets explicit settings override them across master toggles', async () => {
+it('ignores obsolete grants and respects explicit settings', async () => {
   browser.storage.local.get.mockResolvedValue({
     saul_native_enabled: true,
     saul_native_page_enabled: true,
@@ -144,15 +144,12 @@ it('preserves legacy grants and lets explicit settings override them across mast
   });
   expect(await readLocalAccess()).toEqual({
     history: false,
-    enabled: true,
-    organize: true,
-    pages: 'write',
-    annotations: 'write',
+    enabled: false,
+    organize: false,
+    pages: 'off',
+    annotations: 'off',
   });
   browser.storage.local.get.mockResolvedValue({
-    saul_native_enabled: true,
-    saul_native_page_enabled: true,
-    saul_annotation_access: true,
     [localAccessKeys.enabled]: false,
     [localAccessKeys.organize]: false,
     [localAccessKeys.pages]: 'read',

@@ -82,18 +82,3 @@ struct FullRowDisclosureStyle: DisclosureGroupStyle {
         }
     }
 }
-
-/// Preserve the actual name of a configured item, even when its decorative glyph is hidden.
-struct EverydayLabelStyle: LabelStyle {
-    let minimum: Bool
-    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
-        if minimum {
-            configuration.title
-        } else {
-            HStack {
-                configuration.icon
-                configuration.title
-            }
-        }
-    }
-}

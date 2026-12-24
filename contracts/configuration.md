@@ -37,7 +37,7 @@ No execution, deletion, connection or Model Preset creation is implied.
   with optional pinned `accountId` for plan or `baseUrl` for API. The defaults
   use keys `gpt-plan` and `openai-api`. A bound account or endpoint cannot be
   retargeted. Add another connection instead; unbound legacy entries require
-  an explicit choice. The shared list wins over EZ's legacy list after import.
+  an explicit choice. The shared list owns connection definitions.
 - **Preset:** UUID `id`, `name`, `model`, `effort` (empty means Default),
   `fast`, and optional `connectionKey`, `capability`, `imageOptions` and
   `speechOptions`. Omitted typed fields decode as `gpt-plan` / Write. Presets
@@ -121,23 +121,19 @@ separate owners.
 
 ## Connection data upgrades
 
-Each app imports its old ChatGPT presets once. Duplicate names get numeric
-suffixes; IDs and action references are preserved or remapped locally. Deleted
-presets stay deleted; referencing actions require an explicit new choice.
-Legacy EZ definitions seed the shared list only if absent. EZ retains its old
-configuration file for recovery.
+Shared settings use `connections` and `connectionKey`. The apps no longer
+rename provider fields. Serialized `recipes` and `recipeSnapshot` remain stable.
+Saul can still adopt current browser settings and schema 2 Call choices.
+A missing Summarize binding requires a new choice. The old combined summary
+record and connection-only preferences are ignored. Unsupported provider
+values require [settings recovery](../apps/saul/docs/product.md#settings-and-models).
+Old local tool toggles confer no permissions.
 
-Saul preserves an explicit legacy Summarize preset reference when moving it to
-the Calls scope. It migrates a legacy connection-only choice only when one
-existing Write preset exactly matches the old bound account, model and options.
-Otherwise the user selects a preset before a new run. Saved attempts retain
-their historical routes for Retry. See [Calls and summaries](../apps/saul/docs/calls.md#start-stop-and-reopen).
-
-Configuration and history consume legacy connection fields once, retaining
-IDs, model choices and user input. Conflicting old and new fields block upgrades
-and preserve the source. Wire/runtime types use canonical names. Serialized
-`recipes` and `recipeSnapshot` remain stable. See [setup](../docs/setup.md#shared-history-upgrade)
-before opening data with a changed schema.
+EZ seeds starters when its shared section is absent. It ignores the standalone
+configuration file and old model preferences. Opening an existing section
+does not replace prompts or reinsert removed starters. Both apps resume
+per-connection setup records only. Finish any single-slot setup before
+[updating](../docs/setup.md#supported-installations).
 
 ## Examples
 

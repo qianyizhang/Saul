@@ -4,41 +4,13 @@ import { DEFAULT_CONFIGURATION } from '../src/configuration/definition';
 import { validateSettingsRequest, type SettingsState } from '../src/settings/contract';
 import { requestSettings, SettingsDeliveryError } from '../src/configuration/client';
 import { createSettingsDraft, editSettingsDraft, settingsForSave } from '../src/settings/draft';
-import { preparePreset } from '../src/configuration/resolver';
 
-it('saves an explicit preset repair while retaining a retired legacy default', async () => {
-  const retiredConfiguration = structuredClone(DEFAULT_CONFIGURATION);
-  retiredConfiguration.activeProvider = 'chrome-ai';
-  retiredConfiguration.configuration!.presets[0]!.provider = 'chrome-ai';
-  const f = fixture(retiredConfiguration);
-  const before = ready(await f.owner({ action: 'read' }));
-  const original = createSettingsDraft(before.settings);
-  const retired = original.values.configuration.presets[0]!;
-  expect(() => preparePreset(before.settings, retired)).toThrow('has been retired');
-  let draft = editSettingsDraft(original, {
-    type: 'preset-local-provider',
-    provider: 'openai-compatible',
-  });
-  draft = editSettingsDraft(draft, { type: 'preset', patch: { model: 'fixture-model' } });
-  draft = editSettingsDraft(draft, {
-    type: 'connection',
-    id: 'default',
-    patch: { apiKey: 'fixture-key' },
-  });
-  const saved = ready(
-    await f.owner({
-      action: 'commit',
-      baseline: before.revision,
-      settings: settingsForSave(draft),
-    }),
-  );
-  expect(saved.settings.activeProvider).toBe('chrome-ai');
-  const repaired = saved.settings.configuration!.presets.find((p) => p.id === retired.id)!;
-  expect(preparePreset(saved.settings, repaired)).toMatchObject({
-    choices: { provider: 'openai-compatible', remote: { model: 'fixture-model' } },
-    credential: 'fixture-key',
-  });
-  expect(() => preparePreset(saved.settings, retired)).toThrow('has been retired');
+it('rejects unsupported providers without rewriting saved settings', async () => {
+  const original = structuredClone(DEFAULT_CONFIGURATION);
+  Object.assign(original.configuration!.presets[0]!, { provider: 'chrome-ai' });
+  const f = fixture(original);
+  expect(await f.owner({ action: 'read' })).toMatchObject({ state: 'invalid' });
+  expect(f.storage.write).not.toHaveBeenCalled();
 });
 
 it('commits an unrelated edit after inspection without retargeting the saved account or API defaults', async () => {

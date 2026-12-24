@@ -2,27 +2,12 @@ import { actionChoiceKey, type ActionChoice } from '../../shared/model/custom-ac
 import { isRecord as record } from '../../shared/model/value.mts';
 import { validateSavedActionState, type CallChoices } from './contract';
 
-export const LEGACY_CHOICE_FIELDS = ['library', 'selected', 'previous'] as const;
-const CHOICE_FIELDS = [...LEGACY_CHOICE_FIELDS, 'builtinPresetId', 'sharedActionId'];
+const CHOICE_FIELDS = ['library', 'selected', 'previous', 'builtinPresetId', 'sharedActionId'];
 const STORED_FIELDS = [...CHOICE_FIELDS, 'schema'];
 
 export function validatePart(value: unknown, keys: readonly string[]) {
   validateSavedActionState(value);
   if (Object.keys(value).some((key) => !keys.includes(key))) throw new Error('Invalid Call data.');
-}
-
-export function legacyChoices(value: unknown): CallChoices {
-  validatePart(value, LEGACY_CHOICE_FIELDS);
-  const choices = value as CallChoices;
-  const library = new Map(
-    (choices.library ?? []).map((choice) => [actionChoiceKey(choice), choice]),
-  );
-  for (const choice of [choices.previous, choices.selected]) {
-    if (choice) library.set(actionChoiceKey(choice), choice);
-  }
-  const migrated = { ...choices, library: [...library.values()] };
-  validateSavedActionState(migrated);
-  return migrated;
 }
 
 /** The library owns each custom choice. Slots persist only references to its entries. */
@@ -73,9 +58,7 @@ export function deserializeChoices(value: unknown): CallChoices {
 /** Preserve readable entries when the user explicitly resets a damaged selection. */
 export function recoverChoices(value: unknown): CallChoices | undefined {
   if (!record(value)) return { library: [] };
-  const current = Object.hasOwn(value, 'schema');
-  const fields: readonly string[] = current ? STORED_FIELDS : LEGACY_CHOICE_FIELDS;
-  if ((current && value.schema !== 2) || Object.keys(value).some((key) => !fields.includes(key)))
+  if (value.schema !== 2 || Object.keys(value).some((key) => !STORED_FIELDS.includes(key)))
     return undefined;
   const library = new Map<string, ActionChoice>();
   function add(choice: unknown) {
@@ -94,7 +77,7 @@ export function recoverChoices(value: unknown): CallChoices | undefined {
   }
   if (Array.isArray(value.library)) for (const choice of value.library) add(choice);
   const resolve = (choice: unknown) =>
-    current ? (typeof choice === 'string' ? library.get(choice) : undefined) : add(choice);
+    typeof choice === 'string' ? library.get(choice) : undefined;
   const previous = resolve(value.previous);
   const selected = resolve(value.selected);
   let builtinPresetId: string | undefined;

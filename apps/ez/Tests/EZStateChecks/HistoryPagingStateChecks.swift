@@ -3,6 +3,7 @@ import Foundation
 import SaulTestSupport
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 @MainActor func historyPagingStateChecks() -> [CheckCase] {
     [
@@ -181,7 +182,7 @@ import SaulTestSupport
                 directory: directory,
                 readHistoryEntry: { id in
                     calls[id, default: 0] += 1
-                    return try await reader.entry(id)
+                    return try await reader.entryForSelection(id)
                 })
             defer { model.shutdown() }
             await model.refreshHistory()?.value
@@ -243,7 +244,7 @@ import SaulTestSupport
                 directory: directory,
                 readHistoryEntry: { id in
                     if fail { throw EZError("Fixture refresh failure") }
-                    return try await reader.entry(id)
+                    return try await reader.entryForSelection(id)
                 })
             defer { model.shutdown() }
             await model.refreshHistory()?.value

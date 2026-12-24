@@ -27,7 +27,6 @@ interface SetupOptions {
   skipBuild?: boolean;
   verify?: boolean;
   codex?: boolean;
-  migrateLegacy?: boolean;
   extensionId?: string;
   installDir?: string;
   extensionDir?: string;
@@ -49,7 +48,7 @@ export const help = `Selective setup (run from any directory)
 
 Components:
   extension  Chrome extension; reading and history require the chatgpt helper
-  chatgpt    Node helper for shared history, ChatGPT sign-in, inference and summaries
+  chatgpt    Node helper for shared history and settings
   tabs       Optional Node helper for external tab tools and native window names
   actions    Optional Node helper for custom Summarize actions
   ez         Independent native macOS app (no Node runtime dependency)
@@ -68,7 +67,6 @@ Options:
   --manifest-dir DIR        Chrome NativeMessagingHosts override
   --applications-dir DIR    EZ installation directory (defaults to ~/Applications)
   --codex                   Explicitly register the tabs helper with Codex
-  --migrate-legacy          Confirm the one-time disconnected helper migration window
 
 Chrome loading/reloading remains a user action. --codex requires tabs.
 Node 24/pinned pnpm build browser artifacts; Apple tools build EZ.
@@ -99,17 +97,10 @@ export function createPlan(
     throw Error('Use --remove-skill with --components skill alone.');
   if (!components.length || components.some((v) => !choices.includes(v)))
     throw new Error(`Select --components from ${choices.join(',')}.`);
-  if (
-    options.prepare &&
-    (options.skipBuild || options.verify || options.codex || options.migrateLegacy)
-  )
-    throw new Error(
-      '--prepare cannot combine with --skip-build, --verify, --codex or --migrate-legacy.',
-    );
-  if (options.verify && (options.skipBuild || options.codex || options.migrateLegacy))
-    throw new Error('--verify cannot combine with --skip-build, --codex or --migrate-legacy.');
-  if (options.migrateLegacy && !components.some((v) => ['tabs', 'chatgpt', 'actions'].includes(v)))
-    throw new Error('--migrate-legacy requires a helper component.');
+  if (options.prepare && (options.skipBuild || options.verify || options.codex))
+    throw new Error('--prepare cannot combine with --skip-build, --verify or --codex.');
+  if (options.verify && (options.skipBuild || options.codex))
+    throw new Error('--verify cannot combine with --skip-build or --codex.');
   if (options.codex && !components.includes('tabs'))
     throw new Error('--codex requires the tabs component.');
   if (
@@ -163,7 +154,6 @@ export function createPlan(
         manifestDir: options.manifestDir,
         platform,
         home,
-        chatgpt: component === 'chatgpt',
         component: component as 'tabs' | 'chatgpt' | 'actions',
       }),
     }));
@@ -199,7 +189,6 @@ export function createPlan(
             dirname(hosts[0].manifestPath),
             '--components',
             hosts.map((host) => host.component).join(','),
-            ...(options.migrateLegacy ? ['--migrate-legacy'] : []),
           ],
           browser,
         );
@@ -523,7 +512,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         'skip-build': { type: 'boolean' },
         verify: { type: 'boolean' },
         codex: { type: 'boolean' },
-        'migrate-legacy': { type: 'boolean' },
         help: { type: 'boolean' },
       },
     });

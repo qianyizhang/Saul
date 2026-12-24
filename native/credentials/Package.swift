@@ -35,7 +35,11 @@ let package = Package(
       ],
       path: "Tests/OwnerSupport"),
     .executableTarget(
-      name: "CredentialChecks", dependencies: ["SaulCredentialClient", "SaulCredentialOwner"],
+      name: "CredentialChecks",
+      dependencies: [
+        "SaulCredentialClient", "SaulCredentialOwner", "SaulTestSupport",
+        "SaulCredentialTestSupport",
+      ],
       path: "Tests/CredentialChecks"),
     .executableTarget(
       name: "CredentialOwnerChecks",

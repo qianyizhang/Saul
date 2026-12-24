@@ -148,7 +148,7 @@ import SaulTestSupport
             _ = try historySQL(store.url, "UPDATE ez_entry SET input_image=NULL")
             try expectThrows(EZError.self) { _ = try store.inputImage(for: saved) }
         },
-        CheckCase("actions: seed once, preserve edited or removed starters and decode old actions") { _ in
+        CheckCase("actions: seed current starters and decode old actions") { _ in
             var config = Configuration.starters(model: "fixture", effort: "low", fast: false)
             let originals = config.actions
             config.addSearchAndMeme()
@@ -158,8 +158,8 @@ import SaulTestSupport
             }
             try expect(config.actions.starts(with: originals), "Existing actions replaced")
             config.actions.removeAll { $0.webSearch }
-            let before = config
-            try expect(!config.addSearchAndMeme() && config == before, "Removed starter returned")
+            let reopened = try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(config))
+            try expectEqual(reopened.actions, config.actions, "Removed starter returned")
             let old =
                 "{\"id\":\"\(UUID())\",\"name\":\"Old\",\"presetID\":\"\(UUID())\",\"template\":\"{{text}}\"}"
             let action = try JSONDecoder().decode(Action.self, from: Data(old.utf8))

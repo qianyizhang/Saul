@@ -17,8 +17,8 @@ if [[ -n "$extension_id" && ! "$extension_id" =~ ^[a-p]{32}$ ]]; then
     printf 'Invalid Saul extension ID.\n' >&2
     exit 1
 fi
-./scripts/credentials-swift.sh build -c release --product SaulCredentials
-bin_dir=$(./scripts/credentials-swift.sh build -c release --show-bin-path)
+./scripts/swift.sh --credentials build -c release --product SaulCredentials
+bin_dir=$(./scripts/swift.sh --credentials build -c release --show-bin-path)
 mkdir -p dist
 staging=$(mktemp -d "$PWD/dist/.saul-credentials-build.XXXXXX")
 trap 'rm -rf "$staging"' EXIT

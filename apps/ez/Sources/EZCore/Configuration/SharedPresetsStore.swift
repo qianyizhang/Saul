@@ -16,7 +16,7 @@ public final class SharedPresetsStore {
             {
                 throw EZError("Settings paths must be regular files.")
             }
-            var document = try ConnectionSettingsMigration.document(SharedSettingsDocument.load(at: url))
+            var document = try SharedSettingsDocument.load(at: url)
             let before = try SharedSettingsDocument.library(document).connections
             let result = try change(&document)
             let after = try SharedSettingsDocument.library(document).connections
@@ -30,19 +30,13 @@ public final class SharedPresetsStore {
         }
     }
 
-    private func readDocument() throws -> [String: Any] {
-        let original = try SharedSettingsDocument.load(at: url)
-        let upgraded = try ConnectionSettingsMigration.document(original)
-        if NSDictionary(dictionary: original).isEqual(to: upgraded) { return original }
-        return try update { $0 }
-    }
     public func readAppSection(_ section: String) throws -> (revision: Int, value: [String: Any]?) {
-        try appSection(readDocument(), section)
+        try appSection(SharedSettingsDocument.load(at: url), section)
     }
     func configurationSnapshot() throws -> (
         revision: Int, value: [String: Any]?, library: SharedPresets, actions: [Action]
     ) {
-        let document = try readDocument()
+        let document = try SharedSettingsDocument.load(at: url)
         let scope = try appSection(document, "configuration")
         return (
             scope.revision, scope.value, try SharedSettingsDocument.library(document),
@@ -97,7 +91,7 @@ public final class SharedPresetsStore {
         }
     }
     public func read() throws -> SharedPresets {
-        try SharedSettingsDocument.library(readDocument())
+        try SharedSettingsDocument.library(SharedSettingsDocument.load(at: url))
     }
     public func save(_ presets: [ModelPreset], revision: Int, connections: [ConnectionDefinition]? = nil)
         throws
@@ -181,11 +175,6 @@ public final class SharedPresetsStore {
         section.merge(fields) { _, new in new }
         document["modelPresets"] = section
         return saved
-    }
-    public func migrate(_ presets: [ModelPreset], connections: [ConnectionDefinition]? = nil) throws
-        -> SharedPresets
-    {
-        try update { document in try importPresets(&document, presets, connections: connections) }
     }
     private func importPresets(
         _ document: inout [String: Any], _ presets: [ModelPreset], connections: [ConnectionDefinition]?

@@ -62,19 +62,11 @@ function savedChoices(): Configuration {
       model: 'speech-model',
       speechOptions: { voice: 'cedar' },
     },
-    {
-      id: 'retired',
-      name: 'Retired',
-      provider: 'chrome-ai',
-      model: 'gemini-nano',
-      temperature: 0.7,
-      topK: 6,
-    },
   );
   return settings;
 }
 
-it.each(['other', 'plan-b', 'speech', 'preset-illustration', 'retired'])(
+it.each(['other', 'plan-b', 'speech', 'preset-illustration'])(
   'inspecting %s leaves all owned values and the save payload unchanged',
   (id) => {
     const original = createSettingsDraft(savedChoices());

@@ -21,48 +21,37 @@ public actor HistoryReader {
     }
 
     public func list(
-        _ view: HistoryListView, search: String = "", visibility: HistoryVisibility = .visible,
+        search: String = "", visibility: HistoryVisibility = .visible,
         after cursor: HistoryCursor? = nil, limit: Int = 100, record: HistoryStore.RecordID? = nil,
         bookmarksOnly: Bool = false
     ) throws -> HistoryPage {
         try Task.checkCancellation()
         return try HistoryStore(reading: directory).list(
-            view, search: search, visibility: visibility, after: cursor, limit: limit, record: record,
+            search: search, visibility: visibility, after: cursor, limit: limit, record: record,
             bookmarksOnly: bookmarksOnly)
     }
 
     public func get(
-        _ id: HistoryStore.RecordID, view: HistoryDetailView = .lookup,
+        _ id: HistoryStore.RecordID,
         visibility: HistoryVisibility = .visible
     ) throws -> HistoryRecord<HistoryEntry>? {
         try Task.checkCancellation()
-        return try HistoryStore(reading: directory).get(id, view: view, visibility: visibility)
+        return try HistoryStore(reading: directory).get(id, visibility: visibility)
     }
 
     public func entries(
-        _ id: HistoryStore.RecordID, view: HistoryEntryView = .attempts,
+        _ id: HistoryStore.RecordID,
         visibility: HistoryVisibility = .visible,
         after cursor: HistoryEntryCursor? = nil
     ) throws -> HistoryEntryPage {
         try Task.checkCancellation()
         return try HistoryStore(reading: directory).entries(
-            id, view: view, visibility: visibility, after: cursor)
-    }
-
-    public func attachment(_ ref: HistoryAttachmentRef, visibility: HistoryVisibility = .visible) throws
-        -> Data?
-    {
-        try Task.checkCancellation()
-        return try HistoryStore(reading: directory).attachment(ref, visibility: visibility)
+            id, visibility: visibility, after: cursor)
     }
 
     public func count(search: String, excluding identities: [HistoryStore.RecordID]) throws -> Int {
         try Task.checkCancellation()
         return try HistoryStore(reading: directory).count(search: search, excluding: identities)
-    }
-
-    public func entry(_ id: HistoryStore.RecordID) throws -> HistoryEntry? {
-        try get(id)?.value
     }
 
     public func entryForSelection(_ id: HistoryStore.RecordID) throws -> HistoryEntry? {

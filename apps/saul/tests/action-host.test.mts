@@ -99,7 +99,6 @@ function connect(root: string, clock?: string, env: NodeJS.ProcessEnv = process.
 it('coexists with both existing hosts, preserves their payloads and supports retained-generation restoration', async () => {
   const options = await install(['tabs', 'chatgpt']);
   const previous = verifyInstallation(options.installDir, 'chatgpt');
-  if (previous.legacy) throw new Error('Expected managed generation.');
   const before = await readFile(join(options.installDir, 'bridge/chatgpt/plan-host.mjs'));
   await installHelpers({ ...options, components: ['actions'] });
   expect(await readFile(join(options.installDir, 'bridge/chatgpt/plan-host.mjs'))).toEqual(before);

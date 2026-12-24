@@ -5,6 +5,7 @@ import Foundation
 import SaulTestSupport
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 @MainActor private struct Client {
     let home: URL

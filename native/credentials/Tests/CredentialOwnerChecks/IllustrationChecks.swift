@@ -170,7 +170,9 @@ import SaulTestSupport
         ],
       ] {
         let data = try JSONSerialization.data(withJSONObject: object)
-        try expectThrows(OwnerRequestError.self) { _ = try ImagesClient.decodePNG(data) }
+        try expectThrows(OwnerRequestError.self) {
+          _ = try ImagesClient.decodeImage(data, format: "png")
+        }
       }
       let fixture = HTTPFixture { _ in
         var reply = HTTPReply("{}")

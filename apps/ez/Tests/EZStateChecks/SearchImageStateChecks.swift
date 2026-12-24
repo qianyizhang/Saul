@@ -7,6 +7,7 @@ import SaulNativeValues
 import SaulTestSupport
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 @MainActor func searchImageStateChecks() -> [CheckCase] {
     [

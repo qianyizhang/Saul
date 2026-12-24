@@ -24,11 +24,8 @@ interface GenerationReceipt {
   helpers: Partial<Record<Component, HelperConfiguration>>;
   files: Record<string, string>;
 }
-type LoadedGeneration = GenerationReceipt & { path: string; legacy?: false };
-type ActiveInstallation =
-  | LoadedGeneration
-  | { legacy: true; generation?: never; helpers?: never; path?: never }
-  | undefined;
+type LoadedGeneration = GenerationReceipt & { path: string };
+type ActiveInstallation = LoadedGeneration | undefined;
 interface FileSnapshot {
   data: string;
   mode: number;
@@ -61,17 +58,14 @@ export interface InstallOptions {
   manifestDir?: string;
   platform?: string;
   home?: string;
-  chatgpt?: boolean;
   component?: Component;
   components?: string[];
-  migrateLegacy?: boolean;
 }
 interface InstallDependencies {
   source?: string;
   node?: string;
   environment?: NodeJS.ProcessEnv;
   filesystem?: InstallationFs;
-  inspectLegacyProcesses?: (root: string) => number;
   verify?: (path: string, node: string, io: InstallationFs) => void | Promise<void>;
 }
 import { errorCode } from '../../shared/model/value.mts';
@@ -129,7 +123,6 @@ export function installationPlan({
   manifestDir,
   platform = process.platform,
   home = homedir(),
-  chatgpt = false,
   component: selectedComponent,
 }: InstallOptions) {
   if (!/^[a-p]{32}$/.test(extensionId ?? ''))
@@ -151,7 +144,7 @@ export function installationPlan({
   if (!browsers[platform]?.[browser])
     throw new Error('Supported: macOS/Linux; chrome, chromium, edge, brave');
   const root = resolve(installDir ?? join(home, '.saul'));
-  const component = selectedComponent ?? (chatgpt ? 'chatgpt' : 'tabs');
+  const component = selectedComponent ?? 'tabs';
   return {
     root,
     bin: join(root, 'bin'),
@@ -362,7 +355,8 @@ function receipt(root: string, name: string, io: InstallationFs): LoadedGenerati
 function active(root: string, io: InstallationFs): ActiveInstallation {
   const bridge = info(join(root, 'bridge'), io);
   if (!bridge) return;
-  if (bridge.isDirectory()) return { legacy: true };
+  if (bridge.isDirectory())
+    throw new Error('Unsupported flat helper installation. Existing files preserved.');
   if (!bridge.isSymbolicLink()) throw new Error('Unexpected installed bridge path.');
   const target = io.readlinkSync(join(root, 'bridge'));
   if (
@@ -409,7 +403,7 @@ function recover(root: string, io: InstallationFs) {
     !transactionPattern.test(journal.id) ||
     !generationPattern.test(journal.next) ||
     (journal.previous !== null && !generationPattern.test(journal.previous)) ||
-    typeof journal.legacy !== 'boolean' ||
+    journal.legacy !== false ||
     typeof journal.hadBin !== 'boolean' ||
     !Array.isArray(journal.registrations)
   )
@@ -483,19 +477,7 @@ function recover(root: string, io: InstallationFs) {
       atomicFile(item.path, Buffer.from(item.before.data, 'base64'), item.before.mode, io);
     else if (now) io.unlinkSync(item.path);
   }
-  if (journal.legacy) {
-    const backup = join(root, `.legacy-${journal.id}`);
-    for (const name of ['bridge', 'bin']) {
-      const old = join(backup, name);
-      if (!info(old, io)) continue;
-      directory(old, io);
-      const target = join(root, name);
-      if (name === 'bin') removeExpectedLink(target, 'bridge/bin', io);
-      else if (info(target, io)) throw new Error('Legacy bridge changed during recovery.');
-      io.renameSync(old, target);
-    }
-  } else if (!journal.previous && !journal.hadBin)
-    removeExpectedLink(join(root, 'bin'), 'bridge/bin', io);
+  if (!journal.previous && !journal.hadBin) removeExpectedLink(join(root, 'bin'), 'bridge/bin', io);
   io.unlinkSync(path);
   syncDirectory(root, io);
 }
@@ -580,33 +562,6 @@ function lock(root: string, io: InstallationFs) {
     throw error;
   }
 }
-function legacyProcesses(root: string) {
-  const out = execFileSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8' });
-  return out.split('\n').filter((line) => {
-    const match = line.trim().match(/^(\d+)\s+(.*)$/);
-    return (
-      match &&
-      Number(match[1]) !== process.pid &&
-      (match[2].includes(join(root, 'bridge') + '/') || match[2].includes(join(root, 'bin') + '/'))
-    );
-  }).length;
-}
-function requireLegacyIdle(root: string, inspect: (root: string) => number) {
-  let count;
-  try {
-    count = inspect(root);
-    if (!Number.isSafeInteger(count) || count < 0)
-      throw new Error('Invalid process inspection result.');
-  } catch (error) {
-    throw new Error(
-      'Legacy helper activity is uncertain. Keep applications disconnected and resolve process inspection before migration.',
-      { cause: error },
-    );
-  }
-  if (count)
-    throw new Error('Legacy helper processes are still active. Disconnect them before migration.');
-}
-
 function verifySyntax(path: string, node: string, io: InstallationFs) {
   for (const file of safeFiles(path, io).filter((p) => p.endsWith('.mjs'))) {
     try {
@@ -630,18 +585,12 @@ function activate(
     id,
     next: name,
     previous: previous?.generation ?? null,
-    legacy: Boolean(previous?.legacy),
+    legacy: false,
     hadBin: Boolean(info(join(root, 'bin'), io)),
     registrations,
   };
   atomicFile(join(root, '.install-transaction.json'), JSON.stringify(journal), 0o600, io);
-  if (previous?.legacy) {
-    const backup = join(root, `.legacy-${id}`);
-    directory(backup, io, true);
-    io.renameSync(join(root, 'bridge'), join(backup, 'bridge'));
-    io.renameSync(join(root, 'bin'), join(backup, 'bin'));
-  }
-  if (!previous || previous.legacy) atomicLink(join(root, 'bin'), 'bridge/bin', io);
+  if (!previous) atomicLink(join(root, 'bin'), 'bridge/bin', io);
   for (const registration of registrations) {
     if (registration.after === null) {
       if (info(registration.path, io)) io.unlinkSync(registration.path);
@@ -659,11 +608,10 @@ export async function installHelpers(
     node = process.execPath,
     environment = process.env,
     filesystem: io = fs,
-    inspectLegacyProcesses = legacyProcesses,
     verify = verifySyntax,
   }: InstallDependencies = {},
 ) {
-  const components = [...new Set(options.components ?? [options.chatgpt ? 'chatgpt' : 'tabs'])];
+  const components = [...new Set(options.components ?? ['tabs'])];
   if (!components.length || components.some((c) => !entries[c]))
     throw new Error('Choose helper components: tabs,chatgpt,actions.');
   // Validate plans before creating an installation directory.
@@ -671,7 +619,6 @@ export async function installHelpers(
     installationPlan({
       ...options,
       component: component as Component,
-      chatgpt: component === 'chatgpt',
     }),
   );
   const root = canonicalRoot(options.installDir ?? join(options.home ?? homedir(), '.saul'), io);
@@ -680,21 +627,7 @@ export async function installHelpers(
   try {
     recover(root, io);
     const previous = active(root, io);
-    if (previous?.legacy) {
-      directory(join(root, 'bin'), io);
-      const installed = Object.keys(entries).filter((component) =>
-        info(join(root, 'bridge', entries[component][0]), io),
-      );
-      if (!installed.length || installed.some((c) => !components.includes(c)))
-        throw new Error(
-          `Legacy migration must select all installed helpers: ${installed.join(',') || 'installation is incomplete'}.`,
-        );
-      if (!options.migrateLegacy)
-        throw new Error(
-          'Legacy helpers require a one-time maintenance window. Disconnect both native connections and the Saul MCP connection, then retry with --migrate-legacy.',
-        );
-      requireLegacyIdle(root, inspectLegacyProcesses);
-    } else if (!previous && info(join(root, 'bin'), io))
+    if (!previous && info(join(root, 'bin'), io))
       throw new Error('Unmanaged launcher directory; refusing to replace it.');
     const helpers: Record<string, HelperConfiguration> = structuredClone(previous?.helpers ?? {});
     for (const component of components) {
@@ -702,7 +635,6 @@ export async function installHelpers(
         ...options,
         installDir: root,
         component: component as Component,
-        chatgpt: component === 'chatgpt',
       });
       directory(dirname(plan.manifestPath), io, true);
       const before = snapshot(plan.manifestPath, io);
@@ -819,7 +751,6 @@ export async function installHelpers(
     io.renameSync(staging, generation);
     syncDirectory(join(root, 'generations'), io);
     receipt(root, name, io);
-    if (previous?.legacy) requireLegacyIdle(root, inspectLegacyProcesses);
     const registrations = components.map((component) => {
       const value = helpers[component];
       return {
@@ -836,7 +767,6 @@ export async function installHelpers(
       generation: name,
       previous: previous?.generation ?? null,
       components,
-      legacyBackup: previous?.legacy ? `.legacy-${id}` : null,
     };
   } catch (error) {
     if (journalWritten) {
@@ -869,17 +799,6 @@ export function verifyInstallation(
     throw new Error('Installation recovery is pending; rerun the installer before verification.');
   const selected = active(root, io);
   if (!selected) throw new Error('Helper runtime is not installed.');
-  if (selected.legacy) {
-    if (source)
-      throw new Error(
-        'Legacy helper freshness cannot be verified; use the explicit generation migration.',
-      );
-    if (!entries[component]) throw new Error(`Unknown helper: ${component}`);
-    directory(join(root, 'bin'), io);
-    regular(join(root, 'bin', launchers[component]), io);
-    regular(join(root, 'bridge', entries[component][0]), io);
-    return { legacy: true as const, generation: null, previous: null };
-  }
   const helper = selected.helpers[component];
   if (!helper) throw new Error(`Helper is not installed: ${component}`);
   const registered = JSON.parse(io.readFileSync(helper.manifestPath, 'utf8'));
@@ -911,8 +830,7 @@ export function restoreGeneration(
   try {
     recover(root, io);
     const current = active(root, io);
-    if (!current || current.legacy)
-      throw new Error('Explicit generation recovery requires a managed installation.');
+    if (!current) throw new Error('Explicit generation recovery requires a managed installation.');
     const target = receipt(root, generation, io);
     if (current.generation === target.generation)
       return { root, generation, previous: current.previous };

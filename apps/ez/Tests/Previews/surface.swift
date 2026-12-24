@@ -5,6 +5,7 @@ import SaulNativeValues
 import SwiftUI
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 @main enum EZSurfacePreviewEntry {
     @MainActor static func main() {

@@ -56,8 +56,7 @@ export function validateCallEditorBridge(value: unknown): asserts value is CallE
           (source.kind !== 'chrome' && source.kind !== 'shared') ||
           typeof source.revision !== 'number' ||
           !Number.isSafeInteger(source.revision) ||
-          source.revision < 0 ||
-          (source.migrationBlocked !== undefined && typeof source.migrationBlocked !== 'string')
+          source.revision < 0
         )
           break;
         validateSavedActionState(value.choices);

@@ -5,6 +5,7 @@ import SaulTestSupport
 import SwiftUI
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 /// Real SwiftUI row buttons, window-local mouse events, and no global input or personal data.
 @main struct ClickTargetChecks {

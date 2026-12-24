@@ -25,10 +25,7 @@ Native and Tab board commands retain their existing full reader workflow.
 These use the saved Call choice and may open setup to choose a default
 Write Model Preset. The reader identifies when starting also saves a choice.
 
-When Saul opens older settings, it keeps an existing explicit summary preset
-reference. An older connection-only choice migrates only if exactly one Write
-preset matches that bound plan account and the old model and options
-(GPT-6 Luna, medium effort, Fast off). Otherwise choose a preset explicitly.
+Choose a Write preset again if you only saved a pre-Action summary choice.
 Historical routes remain available through **Retry unfinished** when their
 saved bindings still resolve.
 

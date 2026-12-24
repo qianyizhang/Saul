@@ -55,13 +55,12 @@ import SaulTestSupport
     return events
   }
 
-  func catalog(_ key: String, intent: String? = nil, legacyForce: Bool? = nil, version: Int = 2)
+  func catalog(_ key: String, intent: String? = nil)
     async throws -> ConnectionCatalog
   {
     var value: [String: Any] = ["action": "connection-catalog", "connectionKey": key]
     if let intent { value["intent"] = intent }
-    if let legacyForce { value["force"] = legacyForce }
-    guard let catalog = try await run(value, version: version).first?["catalog"] else {
+    guard let catalog = try await run(value).first?["catalog"] else {
       throw CredentialStorageError("No catalog from owner")
     }
     return try JSONDecoder().decode(

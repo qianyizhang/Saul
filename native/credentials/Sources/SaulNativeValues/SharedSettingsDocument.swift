@@ -29,7 +29,7 @@ public enum SharedSettingsDocument {
   }
 
   public static func readLibrary(at url: URL = defaultURL) throws -> SharedPresets {
-    try library(ConnectionSettingsMigration.document(load(at: url)))
+    try library(load(at: url))
   }
 
   public static func load(at url: URL) throws -> [String: Any] {
@@ -39,6 +39,9 @@ public enum SharedSettingsDocument {
     }
     guard let value = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
       throw NativeValueError("Shared settings must be a JSON object.")
+    }
+    guard (value["modelPresets"] as? [String: Any])?["providers"] == nil else {
+      throw NativeValueError("Unsupported settings format. Existing settings preserved.")
     }
     return value
   }

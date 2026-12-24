@@ -17,10 +17,6 @@ import {
   movedSnapshot,
 } from '../native/workspace.mts';
 import { APP_TOOLS } from '../shared/protocol/app-protocol.mts';
-import { createWindowLabels } from '../native/window-labels.mts';
-import { mkdtempSync, rmSync, readFileSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 const session = 'a'.repeat(16);
 let snapshot: TabSnapshot,
@@ -280,38 +276,24 @@ it('returning to the current layout clears the previous approval without mutatio
   await expect(workspace('saul_workspace_apply', approve(original))).rejects.toThrow('Approval');
 });
 
-it('shares reviewed labels through the extension across MCP restart and retires helper labels', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'saul-window-labels-'));
-  try {
-    workspace = createWorkspace({
-      call: call as ToolCaller,
-      labels: createWindowLabels(directory),
-    });
-    const proposal = await propose();
-    expect(createWindowLabels(directory).get(session)).toEqual({});
-    const applied = await workspace('saul_workspace_apply', approve(proposal));
-    expect(applied.structuredContent.snapshot!.windows).toEqual([
-      { id: 1, title: 'Work', focused: false },
-      { id: 100, title: 'Reading', focused: false },
-    ]);
-    const restarted = createWorkspace({
-      call: call as ToolCaller,
-      labels: createWindowLabels(directory),
-    });
-    const refreshed = await restarted('saul_workspace_show', { session });
-    expect(refreshed.structuredContent.snapshot!.windows).toEqual(
-      applied.structuredContent.snapshot!.windows,
-    );
-    expect(refreshed.structuredContent.proposal).toBeNull();
-    const file = join(directory, 'workspace-labels.json');
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
-      [session]: {},
-    });
-    expect(statSync(file).mode & 0o777).toBe(0o600);
-    expect(createWindowLabels(directory).get('b'.repeat(16))).toEqual({});
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+it('shares reviewed labels through the extension across MCP restart', async () => {
+  workspace = createWorkspace({
+    call: call as ToolCaller,
+  });
+  const proposal = await propose();
+  const applied = await workspace('saul_workspace_apply', approve(proposal));
+  expect(applied.structuredContent.snapshot!.windows).toEqual([
+    { id: 1, title: 'Work', focused: false },
+    { id: 100, title: 'Reading', focused: false },
+  ]);
+  const restarted = createWorkspace({
+    call: call as ToolCaller,
+  });
+  const refreshed = await restarted('saul_workspace_show', { session });
+  expect(refreshed.structuredContent.snapshot!.windows).toEqual(
+    applied.structuredContent.snapshot!.windows,
+  );
+  expect(refreshed.structuredContent.proposal).toBeNull();
 });
 
 it('label-only changes require review and do not move Chrome tabs', async () => {
@@ -337,32 +319,6 @@ it('label-only changes require review and do not move Chrome tabs', async () => 
       dryRun: false,
     }),
   );
-});
-
-it('imports existing helper labels on apply without overriding labels already shared by the extension', async () => {
-  const labels = createWindowLabels();
-  labels.save(session, { 1: 'Old work', 2: 'Old reading' }, [session]);
-  snapshot.windows[0].title = 'Extension work';
-  workspace = createWorkspace({ call: call as ToolCaller, labels });
-  const shown = await workspace('saul_workspace_show', { session });
-  expect(shown.structuredContent.snapshot!.windows.map((w) => w.title)).toEqual([
-    'Extension work',
-    'Old reading',
-  ]);
-  expect(call.mock.calls.some(([name]) => name === 'saul_windows_label')).toBe(false);
-  const plan = await workspace('saul_workspace_propose', {
-    session,
-    revision: shown.structuredContent.revision,
-    summary: '',
-    windows: [
-      { windowId: 1, title: 'Work', tabIds: [12, 20] },
-      { title: 'Reading', tabIds: [21] },
-    ],
-  });
-  expect(
-    (await workspace('saul_workspace_apply', approve(plan))).structuredContent.proposal!.status,
-  ).toBe('applied');
-  expect(labels.get(session)).toEqual({});
 });
 
 it('deduplicates exact URLs by default in the preview and closes only reviewed copies after moves', async () => {
@@ -414,28 +370,6 @@ it('keeps an active duplicate and detects a label edit after preview', async () 
   });
   snapshot.windows[0].title = 'Changed elsewhere';
   await expect(workspace('saul_workspace_apply', approve(plan))).rejects.toThrow('stale');
-  expect(mutations()).toEqual([]);
-});
-
-it('imports helper labels even when the reviewed layout and titles already match', async () => {
-  const labels = createWindowLabels();
-  labels.save(session, { 1: 'Work', 2: 'Reading' }, [session]);
-  workspace = createWorkspace({ call: call as ToolCaller, labels });
-  const current = await workspace('saul_workspace_show', { session });
-  const plan = await workspace('saul_workspace_propose', {
-    session,
-    revision: current.structuredContent.revision,
-    summary: '',
-    windows: [
-      { windowId: 1, title: 'Work', tabIds: [12] },
-      { windowId: 2, title: 'Reading', tabIds: [20, 21] },
-    ],
-  });
-  expect(plan.structuredContent.proposal).not.toBeNull();
-  expect(
-    (await workspace('saul_workspace_apply', approve(plan))).structuredContent.proposal!.status,
-  ).toBe('applied');
-  expect(snapshot.windows.map((w) => w.title)).toEqual(['Work', 'Reading']);
   expect(mutations()).toEqual([]);
 });
 

@@ -49,10 +49,10 @@ import SaulTestSupport
                 _ = try await reader.page(search: "other", after: first.next)
             }
             let original = expected.last!
-            let detail = try await reader.entry(original.recordID)
+            let detail = try await reader.get(original.recordID)?.value
             try expectEqual(detail, original, "Detail changed frozen input or full output")
             try store.delete(original.recordID)
-            let deleted = try await reader.entry(original.recordID)
+            let deleted = try await reader.get(original.recordID)?.value
             try expect(deleted == nil, "Deleted detail was cached by the reader")
         },
         CheckCase("history pages: live and persisted action rows share their complete projection") {

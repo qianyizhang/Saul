@@ -7,7 +7,7 @@ import { ConnectionSettings, ConnectionPresetWarnings } from './ConnectionSettin
 import { AgentAccess } from './AgentAccess';
 import { NativeBridge } from './NativeBridge';
 import { BrowserLocalConnections } from './BrowserLocalConnections';
-import { SharedCredentialSettings, SharedAPIKeyStatus } from './SharedCredentialSettings';
+import { SharedCredentialSettings } from './SharedCredentialSettings';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { useConfirmation } from '../../ui/ConfirmationProvider';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -357,9 +357,6 @@ export function Settings({
               change={draft.setCredentialOwner}
             />
           </section>
-          {settings.sharedCredentials === 'saul' && section === 'connections' && (
-            <SharedAPIKeyStatus disabled={locked || dirty} />
-          )}
           <PresetSettings
             actions={draft.actions}
             presets={configuration.presets}
@@ -431,9 +428,7 @@ export function Settings({
           />
           {section === 'reading' &&
             defaultPreset &&
-            (!defaultPreset.model.trim() ||
-            defaultPreset.provider === 'chrome-ai' ||
-            missingConnection ? (
+            (!defaultPreset.model.trim() || missingConnection ? (
               <button
                 type="button"
                 className="btn"

@@ -2,30 +2,9 @@ import Darwin
 import Foundation
 import SaulCredentialClient
 import SaulCredentialOwner
+import SaulCredentialTestSupport
 import SaulTestSupport
 
-private final class Records: CredentialRecords, @unchecked Sendable {
-  var values: [CredentialRecord: Data] = [:]
-  var denyRead = false
-  var denyWrite = false
-  func read(_ record: CredentialRecord) throws -> Data? {
-    if denyRead { throw CredentialStorageError("Synthetic denial") }
-    return values[record]
-  }
-  func contains(_ record: CredentialRecord) throws -> Bool { values[record] != nil }
-  func write(_ data: Data?, to record: CredentialRecord) throws {
-    if denyWrite { throw CredentialStorageError("Synthetic denial") }
-    values[record] = data
-  }
-}
-private enum Failure: Error { case check(String) }
-private func expect(_ value: @autoclosure () throws -> Bool, _ message: String) throws {
-  if try !value() { throw Failure.check(message) }
-}
-private func denied(_ operation: () throws -> Void) throws {
-  do { try operation() } catch is CredentialStorageError { return }
-  throw Failure.check("Expected denial")
-}
 @main struct OwnerChecks {
   @MainActor static func main() async {
     if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--coordination-hold" {
@@ -50,7 +29,7 @@ private func denied(_ operation: () throws -> Void) throws {
 
   @MainActor private static func connectionKeyStatusChecks(in root: URL) async throws {
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
-    let records = Records()
+    let records = FixtureCredentialRecords()
     let storage = SharedAuthStorage(records: records, directory: root)
     let endpoint = "https://api.example.test/v1"
     let other = "https://other.example.test/v1"
@@ -105,11 +84,11 @@ private func denied(_ operation: () throws -> Void) throws {
         "connectionKey": customID, "endpoint": endpoint, "key": "synthetic-status-key",
       ])
     let saved = records.values
-    records.denyWrite = true
+    records.rejectWrites = true
     try await check(customID, endpoint, connected: true, caller: .ez)
     try await reject(["connectionKey": customID, "endpoint": other])
     try expect(records.values == saved, "Status changed credential records")
-    records.denyWrite = false
+    records.rejectWrites = false
     try await request("connection-key-remove", ["connectionKey": customID, "endpoint": endpoint])
     try await check(customID, endpoint, connected: false, caller: .saul)
     try await reject(["connectionKey": customID, "endpoint": other])
@@ -125,7 +104,7 @@ private func denied(_ operation: () throws -> Void) throws {
         .utf8)
     try original.write(to: legacy)
     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: legacy.path)
-    let records = Records()
+    let records = FixtureCredentialRecords()
     let storage = SharedAuthStorage(records: records, directory: root)
     let empty = try await storage.read()
     try expect(empty.profiles.isEmpty, "A legacy sign-in was imported")
@@ -138,23 +117,23 @@ private func denied(_ operation: () throws -> Void) throws {
     try expect(
       state.hostID == "fixture-host" && state.selectedID == "saul-existing",
       "Existing shared registration changed")
-    records.denyRead = true
+    records.rejectReads = true
     do {
       _ = try await storage.read()
-      throw Failure.check("A denied shared read was not reported")
+      throw CheckFailure("A denied shared read was not reported")
     } catch is CredentialStorageError {}
-    records.denyRead = false
+    records.rejectReads = false
     try storage.saveKey(nil)
     try expect(records.values[.chatGPT] != nil, "Key removal removed ChatGPT")
     try storage.saveKey("fixture-new-key")
-    records.denyWrite = true
-    try denied { try storage.saveKey("fixture-rejected-key") }
-    records.denyWrite = false
+    records.rejectWrites = true
+    try expectThrows(CredentialStorageError.self) { try storage.saveKey("fixture-rejected-key") }
+    records.rejectWrites = false
     try expect(try storage.apiKey() == "fixture-new-key", "Denied replacement changed key")
     var replies: [[String: Any]] = []
     let owner = CredentialOwner(storage: storage) { replies.append($0) }
     let frame = try JSONSerialization.data(withJSONObject: [
-      "version": 1, "id": "test", "request": ["action": "status"],
+      "version": CredentialRequest.version, "id": "test", "request": ["action": "status"],
     ])
     try await owner.run(CredentialRequest.decode(frame, caller: .saul))
     let summary = try JSONSerialization.data(withJSONObject: replies)
@@ -177,7 +156,7 @@ private func denied(_ operation: () throws -> Void) throws {
       ])
       guard case .generate(let text) = try CredentialRequest.decode(frame, caller: .saul).operation
       else {
-        throw Failure.check("Validated generation request did not retain its command type")
+        throw CheckFailure("Validated generation request did not retain its command type")
       }
       return CredentialOwner.planContent(text)
     }
@@ -210,7 +189,7 @@ private func denied(_ operation: () throws -> Void) throws {
     ])
     do {
       try await owner.run(CredentialRequest.decode(generate, caller: .saul))
-      throw Failure.check("An existing account pause was lost")
+      throw CheckFailure("An existing account pause was lost")
     } catch let error as CredentialStorageError {
       try expect(error.localizedDescription.contains("paused"), "Expected preserved pause")
     }

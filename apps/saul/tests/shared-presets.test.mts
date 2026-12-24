@@ -161,9 +161,7 @@ it('shares edits, migrates once, keeps accounts outside presets, and refuses a s
                       library:
                         request.action === 'presets-read'
                           ? store.read()
-                          : request.action === 'presets-import'
-                            ? store.import(request.presets)
-                            : store.save(request.revision, request.presets, request.connections),
+                          : store.import(request.presets),
                     }),
             },
           }),
@@ -245,16 +243,11 @@ it('shares edits, migrates once, keeps accounts outside presets, and refuses a s
       fast: false,
     });
     second.settings.configuration!.presets.find((p) => p.id === migrated.id)!.effort = 'high';
-    second.settings.summaryConnectionKey = 'gpt-plan';
     expect(
       (await owner({ action: 'commit', baseline: second.revision, settings: second.settings }))
         .state,
     ).toBe('ready');
     expect(store.read().presets[0]!.effort).toBe('high');
-    expect(
-      new SharedPresetsStore(store.path).readScope('settings').value?.summaryConnectionKey,
-    ).toBeUndefined();
-    expect((await sharedPresets.load(stored)).summaryConnectionKey).toBeUndefined();
     expect(store.read().presets.find((p) => p.id === draw.id)).toEqual(draw);
     expect(JSON.parse(readFileSync(store.path, 'utf8')).appearance).toEqual({ theme: 'dark' });
     // An older writer can leave missing references. Loading keeps those actions repairable.
@@ -343,13 +336,14 @@ it('uses the shared provider fixture, preserves definitions on preset-only saves
     writeFileSync(
       store.path,
       JSON.stringify({
-        modelPresets: { revision: 0, presets: [], future: 'retained' },
-        apps: {
-          ez: { configuration: { revision: 1, value: { connections: fixture.connections } } },
+        modelPresets: {
+          revision: 0,
+          presets: [],
+          connections: fixture.connections,
+          future: 'retained',
         },
       }),
     );
-    // Native-scoped names migrate into the common owner rather than being replaced with defaults.
     expect(store.read().connections).toEqual(fixture.connections);
     const first = store.save(0, []);
     expect(first.connections).toEqual(fixture.connections);
@@ -367,8 +361,11 @@ it('uses the shared provider fixture, preserves definitions on preset-only saves
       expect(() => validateConnections(connections)).toThrow();
       expect(() =>
         validateStorageHelperRequest({
-          action: 'presets-save',
-          revision: saved.revision,
+          action: 'config-commit',
+          section: 'settings',
+          revision: 0,
+          value: {},
+          presetRevision: saved.revision,
           presets: [],
           connections,
         }),

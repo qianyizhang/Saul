@@ -10,7 +10,6 @@ import {
 } from '../protocol/shared-presets-contract.mts';
 import { isRecord } from './value.mts';
 import type { ModelPreset, ProviderType } from './presets.ts';
-import { CHROME_AI_RETIRED_MESSAGE } from './retired-provider.ts';
 
 export const SELECT_NEW_PRESET =
   'The saved connection has changed. Select a new preset in Settings, then start a new attempt.';
@@ -139,7 +138,6 @@ export function executionModel(value: unknown): ExecutionModel {
     'model request',
   );
   const { provider, credentialOwner } = snapshot;
-  if (provider === 'chrome-ai') throw new Error(CHROME_AI_RETIRED_MESSAGE);
   if (provider !== 'chatgpt-plan' && provider !== 'openai-compatible') throw invalid('provider');
   if (credentialOwner !== undefined && credentialOwner !== 'local' && credentialOwner !== 'saul')
     throw invalid('credential owner');

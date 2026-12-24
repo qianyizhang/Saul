@@ -262,7 +262,7 @@ export function NativeBridge() {
           <details>
             <summary>History and configuration helper setup</summary>
             <CommandCopy
-              command={`pnpm native:install --chatgpt --extension-id ${chrome.runtime.id}`}
+              command={`pnpm native:install --components chatgpt --extension-id ${chrome.runtime.id}`}
               label="Copy history and configuration helper setup command"
             />
           </details>

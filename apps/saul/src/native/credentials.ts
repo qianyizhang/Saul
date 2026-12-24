@@ -308,7 +308,7 @@ export function initCredentialBridge() {
           !(
             ['generate', 'api-chat', 'api-image', 'connection-run-hold'].includes(message.action) ||
             (message.action === 'connection-catalog' &&
-              (message.intent === 'display' || (message.intent === undefined && !message.force)))
+              (message.intent === 'display' || message.intent === undefined))
           )
         )
           throw new Error('The runner may only generate text or images.');

@@ -1,6 +1,6 @@
--- Shared history schema, version 5. Execute the appropriate sections in one transaction.
+-- Shared history schema, version 5. Initialize an empty database in one transaction.
 
-CREATE TABLE IF NOT EXISTS page (
+CREATE TABLE page (
     id              TEXT PRIMARY KEY,
     url             TEXT NOT NULL UNIQUE,
     canonical_url   TEXT,
@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS page (
     last_seen_at    INTEGER NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS selection (
+CREATE TABLE selection (
     id              TEXT PRIMARY KEY,
     page_id         TEXT NOT NULL REFERENCES page(id) ON DELETE CASCADE,
     text            TEXT NOT NULL,
@@ -19,16 +19,19 @@ CREATE TABLE IF NOT EXISTS selection (
     text_end        INTEGER,
     dom_path        TEXT,
     rect_json       TEXT,
-    created_at      INTEGER NOT NULL
+    created_at      INTEGER NOT NULL,
+    anchor_exact    TEXT,
+    anchor_key      TEXT,
+    bookmarked_at   INTEGER
 );
 
-CREATE VIRTUAL TABLE IF NOT EXISTS selection_fts USING fts5(
+CREATE VIRTUAL TABLE selection_fts USING fts5(
     text,
     content='selection',
     content_rowid='rowid'
 );
 
-CREATE TABLE IF NOT EXISTS llm_run (
+CREATE TABLE llm_run (
     id                  TEXT PRIMARY KEY,
     selection_id        TEXT NOT NULL REFERENCES selection(id) ON DELETE CASCADE,
     widget_id           TEXT NOT NULL,
@@ -44,36 +47,31 @@ CREATE TABLE IF NOT EXISTS llm_run (
     latency_ms          INTEGER,
     status              TEXT NOT NULL,
     error_message       TEXT,
-    created_at          INTEGER NOT NULL
+    created_at          INTEGER NOT NULL,
+    submission_id       TEXT,
+    input_json          TEXT,
+    viewed_at           INTEGER,
+    reason              TEXT,
+    owner               TEXT NOT NULL DEFAULT '',
+    transition_id       TEXT,
+    admission_source_id TEXT
 );
 
--- Replace the legacy raw-markup index with readable text and concept notes.
-DROP TRIGGER IF EXISTS llm_run_ai;
-DROP TRIGGER IF EXISTS llm_run_ad;
-DROP TABLE IF EXISTS llm_run_fts;
-CREATE VIRTUAL TABLE IF NOT EXISTS explanation_fts USING fts5(body);
+CREATE VIRTUAL TABLE explanation_fts USING fts5(body);
 
 -- Triggers to keep FTS tables synced with primary tables
-CREATE TRIGGER IF NOT EXISTS selection_ai AFTER INSERT ON selection BEGIN
+CREATE TRIGGER selection_ai AFTER INSERT ON selection BEGIN
   INSERT INTO selection_fts(rowid, text) VALUES (new.rowid, new.text);
 END;
 
-CREATE TRIGGER IF NOT EXISTS selection_ad AFTER DELETE ON selection BEGIN
+CREATE TRIGGER selection_ad AFTER DELETE ON selection BEGIN
   INSERT INTO selection_fts(selection_fts, rowid, text) VALUES('delete', old.rowid, old.text);
 END;
 
-CREATE TRIGGER IF NOT EXISTS explanation_ad AFTER DELETE ON llm_run BEGIN
+CREATE TRIGGER explanation_ad AFTER DELETE ON llm_run BEGIN
   DELETE FROM explanation_fts WHERE rowid = old.rowid;
 END;
 
-ALTER TABLE selection ADD COLUMN anchor_exact TEXT;
-ALTER TABLE selection ADD COLUMN anchor_key TEXT;
-ALTER TABLE llm_run ADD COLUMN submission_id TEXT;
-ALTER TABLE llm_run ADD COLUMN input_json TEXT;
-ALTER TABLE llm_run ADD COLUMN viewed_at INTEGER;
-ALTER TABLE llm_run ADD COLUMN reason TEXT;
-ALTER TABLE llm_run ADD COLUMN owner TEXT NOT NULL DEFAULT '';
-ALTER TABLE llm_run ADD COLUMN transition_id TEXT;
 CREATE TABLE submission (id TEXT PRIMARY KEY, selection_id TEXT REFERENCES selection(id) ON DELETE SET NULL, operation_id TEXT);
 CREATE UNIQUE INDEX run_submission ON llm_run(submission_id);
 CREATE INDEX selection_page ON selection(page_id);
@@ -82,27 +80,13 @@ CREATE INDEX selection_recent ON selection(created_at DESC, id DESC);
 CREATE INDEX run_latest ON llm_run(selection_id, created_at DESC);
 CREATE INDEX run_success ON llm_run(selection_id, created_at DESC) WHERE status = 'completed';
 CREATE INDEX run_unread ON llm_run(status, viewed_at, selection_id);
-CREATE TABLE digest_batch (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, data TEXT NOT NULL);
+CREATE TABLE digest_batch (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, data TEXT NOT NULL, owner TEXT NOT NULL DEFAULT '');
 CREATE TABLE digest_item (batch_id TEXT NOT NULL REFERENCES digest_batch(id) ON DELETE CASCADE, position INTEGER NOT NULL, data TEXT NOT NULL, source TEXT, PRIMARY KEY(batch_id,position));
-ALTER TABLE digest_batch ADD COLUMN owner TEXT NOT NULL DEFAULT '';
 CREATE TABLE ez_entry (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, data TEXT NOT NULL CHECK(json_valid(data)), image BLOB, input_image BLOB, bookmarked INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX ez_recent ON ez_entry(created_at DESC,id DESC);
-ALTER TABLE selection ADD COLUMN bookmarked_at INTEGER;
-
--- Migrate v4 to v5
-ALTER TABLE selection ADD COLUMN bookmarked_at INTEGER;
-UPDATE selection SET bookmarked_at=(SELECT created_at FROM bookmark WHERE selection_id=selection.id);
-DROP TABLE bookmark;
-DROP TABLE interaction;
-DROP TABLE history_migration;
-DROP INDEX selection_anchor;
-CREATE INDEX selection_anchor ON selection(page_id, anchor_key);
-
--- Shared history v5
-ALTER TABLE llm_run ADD COLUMN admission_source_id TEXT;
 CREATE INDEX run_admission_source ON llm_run(selection_id,admission_source_id) WHERE admission_source_id IS NOT NULL;
 
-CREATE TABLE IF NOT EXISTS browser_annotation (
+CREATE TABLE browser_annotation (
     owner TEXT NOT NULL,
     id TEXT NOT NULL,
     url TEXT NOT NULL,
@@ -110,8 +94,8 @@ CREATE TABLE IF NOT EXISTS browser_annotation (
     body TEXT NOT NULL,
     PRIMARY KEY(owner,id)
 );
-CREATE INDEX IF NOT EXISTS browser_annotation_page ON browser_annotation(owner,url);
-CREATE TABLE IF NOT EXISTS browser_annotation_attempt (
+CREATE INDEX browser_annotation_page ON browser_annotation(owner,url);
+CREATE TABLE browser_annotation_attempt (
     owner TEXT NOT NULL,
     id TEXT NOT NULL,
     annotation_id TEXT NOT NULL,
@@ -178,89 +162,6 @@ CREATE TABLE history_entry_tombstone (
 CREATE INDEX history_record_expiry ON history_record(masked_at) WHERE masked_at IS NOT NULL;
 CREATE INDEX history_entry_expiry ON history_entry(masked_at) WHERE masked_at IS NOT NULL;
 CREATE INDEX history_entry_order ON history_entry(collection,record_id,owner,position,id);
-
--- Normalize only fields with a known legacy interpretation. A generated reply shares an
--- entry with its attempt only when its ID, author, status and saved text agree.
-DELETE FROM ez_entry WHERE NOT COALESCE(
-  json_extract(data,'$.schemaVersion')=1
-  AND lower(json_extract(data,'$.id'))=id
-  AND length(id)=36
-  AND substr(id,9,1)='-' AND substr(id,14,1)='-' AND substr(id,19,1)='-' AND substr(id,24,1)='-'
-  AND replace(id,'-','') NOT GLOB '*[^a-f0-9]*'
-  AND julianday(json_extract(data,'$.createdAt')) IS NOT NULL
-  AND json_extract(data,'$.mode') IN ('Ask','Dictionary','Spell Check')
-  AND json_type(data,'$.query')='text' AND json_type(data,'$.response')='text'
-  AND json_type(data,'$.model')='text' AND json_type(data,'$.effort')='text'
-  AND json_type(data,'$.status')='text',0);
-UPDATE llm_run SET input_json=NULL
-  WHERE input_json IS NOT NULL AND NOT json_valid(input_json);
-DELETE FROM digest_item WHERE NOT json_valid(data);
-DELETE FROM digest_batch WHERE NOT json_valid(data);
-DELETE FROM browser_annotation_attempt WHERE CASE WHEN json_valid(body) THEN
-  NOT COALESCE(json_type(body)='object' AND json_extract(body,'$.id')=id
-    AND json_extract(body,'$.annotationId')=annotation_id AND json_type(body,'$.status')='text',0)
-  ELSE 1 END;
-DELETE FROM browser_annotation WHERE CASE WHEN json_valid(body) THEN
-  NOT COALESCE(json_type(body)='object' AND json_extract(body,'$.id')=id
-    AND json_extract(body,'$.url')=url AND json_type(body,'$.revision')='integer',0)
-  ELSE 1 END;
-UPDATE browser_annotation AS a SET body=json_set(a.body,'$.replies',json((
-  SELECT json_group_array(json(value)) FROM (
-    SELECT CASE WHEN t.id IS NOT NULL
-      THEN json_set(reply.value,'$.text','','$.generated',json('true'))
-      ELSE reply.value END AS value
-    FROM json_each(a.body,'$.replies') reply
-    LEFT JOIN browser_annotation_attempt t
-      ON t.owner=a.owner AND t.annotation_id=a.id
-      AND t.id=json_extract(CASE WHEN reply.type='object' THEN reply.value ELSE '{}' END,'$.id')
-    WHERE CASE WHEN reply.type='object' THEN
-      json_type(reply.value,'$.id')='text' AND json_type(reply.value,'$.text')='text'
-      AND json_type(reply.value,'$.author')='object'
-      AND (t.id IS NULL OR (json_extract(t.body,'$.status')='completed'
-        AND json_extract(reply.value,'$.author.kind')='call'
-        AND json_extract(t.body,'$.raw')=json_extract(reply.value,'$.text')))
-      ELSE 0 END
-    ORDER BY CAST(reply.key AS INTEGER)
-  )
-))) WHERE COALESCE(json_type(a.body,'$.replies'),'')!='array' OR json_array_length(a.body,'$.replies')>0;
--- A conversion imports the known final state without inventing earlier events.
-INSERT INTO history_record(collection,id) SELECT 'library-browser',id FROM selection;
-INSERT INTO history_record(collection,id) SELECT 'library-native',id FROM ez_entry;
-INSERT INTO history_record(collection,id) SELECT 'calls',id FROM digest_batch;
-INSERT INTO history_record(collection,id,owner,revision,masked_at)
-SELECT 'annotations',id,owner,COALESCE(json_extract(body,'$.revision'),1),deleted_at
-FROM browser_annotation WHERE json_valid(body);
-INSERT INTO history_entry(collection,record_id,id,position)
-SELECT 'library-browser',selection_id,id,rowid FROM llm_run;
-INSERT INTO history_entry(collection,record_id,id,position)
-SELECT 'library-native',id,id,rowid FROM ez_entry;
-INSERT INTO history_entry(collection,record_id,id,position)
-SELECT 'calls',batch_id,CAST(position AS TEXT),position FROM digest_item;
-INSERT INTO history_entry(collection,record_id,id,owner,position)
-SELECT 'annotations',t.annotation_id,t.id,t.owner,t.rowid FROM browser_annotation_attempt t
-JOIN history_record r ON r.collection='annotations' AND r.id=t.annotation_id AND r.owner=t.owner
-WHERE json_valid(t.body);
-INSERT OR IGNORE INTO history_entry(collection,record_id,id,owner,position)
-SELECT 'annotations',a.id,json_extract(reply.value,'$.id'),a.owner,
-  COALESCE((SELECT MAX(rowid) FROM browser_annotation_attempt),0)+CAST(reply.key AS INTEGER)+1
-FROM browser_annotation a JOIN history_record r ON r.collection='annotations' AND r.id=a.id AND r.owner=a.owner
-JOIN json_each(a.body,'$.replies') reply
-WHERE reply.type='object' AND json_type(reply.value,'$.id')='text';
-
-UPDATE history_entry AS e SET position=COALESCE((SELECT MAX(rowid) FROM browser_annotation_attempt),0)+(
-  SELECT CAST(reply.key AS INTEGER)+1
-  FROM browser_annotation a JOIN json_each(a.body,'$.replies') reply
-  WHERE a.owner=e.owner AND a.id=e.record_id AND json_extract(reply.value,'$.id')=e.id
-)
-WHERE e.collection='annotations' AND EXISTS(
-  SELECT 1 FROM browser_annotation a JOIN json_each(a.body,'$.replies') reply
-  WHERE a.owner=e.owner AND a.id=e.record_id AND json_extract(reply.value,'$.id')=e.id
-);
-
-UPDATE history_record AS r SET revision=MAX(r.revision,COALESCE((
-  SELECT MAX(position) FROM history_entry e
-  WHERE e.collection=r.collection AND e.record_id=r.id AND e.owner=r.owner
-),1)) WHERE r.collection IN ('library-browser','annotations');
 
 -- All adapters observe the same revision and access guards, regardless of writer.
 CREATE TRIGGER history_record_created AFTER INSERT ON history_record

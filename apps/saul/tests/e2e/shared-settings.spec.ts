@@ -100,16 +100,7 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
             event: { type: 'result', config: state.sections[request.section] },
           };
         }
-        if (request.action === 'presets-save') {
-          if (state.library.revision !== request.revision)
-            throw new Error('Shared presets changed.');
-          state.library = {
-            revision: request.revision + 1,
-            presets: request.presets,
-            connections: request.connections || state.library.connections,
-          };
-        }
-        if (request.action === 'presets-read' || request.action === 'presets-save')
+        if (request.action === 'presets-read')
           return { id: message.id, event: { type: 'result', library: state.library } };
         throw new Error('Unexpected provider operation');
       },

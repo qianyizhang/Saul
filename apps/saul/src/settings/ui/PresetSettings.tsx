@@ -10,7 +10,6 @@ import type { PresetInspection } from '../../configuration/inspect';
 import type { Configuration } from '../../configuration/definition';
 import type { SettingsOperations, SettingsEdit } from '../draft';
 import { useConnectionCatalog } from './useConnectionCatalog';
-import { CHROME_AI_RETIRED_MESSAGE } from '../../../shared/model/retired-provider.ts';
 import { SettingsModalFooter, type ProviderTestState, type SaveState } from './SettingsFeedback';
 import { SettingsRecovery } from './SettingsRecovery';
 import type { RecoveryChoice, SettingsReview } from '../recovery';
@@ -40,7 +39,6 @@ function presetSummary(
   preset: ModelPreset,
   settings: Pick<Configuration, 'connections' | 'profiles'>,
 ) {
-  if (preset.provider === 'chrome-ai') return 'Chrome on-device AI (retired)';
   const connection = preset.connectionKey
     ? (settings.connections.find((c) => c.key === preset.connectionKey)?.name ??
       `${preset.connectionKey} · unavailable`)
@@ -138,7 +136,7 @@ export function PresetSettings({
       (m) =>
         !m.capabilities.length || m.capabilities.includes(selectedPreset?.capability ?? 'write'),
     ) ?? [];
-  const hasModelPicker = Boolean(selectedPreset && selectedPreset.provider !== 'chrome-ai');
+  const hasModelPicker = Boolean(selectedPreset);
   const blankModel = hasModelPicker && !selectedPreset?.model.trim();
   const removedModel = Boolean(
     selectedPreset?.model &&
@@ -189,7 +187,7 @@ export function PresetSettings({
         )}
         <ul className="settings-item-list" aria-label="Model presets">
           {filtered.map((p) => {
-            const broken = p.provider === 'chrome-ai' || !p.model.trim();
+            const broken = !p.model.trim();
             return (
               <li key={p.id}>
                 <button
@@ -300,7 +298,7 @@ export function PresetSettings({
                     else
                       edit({
                         type: 'preset-local-provider',
-                        provider: e.target.value as 'openai-compatible' | 'chrome-ai',
+                        provider: 'openai-compatible',
                       });
                   }}
                 >
@@ -313,11 +311,6 @@ export function PresetSettings({
                   {selectedPreset.connectionKey && !currentConnection && (
                     <option value={selectedPreset.connectionKey} disabled>
                       {selectedPreset.connectionKey} · unavailable
-                    </option>
-                  )}
-                  {selectedPreset.provider === 'chrome-ai' && (
-                    <option value="chrome-ai" disabled>
-                      Chrome on-device AI (retired)
                     </option>
                   )}
                 </select>
@@ -421,8 +414,6 @@ export function PresetSettings({
                 />
               ) : selectedPreset.provider === 'chatgpt-plan' ? (
                 <p className="notice">Connect to Saul in Connections to use ChatGPT.</p>
-              ) : selectedPreset.provider === 'chrome-ai' ? (
-                <p className="notice">{CHROME_AI_RETIRED_MESSAGE}</p>
               ) : (
                 <ApiPresetFields
                   selectedPreset={selectedPreset}

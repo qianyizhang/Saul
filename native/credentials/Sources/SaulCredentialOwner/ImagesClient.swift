@@ -115,8 +115,6 @@ public struct ImagesClient: Sendable {
     }
   }
 
-  public static func decodePNG(_ data: Data) throws -> Data { try decodeImage(data, format: "png") }
-
   public static func decodeImage(_ data: Data, format: String) throws -> Data {
     guard data.count <= responseLimit,
       let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],

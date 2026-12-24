@@ -2,31 +2,8 @@ import Darwin
 import Foundation
 import SaulCredentialClient
 import SaulCredentialOwner
-
-final class MemoryRecords: CredentialRecords, @unchecked Sendable {
-  var values: [CredentialRecord: Data] = [:]
-  var rejectWrites = false
-  var rejectReads = false
-  var corruptWrite = false
-  func read(_ record: CredentialRecord) throws -> Data? {
-    if rejectReads { throw CredentialStorageError("Synthetic denied read") }
-    return values[record]
-  }
-  func contains(_ record: CredentialRecord) throws -> Bool { values[record] != nil }
-  func write(_ data: Data?, to record: CredentialRecord) throws {
-    if rejectWrites { throw CredentialStorageError("Synthetic denied write") }
-    values[record] = corruptWrite && data != nil ? Data("damaged".utf8) : data
-  }
-}
-
-enum CheckFailure: Error { case failed(String) }
-func expect(_ value: @autoclosure () throws -> Bool, _ message: String) throws {
-  guard try value() else { throw CheckFailure.failed(message) }
-}
-func rejects(_ operation: () throws -> Void) throws {
-  do { try operation() } catch is CredentialStorageError { return }
-  throw CheckFailure.failed("Expected a credential storage rejection")
-}
+import SaulCredentialTestSupport
+import SaulTestSupport
 
 @main struct CredentialChecks {
   static func main() async throws {
@@ -39,7 +16,7 @@ func rejects(_ operation: () throws -> Void) throws {
           return
         }
       }
-      throw CheckFailure.failed("No frame received")
+      throw CheckFailure("No frame received")
     }
     if CommandLine.arguments.count == 4, CommandLine.arguments[1] == "--hold-lock" {
       let lease = try await CredentialLease.acquire(
@@ -60,19 +37,23 @@ func rejects(_ operation: () throws -> Void) throws {
         record.rawValue == service && record.account == account,
         "Installed Keychain record identity changed")
     }
-    let memory = MemoryRecords()
+    let memory = FixtureCredentialRecords()
     let vault = VerifiedCredentialRecords(memory)
     let original = Data("synthetic original".utf8)
     try vault.write(original, to: .chatGPT)
     memory.rejectWrites = true
-    try rejects { try vault.write(Data("replacement".utf8), to: .chatGPT) }
+    try expectThrows(CredentialStorageError.self) {
+      try vault.write(Data("replacement".utf8), to: .chatGPT)
+    }
     try expect(memory.values[.chatGPT] == original, "Denied write replaced the saved session")
     memory.rejectWrites = false
     memory.rejectReads = true
-    try rejects { _ = try vault.read(.chatGPT) }
+    try expectThrows(CredentialStorageError.self) { _ = try vault.read(.chatGPT) }
     memory.rejectReads = false
     memory.corruptWrite = true
-    try rejects { try vault.write(Data("replacement".utf8), to: .chatGPT) }
+    try expectThrows(CredentialStorageError.self) {
+      try vault.write(Data("replacement".utf8), to: .chatGPT)
+    }
     memory.corruptWrite = false
     try vault.write(original, to: .chatGPT)
     try vault.write(Data("synthetic key".utf8), to: .openAI)
@@ -87,12 +68,19 @@ func rejects(_ operation: () throws -> Void) throws {
     try frames.requireComplete()
     try expect(received.count == 2, "Fragmented and consecutive frames were not decoded")
     var broken = NativeFrames()
-    try rejects { _ = try broken.append(Data([255, 255, 255, 255])) }
+    try expectThrows(CredentialStorageError.self) {
+      _ = try broken.append(Data([255, 255, 255, 255]))
+    }
     broken = NativeFrames()
     _ = try broken.append(Data([1]))
-    try rejects { try broken.requireComplete() }
-    try rejects { _ = try NativeCaller.authorize(arguments: ["--raw-secret"], extensionIDs: []) }
-    func request(_ operation: [String: Any], version: Any = 1, caller: CredentialCaller = .saul)
+    try expectThrows(CredentialStorageError.self) { try broken.requireComplete() }
+    try expectThrows(CredentialStorageError.self) {
+      _ = try NativeCaller.authorize(arguments: ["--raw-secret"], extensionIDs: [])
+    }
+    func request(
+      _ operation: [String: Any], version: Any = CredentialRequest.version,
+      caller: CredentialCaller = .saul
+    )
       throws
     {
       _ = try CredentialRequest.decode(
@@ -102,15 +90,22 @@ func rejects(_ operation: () throws -> Void) throws {
     }
     try request(["action": "status"])
     try request(["action": "status"], version: CredentialRequest.version)
-    try rejects { try request(["action": "status"], version: 3) }
-    try request(["action": "connection-catalog", "connectionKey": "plan-a", "force": true])
+    try expectThrows(CredentialStorageError.self) { try request(["action": "status"], version: 3) }
+    try expectThrows(CredentialStorageError.self) { try request(["action": "status"], version: 1) }
+    try expectThrows(CredentialStorageError.self) {
+      try request(["action": "connection-catalog", "connectionKey": "plan-a", "force": true])
+    }
+    for action in ["api-key-save", "api-key-status", "api-key-remove", "select"] {
+      try expectThrows(CredentialStorageError.self) { try request(["action": action]) }
+    }
     for intent in ["display", "refresh", "check"] {
       try request(
         ["action": "connection-catalog", "connectionKey": "plan-a", "intent": intent],
         version: CredentialRequest.version)
     }
-    try rejects {
-      try request(["action": "connection-catalog", "connectionKey": "plan-a", "intent": "check"])
+    try expectThrows(CredentialStorageError.self) {
+      try request(
+        ["action": "connection-catalog", "connectionKey": "plan-a", "intent": "check"], version: 1)
     }
     for fields in [
       ["intent": ["check"]], ["intent": "execution"], ["intent": "check", "force": false],
@@ -118,13 +113,17 @@ func rejects(_ operation: () throws -> Void) throws {
       as [[String: Any]]
     {
       let catalog: [String: Any] = ["action": "connection-catalog", "connectionKey": "plan-a"]
-      try rejects {
+      try expectThrows(CredentialStorageError.self) {
         try request(catalog.merging(fields) { _, new in new }, version: CredentialRequest.version)
       }
     }
     for version in [1, CredentialRequest.version] {
-      try rejects { try request(["action": "migration-verified"], version: version) }
-      try rejects { try request(["action": "api-key-import", "key": "fixture"], version: version) }
+      try expectThrows(CredentialStorageError.self) {
+        try request(["action": "migration-verified"], version: version)
+      }
+      try expectThrows(CredentialStorageError.self) {
+        try request(["action": "api-key-import", "key": "fixture"], version: version)
+      }
     }
     for action in ["api-chat", "generate"] {
       var vision: [String: Any] = [
@@ -134,9 +133,9 @@ func rejects(_ operation: () throws -> Void) throws {
       if action == "generate" { vision["accountId"] = "fixture" }
       try request(vision)
       vision["images"] = ["https://untrusted.test/image"]
-      try rejects { try request(vision) }
+      try expectThrows(CredentialStorageError.self) { try request(vision) }
       vision["images"] = [String(repeating: "x", count: 450_001)]
-      try rejects { try request(vision) }
+      try expectThrows(CredentialStorageError.self) { try request(vision) }
     }
     let imageRequest: [String: Any] = [
       "action": "api-image", "prompt": "Looping tree", "model": "gpt-image-2.6-flare",
@@ -145,27 +144,31 @@ func rejects(_ operation: () throws -> Void) throws {
     try request(imageRequest)
     var invalidImage = imageRequest
     invalidImage["imageBase64"] = "unexpected"
-    try rejects { try request(invalidImage) }
+    try expectThrows(CredentialStorageError.self) { try request(invalidImage) }
     invalidImage = imageRequest
     invalidImage["outputFormat"] = "svg"
-    try rejects { try request(invalidImage) }
-    try rejects { try request(["action": "status"], version: true) }
-    try rejects {
+    try expectThrows(CredentialStorageError.self) { try request(invalidImage) }
+    try expectThrows(CredentialStorageError.self) {
+      try request(["action": "status"], version: true)
+    }
+    try expectThrows(CredentialStorageError.self) {
       try request([
         "action": "api-chat", "model": "m", "systemPrompt": "", "userPrompt": "u",
         "url": "https://evil.test",
       ])
     }
-    try rejects { try request(["action": "login", "consent": 1]) }
+    try expectThrows(CredentialStorageError.self) {
+      try request(["action": "login", "consent": 1])
+    }
     let namedRegistration = ["action": "login", "suggestedAppName": "Saul 0123456789AB"]
     try request(namedRegistration, version: CredentialRequest.version)
-    try rejects { try request(namedRegistration) }
-    try rejects {
+    try expectThrows(CredentialStorageError.self) { try request(namedRegistration, version: 1) }
+    try expectThrows(CredentialStorageError.self) {
       try request(
         ["action": "login", "suggestedAppName": "Saul 0123456789AB\n"],
         version: CredentialRequest.version)
     }
-    try rejects {
+    try expectThrows(CredentialStorageError.self) {
       try request(
         namedRegistration.merging(["accountId": "fixture"]) { _, new in new },
         version: CredentialRequest.version)
@@ -176,12 +179,12 @@ func rejects(_ operation: () throws -> Void) throws {
     ]
     try request(
       ["action": "native-responses", "provider": "openai-api", "body": response], caller: .ez)
-    try rejects {
+    try expectThrows(CredentialStorageError.self) {
       try request(["action": "native-responses", "provider": "openai-api", "body": response])
     }
     var invalidBody = response
     invalidBody["store"] = 0
-    try rejects {
+    try expectThrows(CredentialStorageError.self) {
       try request(
         ["action": "native-responses", "provider": "openai-api", "body": invalidBody], caller: .ez)
     }
@@ -189,7 +192,7 @@ func rejects(_ operation: () throws -> Void) throws {
     invalidBody["input"] = [
       ["role": "user", "content": [["type": "input_file", "file_url": "file:///private"]]]
     ]
-    try rejects {
+    try expectThrows(CredentialStorageError.self) {
       try request(
         ["action": "native-responses", "provider": "openai-api", "body": invalidBody], caller: .ez)
     }
@@ -203,7 +206,7 @@ func rejects(_ operation: () throws -> Void) throws {
       events.map { String(decoding: $0, as: UTF8.self) } == ["你好", "one\ntwo"],
       "Fragmented UTF-8 SSE changed")
     _ = try sse.append(255)
-    try rejects { _ = try sse.append(10) }
+    try expectThrows(CredentialStorageError.self) { _ = try sse.append(10) }
     try expect(
       try ConnectionHTTP.request(route: .chat, body: nil, credential: "fixture").url?.absoluteString
         == "https://api.openai.com/v1/chat/completions", "Credential destination changed")
@@ -249,13 +252,13 @@ func rejects(_ operation: () throws -> Void) throws {
     let deadline = ContinuousClock.now.advanced(by: .seconds(5))
     while !FileManager.default.fileExists(atPath: marker.path) {
       guard child.isRunning, ContinuousClock.now < deadline else {
-        throw CheckFailure.failed("Lock child did not start")
+        throw CheckFailure("Lock child did not start")
       }
       try await Task.sleep(for: .milliseconds(10))
     }
     do {
       _ = try await CredentialLease.acquire(in: root, timeout: .milliseconds(50))
-      throw CheckFailure.failed("Two processes acquired the refresh lease")
+      throw CheckFailure("Two processes acquired the refresh lease")
     } catch is CredentialStorageError {}
     child.terminate()
     child.waitUntilExit()

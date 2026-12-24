@@ -79,32 +79,13 @@ private struct HistoryContract: Decodable {
                 }
             }
         },
-        CheckCase("history contract: v4 conversion keeps IDs, bookmark and frozen data once") { directory in
-            let url = try historyVersionFourFixture(directory, seed: true)
-            let store = try HistoryStore(directory: directory)
-            let id = HistoryStore.RecordID.browser(selectionID: "shared-selection")
-            let record = try store.get(id)
-            try expectEqual(record?.value.sourceRunID, "shared-run", "Stable run identity changed")
-            try expectEqual(record?.value.query, "Exact old prompt", "Legacy frozen input changed")
-            try expectEqual(record?.value.response, "Legacy answer 🌱", "Legacy frozen response changed")
-            try expectEqual(
-                try historySQL(url, "SELECT bookmarked_at FROM selection"), "4", "Bookmark timestamp changed")
-            try expectEqual(
-                try historySQL(
-                    url,
-                    "SELECT count(*) FROM sqlite_master WHERE name IN ('bookmark','interaction','history_migration')"
-                ),
-                "0", "Obsolete history state retained")
-            try expectEqual(
-                try historySQL(url, "SELECT count(*) FROM history_event"), "0", "Conversion fabricated events"
-            )
-            try store.delete(id)
-            let reopened = try HistoryStore(directory: directory)
-            try expect(try reopened.get(id) == nil, "Reopen resurrected masked data")
-            let deleted = try reopened.get(id, visibility: .masked)
-            try expectEqual(deleted?.value.sourceRunID, "shared-run", "Masked run identity changed")
-            _ = try reopened.restore(.record(id), write: HistoryWrite(expectedRevision: deleted?.revision))
-            try expectEqual(try reopened.get(id)?.value.query, "Exact old prompt", "Restore changed input")
+        CheckCase("history contract: unsupported databases remain unchanged") { directory in
+            let url = try HistoryStore(directory: directory).url
+            for version in [0, 3, 4, 6] {
+                _ = try historySQL(url, "PRAGMA user_version=\(version)")
+                try expectThrows(EZError.self) { _ = try HistoryStore(directory: directory) }
+                try expectEqual(try historySQL(url, "PRAGMA user_version"), String(version), "Changed schema")
+            }
         },
         CheckCase("history contract: receipt protects uncertain acknowledgement and stale revisions") {
             directory in
@@ -144,7 +125,7 @@ private struct HistoryContract: Decodable {
         },
         CheckCase("history contract: visibility, attachment, expiry and scope share one lifetime") {
             directory in
-            let url = try historyVersionFourFixture(directory, seed: true)
+            let url = try seedBrowserHistory(directory)
             let store = try HistoryStore(directory: directory)
             var entry = HistoryEntry(
                 mode: .ask, query: "Private word", model: "fixture", effort: "", requestedServiceTier: nil)
@@ -155,7 +136,7 @@ private struct HistoryContract: Decodable {
             try store.delete(entry.recordID)
             try expectEqual(try store.count(search: "private"), 0, "Masked data leaked into search")
             try expectEqual(
-                try store.list(.library, search: "PRIVATE", visibility: .masked).total, 1,
+                try store.list(search: "PRIVATE", visibility: .masked).total, 1,
                 "Masked search lost the row")
             try expect(try store.image(for: entry) == nil, "Stale detail exposed masked image bytes")
             try expectEqual(
@@ -183,9 +164,9 @@ private struct HistoryContract: Decodable {
             _ = try reopened.maskLibrary(
                 expectedSnapshot: reopened.libraryMaskSnapshot(), write: HistoryWrite(expectedRevision: nil))
             try expectEqual(
-                try reopened.list(.library).total, 0, "Library move left a visible row")
+                try reopened.list().total, 0, "Library move left a visible row")
             try expectEqual(
-                try reopened.list(.library, visibility: .masked).total, 1,
+                try reopened.list(visibility: .masked).total, 1,
                 "Library move discarded a saved row")
             try expectEqual(
                 try historySQL(url, "SELECT count(*) FROM digest_batch"), "1", "Library move affected Calls")
@@ -339,7 +320,7 @@ private struct HistoryContract: Decodable {
             stale.status = "pending"
             try expectThrows(EZError.self) { try store.append(stale) }
             try expectEqual(
-                try store.list(.library, visibility: .all).total, 2,
+                try store.list(visibility: .all).total, 2,
                 "Rejected admission wrote a provisional record")
         },
         CheckCase("history contract: restoring a native parent preserves its independent child mask") {
@@ -356,7 +337,7 @@ private struct HistoryContract: Decodable {
             let child = HistoryTarget.entry(saved.recordID, .native(saved.id))
             let maskedChild = try store.mask(child, write: HistoryWrite(expectedRevision: start.revision))
             try expectEqual(
-                try store.list(.library, search: "Hidden").total, 0, "Masked child leaked into search")
+                try store.list(search: "Hidden").total, 0, "Masked child leaked into search")
             try expect(try store.image(for: saved) == nil, "Masked child returned visible image bytes")
             try expectEqual(
                 try store.image(for: saved, visibility: .masked), fixturePNG, "Masked child lost bytes")

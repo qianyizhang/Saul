@@ -3,6 +3,7 @@ import Foundation
 import SaulTestSupport
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 private struct PresentationFixture: Decodable {
     struct Status: Decodable {

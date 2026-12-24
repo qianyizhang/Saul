@@ -140,7 +140,7 @@ test('new windows preserve tab IDs and order; internal pages reject content acce
   expect(after.tabs.filter((tab) => tab.windowId === moved.windowId).map((tab) => tab.id)).toEqual(
     tabIds,
   );
-  await popup.evaluate(() => chrome.storage.local.set({ saul_native_page_enabled: true }));
+  await popup.evaluate(() => chrome.storage.local.set({ saul_local_tools_pages: 'write' }));
   const internal = after.tabs.find((tab) => tab.url.startsWith('chrome-extension:'))!;
   await expect(call(popup, 'saul_page_read', { tabId: internal.id })).rejects.toThrow();
 });
@@ -169,7 +169,11 @@ test('production native bridge dispatches page tools through its built backgroun
     })) as unknown as typeof chrome.runtime.connectNative;
   });
   await popup.evaluate(() =>
-    chrome.storage.local.set({ saul_native_enabled: true, saul_native_page_enabled: true }),
+    chrome.storage.local.set({
+      saul_local_tools_enabled: true,
+      saul_local_tools_organize: true,
+      saul_local_tools_pages: 'write',
+    }),
   );
   await expect
     .poll(() =>

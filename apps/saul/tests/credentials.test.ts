@@ -187,7 +187,7 @@ it.each([
 
   const bridged = harness();
   const client = bridged.connect('chrome-extension://extension/popup.html');
-  client.receive({ action: 'api-key-status' });
+  client.receive({ action: 'connection-status', connectionKey: 'openai-api' });
   bridged.disconnectNative(chromeError);
   expect(client.port.postMessage).toHaveBeenCalledExactlyOnceWith({
     type: 'error',
@@ -230,7 +230,9 @@ it('denies page callers and credential operations from the offscreen runner', ()
   const h = harness();
   expect(h.connect('https://example.test', true).port.disconnect).toHaveBeenCalled();
   h.connect('chrome-extension://extension/offscreen.html').receive({
-    action: 'api-key-save',
+    action: 'connection-key-save',
+    connectionKey: 'openai-api',
+    endpoint: 'https://api.openai.com/v1',
     key: 'fixture',
   });
   for (const fields of [{ intent: 'check' }, { intent: 'refresh' }, { force: true }]) {
@@ -304,7 +306,7 @@ it('checks the authorization endpoint while sign-in is active', () => {
 it('cancels an ordinary operation on caller loss', () => {
   const h = harness();
   const ui = h.connect('chrome-extension://extension/library.html');
-  ui.receive({ action: 'api-key-status' });
+  ui.receive({ action: 'connection-status', connectionKey: 'openai-api' });
   ui.disconnect();
   expect(h.native.disconnect).toHaveBeenCalled();
   expect(h.connectNative).toHaveBeenCalledTimes(1);

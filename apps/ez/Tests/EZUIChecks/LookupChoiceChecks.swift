@@ -3,6 +3,7 @@ import SaulTestSupport
 import SwiftUI
 
 @testable import EZApplication
+@testable import EZFixtureSupport
 
 @MainActor enum LookupChoiceChecks {
     static func cases() -> [CheckCase] {

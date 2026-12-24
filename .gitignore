@@ -6,7 +6,6 @@ yarn-debug.log*
 pnpm-debug.log*
 
 # Dependencies and Build Outputs
-/tools/repo-kit/.venv/
 node_modules
 .pnpm-store/
 .output
