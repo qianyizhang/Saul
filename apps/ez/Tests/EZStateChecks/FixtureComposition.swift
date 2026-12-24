@@ -50,7 +50,7 @@ import SaulNativeValues
     readInputImage: (@MainActor (HistoryEntry) async throws -> ImageAttachment?)? = nil,
     readOutputImage: (@MainActor (HistoryEntry) async throws -> Data?)? = nil,
     historyPreparation: HistoryCollection.Preparation? = nil,
-    sharedSettings: SharedPresetsStore? = nil, includesLibrary: Bool = false
+    sharedSettings: SharedPresetsStore? = nil, includesLibrary: Bool = false, upgradeActions: Bool = false
 ) -> AppModel {
     let historyDirectory = historyDirectory ?? directory
     let reader = HistoryReader(directory: historyDirectory)
@@ -73,7 +73,7 @@ import SaulNativeValues
             client: client ?? .init()),
         configurationStore: ConfigurationStore(directory: directory, shared: sharedSettings),
         initialConfiguration: config,
-        historyPreparation: preparation, attemptExecution: attemptExecution,
+        historyPreparation: preparation, upgradeActions: upgradeActions, attemptExecution: attemptExecution,
         readHistory: { search, cursor in
             if let readHistoryPage { return try await readHistoryPage(search, cursor) }
             if let readHistory {
