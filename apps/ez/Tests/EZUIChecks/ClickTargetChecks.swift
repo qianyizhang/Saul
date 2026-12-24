@@ -42,6 +42,13 @@ import SwiftUI
                 let settings = try await host.sheet(on: host.window)
                 try await host.click(NSPoint(x: 810, y: 417), in: settings)
                 let manager = try await host.sheet(on: settings)
+                try await ReaderChecks.chooseMenuItem("Run", in: manager, at: NSPoint(x: 116, y: 464))
+                try expectEqual(
+                    access.entries.first?.grants, AgentAccess.draftGrants, "Selecting a preset granted access"
+                )
+                try await host.click(NSPoint(x: 205, y: 464), in: manager)
+                try expectEqual(
+                    access.entries.first?.grants, PermissionPreset.run.grants, "Run preset not applied")
                 try await host.click(NSPoint(x: 500, y: 586), in: manager)
                 for _ in 0..<40 where model.showSettings || host.window.attachedSheet != nil {
                     try await host.ready()
@@ -50,7 +57,8 @@ import SwiftUI
                     !model.showSettings && host.window.attachedSheet == nil, "Settings still blocks the agent"
                 )
                 try expectEqual(model.lookup.query, "Retain this draft", "Closing Settings changed the input")
-                try expectEqual(access.entries.first?.grants, AgentAccess.draftGrants, "Done changed access")
+                try expectEqual(
+                    access.entries.first?.grants, PermissionPreset.run.grants, "Done changed access")
             })
         checks.append(
             CheckCase("agent permissions: lock focuses Read, pause preserves grants and Read clears children")
@@ -70,7 +78,7 @@ import SwiftUI
                 defer { host.close() }
                 try await host.ready()
                 // Library row in the expanded sheet. The lock must never opt the user in.
-                let change = NSPoint(x: 338, y: 424)
+                let change = NSPoint(x: 350, y: 392)
                 try await Task.sleep(for: .milliseconds(180))
                 try await host.click(change)
                 try await host.ready()
@@ -106,7 +114,7 @@ import SwiftUI
                 try expectEqual(access.entries.first?.grants, both, "Paused grants changed")
                 try await host.click(pause)
                 try expect(access.listening, "Resume did not restore access")
-                try await host.click(NSPoint(x: 195, y: 424))
+                try await host.click(NSPoint(x: 225, y: 392))
                 try expectEqual(
                     access.entries.first?.grants, AgentAccess.draftGrants, "Read left Organize enabled")
             })

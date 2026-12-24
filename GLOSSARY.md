@@ -22,7 +22,9 @@ These meanings apply across applications; surface-specific names live in the
 **Agent access** is the Settings area for authorizing local tools. A **pairing request**
 is a temporary invitation. Approving it creates a **pairing** in one Chrome profile
 or in EZ. The displayed name identifies the pairing. [Any program using its key](docs/adr/0009-pair-local-integrations.md)
-shares its **permissions** (called `grants` in the API). Pause keeps the pairing.
+shares its **permissions** (called `grants` in the API). A **permission preset** applies a set
+of permissions to one pairing. **Preflight** reports available access and
+readiness without submitting work. Pause keeps the pairing.
 Revoke removes it. See [Saul](apps/saul/docs/native-messaging.md#pair-an-integration)
 and [EZ](apps/ez/docs/agent-access.md) for the permissions each starts with.
 

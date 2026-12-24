@@ -64,6 +64,22 @@ const replies = {
   saul_tabs_move: { dryRun: true, tabIds: [], windowId: 1, index: -1 },
   saul_groups_update: { dryRun: true, before: group, group },
   saul_reading_context: { url: 'https://example.test/', evidence: 'saved', annotations: [] },
+  saul_preflight: {
+    integration: 'test',
+    grants: {
+      articles: false,
+      annotations: false,
+      explanations: false,
+      settings: false,
+      createLocalActions: false,
+      createSharedActions: false,
+      editSettings: false,
+      editSharedActions: false,
+      library: false,
+      organizeLibrary: false,
+      runActions: false,
+    },
+  },
   saul_capabilities: {
     integration: 'test',
     grants: {
@@ -71,6 +87,8 @@ const replies = {
       annotations: false,
       explanations: false,
       settings: true,
+      createLocalActions: false,
+      createSharedActions: false,
       editSettings: false,
       editSharedActions: false,
       library: false,
@@ -150,6 +168,7 @@ it('checks every operation result without stripping browser extension metadata',
         name.startsWith('saul_settings_') ||
         name.startsWith('saul_actions_') ||
         (name.startsWith('saul_library_') && name !== 'saul_library_read') ||
+        name === 'saul_preflight' ||
         name === 'saul_capabilities'
       ) {
         // Only the explicitly public projection may cross the paired settings boundary.

@@ -106,6 +106,19 @@ body {
   container-type: inline-size;
   margin-block-end: var(--design-space-sm);
 }
+.permission-preset .row {
+  display: flex;
+  align-items: center;
+  gap: var(--design-space-sm);
+  flex-wrap: wrap;
+}
+.permission-preset .field select {
+  width: auto;
+  min-width: 7rem;
+}
+.permission-preset [role='status']:not(:empty) {
+  margin-block: var(--design-space-xs);
+}
 .agent-permissions table {
   table-layout: fixed;
   width: 100%;
@@ -202,11 +215,13 @@ body {
     width: 32%;
   }
   .agent-permissions th:nth-child(3) {
-    width: 27%;
+    width: 29%;
   }
-  .agent-permissions label {
-    flex-wrap: wrap;
-    align-content: center;
+  .agent-permissions td label {
+    flex-wrap: nowrap;
+  }
+  .agent-permissions td input {
+    flex-shrink: 0;
   }
 }
 .agent-access > details > summary,

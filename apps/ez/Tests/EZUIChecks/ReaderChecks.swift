@@ -410,7 +410,7 @@ import SwiftUI
         NSApp.postEvent(event, atStart: false)
     }
 
-    private static func chooseMenuItem(_ title: String, in window: NSWindow, at point: NSPoint) async throws {
+    static func chooseMenuItem(_ title: String, in window: NSWindow, at point: NSPoint) async throws {
         let observer = MenuSelection(title: title)
         NotificationCenter.default.addObserver(
             observer, selector: #selector(MenuSelection.menuOpened),

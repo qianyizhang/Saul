@@ -9,6 +9,26 @@ Saul keeps [paired permissions](../apps/saul/docs/native-messaging.md#authorize-
 in the granting Chrome profile, outside shared settings. Each permission
 defaults off, including for registrations created before it existed.
 
+## Agent Action creation
+
+Both apps accept `createAction` through `settings preview` and `settings apply`.
+Require Settings Read for preview. Apply needs `createLocalActions` for
+local scope or `createSharedActions` for shared scope. Edit grants cannot
+create Actions. Both Create permissions default off on upgrade.
+Preview is read-only. Apply requires the same edit, pairing revision and saved
+configuration. It allocates a new ID, verifies the save and returns `actionId`.
+The current selection and defaults stay unchanged. [Wire examples](fixtures/agent-operations.json)
+
+| Field          | Rule                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------- |
+| `scope`        | Explicit `local` or `shared`. No fallback.                                                                    |
+| `name`         | Unique in scope, up to 80 UTF-16 units.                                                                       |
+| `presetId`     | Existing compatible Write Model Preset. Shared Actions require a shared preset.                               |
+| `instructions` | Literal text, up to 32 KiB.                                                                                   |
+| `template`     | Optional, defaults to `{{text}}`. Shared Actions accept only the text field and start with extra context off. |
+
+No execution, deletion, connection or Model Preset creation is implied.
+
 ## Connections and presets
 
 `modelPresets` owns the common `revision`, `connections` and `presets`.

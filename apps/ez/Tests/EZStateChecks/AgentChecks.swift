@@ -59,6 +59,96 @@ import SaulTestSupport
                     (try? op.validate(input)) == nil, example["reject"] as? Bool ?? false, op.rawValue)
             }
         },
+        CheckCase("agent: presets, private preflight and reviewed creation in both scopes") { directory in
+            let home = URL(fileURLWithPath: "/tmp/ez-create-" + UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: home) }
+            let cli = Client(home: home)
+            let code = String(decoding: try await cli.run(["pair", "fixture"]), as: UTF8.self)
+            let shared = SharedPresetsStore(url: directory.appendingPathComponent("settings.json"))
+            let model = fixtureModel(directory: directory, sharedSettings: shared)
+            let access = AgentAccess(model: model, home: home) { _ in }
+            model.agents = access
+            defer { model.shutdown() }
+            access.pair(code)
+            model.lookup.query = "Private input"
+            let empty = try await cli.request("preflight")
+            try expect(empty["draft"] == nil && empty["actions"] == nil, "Preflight leaked ungranted data")
+            let initial = access.entries[0]
+            access.apply(.read, to: initial)
+            access.apply(.run, to: initial)
+            try expectEqual(access.entries[0].grants, [.draft], "Stale preset changed grants")
+            let read = try await cli.request("preflight")
+            try expect(
+                read["actions"] == nil && (read["draft"] as? [String: Bool])?["occupied"] == true,
+                "Draft metadata")
+            try expect(
+                !String(decoding: try encoded(read), as: UTF8.self).contains("Private input"), "Draft leaked")
+            access.apply(.run, to: access.entries[0])
+            try expectEqual(
+                access.entries[0].grants, AgentAccess.draftGrants.union([.runActions]),
+                "Excess Run permissions")
+            access.apply(.prepare, to: access.entries[0])
+            try expectEqual(access.entries[0].grants, AgentAccess.draftGrants, "Prepare retained Run")
+            guard let preset = model.configuration.presets.first(where: { $0.capability == .write }) else {
+                throw CheckFailure("Missing preset")
+            }
+            let original = model.lookup.selectedActionID
+            for scope in ["local", "shared"] {
+                let edit = [
+                    "kind": "createAction", "scope": scope, "name": "Summary " + scope,
+                    "presetId": preset.id.wireID, "instructions": "Private instructions",
+                ]
+                let count = model.configuration.actions.count
+                let plan = try await cli.request("settings preview", ["edit": edit])
+                try expectEqual(plan["scope"] as? String, scope, "Wrong creation scope")
+                try expectEqual(model.configuration.actions.count, count, "Preview wrote an Action")
+                let denied: Object = ["edit": edit, "review": try plan.string("review")]
+                _ = try await cli.request("settings apply", denied, error: "permission_denied")
+                let editGrant: Grant = scope == "shared" ? .editSharedActions : .editSettings
+                access.toggle(access.entries[0], editGrant)
+                _ = try await cli.request("settings apply", denied, error: "permission_denied")
+                access.toggle(access.entries[0], editGrant)
+                access.toggle(
+                    access.entries[0], scope == "shared" ? .createSharedActions : .createLocalActions)
+                _ = try await cli.request("settings apply", denied, error: "conflict")
+                let valid = try await cli.request("settings preview", ["edit": edit])
+                var altered = edit
+                altered["name"] = "Unreviewed"
+                _ = try await cli.request(
+                    "settings apply", ["edit": altered, "review": try valid.string("review")],
+                    error: "conflict")
+                let saved = try await cli.request(
+                    "settings apply", ["edit": edit, "review": try valid.string("review")])
+                let id = try saved.string("actionId")
+                let detail = try await cli.request("settings read", ["actionId": id])
+                let action = detail["action"] as? Object
+                try expectEqual(action?["template"] as? String, "{{text}}", "Unexpected default template")
+                try expectEqual(action?["scope"] as? String, scope, "Saved wrong scope")
+                let rename: Object = ["kind": "action", "actionId": id, "patch": ["name": "Changed"]]
+                let renamePlan = try await cli.request("settings preview", ["edit": rename])
+                _ = try await cli.request(
+                    "settings apply", ["edit": rename, "review": try renamePlan.string("review")],
+                    error: "permission_denied")
+                let report = try await cli.request("preflight")
+                try expect(
+                    (report["actions"] as? [Object])?.contains(where: { $0["id"] as? String == id }) == true,
+                    "New Action missing")
+                try expect(
+                    !String(decoding: try encoded(report), as: UTF8.self).contains("Private"),
+                    "Preflight leaked content")
+                _ = try await cli.request("settings preview", ["edit": edit], error: "invalid_input")
+                try expectEqual(model.lookup.selectedActionID, original, "Creation selected Action")
+                try expectEqual(model.lookup.query, "Private input", "Creation replaced draft")
+            }
+            let invalid = [
+                "kind": "createAction", "scope": "shared", "name": "Bad", "presetId": preset.id.wireID,
+                "template": "{{other}}", "instructions": "",
+            ]
+            _ = try await cli.request("settings preview", ["edit": invalid], error: "invalid_input")
+            access.toggle(access.entries[0])
+            access.apply(.run, to: access.entries[0])
+            try expect(!access.entries[0].grants.contains(.runActions), "Paused preset enabled Run")
+        },
         CheckCase("agent: signed native CLI, protected draft, edits, run and Library without Chrome") {
             directory in
             let home = URL(fileURLWithPath: "/tmp/ez-" + UUID().uuidString)

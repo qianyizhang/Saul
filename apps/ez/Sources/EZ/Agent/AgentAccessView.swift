@@ -78,7 +78,9 @@ struct AgentManager: View {
                                         }
                                     })
                             ) {
-                                AgentPermissions(entry: entry) { access.toggle(entry, $0) }
+                                AgentPermissions(
+                                    entry: entry, apply: { access.apply($0, to: entry) },
+                                    toggle: { access.toggle(entry, $0) })
                                 Button("Revoke pairing", role: .destructive) {
                                     access.revoke(entry)
                                 }

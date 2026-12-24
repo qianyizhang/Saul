@@ -740,13 +740,138 @@ test('paired settings edits and authorized model calls use reviewed settings and
       patch: { presetId: work.id, instructions: 'Compare two claims.' },
     };
     const proposal = async () => callMcp('saul_settings_preview', { edit });
+    const before = await callMcp('saul_preflight', {});
+    expect(before.actions).toBeUndefined();
+    const chooser = panel.getByRole('combobox', { name: 'Preset' });
+    const applyPreset = panel.getByRole('button', { name: 'Apply permission preset' });
+    await chooser.selectOption('Prepare');
+    await applyPreset.click();
+    await expect(panel.getByLabel('Read settings and prompts', { exact: true })).toBeChecked();
+    await chooser.selectOption('Run');
+    expect((await callMcp('saul_preflight', {})).grants.runActions).toBe(false);
+    await expect(panel.getByText(/Replaces permissions/)).toContainText('Charges may apply');
+    if (reviewScreenshots) await panel.screenshot({ path: info.outputPath('preset-review.png') });
+    await applyPreset.click();
+    await expect(panel.getByLabel('Run Actions', { exact: true })).toBeChecked();
+    const check = JSON.parse(await cli('alpha', 'preflight', '--both'));
+    expect(check.saul.grants).toMatchObject({
+      articles: true,
+      settings: true,
+      runActions: true,
+      editSharedActions: false,
+      library: false,
+    });
+    expect(check.saul.actions).toContainEqual(
+      expect.objectContaining({ id: actionId, scope: 'shared' }),
+    );
+    expect(JSON.stringify(check.saul)).not.toContain('instructions');
+    expect(check.ez.code).toBeTruthy();
+    await chooser.selectOption('Read');
+    await applyPreset.click();
+    await expect(panel.getByLabel('Run Actions', { exact: true })).not.toBeChecked();
+    await grant(/^Read open articles/, false);
+    await expect(chooser).toHaveValue('');
+
     const apply = (review: string, change = edit) =>
       cli('alpha', 'settings', 'apply', JSON.stringify({ edit: change, review }));
     await grant(/^Read settings and prompts$/);
     await grant(/^Edit Saul settings$/);
+    const localCreate = {
+      kind: 'createAction' as const,
+      scope: 'local' as const,
+      name: 'Local brief',
+      presetId: work.id,
+      instructions: 'One sentence.',
+    };
+    const initial = await callMcp('saul_settings_read', {});
+    const noCreate = await callMcp('saul_settings_preview', { edit: localCreate });
+    await expect(
+      cli(
+        'alpha',
+        'settings',
+        'apply',
+        JSON.stringify({ edit: localCreate, review: noCreate.review }),
+      ),
+    ).rejects.toThrow(/Create local Actions/);
+    await grant(/^Create local Actions/);
+    const previewLocal = await callMcp('saul_settings_preview', { edit: localCreate });
+    const savedLocal = await callMcp('saul_settings_apply', {
+      edit: localCreate,
+      review: previewLocal.review,
+    });
+    const afterCreation = await callMcp('saul_settings_read', {});
+    expect(
+      'actions' in afterCreation &&
+        afterCreation.actions.some((a) => a.scope === 'local' && a.id === savedLocal.actionId),
+    ).toBe(true);
+    expect(
+      'defaultActionId' in initial &&
+        'defaultActionId' in afterCreation &&
+        initial.defaultActionId === afterCreation.defaultActionId,
+    ).toBe(true);
     const shared = await proposal();
     expect(shared.scope).toBe('shared');
+    const create = {
+      kind: 'createAction' as const,
+      scope: 'shared' as const,
+      name: 'Brief',
+      instructions: 'Short answer.',
+      presetId: work.id,
+    };
+    const creation = await callMcp('saul_settings_preview', { edit: create });
+    expect(creation.scope).toBe('shared');
+    await expect(
+      cli(
+        'alpha',
+        'settings',
+        'preview',
+        JSON.stringify({ edit: { ...create, template: '{{page url}}' } }),
+      ),
+    ).rejects.toThrow();
+
+    await expect(
+      cli('alpha', 'settings', 'apply', JSON.stringify({ edit: create, review: creation.review })),
+    ).rejects.toThrow(/Create shared Actions/);
     await expect(apply(shared.review)).rejects.toThrow(/Edit shared Actions/);
+    await grant(/^Create shared Actions/);
+    const prior = await callMcp('saul_preflight', {});
+    expect(prior.actions?.some((a) => a.name === create.name)).toBe(false);
+    const createPreview = await callMcp('saul_settings_preview', { edit: create });
+    await expect(
+      cli(
+        'alpha',
+        'settings',
+        'apply',
+        JSON.stringify({
+          edit: { ...create, instructions: 'Unreviewed' },
+          review: createPreview.review,
+        }),
+      ),
+    ).rejects.toThrow(/changed/);
+    const created = await callMcp('saul_settings_apply', {
+      edit: create,
+      review: createPreview.review,
+    });
+    expect(created.actionId).toBeTruthy();
+    expect(await callMcp('saul_settings_read', { actionId: created.actionId })).toMatchObject({
+      action: {
+        scope: 'shared',
+        template: '{{text}}',
+        includeContext: false,
+        instructions: create.instructions,
+        target: { presetId: work.id },
+      },
+    });
+    await expect(
+      cli(
+        'alpha',
+        'settings',
+        'apply',
+        JSON.stringify({ edit: create, review: createPreview.review }),
+      ),
+    ).rejects.toThrow();
+    const noEdit = await proposal();
+    await expect(apply(noEdit.review)).rejects.toThrow(/Edit shared Actions/);
     await grant(/^Edit shared Actions/);
     const stale = await proposal();
     const local = { kind: 'responseLanguage', value: 'French' };

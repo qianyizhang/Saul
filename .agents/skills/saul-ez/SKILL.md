@@ -1,6 +1,6 @@
 ---
 name: saul-ez
-description: Use Saul and EZ to read open or explicitly shared browser articles and saved notes, prepare text for review in EZ, inspect or edit Actions, organize the shared Library, and run authorized model requests. Use for work in the installed apps. Skip development and browser automation tasks.
+description: Use Saul and EZ to read open or explicitly shared browser articles and saved notes, prepare text for review in EZ, inspect, create or edit Actions, organize the shared Library, and run authorized model requests. Use for work in the installed apps. Skip development and browser automation tasks.
 ---
 
 # Saul and EZ
@@ -27,8 +27,15 @@ Only the user's request authorizes a change or model submission.
   command before concluding the app is offline. If closed, ask the user
   to launch it. Never access app databases or settings files directly.
 - Reuse the configured SAUL_INTEGRATION and EZ_INTEGRATION or the names
-  the user selected for this task. Check `capabilities` in each needed app
-  before asking for setup. Never switch identities to obtain more access.
+  the user selected. Never switch identities to obtain more access.
+- Start with `saul preflight --both` for a cross-app task. It calls
+  `~/.local/bin/ez preflight` and returns each app’s grants or error code.
+  For a single app, custom EZ location or MCP, use `saul preflight` or
+  `ez preflight` (`saul_preflight`, `ez_preflight`). On older versions
+  use `capabilities` and the permitted reads. An omitted inventory is
+  unknown. An empty sharedActionIds list means no matching binding.
+- Inspect draft occupancy, readiness, busy state and open Settings before
+  requesting anything. Combine missing access and user decisions in one ask.
 - With several Chrome profiles, select the intended Saul session explicitly.
   Use `saul sessions` and carry the session ID through the workflow.
 
@@ -52,6 +59,10 @@ Only the user's request authorizes a change or model submission.
 - Use the corresponding integration name in the CLI environment. Refresh
   capabilities after approval. Ask only for missing grants in Permissions.
   Changing Saul permissions expires current shares.
+- Permission presets replace the entire set on Apply. Read covers open tabs
+  in Saul or the current draft in EZ. Prepare adds settings and prompt reads
+  plus EZ draft preparation and window display. Run adds model submission.
+  Prefer individual grants to preserve custom access. Only the user changes permissions.
 
 ## Read an article and earlier notes
 
@@ -99,16 +110,32 @@ Only the user's request authorizes a change or model submission.
   Shared Action edits affect both apps and require their own opt-in.
   Apply the identical edit and review token only within the user's request.
   Verify by reading the result. Deletion is reversible for 365 days.
-- Check the whole task before requesting user input. Bundle missing grants,
-  occupied draft decisions and any UI-only setup into one request. Continue
-  as soon as the apps confirm readiness. Keep existing pairings and defaults.
 - Before a run, check capabilities and saved Actions together. Saul requires
   a shared model-backed text Action. EZ also accepts local text Actions.
   For the same Action in both apps, match its ID and Model Preset in both.
-  Paired tools only edit existing Actions. If creation is necessary, ask
-  for one shared Action in either app. With Shared Actions → Edit, the user
-  can save a placeholder and the agent can configure it by preview and apply.
-  Handle authorized edits, input, submission and verification yourself.
+- Reuse a suitable saved Action. When authorized to create one, handle it
+  through one app. Require Settings Read and Create local (createLocalActions)
+  or Shared Actions → Create (createSharedActions). Edit and Run do not grant
+  creation. Never ask for a placeholder on supported builds.
+  Send the edit below to `settings preview -`, then send the identical edit
+  with the returned top-level `review` to `settings apply -`. Use the chosen
+  Write preset ID. Verify `actionId` with settings read in each intended app.
+  Creation never authorizes submission. Removal stays in the UI.
+
+```json
+{
+  "edit": {
+    "kind": "createAction",
+    "scope": "shared",
+    "name": "Brief",
+    "presetId": "PRESET_ID",
+    "instructions": "Summarize in one sentence."
+  }
+}
+```
+
+- Choose `local` for one app. The template defaults to `{{text}}`. Shared
+  Actions require a shared preset and start with extra context off.
 - A model run can incur charges. Require explicit intent and Run in the Articles (Saul) or Current draft (EZ) row.
   Preview the exact source, model and destination first. Saul uses a frozen
   share or live tab and saves a Call. EZ uses its current draft and Library.

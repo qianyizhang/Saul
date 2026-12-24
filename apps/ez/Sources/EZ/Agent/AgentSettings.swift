@@ -4,15 +4,18 @@ import Foundation
 import SaulNativeValues
 
 extension AgentAccess {
+    private func presetAvailable(_ action: Action, in config: Configuration) -> Bool {
+        action.sharedTarget != .agent
+            && config.presets.contains {
+                $0.id == action.presetID && action.capability == $0.capability
+            }
+    }
     private func describe(_ action: Action, _ config: Configuration, detail: Bool) -> Object {
-        let available = config.presets.contains {
-            $0.id == action.presetID && action.capability == $0.capability
-        }
         var value: Object = [
             "id": action.id.wireID, "name": action.name,
             "scope": action.sharedTarget == nil ? "local" : "shared",
             "target": ["kind": action.sharedTarget?.rawValue ?? "model", "presetId": action.presetID.wireID],
-            "presetAvailable": available && action.sharedTarget != .agent,
+            "presetAvailable": presetAvailable(action, in: config),
             "capability": action.capability.rawValue,
             "fields": (try? action.validatedTemplate().fields) ?? [], "webSearch": action.webSearch,
         ]
@@ -22,6 +25,28 @@ extension AgentAccess {
             value["includeContext"] = action.includeContext
         }
         return value
+    }
+    func preflight(_ pair: AgentPair, _ model: AppModel) throws -> Object {
+        var result: Object = ["integration": pair.name, "grants": pair.grantValues]
+        if pair.grants.contains(.settings) {
+            let config = try model.readCurrentConfiguration()
+            result["actions"] = config.actions.filter(\.supportsAgentText).map { action -> Object in
+                return [
+                    "id": action.id.wireID, "name": action.name,
+                    "scope": action.sharedTarget == nil ? "local" : "shared",
+                    "presetId": action.presetID.wireID,
+                    "presetAvailable": presetAvailable(action, in: config),
+                ]
+            }
+        }
+        if pair.grants.contains(.draft) {
+            let lookup = model.lookup
+            result["draft"] = [
+                "occupied": lookup.hasRetainedDraft, "submitted": lookup.draftSubmitted,
+                "ready": agentDraftReady(model), "settingsOpen": model.showSettings, "busy": lookup.busy,
+            ]
+        }
+        return result
     }
     func settings(_ op: AgentOperation, _ args: Object, _ pair: AgentPair, _ model: AppModel) throws -> Object
     {
@@ -47,28 +72,56 @@ extension AgentAccess {
             }
             return result
         }
-        guard let edit = args["edit"] as? Object, let patch = edit["patch"] as? [String: String],
-            !patch.isEmpty
-        else { throw AgentError.invalid }
-        let id = try edit.uuid("actionId")
-        guard let index = config.actions.firstIndex(where: { $0.id == id }) else { throw AgentError.missing }
-        let previous = config.actions[index]
-        let shared = previous.sharedTarget != nil
-        guard previous.supportsAgentText else { throw AgentError.invalid }
+        guard let edit = args["edit"] as? Object else { throw AgentError.invalid }
         var updated = config
-        var action = previous
-        action.name = patch["name"] ?? previous.name
-        action.template = patch["template"] ?? previous.template
-        action.systemPrompt = patch["instructions"] ?? previous.systemPrompt
-        if let target = patch["presetId"] {
-            guard let uuid = UUID(uuidString: target),
-                config.presets.contains(where: { $0.id == uuid && $0.capability == .write })
-            else { throw AgentError.missing }
-            action.presetID = uuid
+        let previous: Action?
+        var action: Action
+        if edit["kind"] as? String == "createAction" {
+            previous = nil
+            action = Action(
+                name: try edit.string("name"), presetID: try edit.uuid("presetId"),
+                systemPrompt: edit["instructions"] as? String ?? "",
+                template: edit["template"] as? String ?? "{{text}}")
+            if edit["scope"] as? String == "shared" {
+                guard config.sharedPresetRevision != nil,
+                    config.actions.filter({ $0.sharedTarget != nil }).count < 32
+                else { throw AgentError.invalid }
+                action.sharedTarget = .model
+                action.includeContext = false
+            }
+            updated.actions.append(action)
+        } else {
+            let id = try edit.uuid("actionId")
+            guard let index = config.actions.firstIndex(where: { $0.id == id }) else {
+                throw AgentError.missing
+            }
+            guard let patch = edit["patch"] as? [String: String], !patch.isEmpty,
+                config.actions[index].supportsAgentText
+            else { throw AgentError.invalid }
+            action = config.actions[index]
+            previous = action
+            action.name = patch["name"] ?? action.name
+            action.template = patch["template"] ?? action.template
+            action.systemPrompt = patch["instructions"] ?? action.systemPrompt
+            if let target = patch["presetId"] {
+                guard let uuid = UUID(uuidString: target) else { throw AgentError.invalid }
+                action.presetID = uuid
+            }
+            updated.actions[index] = action
         }
+        let shared = action.sharedTarget != nil
         guard action != previous, action.name.utf16.count <= 80, action.systemPrompt.utf8.count <= 32768
         else { throw AgentError.invalid }
-        updated.actions[index] = action
+        if previous == nil || action.presetID != previous?.presetID {
+            guard
+                let preset = config.presets.first(where: {
+                    $0.id == action.presetID && $0.capability == .write
+                }),
+                config.connections.contains(where: {
+                    $0.key == preset.connectionKey && $0.capabilities.contains(.write)
+                })
+            else { throw AgentError.missing }
+        }
         do { try updated.validate() } catch { throw AgentError.invalid }
         func fields(_ action: Action) -> [String: String] {
             [
@@ -76,32 +129,38 @@ extension AgentAccess {
                 "presetId": action.presetID.wireID,
             ]
         }
-        let old = fields(previous)
+        let old = previous.map(fields) ?? [:]
         let updatedFields = fields(action)
-        let changes = patch.keys.sorted().compactMap { field -> [String: String]? in
-            guard let before = old[field], let after = updatedFields[field], before != after else {
+        let changes = updatedFields.keys.sorted().compactMap { field -> [String: String]? in
+            guard let after = updatedFields[field], old[field] != after else {
                 return nil
             }
-            return ["field": field, "before": before, "after": after]
+            return ["field": field, "before": old[field] ?? "", "after": after]
         }
         let review = try revision(
             [pair.revision.wireID, try object(JSONEncoder().encode(config)), edit] as [Any])
         var proposal: Object = [
-            "scope": shared ? "shared" : "local", "subject": previous.name, "changes": changes,
+            "scope": shared ? "shared" : "local", "subject": previous?.name ?? action.name,
+            "changes": changes,
         ]
         if op == .settingsPreview {
             proposal["review"] = review
             return proposal
         }
-        guard pair.grants.contains(shared ? .editSharedActions : .editSettings) else {
+        let required: Grant =
+            previous == nil
+            ? (shared ? .createSharedActions : .createLocalActions)
+            : (shared ? .editSharedActions : .editSettings)
+        guard pair.grants.contains(required) else {
             throw AgentError.denied
         }
         guard review == args["review"] as? String else { throw AgentError.changed }
         guard !model.configurationLocked, !model.showSettings,
-            !model.lookup.hasRetainedDraft || model.lookup.selectedActionID != id
+            !model.lookup.hasRetainedDraft || model.lookup.selectedActionID != action.id
         else { throw AgentError.busy }
         do { try model.saveConfiguration(updated) } catch { throw AgentError.unknown }
         guard try model.readCurrentConfiguration().actions.contains(action) else { throw AgentError.unknown }
+        if previous == nil { proposal["actionId"] = action.id.wireID }
         proposal["saved"] = true
         return proposal
     }

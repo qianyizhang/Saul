@@ -1,5 +1,6 @@
 import { clearPairingRequest, pairingRequest } from './config-transport';
 import type { PairingRequest } from '../../shared/protocol/storage-protocol.mts';
+import { configurationFor, recipePreset } from '../configuration/definition';
 import { grantParents, pairedGrants } from '../../shared/protocol/paired-tools.mts';
 import type { SettingsState } from '../settings/contract';
 import { previewSettings, applySettings, type CommitSettings } from './settings-edit';
@@ -36,6 +37,8 @@ const registration = pairing.extend({
   enabled: z.boolean(),
   articles: z.boolean(),
   settings: z.boolean().default(false),
+  createLocalActions: z.boolean().default(false),
+  createSharedActions: z.boolean().default(false),
   editSettings: z.boolean().default(false),
   editSharedActions: z.boolean().default(false),
   library: z.boolean().default(false),
@@ -258,6 +261,8 @@ export function integrationChannel(
         annotations,
         explanations,
         settings,
+        createLocalActions,
+        createSharedActions,
         editSettings,
         editSharedActions,
         library,
@@ -271,12 +276,16 @@ export function integrationChannel(
           'saul_status',
           'saul_sessions',
           'saul_capabilities',
+          'saul_preflight',
           'saul_shares_list',
           'saul_document_read',
           ...(articles ? ['saul_tabs_list'] : []),
           ...(annotations || explanations ? ['saul_reading_context'] : []),
           ...(settings ? ['saul_settings_read', 'saul_settings_preview'] : []),
-          ...(settings && (editSettings || editSharedActions) ? ['saul_settings_apply'] : []),
+          ...(settings &&
+          (createLocalActions || createSharedActions || editSettings || editSharedActions)
+            ? ['saul_settings_apply']
+            : []),
           ...(library ? ['saul_library_list', 'saul_library_read', 'saul_library_preview'] : []),
           ...(library && organizeLibrary ? ['saul_library_apply'] : []),
           ...(runActions
@@ -289,6 +298,26 @@ export function integrationChannel(
             : []),
         ],
       } satisfies ToolResults['saul_capabilities'];
+    } else if (method === 'saul_preflight') {
+      validateCall(method, params);
+      activityLabel = 'Checked readiness';
+      const report: ToolResults['saul_preflight'] = {
+        integration: entry.name,
+        grants: pairedGrants.parse(entry),
+      };
+      if (entry.settings) {
+        const config = configurationFor((await read()).settings);
+        report.actions = config.recipes
+          .filter((r) => (r.capability ?? 'write') === 'write' && r.sharedTarget !== 'agent')
+          .map((r) => ({
+            id: r.id,
+            name: r.name,
+            scope: r.sharedTarget ? 'shared' : 'local',
+            presetId: r.presetId,
+            presetAvailable: !!recipePreset(config, r),
+          }));
+      }
+      result = report;
     } else if (method === 'saul_settings_read') {
       const { actionId } = validateCall(method, params);
       if (!entry.settings)
@@ -302,11 +331,26 @@ export function integrationChannel(
       const plan = await previewSettings(current, args.edit, entry.revision);
       if ('review' in args) {
         const shared = plan.preview.scope === 'shared';
-        if (!(shared ? entry.editSharedActions : entry.editSettings) || !commit)
+        const create = args.edit.kind === 'createAction';
+        const required = create
+          ? shared
+            ? 'createSharedActions'
+            : 'createLocalActions'
+          : shared
+            ? 'editSharedActions'
+            : 'editSettings';
+        if (!entry[required] || !commit) {
+          if (create)
+            throw Error(shared ? 'Enable Create shared Actions.' : 'Enable Create local Actions.');
           throw Error(shared ? 'Enable Edit shared Actions.' : 'Enable Edit Saul settings.');
+        }
         await check();
         result = await applySettings(current, args.edit, plan, args.review, commit, read);
-        activityLabel = shared ? 'Edited shared Action' : 'Edited Saul settings';
+        activityLabel = create
+          ? 'Created ' + plan.preview.scope + ' Action'
+          : shared
+            ? 'Edited shared Action'
+            : 'Edited Saul settings';
       } else {
         result = plan.preview;
         activityLabel = 'Previewed settings';

@@ -86,6 +86,7 @@ it('accepts the shared settings, Library and run examples on both sibling CLIs',
 const fields = {
   saul_reading_context: ['session', 'url', 'include', 'cursor'],
   saul_capabilities: ['session'],
+  saul_preflight: ['session'],
   saul_settings_read: ['session', 'actionId'],
   saul_settings_preview: ['session', 'edit'],
   saul_settings_apply: ['session', 'edit', 'review'],
@@ -148,6 +149,7 @@ const complete: {
 } = {
   saul_reading_context: true,
   saul_capabilities: true,
+  saul_preflight: true,
   saul_settings_read: true,
   saul_settings_preview: true,
   saul_settings_apply: true,
@@ -187,6 +189,7 @@ const samples = {
   saul_document_read: { tabId: 1, expectedUrl: 'https://example.com/' },
   saul_reading_context: { url: 'https://example.test/', include: ['annotations'] },
   saul_capabilities: {},
+  saul_preflight: {},
   saul_settings_read: {},
   saul_settings_preview: { edit: { kind: 'responseLanguage', value: 'French' } },
   saul_settings_apply: {

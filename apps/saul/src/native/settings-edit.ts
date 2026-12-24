@@ -1,3 +1,4 @@
+import { sharedWrite } from '../../shared/model/action';
 import { revisionOf } from '../../shared/model/revision';
 import type { ToolArgs, ToolResults } from '../../shared/protocol/protocol.mts';
 import { configurationFor, recipePreset, type Configuration } from '../configuration/definition';
@@ -7,13 +8,19 @@ import type { SettingsState } from '../settings/contract';
 type Edit = ToolArgs['saul_settings_preview']['edit'];
 type Preview = ToolResults['saul_settings_preview'];
 
-function describe(settings: Configuration, edit: Edit): Record<string, string | boolean> {
+function describe(
+  settings: Configuration,
+  edit: Edit,
+  createdId?: string,
+): Record<string, string | boolean> {
   const config = configurationFor(settings);
   switch (edit.kind) {
     case 'defaultAction':
       return { defaultActionId: config.selectedRecipeId };
+    case 'createAction':
     case 'action': {
-      const r = config.recipes.find((a) => a.id === edit.actionId);
+      const id = edit.kind === 'action' ? edit.actionId : createdId;
+      const r = config.recipes.find((a) => a.id === id);
       if (!r || r.capability === 'draw' || r.sharedTarget === 'agent')
         throw Error('Choose an existing model-backed text Action.');
       return {
@@ -39,12 +46,38 @@ export async function previewSettings(
 ) {
   const draft = createSettingsDraft(current.settings);
   const config = draft.values.configuration;
-  const before = describe(current.settings, edit);
+  const before = edit.kind === 'createAction' ? {} : describe(current.settings, edit);
+  let createdId: string | undefined;
   const action =
     'actionId' in edit ? config.recipes.find((a) => a.id === edit.actionId) : undefined;
   if ('actionId' in edit && !action) throw Error('Unknown Action. Read settings again.');
   let next;
-  if (edit.kind === 'action') {
+  if (edit.kind === 'createAction') {
+    const shared = edit.scope === 'shared';
+    const preset = config.presets.find((p) => p.id === edit.presetId);
+    if (
+      !preset ||
+      (preset.capability ?? 'write') !== 'write' ||
+      (shared && (current.settings.sharedPresetRevision === undefined || !sharedWrite(preset)))
+    ) {
+      throw Error('Choose a compatible Write Model Preset for this scope.');
+    }
+    createdId = crypto.randomUUID();
+    const added = editSettingsDraft(draft, {
+      type: 'add-recipe',
+      id: createdId,
+      ...(!shared && { mode: 'local' as const }),
+    });
+    next = editSettingsDraft(added, {
+      type: 'recipe',
+      patch: {
+        name: edit.name,
+        systemPrompt: edit.instructions,
+        template: edit.template ?? '{{text}}',
+        presetId: preset.id,
+      },
+    });
+  } else if (edit.kind === 'action') {
     const { instructions, ...other } = edit.patch;
     const patch = { ...other, ...(instructions !== undefined && { systemPrompt: instructions }) };
     if (!action || !recipePreset(config, { ...action, ...patch }))
@@ -74,18 +107,25 @@ export async function previewSettings(
       'Invalid change. Check the Action name, template, Model Preset and saved settings.',
     );
   }
-  const after = describe(settings, edit);
-  const changes = Object.entries(before).flatMap(([field, value]) =>
-    value === after[field] ? [] : [{ field, before: value, after: after[field]! }],
-  );
+  const after = describe(settings, edit, createdId);
+  const changes = createdId
+    ? Object.entries(after).map(([field, value]) => ({ field, before: '', after: value }))
+    : Object.entries(before).flatMap(([field, value]) =>
+        value === after[field] ? [] : [{ field, before: value, after: after[field]! }],
+      );
   if (!changes.length) throw Error('Already saved. No change needed.');
   const preview: Preview = {
-    scope: edit.kind === 'action' && action?.sharedTarget ? 'shared' : 'local',
-    subject: action?.name ?? 'Saul preferences',
+    scope:
+      edit.kind === 'createAction'
+        ? edit.scope
+        : edit.kind === 'action' && action?.sharedTarget
+          ? 'shared'
+          : 'local',
+    subject: edit.kind === 'createAction' ? edit.name : (action?.name ?? 'Saul preferences'),
     changes,
     review: await revisionOf([grantRevision, current.revision, edit]),
   };
-  return { settings, preview };
+  return { settings, preview, createdId };
 }
 
 export type CommitSettings = (baseline: string, settings: Configuration) => Promise<SettingsState>;
@@ -109,10 +149,16 @@ export async function applySettings(
   const actual = await read().catch(() => undefined);
   if (
     !actual ||
-    JSON.stringify(describe(actual.settings, edit)) !==
-      JSON.stringify(describe(plan.settings, edit))
+    JSON.stringify(describe(actual.settings, edit, plan.createdId)) !==
+      JSON.stringify(describe(plan.settings, edit, plan.createdId))
   )
     throw Error('Could not verify saved settings. Inspect the current values before retrying.');
   const { scope, subject, changes } = plan.preview;
-  return { scope, subject, changes, saved: true } satisfies ToolResults['saul_settings_apply'];
+  return {
+    scope,
+    subject,
+    changes,
+    saved: true,
+    ...(plan.createdId && { actionId: plan.createdId }),
+  } satisfies ToolResults['saul_settings_apply'];
 }

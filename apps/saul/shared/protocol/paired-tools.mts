@@ -37,6 +37,14 @@ const model = z.strictObject({
 });
 const actionId = text.min(1).max(128);
 const edit = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('createAction'),
+    scope,
+    name: text.min(1).max(80),
+    presetId: actionId,
+    instructions: text.max(32768),
+    template: text.max(32768).optional(),
+  }),
   z.strictObject({ kind: z.literal('defaultAction'), actionId }),
   z.strictObject({
     kind: z.literal('action'),
@@ -94,6 +102,8 @@ export const pairedGrants = z.object({
   annotations: z.boolean(),
   explanations: z.boolean(),
   settings: z.boolean(),
+  createLocalActions: z.boolean(),
+  createSharedActions: z.boolean(),
   editSettings: z.boolean(),
   editSharedActions: z.boolean(),
   library: z.boolean(),
@@ -102,6 +112,8 @@ export const pairedGrants = z.object({
 });
 export type PairedGrant = keyof typeof pairedGrants.shape;
 export const grantParents: Partial<Record<PairedGrant, PairedGrant>> = {
+  createLocalActions: 'settings',
+  createSharedActions: 'settings',
   editSettings: 'settings',
   editSharedActions: 'settings',
   organizeLibrary: 'library',
@@ -119,6 +131,21 @@ export const pairedTools = {
       integration: text,
       operations: z.array(text),
       grants: pairedGrants.strict(),
+    }),
+  },
+  saul_preflight: {
+    command: 'preflight',
+    access: 'paired-read',
+    readOnly: true,
+    description:
+      'Check pairing grants and available text Actions. Never returns article text or prompts.',
+    input: wireObject(sessionField),
+    output: z.strictObject({
+      integration: text,
+      grants: pairedGrants.strict(),
+      actions: z
+        .array(z.strictObject({ ...label, scope, presetId: text, presetAvailable: z.boolean() }))
+        .optional(),
     }),
   },
   saul_settings_read: {
@@ -163,7 +190,7 @@ export const pairedTools = {
     access: 'paired-read',
     readOnly: true,
     description:
-      'Preview a saved Saul settings edit under Read settings and prompts. Inspect the scope and changes before applying. Default Action is the selection default.',
+      'Preview a settings edit or createAction with explicit scope and Write preset under Read settings and prompts. Inspect the scope and changes before applying. Default Action is the selection default.',
     input: wireObject({ session: session.optional(), edit }),
     output: proposal.extend({ review }),
   },
@@ -172,9 +199,9 @@ export const pairedTools = {
     access: 'paired-write',
     readOnly: false,
     description:
-      'Apply one unchanged preview with its review token. Requires Edit Saul settings or Edit shared Actions as indicated by scope. Inspect saved state after errors.',
+      'Apply one unchanged preview with its review token. Requires Create or Edit for the reviewed scope. Inspect saved state after errors.',
     input: wireObject({ ...sessionField, edit, review }),
-    output: proposal.extend({ saved: z.literal(true) }),
+    output: proposal.extend({ saved: z.literal(true), actionId: actionId.optional() }),
   },
   saul_library_list: {
     command: 'library list',

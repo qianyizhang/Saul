@@ -1,3 +1,4 @@
+import { bothPreflight, ezPreflight } from './preflight.mts';
 import { requestPairing } from './pair-request.mts';
 import { pairingCode } from './integration.mts';
 import { addAbortSignal, type Readable } from 'node:stream';
@@ -18,6 +19,7 @@ import { errorMessage, operationFailure } from './transport.mts';
 export interface CliIO {
   callTool: (name: ToolName, args: unknown) => Promise<unknown>;
   readStdin: () => Promise<string>;
+  ezPreflight: typeof ezPreflight;
   env: NodeJS.ProcessEnv;
   stdout: (text: string) => void;
   stderr: (text: string) => void;
@@ -46,7 +48,7 @@ const sectionTitles = new Map<string, string>([
 ]);
 
 const accessHelp = {
-  'paired-write': 'Requires a paired integration with the corresponding edit or run grant.',
+  'paired-write': 'Requires a paired integration with permission for the requested change or run.',
   'paired-read': 'Requires a paired integration. Set SAUL_INTEGRATION to its name.',
   discovery: 'Lists bridge sessions without reading browser content.',
   'tabs-read': 'Requires Local tool access.',
@@ -96,6 +98,7 @@ function overview() {
     'Help and schemas\n  help [group | command], tools',
     [
       'Options',
+      '  --both          Check Saul and EZ together with preflight.',
       '  --session <id>  Select a browser session. Defaults to SAUL_SESSION when supported.',
       '  --apply         Apply a tab or page change with Write access.',
       '  --json <object> Pass arguments as JSON.',
@@ -141,6 +144,11 @@ function helpFor(positionals: string[]) {
     `Usage: saul ${tool.command} [${input} | --json '<JSON object>' | -]`,
     '',
     tool.description,
+    ...(tool.command === 'preflight'
+      ? [
+          'Use --both with SAUL_INTEGRATION and EZ_INTEGRATION for both apps and matching shared Action IDs.',
+        ]
+      : []),
     `Access: ${tool.access}. ${accessHelp[tool.access]}`,
     ...(supportsApply(tool) ? ['Use --apply or set dryRun to false in JSON to apply.'] : []),
     ...(literal
@@ -225,6 +233,7 @@ async function toolArguments(
 export async function runCli(argv: string[], overrides: Partial<CliIO> = {}): Promise<number> {
   const io: CliIO = {
     callTool: callToolFromInput,
+    ezPreflight,
     readStdin: () => readCliStdin(process.stdin),
     env: process.env,
     stdout: (text) => process.stdout.write(text),
@@ -236,6 +245,7 @@ export async function runCli(argv: string[], overrides: Partial<CliIO> = {}): Pr
   let tool: CliTool;
   let args: unknown;
   let indent: number;
+  let both: boolean;
   try {
     const { positionals, values } = parseArgs({
       args: argv,
@@ -244,6 +254,7 @@ export async function runCli(argv: string[], overrides: Partial<CliIO> = {}): Pr
         session: { type: 'string', multiple: true },
         apply: { type: 'boolean' },
         request: { type: 'boolean' },
+        both: { type: 'boolean' },
         json: { type: 'string', multiple: true },
         compact: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
@@ -251,6 +262,8 @@ export async function runCli(argv: string[], overrides: Partial<CliIO> = {}): Pr
       },
     });
     const [first] = positionals;
+    both = values.both === true;
+    if (both && first !== 'preflight') throw Error('Use --both with saul preflight.');
     if (first === 'pair' && !values.help) {
       if (positionals.length !== 2 || Object.keys(values).some((key) => key !== 'request'))
         throw new Error('Usage: saul pair <name> [--request]');
@@ -296,7 +309,13 @@ export async function runCli(argv: string[], overrides: Partial<CliIO> = {}): Pr
   }
 
   try {
-    print(JSON.stringify(await io.callTool(tool.name, args), null, indent));
+    const result = both
+      ? await bothPreflight(
+          () => io.callTool('saul_preflight', args),
+          () => io.ezPreflight(io.env),
+        )
+      : await io.callTool(tool.name, args);
+    print(JSON.stringify(result, null, indent));
     return 0;
   } catch (error) {
     const message =

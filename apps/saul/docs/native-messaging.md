@@ -48,6 +48,10 @@ within the paired channel.
 
 ### Inspect settings
 
+Use `saul preflight` or `saul_preflight` for grants and authorized text
+Action bindings. [Check both apps](../../../docs/setup.md#check-both-apps)
+with `saul preflight --both`.
+
 Run **capabilities** to check this pair's granted operations and scopes in
 the current Chrome profile. In **Preferences → Integrations → Agent access**,
 open **Permissions** for the pairing and enable **Settings → Read**.
@@ -74,18 +78,37 @@ authorizes no configuration changes, model runs or article reads.
 ### Authorize edits and runs
 
 In **Agent access**, open the pairing’s [Permissions grid](../../../contracts/presentation.md#agent-permissions).
-Optional permissions start off. A permitted agent can apply a reviewed edit
+Optional permissions start off. Choose Read, Prepare or Run and select Apply
+to replace the set. Use individual controls for saved edits. A permitted agent can apply a reviewed edit
 without another click in Saul. Changes invalidate previews, captures and
 access to prior run results through this pairing.
 
-| Feature → control     | Scope                                                                                                                                                                         |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Settings → Read       | Inspect configuration and prompts. Preview edits.                                                                                                                             |
-| Settings → Edit Saul  | Change local text Actions, selection default, response language, reading context or PDF processing.                                                                           |
-| Shared Actions → Edit | Change the name, instructions, template or Model Preset of an existing model-backed Action in both apps. Independent of Edit Saul.                                            |
-| Library → Read        | Search both apps on this Mac, including Recently deleted. Read visible prompts and answers without marking them viewed. Broader than [exact-URL access](#read-saved-context). |
-| Library → Organize    | Bookmark, unbookmark, move to Recently deleted or restore within 365 days. Finish or stop active work first.                                                                  |
-| Articles → Run        | Send a shared article to a shared text Action’s model and save a Call. Charges may apply. Live tabs also require **Open tabs**.                                               |
+| Feature → control       | Scope                                                                                                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings → Read         | Inspect configuration and prompts. Preview edits.                                                                                                                             |
+| Settings → Create local | Add a text Action to Saul.                                                                                                                                                    |
+| Settings → Edit Saul    | Edit local text Actions. Change the selection default, response language, reading context or PDF processing.                                                                  |
+| Shared Actions → Create | Add a text Action to both apps.                                                                                                                                               |
+| Shared Actions → Edit   | Edit existing shared text Actions in both apps.                                                                                                                               |
+| Library → Read          | Search both apps on this Mac, including Recently deleted. Read visible prompts and answers without marking them viewed. Broader than [exact-URL access](#read-saved-context). |
+| Library → Organize      | Bookmark, unbookmark, move to Recently deleted or restore within 365 days. Finish or stop active work first.                                                                  |
+| Articles → Run          | Send a shared article to a shared text Action’s model and save a Call. Charges may apply. Live tabs also require **Open tabs**.                                               |
+
+**Create an Action.** Use the same [creation fields](../../../contracts/configuration.md#agent-action-creation)
+in Saul or EZ. Send the edit to `settings preview`, then the identical edit
+and returned review token to `settings apply`. Verify the returned `actionId`.
+
+```json
+{
+  "edit": {
+    "kind": "createAction",
+    "scope": "shared",
+    "name": "Brief",
+    "presetId": "PRESET_ID",
+    "instructions": "Summarize in one sentence."
+  }
+}
+```
 
 **Preview and apply.** Use the paired environment and replace the example
 values with IDs and review tokens returned by Saul. Use stdin (`-`) for

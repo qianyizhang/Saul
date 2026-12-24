@@ -5,6 +5,8 @@ extension Grant {
     fileprivate var title: String {
         switch self {
         case .settings: "Read settings and prompts"
+        case .createLocalActions: "Create local Actions"
+        case .createSharedActions: "Create shared Actions (Saul and EZ)"
         case .editSettings: "Edit EZ Actions"
         case .editSharedActions: "Edit shared Actions (Saul and EZ)"
         case .draft: "Read the current draft"
@@ -17,13 +19,56 @@ extension Grant {
     }
 }
 
+private struct PermissionPresetPicker: View {
+    let entry: AgentPair
+    let apply: (PermissionPreset) -> Void
+    @State private var selection: PermissionPreset?
+    private var current: PermissionPreset? {
+        PermissionPreset.allCases.first { $0.grants == entry.grants }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.spaceXs) {
+            HStack {
+                Picker("Preset", selection: Binding(get: { selection ?? current }, set: { selection = $0 })) {
+                    if current == nil {
+                        Text(entry.grants.isEmpty ? "None" : "Custom").tag(PermissionPreset?.none)
+                    }
+                    ForEach(PermissionPreset.allCases, id: \.self) { item in
+                        Text(item.rawValue).tag(Optional(item))
+                    }
+                }.pickerStyle(.menu).fixedSize()
+                Button("Apply") { if let selection { apply(selection) } }
+                    .disabled(selection == nil || selection == current)
+                    .accessibilityLabel("Apply permission preset")
+            }
+            if let selection, selection != current {
+                Text("Replaces permissions · " + selection.detail)
+                    .font(AppStyle.caption).fixedSize(horizontal: false, vertical: true)
+            }
+        }.disabled(!entry.enabled)
+    }
+}
+
+extension PermissionPreset {
+    fileprivate var detail: String {
+        switch self {
+        case .read: "Read draft"
+        case .prepare: "Read and prepare drafts · Settings and prompts · Show windows"
+        case .run:
+            "Read and prepare drafts · Settings and prompts · Show windows · Model runs · Charges may apply"
+        }
+    }
+}
+
 struct AgentPermissions: View {
     let entry: AgentPair
+    let apply: (PermissionPreset) -> Void
     let toggle: (Grant) -> Void
     @FocusState private var focus: Grant?
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.spaceSm) {
+            PermissionPresetPicker(entry: entry, apply: apply).id(entry.revision)
             Grid(
                 alignment: .leading, horizontalSpacing: DesignTokens.spaceSm,
                 verticalSpacing: DesignTokens.spaceSm
@@ -43,16 +88,22 @@ struct AgentPermissions: View {
                 }
                 Divider()
                 GridRow {
-                    feature("Settings", "Includes prompts")
+                    feature("Settings", "Prompts and local Actions")
                     permission(.settings, "Read")
-                    permission(.editSettings, "EZ Actions")
+                    VStack(alignment: .leading, spacing: DesignTokens.spaceXs) {
+                        permission(.editSettings, "Edit local")
+                        permission(.createLocalActions, "Create local")
+                    }
                     unsupported
                 }
                 Divider()
                 GridRow {
-                    feature("Shared Actions", "Edits affect both apps")
+                    feature("Shared Actions", "Saul and EZ")
                     inherited
-                    permission(.editSharedActions, "Edit")
+                    VStack(alignment: .leading, spacing: DesignTokens.spaceXs) {
+                        permission(.editSharedActions, "Edit")
+                        permission(.createSharedActions, "Create")
+                    }
                     unsupported
                 }
                 Divider()
@@ -76,6 +127,7 @@ struct AgentPermissions: View {
                 Text("Changes invalidate previews and run IDs").foregroundStyle(AppStyle.secondaryText)
                 DisclosureGroup("Access details") {
                     Text("Turning off Read clears dependent permissions.")
+                    Text("Create adds text Actions without editing existing ones.")
                     Text("Organize allows bookmarks, deletion and restore.")
                     Text("Run sends the current draft to a model.")
                 }
@@ -109,8 +161,11 @@ struct AgentPermissions: View {
                     ControlLabel(symbol: .requiresPermission)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(text)
-                        Text(grant == .editSharedActions ? "Read settings first" : "Read first")
-                            .font(AppStyle.caption)
+                        Text(
+                            grant == .editSharedActions || grant == .createSharedActions
+                                ? "Read settings first" : "Read first"
+                        )
+                        .font(AppStyle.caption)
                     }
                 }.fixedSize(horizontal: false, vertical: true)
                     .padding(DesignTokens.spaceXs)

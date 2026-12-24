@@ -14,8 +14,9 @@ to review a pairing. With one agent, permissions open automatically.
 
 **Current draft → Read** unlocks **Prepare** and **Run** separately. Run can
 incur model charges and saves to Library. **EZ windows → Show** is independent.
-**Settings → EZ Actions** edits local Actions. **Shared Actions → Edit** also
-affects Saul. **Library → Read** covers both apps on this Mac.
+In **Settings**, **Create local** and **Edit local** apply to EZ text Actions.
+In **Shared Actions**, **Create** and **Edit** also affect Saul. Enable only
+the operation you need. **Library → Read** covers both apps on this Mac.
 Changing permissions invalidates previews and run handles. A running request
 can still be stopped in EZ. Quitting closes access and follows the normal
 [attempt shutdown](architecture.md) path.
@@ -32,6 +33,7 @@ ez help draft prepare
 ez pair codex --request
 export EZ_INTEGRATION=codex
 ez status
+ez preflight
 ez capabilities
 ez draft read
 ```
@@ -42,6 +44,10 @@ pairing uses the public code printed by `ez pair codex`. Keep the private key
 in that directory private. Programs that can use the key share permissions.
 Register `ez mcp` as a stdio server with the same environment if desired.
 Use names such as `ez_draft_read` and `ez_settings_preview`.
+
+Use `ez preflight` or `ez_preflight` for permitted Action metadata and draft
+readiness. [Check both apps](../../../docs/setup.md#check-both-apps) in one command.
+[Read, Prepare and Run](../../../contracts/presentation.md#agent-permissions) replace this pairing’s permissions only on Apply.
 
 Tools and help work offline. Status checks the listener. Capabilities lists
 the operations actually authorized for this key. When no socket is available,
@@ -66,8 +72,9 @@ a closed app both return `app_not_running`. No command launches the app.
 
 Settings and Library changes follow the [paired preview and apply workflow](../../saul/docs/native-messaging.md#authorize-edits-and-runs).
 Inspect the scope and changes. Apply the same edit with the returned review
-token. EZ edits existing local or shared text Actions and selects existing
-Model Presets. It preserves the app's own preferences and credential controls.
+token. EZ [creates and edits text Actions](../../../contracts/configuration.md#agent-action-creation)
+with existing Model Presets. Use `createAction` with explicit scope and verify
+the returned `actionId` with `settings read`. It preserves the app's own preferences and credential controls.
 Library listing supports query, ID, bookmark and Recently deleted filters.
 Use returned cursors with the same filters. Reading returns the visible
 lookup text. Bookmark, unbookmark, delete and restore are per record.

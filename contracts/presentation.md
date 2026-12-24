@@ -17,6 +17,21 @@ Checked means granted, unchecked means off and **—** means unsupported.
 A lock focuses the required Read control without granting it. Turning off Read
 clears dependent permissions. **Via settings** is inherited and counted once.
 
+Choose a **Preset**, review its permissions and select **Apply**. The grid
+shows saved access until Apply replaces the full set for this pairing.
+Individual changes take effect immediately. **Custom** marks a different set.
+
+| Preset  | Saul                        | EZ                                                       |
+| ------- | --------------------------- | -------------------------------------------------------- |
+| Read    | Open tabs                   | Read current draft                                       |
+| Prepare | Read + settings and prompts | Read + settings and prompts, prepare draft, show windows |
+| Run     | Prepare + run an article    | Prepare + run the draft                                  |
+
+Run can incur charges. Create and Edit are independent per scope and both
+require Settings Read. No preset grants saved changes, Library access or
+Reading Context. Applying a change expires previews and run handles.
+[Chrome journey](../apps/saul/tests/e2e/article-access.spec.ts) · [Native journey](../apps/ez/Tests/EZUIChecks/ClickTargetChecks.swift)
+
 **Pause** keeps saved permissions inactive until **Resume**. **Revoke pairing**
 removes the pairing. Keep billing, destination and the effects of changes visible.
 See [Saul](../apps/saul/docs/native-messaging.md#authorize-edits-and-runs)

@@ -1,4 +1,43 @@
 [
+  { "command": "preflight", "input": {} },
+  {
+    "command": "settings preview",
+    "input": {
+      "edit": {
+        "kind": "createAction",
+        "scope": "shared",
+        "name": "Summary",
+        "presetId": "00000000-0000-4000-8000-000000000001",
+        "instructions": "Summarize."
+      }
+    }
+  },
+  {
+    "command": "settings preview",
+    "input": {
+      "edit": {
+        "kind": "createAction",
+        "name": "Missing scope",
+        "presetId": "00000000-0000-4000-8000-000000000001",
+        "instructions": ""
+      }
+    },
+    "reject": true
+  },
+  {
+    "command": "settings preview",
+    "input": {
+      "edit": {
+        "kind": "createAction",
+        "scope": "local",
+        "name": "Unexpected flag",
+        "presetId": "00000000-0000-4000-8000-000000000001",
+        "instructions": "",
+        "run": true
+      }
+    },
+    "reject": true
+  },
   {
     "command": "settings read",
     "input": {

@@ -10,6 +10,22 @@ struct AgentPair: Codable, Identifiable {
     var enabled = true
     var grants = Set<Grant>()
     var revision = UUID()
+    var grantValues: [String: Bool] {
+        Dictionary(uniqueKeysWithValues: Grant.allCases.map { ($0.rawValue, grants.contains($0)) })
+    }
+}
+
+enum PermissionPreset: String, CaseIterable {
+    case read = "Read"
+    case prepare = "Prepare"
+    case run = "Run"
+    var grants: Set<Grant> {
+        switch self {
+        case .read: [.draft]
+        case .prepare: [.draft, .prepareDraft, .settings, .showWindow]
+        case .run: PermissionPreset.prepare.grants.union([.runActions])
+        }
+    }
 }
 
 @MainActor final class AgentAccess: ObservableObject {
@@ -91,7 +107,16 @@ struct AgentPair: Codable, Identifiable {
         else { return nil }
         return code
     }
-    static let draftGrants: Set<Grant> = [.draft, .prepareDraft, .settings, .showWindow]
+    static let draftGrants = PermissionPreset.prepare.grants
+    func apply(_ preset: PermissionPreset, to pair: AgentPair) {
+        guard pair.enabled, pair.grants != preset.grants,
+            let index = entries.firstIndex(where: { $0.revision == pair.revision && $0.id == pair.id })
+        else { return }
+        var next = entries
+        next[index].grants = preset.grants
+        next[index].revision = UUID()
+        save(next)
+    }
     func pair(_ raw: String, allowDrafts: Bool = false, requested: Bool = false) {
         if requested && invitation() != raw {
             error = "Request expired or changed. Check again."
@@ -189,12 +214,12 @@ struct AgentPair: Codable, Identifiable {
         guard let model, !model.quitting else { throw AgentError.offline }
         switch op {
         case .status: return ["listening": listening, "protocol": AgentWire.version]
+        case .preflight: return try preflight(pair, model)
         case .capabilities:
             return [
                 "integration": pair.name,
                 "operations": AgentOperation.allCases.filter { $0.allowed(pair.grants) }.map(\.tool),
-                "grants": Dictionary(
-                    uniqueKeysWithValues: Grant.allCases.map { ($0.rawValue, pair.grants.contains($0)) }),
+                "grants": pair.grantValues,
             ]
         case .windowShow:
             guard let window = args["window"] as? String, !model.showSettings else { throw AgentError.busy }

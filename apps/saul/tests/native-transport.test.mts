@@ -612,6 +612,7 @@ describe('native transport', () => {
       'saul_reading_context',
       'saul_shares_list',
       'saul_capabilities',
+      'saul_preflight',
       'saul_settings_read',
       'saul_settings_preview',
       'saul_settings_apply',

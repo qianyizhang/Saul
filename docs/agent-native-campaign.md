@@ -348,7 +348,7 @@ the current and proposed choices are. A change to Saul's selection default
 affects Saul alone, even when the selected Action is shared.
 
 1. Preview one typed change under Read settings and prompts. Cover the selection
-   default, edits to existing text Actions including their Model Preset,
+   default, creating and editing text Actions with existing Model Presets,
    and reading preferences. Reuse the [editor rules](../apps/saul/src/settings/draft.ts).
 2. Apply the same change with the reviewed revision and the appropriate
    edit grant. Recheck permission and commit through the [settings owner](../apps/saul/src/configuration/store.ts).
@@ -359,11 +359,10 @@ affects Saul alone, even when the selected Action is shared.
    revocation takes effect and a successful edit survives reload. Verify
    that editing never runs an Action or changes credentials or grants.
 
-The two edit grants depend on Read settings and prompts. **Edit Saul settings** applies
-to local text Actions, the selection default and supported preferences.
-**Edit shared Actions** independently covers existing shared text Actions
-in both apps. Preview and apply are separate calls. After opt-in there is
-no additional approval click per edit. Removing Read settings and prompts clears both.
+Settings Read unlocks separate Create and Edit permissions for local and
+shared Actions. Edit Saul also covers its selection default and supported
+preferences. Preview and apply are separate calls. After opt-in there is
+no additional approval click per change. Removing Settings Read clears all four.
 
 ## Increment 4C · Organize the shared Library
 
@@ -479,17 +478,20 @@ to read a synthetic night bus article and earlier annotation and prepare a
 unsubmitted and zero saved lookups. Library and run access were denied.
 Production acceptance remains separate.
 
+[Check both apps](setup.md#check-both-apps) before asking for access.
+[Permission presets](../contracts/presentation.md#agent-permissions) apply to one pairing at a time.
+
 ## Remaining access decisions
 
-| Area                                              | Current boundary                                                                                                                                                                            |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pairing, grants, sign-in, connections and secrets | Human-controlled. An integration can inspect its own grants.                                                                                                                                |
-| Settings                                          | Edit existing model-backed text Actions and select existing compatible Model Presets. Creation, removal, Model Preset definitions, Min Mode and Deep Dive instruction edits stay in the UI. |
-| Shared Library                                    | Individual reversible changes only. Bulk deletion, purge, media and exports stay in the UI.                                                                                                 |
-| Reading, annotations and tabs                     | Paired reads retain their original scope. Existing profile-wide tools stay independent. No implicit annotation writes or tab organization.                                                  |
-| Calls                                             | Run one shared text Action on one rendered article. Use the UI for Scripts, Summarize, PDFs, multi-page runs, retry, other users’ results and deletion.                                     |
-| EZ                                                | EZ owns live drafts and uses an independent pairing. Shared Actions and Library changes affect both apps.                                                                                   |
-| Agent delegation                                  | Separate design decision. Model runs here do not start a delegated agent.                                                                                                                   |
+| Area                                              | Current boundary                                                                                                                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Pairing, grants, sign-in, connections and secrets | Human-controlled. An integration can inspect its own grants.                                                                                                                                     |
+| Settings                                          | [Create and edit text Actions](../contracts/configuration.md#agent-action-creation) with existing Write presets. Removal, Model Preset definitions, Min Mode and Deep Dive edits stay in the UI. |
+| Shared Library                                    | Individual reversible changes only. Bulk deletion, purge, media and exports stay in the UI.                                                                                                      |
+| Reading, annotations and tabs                     | Paired reads retain their original scope. Existing profile-wide tools stay independent. No implicit annotation writes or tab organization.                                                       |
+| Calls                                             | Run one shared text Action on one rendered article. Use the UI for Scripts, Summarize, PDFs, multi-page runs, retry, other users’ results and deletion.                                          |
+| EZ                                                | EZ owns live drafts and uses an independent pairing. Shared Actions and Library changes affect both apps.                                                                                        |
+| Agent delegation                                  | Separate design decision. Model runs here do not start a delegated agent.                                                                                                                        |
 
 ## Delivery and acceptance
 

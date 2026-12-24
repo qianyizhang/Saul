@@ -36,11 +36,12 @@ public struct AgentError: Error, Sendable {
 }
 
 public enum Grant: String, CaseIterable, Codable, Sendable {
+    case createLocalActions, createSharedActions
     case settings, editSettings, editSharedActions, library, organizeLibrary, draft, prepareDraft, showWindow,
         runActions
     public var parent: Grant? {
         switch self {
-        case .editSettings, .editSharedActions: return .settings
+        case .createLocalActions, .createSharedActions, .editSettings, .editSharedActions: return .settings
         case .prepareDraft, .runActions: return .draft
         case .organizeLibrary: return .library
         default: return nil
@@ -49,7 +50,7 @@ public enum Grant: String, CaseIterable, Codable, Sendable {
 }
 
 public enum AgentOperation: String, CaseIterable, Sendable {
-    case status, capabilities
+    case status, capabilities, preflight
     case settingsRead = "settings read"
     case settingsPreview = "settings preview"
     case settingsApply = "settings apply"
@@ -73,11 +74,13 @@ public enum AgentOperation: String, CaseIterable, Sendable {
     }
     public func allowed(_ grants: Set<Grant>) -> Bool {
         switch self {
-        case .status, .capabilities: return true
+        case .status, .capabilities, .preflight: return true
         case .settingsRead, .settingsPreview: return grants.contains(.settings)
         case .settingsApply:
             return grants.contains(.settings)
-                && !grants.isDisjoint(with: [.editSettings, .editSharedActions])
+                && !grants.isDisjoint(with: [
+                    .createLocalActions, .createSharedActions, .editSettings, .editSharedActions,
+                ])
         case .libraryList, .libraryRead, .libraryPreview: return grants.contains(.library)
         case .libraryApply: return grants.isSuperset(of: [.library, .organizeLibrary])
         case .draftRead: return grants.contains(.draft)
@@ -90,10 +93,13 @@ public enum AgentOperation: String, CaseIterable, Sendable {
         switch self {
         case .status: return "Check EZ listener and protocol version without reading personal data."
         case .capabilities: return "Inspect this pairing’s current grants and available operations."
+        case .preflight:
+            return "Check grants, text Actions and draft readiness without returning prompts or inputs."
         case .settingsRead:
             return "Inspect saved Actions and Model Presets. Supply actionId for prompt details."
         case .settingsPreview:
-            return "Preview edits to one text Action. Check whether the scope includes Saul."
+            return
+                "Preview a text Action edit or createAction with an explicit scope and Write preset. Shared changes affect Saul."
         case .settingsApply: return "Apply exactly the previewed edit with its review token."
         case .libraryList:
             return "List saved Saul and EZ records on this Mac. Continue with cursor and unchanged filters."
@@ -116,14 +122,20 @@ public enum AgentOperation: String, CaseIterable, Sendable {
     }
     private var spec: Fields {
         switch self {
-        case .status, .capabilities, .draftRead, .actionsPreview: return [:]
+        case .status, .capabilities, .preflight, .draftRead, .actionsPreview: return [:]
         case .settingsRead: return ["actionId?": .text]
         case .settingsPreview, .settingsApply:
             var fields: Fields = [
-                "edit": .object([
-                    "kind": .choice(["action"]), "actionId": .text,
-                    "patch": .object([
-                        "name?": .text, "instructions?": .text, "template?": .text, "presetId?": .text,
+                "edit": .oneOf([
+                    .object([
+                        "kind": .choice(["action"]), "actionId": .text,
+                        "patch": .object([
+                            "name?": .text, "instructions?": .text, "template?": .text, "presetId?": .text,
+                        ]),
+                    ]),
+                    .object([
+                        "kind": .choice(["createAction"]), "scope": .choice(["local", "shared"]),
+                        "name": .text, "presetId": .text, "instructions": .text, "template?": .text,
                     ]),
                 ])
             ]
@@ -166,6 +178,7 @@ private typealias Fields = [String: Field]
 private enum Field {
     case text, boolean, limit, values
     case choice([String])
+    case oneOf([Field])
     case object(Fields)
     var schema: Object {
         switch self {
@@ -173,6 +186,7 @@ private enum Field {
         case .boolean: return ["type": "boolean"]
         case .limit: return ["type": "integer", "minimum": 1, "maximum": 50]
         case .values: return ["type": "object", "additionalProperties": ["type": "string"]]
+        case .oneOf(let variants): return ["oneOf": variants.map(\.schema)]
         case .choice(let items): return ["type": "string", "enum": items]
         case .object(let fields):
             var properties: Object = [:]
@@ -188,6 +202,10 @@ private enum Field {
     func check(_ value: Any) throws {
         switch self {
         case .text: guard value is String else { throw AgentError.invalid }
+        case .oneOf(let variants):
+            guard variants.filter({ (try? $0.check(value)) != nil }).count == 1 else {
+                throw AgentError.invalid
+            }
         case .choice(let choices):
             guard let s = value as? String, choices.contains(s) else { throw AgentError.invalid }
         case .boolean:

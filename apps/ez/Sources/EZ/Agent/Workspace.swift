@@ -21,16 +21,19 @@ extension Dictionary where Key == String, Value == Any {
 }
 
 extension AgentAccess {
+    private func supportsDraft(_ lookup: LookupSession) -> Bool {
+        lookup.currentAction?.supportsAgentText == true && !lookup.hasImageInput && lookup.replayEntry == nil
+    }
+    func agentDraftReady(_ model: AppModel) -> Bool {
+        supportsDraft(model.lookup) && model.lookup.canSend && !model.showSettings
+    }
     private func draft(_ model: AppModel, _ pair: AgentPair) throws -> Object {
         let lookup = model.lookup
         let values = lookup.inputValues
         let missing = lookup.inputFields.filter {
             (values[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
-        let supported =
-            lookup.currentAction?.supportsAgentText == true && !lookup.hasImageInput
-            && lookup.replayEntry == nil
-        let ready = supported && lookup.canSend && !model.showSettings
+        let ready = agentDraftReady(model)
         let stamp = try revision([
             pair.revision.wireID, lookup.inputRevision.wireID,
             try object(JSONEncoder().encode(model.configuration)),
@@ -49,7 +52,7 @@ extension AgentAccess {
             view["reason"] =
                 model.showSettings
                 ? "Close Settings first."
-                : !supported
+                : !supportsDraft(lookup)
                     ? "Choose a text Action without search, images or saved replay."
                     : !missing.isEmpty
                         ? "Fill the missing inputs."

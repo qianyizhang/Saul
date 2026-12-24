@@ -32,6 +32,24 @@ An agent can run `ez pair codex --request` to prepare the connection for you.
 Choose **Connect…** in EZ Preferences, match the code and choose **Allow draft access**.
 This leaves model runs and saved edits off.
 
+### Check both apps
+
+Set `SAUL_INTEGRATION` and `EZ_INTEGRATION` to their respective pairing names.
+Run `~/.saul/bin/saul preflight --both`. Use `--session ID` for a specific
+Chrome profile. Each app reports grants or an error code independently.
+With Settings Read, inspect text Actions and preset bindings. With draft Read,
+EZ reports readiness, occupancy, submission, activity and open Settings.
+No prompts, draft contents, article text or provider requests are involved.
+
+`sharedActionIds` lists shared text Actions with matching IDs and available
+preset bindings in both inventories. An empty list means no match. An absent
+list means an inventory was unavailable. Verify the actual model at run preview.
+Only the Saul CLI uses the combined option, calling the installed
+`~/.local/bin/ez preflight`. For custom installations or MCP, use each app's
+`preflight` independently. [Permission presets](../contracts/presentation.md#agent-permissions)
+
+### Install the skill
+
 The optional skill installs independently. Rerun the first command to update.
 
 ```sh

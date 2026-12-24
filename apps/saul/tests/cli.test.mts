@@ -11,7 +11,7 @@ const otherSession = 'b'.repeat(16);
 
 async function invoke(
   argv: string[],
-  overrides: Partial<Pick<CliIO, 'callTool' | 'readStdin' | 'env'>> = {},
+  overrides: Partial<Pick<CliIO, 'callTool' | 'readStdin' | 'env' | 'ezPreflight'>> = {},
 ) {
   let stdout = '';
   let stderr = '';
@@ -21,6 +21,7 @@ async function invoke(
     callTool,
     readStdin,
     env: overrides.env ?? {},
+    ...(overrides.ezPreflight && { ezPreflight: overrides.ezPreflight }),
     stdout: (text) => {
       stdout += text;
     },
@@ -30,6 +31,83 @@ async function invoke(
   });
   return { code, stdout, stderr, callTool, readStdin };
 }
+
+describe('paired preflight', () => {
+  const common = {
+    settings: true,
+    createLocalActions: false,
+    createSharedActions: false,
+    editSettings: false,
+    editSharedActions: false,
+    library: false,
+    organizeLibrary: false,
+    runActions: true,
+  };
+  const action = {
+    id: 'one',
+    name: 'Brief',
+    scope: 'shared',
+    presetId: 'p',
+    presetAvailable: true,
+  };
+  const browser = {
+    integration: 'browser',
+    grants: { ...common, articles: true, annotations: false, explanations: false },
+    actions: [action, { ...action, id: 'local', scope: 'local' }],
+  };
+  const native = {
+    integration: 'native',
+    grants: { ...common, draft: true, prepareDraft: true, showWindow: true },
+    actions: browser.actions,
+    draft: { occupied: false, submitted: false, ready: false, busy: false, settingsOpen: true },
+  };
+  it('only invokes the other CLI on explicit request and matches shared IDs and bindings', async () => {
+    const ezPreflight = vi.fn(async () => native);
+    const callTool = vi.fn(async () => browser);
+    await invoke(['preflight'], { callTool, ezPreflight });
+    expect(ezPreflight).not.toHaveBeenCalled();
+    const report = await invoke(['preflight', '--both', '--session', session], {
+      callTool,
+      ezPreflight,
+    });
+    expect(callTool).toHaveBeenLastCalledWith('saul_preflight', { session });
+    expect(ezPreflight).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(report.stdout)).toEqual({
+      saul: browser,
+      ez: native,
+      sharedActionIds: ['one'],
+    });
+    const changed = await invoke(['preflight', '--both'], {
+      callTool,
+      ezPreflight: async () => ({ ...native, actions: [{ ...action, presetId: 'other' }] }),
+    });
+    expect(JSON.parse(changed.stdout).sharedActionIds).toEqual([]);
+    expect((await invoke(['settings', 'read', '--both'], { callTool, ezPreflight })).code).toBe(2);
+    expect(ezPreflight).toHaveBeenCalledTimes(1);
+  });
+  it('preserves partial results and never forwards raw diagnostics or draft text', async () => {
+    const offline = await invoke(['preflight', '--both'], {
+      callTool: async () => browser,
+      ezPreflight: async () => ({ code: 'app_not_running', error: 'secret' }),
+    });
+    expect(JSON.parse(offline.stdout)).toEqual({ saul: browser, ez: { code: 'app_not_running' } });
+    const untrusted = await invoke(['preflight', '--both'], {
+      callTool: async () => browser,
+      ezPreflight: async () => ({
+        ...native,
+        draft: { ...native.draft, values: { text: 'secret' } },
+      }),
+    });
+    expect(JSON.parse(untrusted.stdout)).toEqual({ saul: browser, ez: { code: 'unavailable' } });
+    const multiple = await invoke(['preflight', '--both'], {
+      callTool: async () => {
+        throw new MultipleBrowserSessionsError();
+      },
+      ezPreflight: async () => native,
+    });
+    expect(JSON.parse(multiple.stdout)).toEqual({ saul: { code: 'session_required' }, ez: native });
+  });
+});
 
 describe('CLI help and discovery', () => {
   it.each([{ argv: [] }, { argv: ['help'] }, { argv: ['-h'] }])(
