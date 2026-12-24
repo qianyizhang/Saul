@@ -74,9 +74,9 @@ canvas shows a resize handle for a selected image or an editor for selected text
 See [image and search actions](surfaces.md#image-and-search-actions) for the
 journeys in both lookup surfaces.
 
-[Shared control symbols](../../../design/symbols.html) defines the glyphs and
-meanings used by both apps. Symbol-only controls retain full accessible names and
-tooltips in Min Mode and Standard view.
+Follow the [shared control rules](../../../DESIGN.md#controls) and use the
+native mapping in the [symbol registry](../../../design/symbols.json).
+The [generated sheet](../../../design/symbols.html) previews the symbols.
 
 ## Speak preview
 

@@ -1,0 +1,44 @@
+# Use icons without captions in Min Mode
+
+Accepted for Saul and EZ on 2026-12-24.
+
+## Context
+
+In Saul’s narrow Settings view, “Settings section”, “Model Presets” and
+“Model Preset” appeared together before the first editable value. Shortening
+each phrase still left several labels competing with the selected value.
+Choosing new wording on every screen also made the same action harder to
+recognize across apps.
+
+## Decision
+
+Use a stable vocabulary of icons without adjacent captions for navigation,
+commands and preference rows in Min Mode. In the Settings comparison we
+chose the icon-only version over both the fully labelled version and the
+version that kept captions on every preference row. The active section
+heading and the values being edited stay visible.
+
+Share meanings and names across the apps. Saul renders SVGs and EZ uses
+native symbols. The [control rules](../../DESIGN.md#controls) govern use
+and the [symbol registry](../../design/symbols.json) owns the mappings.
+
+## Reviewed reference
+
+The Saul study used Lucide’s LayoutGrid, Box, Workflow, SlidersHorizontal
+and Plug for Overview, Models, Calls, Preferences and Connections. Its
+preference rows used BellOff, Telescope, Keyboard, Bot, SquareTerminal
+and Wrench for muted errors, Deep dives, Shortcuts, Agent access, Local
+tool access and Helper setup. These choices formed the preferred baseline.
+The review left two symbols open. Minimize2 can suggest resizing the window
+and Zap did little to identify Actions.
+
+## Trade-off
+
+This leaves more room for content and makes repeated controls predictable.
+New symbols take time to learn. Hover and keyboard focus reveal the name,
+and Standard view can show captions. A tooltip cannot carry information
+someone needs before acting. For example, a collapsed Deep dives row still
+needs to say when an instruction is unsaved.
+
+The decision concerns presentation. It does not change what a control
+does or which actions require confirmation.

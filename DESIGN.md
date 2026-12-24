@@ -69,13 +69,15 @@ full-text Copy. The native layout and compact panel adaptation are described in
 
 ## Min Mode
 
-Default to the expert everyday view with current content, inputs, choices,
-essential state and useful actions. Show no secondary labels or descriptions in
-Min Mode, including inside expanded menus and settings. Keep uncommon operations
-and recorded facts in named More, Details or Settings views. Standard view may
-show brief guidance or secondary metadata inline. Keep primary labels, errors,
-unsaved work, unavailable choices, source information, billing and permission
-effects visible in both modes.
+Default to [icons without captions](docs/adr/0011-icon-first-min-mode.md)
+for navigation, commands and preference rows in Saul and EZ. Omit secondary
+labels and descriptions, including inside expanded menus and Settings.
+Standard view may show captions, brief guidance and secondary metadata.
+
+Keep the active destination, field names, current values and essential state
+visible in both modes. This includes errors, unsaved work even when collapsed,
+unavailable choices, source information, billing and permission effects.
+Keep uncommon operations and recorded facts in More, Details or Settings.
 
 Min Mode is a reversible local presentation preference. It never sends, changes
 execution, clears drafts, alters retention or skips confirmation. Compact preset
@@ -88,19 +90,26 @@ Verify that a terminal save error is visible in Min Mode with the
 
 ## Controls
 
-Use a familiar icon when the layout identifies its target. Give icon controls
-a full accessible name, a tooltip and a visible focus cue. Prefer one word
-for a visible button label and use at most two words. Use **New** or the plus
-symbol beside the collection it affects. Put scope for consequential actions
-beside the control or in its confirmation.
+Reuse the [registered symbol](design/symbols.json) for the same meaning
+everywhere. Use its name for the tooltip and accessible name, adding the
+target when needed, such as **Add preset**. Saul uses SVGs and EZ uses native
+symbols. Add new mappings with their first product use.
+
+Reveal the name on hover and keyboard focus. Keep focus visible and let
+Escape dismiss the tooltip without moving focus. Keep selection, switch
+state and expansion apparent without hover. Preserve the full hit target.
+
+When the icon and context leave the action ambiguous, keep a short label.
+Prefer one word and use at most two for buttons. Put the plus beside its
+collection. State the scope of consequential actions beside the control or
+in its confirmation.
 
 Name return links by destination when a broader navigation control is nearby.
 Keep recovery actions beside their results. A drag preview identifies what will
 move, including the count for multiple items, and where it will land.
 Keep a direct alternative to dragging across windows or opening folded targets.
 
-Remove labels the layout makes redundant. Put optional explanation in at most
-one prose tooltip per window. Short action names in tooltips identify controls.
+Use at most one prose tooltip per window. Control names are exempt.
 Keep facts people need to act, understand effects or recover visible.
 
 Details belongs beside the answer and outside More. Use native sidebar controls on macOS. The
