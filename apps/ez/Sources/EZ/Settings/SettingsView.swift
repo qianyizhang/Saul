@@ -6,6 +6,7 @@ struct SettingsView: View {
     @State private var connectionDirty = false
     private var hasUnsavedChanges: Bool { configurationEditor.hasUnsavedChanges || connectionDirty }
     @State private var confirmDiscard = false
+    @State private var showsHelper = false
     @Environment(\.dismiss) private var dismiss
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Development"
@@ -24,13 +25,7 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Settings").font(AppStyle.subject)
-                Spacer()
-                Button("Done") {
-                    if hasUnsavedChanges { confirmDiscard = true } else { dismiss() }
-                }.buttonStyle(SettingsButtonStyle()).keyboardShortcut(.cancelAction)
-            }.padding(22)
+            toolbar
             ForEach(
                 model.configuration.presets.filter { preset in
                     if model.settingsSection == .configuration && preset.id == configurationEditor.preset?.id
@@ -48,58 +43,36 @@ struct SettingsView: View {
                     Text("‘\(preset.name)’: model ‘\(preset.model)’ is no longer available.")
                         .foregroundStyle(DesignTokens.danger)
                     Spacer()
-                    Button("Edit preset") {
+                    CommandButton(.edit, "Edit preset") {
                         model.settingsPresetID = preset.id
                         model.settingsSection = .configuration
-                    }.buttonStyle(SettingsButtonStyle())
+                    }.buttonStyle(SettingsButtonStyle(iconOnly: model.minimumMode))
                 }.padding(.horizontal, 22).padding(.bottom, 8)
             }
             Divider()
-            HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(SettingsSection.allCases, id: \.self) { section in
-                        FullRowButton {
-                            model.settingsSection = section
-                        } label: {
-                            HStack {
-                                Text(section.title)
-                                Spacer(minLength: 4)
-                                if hasUnsavedChanges(in: section) {
-                                    Circle().fill(DesignTokens.warning).frame(width: 6, height: 6)
-                                        .accessibilityHidden(true)
-                                }
-                            }.notebookRow(selected: model.settingsSection == section)
-                        }
-                        .accessibilityAddTraits(model.settingsSection == section ? .isSelected : [])
-                        .accessibilityValue(hasUnsavedChanges(in: section) ? "Unsaved edits" : "")
-                    }
-                    Spacer()
-                }.padding(12).frame(width: 150)
-                Divider()
-                ZStack {
-                    // One mounted owner keeps both drafts when navigating between tasks.
-                    ConfigurationView(model: model, edits: $configurationEditor)
-                        .opacity(isConfiguration ? 1 : 0)
-                        .allowsHitTesting(isConfiguration)
-                        .disabled(!isConfiguration)
-                        .accessibilityHidden(!isConfiguration)
-                    ConnectionsView(
-                        model: model, hasUnsavedChanges: $connectionDirty,
-                        visible: model.settingsSection == .connections,
-                        otherDraftIsDirty: configurationEditor.hasUnsavedChanges
-                    )
-                    .opacity(model.settingsSection == .connections ? 1 : 0)
-                    .allowsHitTesting(model.settingsSection == .connections)
-                    .disabled(model.settingsSection != .connections)
-                    .accessibilityHidden(model.settingsSection != .connections)
-                    if model.settingsSection == .shortcuts {
-                        ShortcutSettingsView(model: model)
+            ZStack {
+                // One mounted owner keeps both drafts when navigating between tasks.
+                ConfigurationView(model: model, edits: $configurationEditor)
+                    .opacity(isConfiguration ? 1 : 0)
+                    .allowsHitTesting(isConfiguration)
+                    .disabled(!isConfiguration)
+                    .accessibilityHidden(!isConfiguration)
+                ConnectionsView(
+                    model: model, hasUnsavedChanges: $connectionDirty,
+                    visible: model.settingsSection == .connections,
+                    otherDraftIsDirty: configurationEditor.hasUnsavedChanges
+                )
+                .opacity(model.settingsSection == .connections ? 1 : 0)
+                .allowsHitTesting(model.settingsSection == .connections)
+                .disabled(model.settingsSection != .connections)
+                .accessibilityHidden(model.settingsSection != .connections)
+                if model.settingsSection == .shortcuts {
+                    ShortcutSettingsView(model: model)
 
-                    } else if model.settingsSection == .overview {
-                        overviewBody
-                    } else if model.settingsSection == .preferences {
-                        preferencesBody
-                    }
+                } else if model.settingsSection == .overview {
+                    overviewBody
+                } else if model.settingsSection == .preferences {
+                    preferencesBody
                 }
             }
             if hasUnsavedChanges {
@@ -112,7 +85,7 @@ struct SettingsView: View {
             .onChange(of: model.configuration.presets) { _, _ in
                 configurationEditor.syncSavedPreset(model.configuration)
             }
-            .labelStyle(EverydayLabelStyle(minimum: model.minimumMode))
+            .iconPresentation(model.minimumMode)
             .disclosureGroupStyle(FullRowDisclosureStyle())
             .task {
                 for connection in model.configuration.connections {
@@ -141,60 +114,116 @@ struct SettingsView: View {
         }
     }
 
+    private var toolbar: some View {
+        ZStack {
+            HStack {
+                Text("Settings").font(.system(size: 16, weight: .semibold))
+                Spacer()
+                CommandButton(.close, "Done") {
+                    if hasUnsavedChanges { confirmDiscard = true } else { dismiss() }
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+            }
+            HStack(spacing: model.minimumMode ? 10 : 4) {
+                ForEach(SettingsSection.allCases, id: \.self) { section in
+                    let selected = model.settingsSection == section
+                    let dirty = hasUnsavedChanges(in: section)
+                    FullRowButton {
+                        model.settingsSection = section
+                    } label: {
+                        ControlLabel(symbol: section.symbol, iconOnly: model.minimumMode)
+                            .frame(minWidth: model.minimumMode ? 26 : nil, minHeight: 38)
+                            .notebookRow(selected: selected)
+                            .foregroundStyle(selected ? DesignTokens.ink : AppStyle.secondaryText)
+                            .overlay(alignment: .bottom) {
+                                if selected { Capsule().fill(AppStyle.accent).frame(width: 20, height: 2) }
+                            }
+                            .overlay(alignment: .topTrailing) {
+                                if dirty {
+                                    Circle().fill(DesignTokens.warning).frame(width: 6, height: 6)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                    }
+                    .controlHint(section.title)
+                    .accessibilityIdentifier("settings-\(section.rawValue)")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityValue(dirty ? "Unsaved edits" : "")
+                }
+            }
+        }
+        .padding(.horizontal, 22).frame(height: 60)
+    }
+
     private var overviewBody: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            SettingsPageHeader("Overview")
-            Text(versionLabel).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
-                .textSelection(.enabled)
-                .accessibilityLabel(versionLabel)
-                .accessibilityIdentifier("ez-version")
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsPageHeader("Overview").padding(.bottom, 14)
             overviewRow(
                 "Action", value: model.lookup.currentAction?.name ?? "Unavailable", destination: .actions)
+            Divider()
             overviewRow(
                 "Model Preset", value: model.lookup.currentPreset?.name ?? "Unavailable",
                 destination: .configuration)
+            Divider()
             overviewRow(
                 "Connection", value: model.lookup.currentConnection?.name ?? "Unavailable",
-                destination: .connections
-            )
+                destination: .connections)
+            Text(versionLabel).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                .textSelection(.enabled).padding(.top, 16)
+                .accessibilityLabel(versionLabel).accessibilityIdentifier("ez-version")
             Spacer()
-        }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }.settingsColumn()
     }
 
-    private func overviewRow(_ label: String, value: String, destination: SettingsSection)
-        -> some View
-    {
-        Button {
+    private func overviewRow(_ label: String, value: String, destination: SettingsSection) -> some View {
+        SettingsDestination(name: label, value: value, icon: destination.symbol.systemImage) {
             model.settingsSection = destination
-        } label: {
-            HStack {
-                Text(label)
-                Spacer()
-                Text(value).foregroundStyle(.secondary)
-                NativeSymbol.chevronRight.image.accessibilityHidden(true)
-            }
-            .padding(.vertical, 12).contentShape(Rectangle())
-        }.buttonStyle(.plain)
+        }
     }
+
+    private var helperStatus: String { model.sharedCredentialsConnected ? "Connected" : "Disconnected" }
 
     private var preferencesBody: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            SettingsPageHeader("Preferences")
-            Button("History file") { model.showHistoryFileInFinder() }
-                .help("Show history file in Finder").accessibilityLabel("Show history file in Finder")
-                .disabled(model.historyFileForFinder == nil)
-            if model.historyFileForFinder == nil {
-                Text("History file unavailable").font(AppStyle.caption).foregroundStyle(
-                    AppStyle.secondaryText)
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsPageHeader("Preferences").padding(.bottom, 14)
+            Toggle(isOn: $model.minimumMode) {
+                HStack {
+                    ControlLabel(symbol: .minMode, iconOnly: model.minimumMode)
+                        .frame(minWidth: 34)
+                    Spacer()
+                }.contentShape(Rectangle())
             }
-            Toggle("Min Mode", isOn: $model.minimumMode).toggleStyle(.switch)
-                .help("Hide secondary labels and descriptions.")
-            DisclosureGroup("Credential helper") {
-                VStack(alignment: .leading, spacing: 10) {
-                    if !model.minimumMode {
-                        Text("Manages shared sign-in and API keys.")
-                            .font(AppStyle.caption)
-                    }
+            .toggleStyle(.switch).frame(height: 56)
+            .controlHint(ControlSymbol.minMode.label, help: "Min Mode · Hide captions and secondary guidance")
+            Divider()
+            SettingsDestination(
+                name: "History file",
+                value: model.historyFileForFinder == nil ? "History file unavailable" : "",
+                icon: NativeSymbol.historyFile.rawValue, trailing: .finder,
+                help: "Show history file in Finder"
+            ) {
+                model.showHistoryFileInFinder()
+            }.disabled(model.historyFileForFinder == nil)
+            SettingsDestination(
+                name: "Credential helper",
+                value: helperStatus,
+                icon: NativeSymbol.credentials.rawValue,
+                trailing: showsHelper ? .chevronDown : .chevronRight
+            ) {
+                showsHelper.toggle()
+            }
+            .accessibilityValue(helperStatus + (showsHelper ? ", Expanded" : ", Collapsed"))
+            .padding(.top, 22)
+            if showsHelper {
+                HStack {
+                    Text(
+                        model.sharedCredentialsConnected
+                            ? "Disconnecting EZ keeps credentials available to Saul."
+                            : "Use shared sign-in and API keys from this Mac’s Keychain."
+                    )
+                    .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                    Spacer()
                     Button(model.sharedCredentialsConnected ? "Disconnect helper" : "Connect helper") {
                         if model.sharedCredentialsConnected {
                             model.disconnectCredentials()
@@ -202,16 +231,22 @@ struct SettingsView: View {
                             Task { await model.connectCredentials() }
                         }
                     }
-                }.padding(.top, 8)
+                }.padding(.bottom, 12)
             }
             if let agents = model.agents {
+                Divider()
                 AgentAccessView(access: agents) {
-                    // Return to the draft in one step, but never discard another editor's work.
                     if !hasUnsavedChanges { dismiss() }
                 }
             }
             Spacer()
-        }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }.settingsColumn()
     }
+}
 
+extension View {
+    fileprivate func settingsColumn() -> some View {
+        frame(maxWidth: 540).padding(.horizontal, 36).padding(.top, 32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
 }

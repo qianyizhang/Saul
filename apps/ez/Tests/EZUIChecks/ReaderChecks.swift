@@ -81,7 +81,7 @@ import SwiftUI
                 try expect(window.attachedSheet == nil, "Idle Delete opened a modal")
                 let firstMask = try store.get(entry.recordID, visibility: .masked)?.maskedAt
                 window.makeKeyAndOrderFront(nil)
-                try await click(window, at: NSPoint(x: 110, y: 81))
+                try await click(window, at: NSPoint(x: 30, y: 26))
                 for _ in 0..<25 where window.attachedSheet == nil {
                     try await Task.sleep(for: .milliseconds(40))
                 }
@@ -146,10 +146,10 @@ import SwiftUI
                 defer { window.close() }
                 try await rendered(host)
                 try await focus(window)
-                let row = NSPoint(x: 90, y: 505)
+                let row = NSPoint(x: 90, y: 549)
                 try await click(window, at: row)
                 try expectEqual(model.lookup.selection, second.id, "Click did not select the first row")
-                try await click(window, at: NSPoint(x: 100, y: 590))
+                try await click(window, at: NSPoint(x: 100, y: 636))
                 guard let editor = window.firstResponder as? NSTextView else {
                     throw CheckFailure("History search did not receive focus")
                 }

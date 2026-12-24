@@ -26,7 +26,7 @@ SwiftUI/AppKit controls.
 | Two inputs → Show Quick Lookup → change preset → Details → main window → reopen → Esc                        | Draft/override survive; Details adds no duplicate selector. New resets draft/override.                                                                                                        |
 | [Answer → Details → Inspect → Answer](../../../contracts/presentation.md#history-reader); Retained draft → Edit → Hide → Reuse | Verify three sibling tabs and one copy of each recorded prompt and raw output. Choosing another history row returns to Answer. Edit opens the separate draft. Choose More → Reuse request to restore the saved request without sending. In Quick Lookup, open Inspect from Details. |
 | Answer → absent search → clear → Export/Cancel → Delete/Cancel                                               | Explicit no-results; clear restores rows; native save dialog; Cancel preserves history.                                                                                                       |
-| Settings → Model Presets → edit → switch item/Add → Keep → Actions/Connections/Shortcuts → return → Done/Keep → Save | Section changes preserve drafts; item changes/dismissal cannot discard silently. Save disables on success. Repeat for Actions; check invalid template/save failure when changing those paths. |
+| Settings → Models → edit → switch item/Add → Keep → Actions/Connections/Shortcuts → return → Done/Keep → Save | Section changes preserve drafts; item changes/dismissal cannot discard silently. Save disables on success. Repeat for Actions; check invalid template/save failure when changing those paths. |
 | Settings → Shortcuts → record New → Esc                                                                      | Recording cancels; no lookup action or binding change.                                                                                                                                        |
 | Blocked; No actions → configuration                                                                          | Answer remains readable beside errors; one useful route from empty configuration.                                                                                                             |
 | Waiting/Thinking/Streaming → Stop; light/dark, Reduce Motion, narrow/wide                                    | Distinct waiting/thinking, reachable Stop, no duplicate spinner; stationary reduced-motion light. Fixtures do not prove live streaming/system motion settings.                                |
@@ -90,7 +90,7 @@ the text while loading, then confirm Run waits for the image. A replacement phot
 or sketch edit during loading wins over the saved image. Meme invalid covers
 inline import errors.
 Check both surfaces, modes, appearances and minimum size. In **Selector hitboxes**,
-open Settings → Model Presets → Speech preview and verify the voice and preview field.
+open Settings → Models → Speech preview and verify the voice and preview field.
 With `--actions`, use `[slow]` or `[fail]` in a Write or Draw prompt to drive
 Stop and Retry through the real attempt lifecycle. All requests are synthetic;
 installed Keychain, model access, and billing need separate acceptance.
@@ -100,8 +100,11 @@ installed Keychain, model access, and billing need separate acceptance.
 Run `make test-ui`, then check both modes and appearances:
 
 - Click blank trailing space, padding and corners of Settings action/preset rows
-  and sidebar sections. Selected/unselected hit areas must match; gaps do nothing.
-- Check main Settings/Connect, History and New whitespace, plus Overview routes.
+  and Settings toolbar buttons. Selected and unselected hit areas must match.
+  Check the active underline, unsaved dots and gaps between buttons.
+- Hover and keyboard-focus icons in both lookup windows, History, Sketch and
+  Settings. Check names, visible values, focus rings and Standard captions.
+- Check the sidebar footer, History rows and New lookup, plus Overview routes.
 - Click disclosure chevron, label and far edge: one toggle. Expanded content must
   remain interactive without collapsing the header.
 - Use **Selector hitboxes** in both windows, including **Minimum panel** (420 pt).

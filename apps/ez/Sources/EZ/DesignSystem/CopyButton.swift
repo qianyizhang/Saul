@@ -33,8 +33,9 @@ struct CopyButton: View {
         }
         .buttonStyle(.borderless)
         .disabled(text.isEmpty)
-        .help(feedback == .ready ? title : feedback == .failed ? TextClipboard.failure : "Copied")
-        .accessibilityLabel(title)
+        .controlHint(
+            title, help: feedback == .ready ? title : feedback == .failed ? TextClipboard.failure : "Copied"
+        )
         .accessibilityValue(accessibilityValue)
         .popover(
             isPresented: Binding(

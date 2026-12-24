@@ -7,9 +7,7 @@ struct UndoNewLookupButton: View {
 
     var body: some View {
         if lookup.canUndoNewQuery {
-            Button("Undo") { lookup.undoNewQuery() }
-                .help("Restore the cleared lookup draft")
-                .accessibilityLabel("Undo New lookup")
+            CommandButton(.undo, "Undo New lookup", caption: "Undo") { lookup.undoNewQuery() }
         }
     }
 }
@@ -115,8 +113,7 @@ struct NextLookupDetailsButton: View {
             ControlLabel(symbol: .details, title: "Next lookup details").frame(width: 24, height: 24)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless).help("Next lookup details")
-        .accessibilityLabel("Next lookup details")
+        .buttonStyle(.borderless).controlHint("Next lookup details")
         .popover(isPresented: $showDetails) {
             RequestDetails(model: model, lookup: model.lookup, showsAnswer: false) {
                 showDetails = false
@@ -146,11 +143,9 @@ struct RequestDetails: View {
                     Text("Next lookup").font(AppStyle.heading)
                     draftDetails
                 }
-                Button(model.minimumMode ? "Settings" : "Model Presets & Actions…", action: onConfigure).help(
-                    "Model Presets & Actions…"
-                ).accessibilityLabel("Model Presets & Actions…")
+                CommandButton(.settings, "Models & Actions…", action: onConfigure)
             }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        }.frame(width: 380).frame(maxHeight: 520)
+        }.frame(width: 380).frame(maxHeight: 520).iconPresentation(model.minimumMode)
             .disclosureGroupStyle(FullRowDisclosureStyle())
     }
 
@@ -237,9 +232,9 @@ struct ActionInputs: View {
                 ImageInputFeedback(lookup: lookup)
             }
             if lookup.inputFields.isEmpty {
-                Button(model.minimumMode ? "Actions" : "Configure actions") {
+                CommandButton(.actions, "Configure actions") {
                     if let onConfigure { onConfigure() } else { model.openSettings(.actions) }
-                }.help("Configure actions").accessibilityLabel("Configure actions")
+                }
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -259,7 +254,11 @@ struct ActionInputs: View {
                                                     ? "1 character" : "\(value.count.formatted()) characters"
                                             )
                                             .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
-                                            Button(expanded ? "Collapse" : "Expand") {
+                                            CommandButton(
+                                                native: expanded ? .collapse : .expand,
+                                                expanded ? "Collapse \(label)" : "Expand \(label)",
+                                                caption: expanded ? "Collapse" : "Expand"
+                                            ) {
                                                 expandedField = expanded ? nil : field
                                                 focusedField = field
                                             }.buttonStyle(.plain).foregroundStyle(AppStyle.accent).font(
@@ -267,8 +266,11 @@ struct ActionInputs: View {
                                         }
                                     }
                                     TextField(
-                                        field == "text"
-                                            ? "Type or paste text, or use Look Up in EZ" : "Enter \(label)",
+                                        model.minimumMode
+                                            ? ""
+                                            : (field == "text"
+                                                ? "Type or paste text, or use Look Up in EZ"
+                                                : "Enter \(label)"),
                                         text: Binding(
                                             get: { lookup.inputValues[field] ?? "" },
                                             set: { lookup.setInput($0, for: field) }), axis: .vertical
@@ -347,9 +349,8 @@ struct LookupComposerFooter<Details: View>: View {
                 } label: {
                     ControlLabel(symbol: .run, iconOnly: model.minimumMode, showsIconWithTitle: true)
                 }
-                .accessibilityLabel("Run action").buttonStyle(.borderedProminent)
-                .disabled(!lookup.canSend)
-                .help("Run · \(model.shortcuts.binding(for: .send).display)")
+                .controlHint("Run action", help: "Run · \(model.shortcuts.binding(for: .send).display)")
+                .buttonStyle(.borderedProminent).disabled(!lookup.canSend)
             }
         }
     }

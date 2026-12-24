@@ -38,16 +38,18 @@ struct SpeakPreview: View {
             if !saved { Text("Save changes before generating speech.").font(AppStyle.caption) }
             HStack {
                 if phase.isGenerating {
-                    Button("Stop") { stop(andShow: .stopped) }
+                    CommandButton(.stop, "Stop generating speech", caption: "Stop") {
+                        stop(andShow: .stopped)
+                    }
                 } else {
                     Button("Generate") { generate() }.disabled(!canGenerate)
                 }
                 if case .ready(let player) = phase {
-                    Button("Play") {
+                    CommandButton(.run, "Play") {
                         player.currentTime = 0
                         player.play()
                     }
-                    Button("Stop playback") { player.stop() }
+                    CommandButton(.stop, "Stop playback") { player.stop() }
                 }
             }
             switch phase {

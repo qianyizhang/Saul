@@ -77,7 +77,7 @@ struct RecentlyDeletedView: View {
                 VStack(alignment: .leading) {
                     AppNotice(message: failure, tone: .danger)
                     HStack {
-                        Button("Refresh") { Task { await reload() } }
+                        CommandButton(.refresh) { Task { await reload() } }
                         if let retry {
                             Button("Retry move") { Task { await change(.move(retry)) } }
                                 .disabled(!model.canMaintainLibrary)
@@ -98,11 +98,12 @@ struct RecentlyDeletedView: View {
                 Spacer()
                 if let row = selectedRow {
                     Button("Delete permanently…", role: .destructive) { confirmation = .purge(row) }
-                    Button("Restore") { Task { await change(.restore(row)) } }
+                    CommandButton(native: .restore, "Restore") { Task { await change(.restore(row)) } }
                 }
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                CommandButton(.close, "Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }.disabled(loading)
         }
+        .iconPresentation(model.minimumMode)
         .padding(20)
         .frame(minWidth: 500, idealWidth: 620, minHeight: 360)
         .interactiveDismissDisabled(loading)

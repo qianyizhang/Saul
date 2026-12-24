@@ -554,6 +554,7 @@ private struct SurfacePreviewControls: View {
                     view
                     .frame(width: size.width, height: size.height)
                     .background(Color(nsColor: .windowBackgroundColor))
+                    .environment(\.iconFirst, model.minimumMode)
                     .environment(\.colorScheme, scheme))
             let window = NSWindow(
                 contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)

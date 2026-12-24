@@ -288,7 +288,7 @@ const journeys: CaseRule[] = [
     [
       [/^settings-overview-\d+$/, 'overview', 'Overview'],
       [/^settings-connections-\d+$/, 'connections', 'Connections'],
-      [/^settings-presets-\d+$/, 'presets', 'Model Presets'],
+      [/^settings-presets-\d+$/, 'presets', 'Models'],
       [/^settings-actions-\d+$/, 'actions', 'Actions'],
       [/^settings-shared-action-\d+$/, 'shared-action', 'Shared Action'],
       [/^settings-calls-\d+$/, 'calls', 'Calls'],
@@ -355,7 +355,7 @@ const journeys: CaseRule[] = [
     [
       [/^overview$/, 'overview', 'Overview'],
       [/^connections$/, 'connections', 'Connections'],
-      [/^presets$/, 'presets', 'Model Presets'],
+      [/^presets$/, 'presets', 'Models'],
       [/^actions$/, 'actions', 'Actions'],
       [/^shared-action$/, 'shared-action', 'Shared Action'],
       [/^shared-action-repair$/, 'shared-action-repair', 'Repair a shared copy'],

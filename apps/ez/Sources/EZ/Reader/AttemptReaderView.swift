@@ -5,6 +5,14 @@ enum AttemptReaderPage: String, CaseIterable {
     case answer = "Answer"
     case details = "Details"
     case inspect = "Inspect"
+
+    var symbol: ControlSymbol {
+        switch self {
+        case .answer: .answer
+        case .details: .details
+        case .inspect: .inspect
+        }
+    }
 }
 
 /// History uses tabs. Quick Lookup shares the answer and puts details in its popover.
@@ -33,7 +41,8 @@ struct AttemptReaderView<Actions: View>: View {
                         FullRowButton {
                             page.wrappedValue = item
                         } label: {
-                            Text(item.rawValue).notebookRow(selected: selected)
+                            ControlLabel(symbol: item.symbol, iconOnly: model.minimumMode).frame(minWidth: 24)
+                                .notebookRow(selected: selected)
                                 .overlay(alignment: .bottom) {
                                     if selected {
                                         Rectangle().fill(DesignTokens.ink).frame(height: 2)
@@ -42,6 +51,7 @@ struct AttemptReaderView<Actions: View>: View {
                                     }
                                 }
                         }
+                        .controlHint(item.rawValue)
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
@@ -73,8 +83,14 @@ struct AttemptReaderView<Actions: View>: View {
                     Button {
                         lookup.openPreviousAnswer(for: entry)
                     } label: {
-                        Text(lookup.previousAnswerLoading ? "Opening previous answer…" : "Previous answer")
+                        if lookup.previousAnswerLoading {
+                            Text("Opening previous answer…")
+                        } else {
+                            ControlLabel(
+                                symbol: .previous, title: "Previous answer", iconOnly: model.minimumMode)
+                        }
                     }
+                    .controlHint("Previous answer")
                     .buttonStyle(.borderless).disabled(lookup.previousAnswerLoading)
                     if let error = lookup.previousAnswerError {
                         AppNotice(message: error, tone: .warning)
@@ -116,7 +132,7 @@ struct HistoryDetailNotice: View {
                 model.lookup.selectedEntry == nil ? "Loading saved lookup…" : "Refreshing saved lookup…")
         } else if let error = model.historyDetailError {
             AppNotice(message: error, tone: .danger)
-            Button("Retry") { model.reloadHistorySelection() }
+            CommandButton(.retry) { model.reloadHistorySelection() }
         }
     }
 }

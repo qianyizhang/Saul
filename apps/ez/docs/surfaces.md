@@ -95,7 +95,10 @@ Account eligibility and rollout govern access. **More → Usage**
 opens the plan allowance view; Fast can consume more allowance without guaranteeing
 latency. There is no fallback API billing.
 
-Settings has Overview, Model Presets, Actions, Preferences, Connections and Shortcuts.
+The Settings toolbar runs left to right through Overview, Models, Actions,
+Preferences, Connections and Shortcuts. The underline marks the current section.
+A dot marks unsaved edits. Hover or focus an icon to reveal its name.
+
 Connections shows capability, account or endpoint/key suffix, status and Check.
 Add a connection for another identity. Use **More** to rename a connection,
 move presets to another connection, or delete an unused connection. Sign-in
@@ -191,7 +194,7 @@ preset; search-enabled follow-ups search again and add API/search charges.
 
 **Illustration** uses an API key under **Settings → Connections → OpenAI API**.
 Key Save refreshes the model catalog; Check retries discovery without generating.
-Choose the image model and size/quality under **Settings → Model Presets → Illustration**,
+Choose the image model and size/quality under **Settings → Models → Illustration**,
 then fill Context and Run. The composer offers **PNG** or **GIF · animated**.
 Download preserves the original format. Model/format constraints, defaults,
 cancellation and billing limits belong to [Illustration architecture](architecture.md#connections-and-illustration).
@@ -218,7 +221,7 @@ menu access remains available.
 Select text in another app, then choose **Services → Look Up in EZ** from its menu
 or selection context menu. Fill any remaining fields and press **⌘ Return**.
 The service uses a dedicated pasteboard and needs no Accessibility permission.
-Finish active work, choose **New** in the main window to clear an existing draft, and close Settings
+Finish active work, choose **New lookup** beside the EZ title to clear an existing draft, and close Settings
 before invoking it. [SelectedTextService](../Sources/EZ/SelectedTextService.swift)
 reads only the Services payload, validates before mutation and never queues or
 writes history before Send. Empty or oversized input, sign-in, Settings, active

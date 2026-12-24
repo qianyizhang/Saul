@@ -17,7 +17,6 @@ struct ContentView: View {
         // Keep the system sidebar toolbar's own icon-only style outside the columns.
         NavigationSplitView {
             sidebar
-                .labelStyle(EverydayLabelStyle(minimum: model.minimumMode))
                 .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 300)
         } detail: {
             VStack(spacing: 0) {
@@ -71,10 +70,9 @@ struct ContentView: View {
                                 Text("Retained draft").foregroundStyle(AppStyle.secondaryText)
                             }
                             Spacer()
-                            Button(model.minimumMode ? "Edit draft" : "Edit") {
+                            CommandButton(.edit, "Edit draft", caption: "Edit") {
                                 lookup.showsMainComposer = true
                             }
-                            .help("Edit retained draft").accessibilityLabel("Edit draft")
                         }.font(AppStyle.caption).padding(.horizontal, 24).padding(.vertical, 10)
                     }
                 }
@@ -84,9 +82,9 @@ struct ContentView: View {
                 }
             }
             .background(Color(nsColor: .textBackgroundColor))
-            .labelStyle(EverydayLabelStyle(minimum: model.minimumMode))
         }
         .onChange(of: lookup.selectedEntry?.id) { _, _ in page = .answer }
+        .iconPresentation(model.minimumMode)
         .tint(AppStyle.accent)
         .disclosureGroupStyle(FullRowDisclosureStyle())
         .alert(
@@ -118,25 +116,16 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("EZ").font(AppStyle.wordmark)
-                .padding(.top, 20).padding(.horizontal, 18).padding(.bottom, 8)
-            VStack(alignment: .leading, spacing: 0) {
-                FullRowButton {
-                    lookup.newQuery()
-                } label: {
-                    Label {
-                        Text("New")
-                    } icon: {
-                        NativeSymbol.newDraft.image
-                    }.labelStyle(.titleAndIcon)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .notebookRow(selected: lookup.selection == nil)
-                }
-                .accessibilityLabel("New lookup")
-                .accessibilityAddTraits(lookup.selection == nil ? .isSelected : [])
-                .disabled(lookup.busy)
+            HStack {
+                Text("EZ").font(AppStyle.wordmark)
+                Spacer()
                 UndoNewLookupButton(lookup: lookup)
-                    .buttonStyle(.borderless).padding(.horizontal, 8)
+                CommandButton(native: .newDraft, "New lookup", caption: "New") { lookup.newQuery() }
+                    .accessibilityAddTraits(lookup.selection == nil ? .isSelected : [])
+                    .disabled(lookup.busy)
+            }
+            .buttonStyle(.borderless).padding(.top, 16).padding(.horizontal, 18)
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     NativeSymbol.search.image.foregroundStyle(AppStyle.secondaryText).accessibilityHidden(
                         true)
@@ -210,44 +199,30 @@ struct ContentView: View {
                             Text(model.search.isEmpty ? "No history yet" : "No matching entries")
                                 .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                             if !model.search.isEmpty {
-                                Button(model.minimumMode ? "Clear" : "Clear search") { model.search = "" }
-                                    .help("Clear search").accessibilityLabel("Clear search").buttonStyle(
+                                CommandButton(.close, "Clear search") { model.search = "" }
+                                    .buttonStyle(
                                         .borderless)
                             }
                         }.frame(maxHeight: .infinity, alignment: .top).padding(.top, 16)
                     }
                 }
-            if model.library != nil {
-                FullRowButton {
-                    showsRecentlyDeleted = true
-                } label: {
-                    Label("Recently deleted", systemImage: ControlSymbol.trash.systemImage)
-                        .labelStyle(.titleAndIcon)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .notebookRow(selected: false)
-                }
-                .padding(.horizontal, 10)
-            }
-            Spacer(minLength: 0)
             Divider()
-            FullRowButton {
-                model.openSettings(lookup.connectionGuidance(for: lookup.currentPreset)?.section ?? .overview)
-            } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(
-                            "Settings"
-                        ).font(
-                            AppStyle.control)
-                        if model.connecting {
-                            Text("Connecting…")
-                                .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
-                        }
-                    }
-                    Spacer()
-                    if !model.minimumMode { NativeSymbol.gear.image.foregroundStyle(.secondary) }
-                }.padding(6)
-            }.padding([.horizontal, .bottom], 12)
+            if model.connecting {
+                Text("Connecting…").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
+                    .padding(.horizontal, 18)
+            }
+            HStack(spacing: 8) {
+                if model.library != nil {
+                    CommandButton(.deleted) { showsRecentlyDeleted = true }
+                }
+                Spacer(minLength: 0)
+                CommandButton(.settings) {
+                    model.openSettings(
+                        lookup.connectionGuidance(for: lookup.currentPreset)?.section ?? .overview)
+                }
+            }
+            .buttonStyle(.borderless).frame(minHeight: AppStyle.rowHeight)
+            .padding(.horizontal, 18).padding(.bottom, 10)
         }
         .foregroundStyle(DesignTokens.ink)
     }
@@ -279,7 +254,7 @@ struct ContentView: View {
                         model.downloadImage(entry)
                     } label: {
                         ControlLabel(symbol: .download, title: "Download image")
-                    }.help("Download image").accessibilityLabel("Download image")
+                    }.controlHint("Download image")
                 }
                 if allowsCopy {
                     CopyButton(text: entry.citedResponse, title: "Copy answer")
@@ -301,7 +276,7 @@ struct ContentView: View {
                         ControlLabel(symbol: .more)
                     }
                     .menuStyle(.borderlessButton).fixedSize()
-                    .help("Answer actions").accessibilityLabel("Answer actions")
+                    .controlHint("Answer actions")
                 }
             }
             .buttonStyle(.borderless).tint(.primary).font(AppStyle.control)
@@ -333,8 +308,10 @@ struct ContentView: View {
                         Text("Draft").font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                     }
                     Spacer()
-                    Button(model.minimumMode ? "Hide draft" : "Hide") { lookup.showsMainComposer = false }
-                        .buttonStyle(.borderless).help("Hide draft").accessibilityLabel("Hide draft")
+                    CommandButton(native: .hideDraft, "Hide draft", caption: "Hide") {
+                        lookup.showsMainComposer = false
+                    }
+                    .buttonStyle(.borderless)
                 }
             }
             LookupChoices(model: model, lookup: model.lookup)

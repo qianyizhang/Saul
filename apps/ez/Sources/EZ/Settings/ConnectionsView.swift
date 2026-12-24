@@ -70,7 +70,7 @@ struct ConnectionsView: View {
                         } label: {
                             ControlLabel(symbol: .add, title: "Add connection")
                         }
-                        .help("Add connection").accessibilityLabel("Add connection")
+                        .controlHint("Add connection")
                         .disabled(
                             busy || editor.isSigningIn || model.configurationLocked
                                 || !model.sharedCredentialsConnected
@@ -95,7 +95,7 @@ struct ConnectionsView: View {
                             )
                             Spacer()
                             if reservation.active {
-                                Button("Check again") {
+                                CommandButton(.refresh, "Check again") {
                                     Task { await refreshReservations() }
                                 }
                             } else {
@@ -286,7 +286,7 @@ struct ConnectionsView: View {
                 } label: {
                     ControlLabel(symbol: .more).frame(width: 28, height: 24)
                 }
-                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("More for \(connection.name)")
+                .menuStyle(.borderlessButton).fixedSize().controlHint("More for \(connection.name)")
                 .disabled(busy || pending || model.configurationLocked)
             }
             HStack(spacing: 8) {
@@ -319,8 +319,10 @@ struct ConnectionsView: View {
                 if !model.sharedCredentialsConnected {
                     Button(AppModel.setupLabel(for: .preferences)) { model.settingsSection = .preferences }
                 } else if canCheck {
-                    Button("Check") { Task { await model.refreshConnection(connection, intent: .check) } }
-                        .disabled(checkingExplicitly || busy)
+                    CommandButton(.refresh, "Check \(connection.name)", caption: "Check") {
+                        Task { await model.refreshConnection(connection, intent: .check) }
+                    }
+                    .disabled(checkingExplicitly || busy)
                 } else if !connected && canManageCredential {
                     Button(
                         connection.kind == .chatGPTPlan && connection.accountId != nil
@@ -481,13 +483,13 @@ struct ConnectionsView: View {
                     text: name, title: "Copy name and open ChatGPT", iconOnly: false,
                     onCopy: { editor.signIn(using: model, suggestedAppName: name) }
                 ).disabled(!model.allowsExternalServices)
-                Button("Back") { editor.discardRegistration() }
+                CommandButton(.previous, "Back") { editor.discardRegistration() }
             }
         }
     }
 
     private var saveButton: some View {
-        Button("Save connection") {
+        CommandButton(.save, "Save connection") {
             Task { await editor.save(using: model) }
         }.buttonStyle(.borderedProminent)
     }

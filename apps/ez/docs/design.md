@@ -19,14 +19,18 @@ The [native QA runbook](ui-qa.md#fixed-journey) records the repeatable journeys.
 
 ## Min Mode and Settings
 
-Both lookup surfaces share the local [Min Mode](../../../DESIGN.md#min-mode)
-preference. **History file** in **Settings → Preferences** opens Finder. See
+Notebook, Quick Lookup and Settings share [Min Mode](../../../DESIGN.md#min-mode).
+Use the [shared symbols](../../../design/symbols.json) for common commands and
+[NativeSymbol](../Sources/EZ/DesignSystem/NativeSymbol.swift) for Mac controls.
+Hover or focus an icon to see its name. Standard mode restores captions.
+Keep input names, current choices, costs and permission effects visible.
+**History file** in **Settings → Preferences** opens Finder. See
 [surfaces](surfaces.md) for Settings and the reading journeys.
 
 ## Controls and metadata
 
 - Both composers put equal Action and Preset choice buttons above the full-width
-  inputs. The role, value and chevron share one horizontal control row. Open the button to search the
+  inputs. The role icon, value and chevron share one row. Open the button to search the
   complete catalog in its configured order; current and unavailable rows are marked.
   Long names and reasons remain available in tooltips and accessibility. Keep Fast
   visible and show the connection and billing route while composing. Other native
@@ -40,8 +44,8 @@ preference. **History file** in **Settings → Preferences** opens Finder. See
 - Main composer information describes Next lookup. Quick Lookup shows Answer
   details when selected, with Next lookup collapsed in both modes.
 - Quick Lookup uses **Draft** and **Earlier answer** when both are visible.
-  Min Mode opens the retained draft with **Edit draft**. Keep **New** in the
-  header, separate from Edit, and show **Undo** beside it when available.
+  The pencil opens the retained draft. Keep **New lookup** in the header
+  with **Undo** beside it when available.
   [Recovery and lifetime](surfaces.md#shared-workspace)
 - Give every draft field a persistent name, including a single text input. Apply the
   [Notebook editor](../../../DESIGN.md#notebook) to the composer and follow-ups.

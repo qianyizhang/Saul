@@ -19,8 +19,7 @@ struct AttemptControls: View {
             } label: {
                 ControlLabel(symbol: .stop, iconOnly: model.minimumMode)
             }
-            .accessibilityLabel("Stop lookup")
-            .help("Stop lookup · \(model.shortcuts.binding(for: .stop).display)")
+            .controlHint("Stop lookup", help: "Stop lookup · \(model.shortcuts.binding(for: .stop).display)")
         }
     }
 }

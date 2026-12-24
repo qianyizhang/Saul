@@ -19,7 +19,7 @@ struct ActionsSettingsView: View {
                         createAction(shared: model.configuration.sharedPresetRevision != nil)
                     } label: {
                         ControlLabel(symbol: .add, title: "Add action")
-                    }.help("Add action").accessibilityLabel("Add action").disabled(
+                    }.controlHint("Add action").disabled(
                         model.configurationLocked || model.configuration.presets.isEmpty)
                     if model.configuration.sharedPresetRevision != nil {
                         Button("EZ only") { createAction(shared: false) }
@@ -40,6 +40,7 @@ struct ActionsSettingsView: View {
                                 } icon: {
                                     NativeSymbol.actionImage(named: item.symbol)
                                 }
+                                .labelStyle(EverydayLabelStyle(minimum: model.minimumMode))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .notebookRow(selected: action?.id == item.id)
                             }
@@ -95,7 +96,9 @@ struct ActionsSettingsView: View {
                     HStack {
                         Text(item.sharedTarget == nil ? "EZ only" : "Shared with Saul").help(
                             "The Action is shared. Each app supplies its own text.")
-                        Button("Duplicate") { copyAction(item, shared: false) }
+                        CommandButton(native: .duplicate, "Duplicate action", caption: "Duplicate") {
+                            copyAction(item, shared: false)
+                        }
                         if item.sharedTarget == nil && model.configuration.sharedPresetRevision != nil
                             && item.capability == .write && !item.webSearch
                         {

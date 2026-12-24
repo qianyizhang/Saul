@@ -40,7 +40,7 @@ struct FollowUpComposer: View {
                     } label: {
                         ControlLabel(symbol: .send)
                     }
-                    .help("Send follow-up").accessibilityLabel("Send follow-up")
+                    .controlHint("Send follow-up")
                     .disabled(!lookup.canSendFollowUp(entry.id))
                 }
                 if !draft.isEmpty, let issue = FollowUp.questionIssue(draft) {

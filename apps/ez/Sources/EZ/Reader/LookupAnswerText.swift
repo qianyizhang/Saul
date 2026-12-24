@@ -36,7 +36,7 @@ struct LookupAnswerText: View {
                             playing = !isPlaying
                         } label: {
                             ControlLabel(symbol: isPlaying ? .pause : .run, title: label)
-                        }.buttonStyle(.borderless).help(label).accessibilityLabel(label)
+                        }.buttonStyle(.borderless).controlHint(label)
                     }
                 } else if entry.status == "pending" {
                     Text("Drawing…").foregroundStyle(.secondary)

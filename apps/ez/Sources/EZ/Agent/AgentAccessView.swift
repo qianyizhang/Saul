@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AgentAccessView: View {
     @ObservedObject var access: AgentAccess
+    @Environment(\.iconFirst) private var compact
     let finish: () -> Void
     @State private var managing = false
     @State private var finished = false
@@ -13,13 +14,14 @@ struct AgentAccessView: View {
         return access.entries.filter(\.enabled).map(\.name).joined(separator: ", ") + " · Listening"
     }
     var body: some View {
-        HStack {
-            Text("Agent access")
-            Spacer()
-            Text(status).lineLimit(1).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
-            Button(access.entries.isEmpty ? "Connect…" : "Manage…") { managing = true }
+        SettingsDestination(
+            name: ControlSymbol.agentAccess.label, value: status,
+            icon: ControlSymbol.agentAccess.systemImage,
+            help: access.entries.isEmpty ? "Connect an agent" : "Manage agent access"
+        ) {
+            managing = true
         }.sheet(isPresented: $managing, onDismiss: managerClosed) {
-            AgentManager(access: access, onFinish: { finished = true })
+            AgentManager(access: access, onFinish: { finished = true }).iconPresentation(compact)
         }
     }
 
@@ -42,7 +44,7 @@ struct AgentManager: View {
             HStack {
                 Text("Agent access")
                 Spacer()
-                Button(invite == nil ? "Done" : "Cancel") {
+                CommandButton(.close, invite == nil ? "Done" : "Cancel") {
                     if invite == nil { onFinish() }
                     dismiss()
                 }.keyboardShortcut(.cancelAction)
@@ -96,7 +98,7 @@ struct AgentManager: View {
                             confirmation(invite, requested: true)
                         } else {
                             if access.error == nil { Text("No pending request") }
-                            Button("Check again") { invite = access.invitation() }
+                            CommandButton(.refresh, "Check again") { invite = access.invitation() }
                             DisclosureGroup("Pair manually") {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text("Terminal  ·  ez pair codex").textSelection(.enabled)
@@ -110,7 +112,7 @@ struct AgentManager: View {
                             }
                         }
                     } else {
-                        Button("Add agent") {
+                        CommandButton(.add, "Add agent") {
                             adding = true
                             invite = access.invitation()
                         }

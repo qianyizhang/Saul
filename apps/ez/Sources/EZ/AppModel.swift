@@ -6,16 +6,18 @@ import SaulNativeValues
 
 enum SettingsSection: String, CaseIterable {
     case overview, configuration, actions, preferences, connections, shortcuts
-    var title: String {
+    var symbol: ControlSymbol {
         switch self {
-        case .overview: "Overview"
-        case .configuration: "Model Presets"
-        case .actions: "Actions"
-        case .preferences: "Preferences"
-        case .connections: "Connections"
-        case .shortcuts: "Shortcuts"
+        case .overview: .overview
+        case .configuration: .models
+        case .actions: .actions
+        case .preferences: .preferences
+        case .connections: .connections
+        case .shortcuts: .shortcuts
         }
     }
+
+    var title: String { symbol.label }
 }
 
 @MainActor final class AppModel: ObservableObject {

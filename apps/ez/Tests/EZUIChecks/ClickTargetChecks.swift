@@ -23,6 +23,36 @@ import SwiftUI
     @MainActor static func cases() -> [CheckCase] {
         var checks: [CheckCase] = []
         checks.append(
+            CheckCase("icons: native and shared symbols resolve") { _ in
+                for name in NativeSymbol.allCases.map(\.rawValue) + ControlSymbol.allCases.map(\.systemImage)
+                {
+                    try expect(
+                        NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil,
+                        "Missing symbol \(name)")
+                }
+            })
+        checks.append(
+            CheckCase("Settings: toolbar and both modes retain the draft") { directory in
+                let model = fixtureModel(directory: directory, includesLibrary: true)
+                defer { model.shutdown() }
+                model.minimumMode = true
+                model.lookup.query = "Retain this draft"
+                let host = ClickHost(SettingsView(model: model), width: 880, height: 720)
+                defer { host.close() }
+                try await host.ready()
+                for (index, section) in SettingsSection.allCases.enumerated().reversed() {
+                    try await host.click(NSPoint(x: 310 + 52 * index, y: 690))
+                    try expectEqual(model.settingsSection, section, "Wrong toolbar destination")
+                }
+                try await host.click(NSPoint(x: 466, y: 690))
+                for minimum in [false, true] {
+                    try await host.click(NSPoint(x: 684, y: 552))
+                    try expectEqual(model.minimumMode, minimum, "Min Mode switch failed")
+                    try expectEqual(model.settingsSection, .preferences, "Mode changed the active section")
+                    try expectEqual(model.lookup.query, "Retain this draft", "Mode changed the draft")
+                }
+            })
+        checks.append(
             CheckCase("agent permissions: Done returns to the retained draft in one step") { directory in
                 let home = URL(fileURLWithPath: "/tmp/ez-done-" + UUID().uuidString)
                 defer { try? FileManager.default.removeItem(at: home) }
@@ -40,7 +70,7 @@ import SwiftUI
                 try await host.ready()
                 model.openSettings(.preferences)
                 let settings = try await host.sheet(on: host.window)
-                try await host.click(NSPoint(x: 810, y: 417), in: settings)
+                try await host.click(NSPoint(x: 680, y: 361), in: settings)
                 let manager = try await host.sheet(on: settings)
                 try await ReaderChecks.chooseMenuItem("Run", in: manager, at: NSPoint(x: 116, y: 464))
                 try expectEqual(

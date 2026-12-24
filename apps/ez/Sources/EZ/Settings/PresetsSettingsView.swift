@@ -19,7 +19,7 @@ struct PresetsSettingsView: View {
     var body: some View {
         SettingsCard {
             VStack(alignment: .leading, spacing: 14) {
-                SettingsPageHeader(title: "Model Presets") {
+                SettingsPageHeader(title: "Models") {
                     Button {
                         var draft = ModelPreset(name: "New preset", model: "", effort: "", fast: false)
                         let options = model.modelsForPreset(draft)
@@ -34,7 +34,7 @@ struct PresetsSettingsView: View {
                         selectPreset(draft)
                     } label: {
                         ControlLabel(symbol: .add, title: "Add preset")
-                    }.help("Add preset").accessibilityLabel("Add preset").disabled(model.configurationLocked)
+                    }.controlHint("Add preset").disabled(model.configurationLocked)
                     Spacer(minLength: 8)
                     SettingsReloadButton { edits.request(.reload, model: model) }
                 }.buttonStyle(SettingsButtonStyle(iconOnly: true))

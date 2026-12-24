@@ -70,8 +70,8 @@ private struct InspectionTextBlock: View {
                 Text(label).font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
                 Spacer()
                 if usesFindBar {
-                    Button("Find…") { findRequest += 1 }.buttonStyle(.borderless)
-                        .accessibilityLabel("Find in \(label)")
+                    CommandButton(native: .search, "Find in \(label)", caption: "Find…") { findRequest += 1 }
+                        .buttonStyle(.borderless)
                 }
                 CopyButton(text: text, title: "Copy \(label)")
             }

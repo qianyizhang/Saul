@@ -26,22 +26,32 @@ struct SketchEditor: View {
             HStack {
                 Text(label).font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                 Spacer()
-                Button("Paste") { ImageImport.paste(lookup) }.accessibilityLabel("Paste image into sketch")
-                    .help(scene.photo == nil ? "Paste an image" : "Replace the image in the sketch")
-                Button(scene.photo == nil ? "Choose…" : "Replace…") { ImageImport.choose(lookup) }
-                    .accessibilityLabel(scene.photo == nil ? "Choose sketch image" : "Replace sketch image")
+                CommandButton(
+                    native: .paste,
+                    scene.photo == nil ? "Paste image into sketch" : "Replace sketch image from clipboard",
+                    caption: "Paste"
+                ) { ImageImport.paste(lookup) }
+                CommandButton(
+                    .image, scene.photo == nil ? "Choose sketch image" : "Replace sketch image",
+                    caption: scene.photo == nil ? "Choose…" : "Replace…"
+                ) { ImageImport.choose(lookup) }
             }
             HStack(spacing: 8) {
                 Picker("Tool", selection: $tool) {
-                    Text("Draw").tag(Tool.draw)
-                    Text("Select").tag(Tool.select)
+                    if minimumMode {
+                        NativeSymbol.draw.image.accessibilityLabel("Draw").help("Draw").tag(Tool.draw)
+                        NativeSymbol.select.image.accessibilityLabel("Select").help("Select").tag(Tool.select)
+                    } else {
+                        Text("Draw").tag(Tool.draw)
+                        Text("Select").tag(Tool.select)
+                    }
                 }.pickerStyle(.segmented).labelsHidden().frame(width: 126)
                 Spacer(minLength: 0)
                 iconButton("Undo sketch edit", .undo, action: lookup.undoSketch)
                     .disabled(!lookup.sketch.canUndo)
                 iconButton("Redo sketch edit", .redo, action: lookup.redoSketch)
                     .disabled(!lookup.sketch.canRedo)
-                Button("Add text", systemImage: NativeSymbol.addText.rawValue, action: addCaption)
+                CommandButton(native: .addText, "Add text", action: addCaption)
                     .disabled(scene.captions.count >= SketchScene.captionLimit)
             }
             artboard
@@ -61,7 +71,7 @@ struct SketchEditor: View {
                         "Remove selected item", systemImage: ControlSymbol.trash.systemImage,
                         action: removeSelection
                     )
-                    .labelStyle(.iconOnly).help("Remove selected item")
+                    .labelStyle(.iconOnly).controlHint("Remove selected item")
                 }
             }
             ImageInputFeedback(lookup: lookup)
@@ -143,7 +153,7 @@ struct SketchEditor: View {
     private func iconButton(_ name: String, _ symbol: NativeSymbol, action: @escaping () -> Void) -> some View
     {
         Button(action: action) { symbol.image }
-            .accessibilityLabel(name).help(name)
+            .controlHint(name)
     }
 
     private func addCaption() {

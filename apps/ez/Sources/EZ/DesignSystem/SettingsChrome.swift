@@ -6,7 +6,7 @@ struct SettingsPageHeader<Trailing: View>: View {
 
     var body: some View {
         HStack {
-            Text(title).font(AppStyle.heading).accessibilityAddTraits(.isHeader)
+            Text(title).font(.system(size: 22, weight: .semibold)).accessibilityAddTraits(.isHeader)
             trailing()
         }
         .frame(maxWidth: .infinity, minHeight: AppStyle.rowHeight, alignment: .leading)
@@ -143,8 +143,7 @@ struct SettingsReloadButton: View {
         Button(action: action) {
             ControlLabel(symbol: .reload, title: "Reload saved settings")
         }
-        .help("Reload saved settings")
-        .accessibilityLabel("Reload saved settings")
+        .controlHint("Reload saved settings")
     }
 }
 
@@ -165,9 +164,8 @@ struct SettingsEditButtons: View {
                 }.help("Remove \(item)").accessibilityLabel("Remove \(item)")
             }
             Spacer()
-            Button(minimum ? "Save" : "Save \(item)", action: save)
-                .help("Save \(item)").accessibilityLabel("Save \(item)")
-                .buttonStyle(SettingsButtonStyle(primary: true)).disabled(!dirty)
+            CommandButton(.save, "Save \(item)", action: save)
+                .buttonStyle(SettingsButtonStyle(primary: true, iconOnly: minimum)).disabled(!dirty)
         }
         .buttonStyle(SettingsButtonStyle())
         .padding(.top, DesignTokens.spaceMd)
@@ -178,5 +176,35 @@ struct SettingsEditButtons: View {
         } message: {
             Text("Remove this \(item) from saved settings? Earlier answers keep their original request.")
         }
+    }
+}
+
+/// The leading icon names the setting. Values remain visible in either mode.
+struct SettingsDestination: View {
+    @Environment(\.iconFirst) private var compact
+    let name: String
+    let value: String
+    let icon: String
+    var trailing: NativeSymbol = .chevronRight
+    var help: String?
+    let action: () -> Void
+
+    var body: some View {
+        FullRowButton(action: action) {
+            HStack(spacing: 12) {
+                if compact {
+                    NativeSymbol.actionImage(named: icon).font(.system(size: 16)).frame(width: 34)
+                } else {
+                    Text(name).font(AppStyle.control)
+                }
+                Spacer(minLength: 4)
+                if !value.isEmpty {
+                    Text(value).lineLimit(2).font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
+                }
+                trailing.image.font(.system(size: 14)).frame(width: 34)
+            }.frame(minHeight: 56)
+        }
+        .controlHint(name, help: help)
+        .accessibilityValue(value)
     }
 }

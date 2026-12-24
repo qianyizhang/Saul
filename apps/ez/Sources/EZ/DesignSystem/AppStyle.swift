@@ -83,7 +83,7 @@ struct FullRowDisclosureStyle: DisclosureGroupStyle {
     }
 }
 
-/// Familiar users get one word; explicit symbol-only controls retain their own labels.
+/// Preserve the actual name of a configured item, even when its decorative glyph is hidden.
 struct EverydayLabelStyle: LabelStyle {
     let minimum: Bool
     @ViewBuilder func makeBody(configuration: Configuration) -> some View {

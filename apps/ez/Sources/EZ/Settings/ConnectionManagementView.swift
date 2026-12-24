@@ -80,7 +80,7 @@ struct ConnectionManagementView: View {
             HStack {
                 switch action {
                 case .rename:
-                    Button("Save name") { save(.rename(name)) }.buttonStyle(.borderedProminent)
+                    CommandButton(.save, "Save name") { save(.rename(name)) }.buttonStyle(.borderedProminent)
                         .disabled(
                             disabled || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                 || name == connection.name)

@@ -29,7 +29,7 @@ struct AppNotice: View {
                 .fixedSize(horizontal: false, vertical: true)
             if let dismiss {
                 Button(action: dismiss) { ControlLabel(symbol: .close) }
-                    .buttonStyle(.plain).accessibilityLabel("Dismiss message")
+                    .buttonStyle(.plain).controlHint("Dismiss message")
             }
         }
         .font(AppStyle.caption).foregroundStyle(tone.foreground)

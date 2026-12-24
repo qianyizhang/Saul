@@ -25,6 +25,7 @@ struct LookupChoiceButton: NSViewRepresentable {
     let selection: String
     let choose: (String) -> Void
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.iconFirst) private var compact
 
     // A longer role or a Fast badge must fit inside its half of the chooser row.
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: ChoiceAnchor, context: Context) -> CGSize? {
@@ -35,7 +36,9 @@ struct LookupChoiceButton: NSViewRepresentable {
     func makeNSView(context: Context) -> ChoiceAnchor { ChoiceAnchor() }
 
     func updateNSView(_ view: ChoiceAnchor, context: Context) {
-        view.configure(role: role, options: options, selection: selection, enabled: enabled, choose: choose)
+        view.configure(
+            role: role, options: options, selection: selection, enabled: enabled, compact: compact,
+            choose: choose)
     }
 }
 
@@ -47,6 +50,7 @@ final class ChoiceAnchor: NSButton, NSPopoverDelegate {
         if active?.window === window { active?.popover.close() }
     }
 
+    private let roleIcon = NSImageView()
     private let roleLabel = NSTextField(labelWithString: "")
     private let valueLabel = NSTextField(labelWithString: "")
     private let badgeLabel = NSTextField(labelWithString: "")
@@ -75,12 +79,15 @@ final class ChoiceAnchor: NSButton, NSPopoverDelegate {
         valueLabel.lineBreakMode = .byTruncatingTail
         valueLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         badgeLabel.font = .systemFont(ofSize: DesignTokens.captionSize, weight: .semibold)
-        let labels = NSStackView(views: [roleLabel, valueLabel])
+        roleIcon.setAccessibilityElement(false)
+        roleIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let labels = NSStackView(views: [roleIcon, roleLabel, valueLabel])
         labels.orientation = .horizontal
-        labels.alignment = .firstBaseline
+        labels.alignment = .centerY
         labels.spacing = DesignTokens.spaceSm
         let chevron = NSImageView()
-        chevron.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+        chevron.image = NSImage(
+            systemSymbolName: NativeSymbol.chevronDown.rawValue, accessibilityDescription: nil)
         let accessories = NSStackView(views: [badgeLabel, chevron])
         accessories.spacing = 8
         for label in [roleLabel, valueLabel, badgeLabel, chevron] { label.setAccessibilityElement(false) }
@@ -107,7 +114,7 @@ final class ChoiceAnchor: NSButton, NSPopoverDelegate {
     required init?(coder: NSCoder) { nil }
 
     func configure(
-        role: String, options: [LookupChoice], selection: String, enabled: Bool,
+        role: String, options: [LookupChoice], selection: String, enabled: Bool, compact: Bool = false,
         choose: @escaping (String) -> Void
     ) {
         self.choose = choose
@@ -116,6 +123,10 @@ final class ChoiceAnchor: NSButton, NSPopoverDelegate {
         self.options = options
         self.selection = selection
         let selected = options.first { $0.id == selection }
+        roleIcon.isHidden = !compact || selected?.unavailable != nil
+        roleLabel.isHidden = !roleIcon.isHidden
+        let symbol: ControlSymbol = role == "Action" ? .actions : .models
+        roleIcon.image = NSImage(systemSymbolName: symbol.systemImage, accessibilityDescription: nil)
         roleLabel.stringValue = selected?.unavailable == nil ? role : "\(role) · Unavailable"
         valueLabel.stringValue = selected?.name ?? (role == "Action" ? "No action" : "No preset")
         badgeLabel.stringValue = selected?.badge ?? ""
@@ -124,6 +135,7 @@ final class ChoiceAnchor: NSButton, NSPopoverDelegate {
         valueLabel.textColor = isEnabled ? .labelColor : .disabledControlTextColor
         roleLabel.textColor = isEnabled ? .secondaryLabelColor : .disabledControlTextColor
         badgeLabel.textColor = roleLabel.textColor
+        roleIcon.contentTintColor = roleLabel.textColor
         setAccessibilityLabel(role)
         setAccessibilityValue(selected?.summary ?? valueLabel.stringValue)
         toolTip = [role, selected?.summary, isEnabled ? "Scroll to change" : nil]

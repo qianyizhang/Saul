@@ -49,7 +49,7 @@ struct QuickLookupView: View {
             maxHeight: .infinity, alignment: .topLeading
         )
         .background(Color(nsColor: .windowBackgroundColor)).tint(AppStyle.accent)
-        .labelStyle(EverydayLabelStyle(minimum: model.minimumMode))
+        .iconPresentation(model.minimumMode)
         .disclosureGroupStyle(FullRowDisclosureStyle())
         .ignoresSafeArea(.container, edges: .top)
         .onChange(of: lookup.selection) { _, _ in showsComposer = false }
@@ -104,7 +104,7 @@ struct QuickLookupView: View {
                             model.downloadImage(entry)
                         } label: {
                             ControlLabel(symbol: .download, title: "Download image")
-                        }.buttonStyle(.borderless).help("Download image").accessibilityLabel("Download image")
+                        }.buttonStyle(.borderless).controlHint("Download image")
                     } else if entry.capability == .write, !entry.response.isEmpty {
                         CopyButton(text: entry.citedResponse, title: "Copy answer")
                     }
@@ -120,17 +120,18 @@ struct QuickLookupView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Button("New") { controller.newQuery() }
-                .help("New lookup · \(model.shortcuts.binding(for: .newLookup).display)")
-                .accessibilityLabel("New lookup")
-                .disabled(!lookup.commandEnabled(.newLookup))
+            CommandButton(
+                native: .newDraft, "New lookup", caption: "New",
+                help: "New lookup · \(model.shortcuts.binding(for: .newLookup).display)"
+            ) { controller.newQuery() }
+            .disabled(!lookup.commandEnabled(.newLookup))
             UndoNewLookupButton(lookup: lookup)
             Spacer(minLength: 0)
             Button {
                 controller.showMain()
             } label: {
                 ControlLabel(symbol: .openWorkspace)
-            }.help("Open EZ & history").accessibilityLabel("Open EZ & history")
+            }.controlHint("Open EZ & history")
             Menu {
                 if let entry = lookup.selectedEntry, lookup.canReuse(entry) {
                     Button("Reuse request") { lookup.reuse(entry) }
@@ -143,13 +144,12 @@ struct QuickLookupView: View {
             } label: {
                 ControlLabel(symbol: .more)
             }.menuStyle(.borderlessButton).fixedSize()
-                .help("More")
-                .accessibilityLabel("Quick Lookup actions")
+                .controlHint("Quick Lookup actions", help: "More")
             Button {
                 controller.hide()
             } label: {
                 ControlLabel(symbol: .close)
-            }.help("Hide · Esc").accessibilityLabel("Hide Quick Lookup")
+            }.controlHint("Hide Quick Lookup", help: "Hide · Esc")
         }.buttonStyle(.borderless).controlSize(.small)
     }
 
@@ -158,8 +158,13 @@ struct QuickLookupView: View {
             if model.minimumMode && lookup.selectedEntry != nil && !lookup.busy
                 && (showsComposer || lookup.hasRetainedDraft)
             {
-                Button(showsInputs ? "Hide draft" : "Edit draft") { showsComposer.toggle() }
-                    .buttonStyle(.borderless)
+                if showsInputs {
+                    CommandButton(native: .hideDraft, "Hide draft") { showsComposer.toggle() }
+                        .buttonStyle(.borderless)
+                } else {
+                    CommandButton(.edit, "Edit draft") { showsComposer.toggle() }
+                        .buttonStyle(.borderless)
+                }
             }
             Spacer()
             LookupComposerFooter(model: model, lookup: lookup, showsRun: showsInputs) {
@@ -168,8 +173,7 @@ struct QuickLookupView: View {
                 } label: {
                     ControlLabel(symbol: .details).frame(width: 24, height: 24)
                         .contentShape(Rectangle())
-                }.buttonStyle(.borderless).help("Details")
-                    .accessibilityLabel("Details")
+                }.buttonStyle(.borderless).controlHint("Details")
                     .popover(isPresented: $showDetails) {
                         RequestDetails(model: model, lookup: lookup) {
                             showDetails = false

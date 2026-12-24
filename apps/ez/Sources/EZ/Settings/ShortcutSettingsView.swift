@@ -95,22 +95,22 @@ struct ShortcutSettingsView: View {
                             selectionAllowed
                                 ? "Accessibility access allowed" : "Requires Accessibility access")
                         Spacer()
-                        Button(model.minimumMode ? "Permissions" : "Accessibility settings…") {
+                        CommandButton(.externalLink, "Accessibility settings…") {
                             SelectedTextCapture.openPermissionSettings()
-                        }.help("Accessibility settings…").accessibilityLabel("Accessibility settings…")
-                            .disabled(!model.allowsExternalServices)
+                        }
+                        .disabled(!model.allowsExternalServices)
                     }.font(AppStyle.caption)
                 }
                 HStack {
                     Button("Chrome keys") { chromeNavigation() }
                         .help("Use Chrome navigation").accessibilityLabel("Use Chrome navigation")
                     Spacer()
-                    Button(model.minimumMode ? "Reset" : "Restore defaults") {
+                    CommandButton(native: .restore, "Restore defaults") {
                         do {
                             try model.restoreShortcuts()
                             message = "Default shortcuts restored."
                         } catch { message = error.localizedDescription }
-                    }.help("Restore defaults").accessibilityLabel("Restore defaults")
+                    }
                 }
                 if let error = model.shortcutSettingsError {
                     Text(error).font(AppStyle.caption).foregroundStyle(DesignTokens.danger)
@@ -143,12 +143,12 @@ struct ShortcutSettingsView: View {
                         Text(recordingError).font(AppStyle.caption).foregroundStyle(DesignTokens.danger)
                     }
                     HStack {
-                        Button(model.minimumMode ? "Clear" : "Clear shortcut") {
+                        CommandButton(.close, "Clear shortcut") {
                             do {
                                 try model.saveShortcut(.unassigned, for: command)
                                 recording = nil
                             } catch { recordingError = error.localizedDescription }
-                        }.help("Clear shortcut").accessibilityLabel("Clear shortcut")
+                        }
                         Spacer()
                         Button("Cancel") { recording = nil }
                     }

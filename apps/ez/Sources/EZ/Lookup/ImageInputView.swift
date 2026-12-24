@@ -34,19 +34,23 @@ struct ImageInputView: View {
                 }
                 VStack(alignment: .trailing, spacing: 6) {
                     if let onEditSketch {
-                        Button("Edit sketch", action: onEditSketch)
+                        CommandButton(.edit, "Edit sketch", action: onEditSketch)
                     } else {
-                        Button(lookup.inputImage == nil ? "Choose…" : "Replace…") {
+                        CommandButton(
+                            .image, lookup.inputImage == nil ? "Choose input image" : "Replace input image",
+                            caption: lookup.inputImage == nil ? "Choose…" : "Replace…"
+                        ) {
                             ImageImport.choose(lookup)
                         }
-                        .accessibilityLabel("Choose input image")
                     }
                     HStack {
-                        Button("Paste") { ImageImport.paste(lookup) }.accessibilityLabel("Paste input image")
+                        CommandButton(native: .paste, "Paste input image", caption: "Paste") {
+                            ImageImport.paste(lookup)
+                        }
                         if lookup.hasImageInput {
-                            Button("Remove", action: lookup.removeImageInput)
-                                .accessibilityLabel(
-                                    lookup.usesSketch ? "Remove sketch" : "Remove input image")
+                            CommandButton(
+                                .close, lookup.usesSketch ? "Remove sketch" : "Remove input image",
+                                caption: "Remove", action: lookup.removeImageInput)
                         }
                     }
                 }
