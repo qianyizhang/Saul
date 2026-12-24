@@ -56,7 +56,8 @@ Only the user's request authorizes a change or model submission.
 1. For an explicit share, use `saul shares list` and match the title or URL.
    Retrieve with `saul documents read` and the returned shareId.
 2. For an open tab, require Articles → Open tabs. Use `saul tabs list`,
-   then pass tabId and the exact expectedUrl to documents read.
+   then pass tabId and the exact expectedUrl to documents read. With this
+   grant, skip the manual share unless the user requested that workflow.
 3. Follow each returned cursor alone until exhausted. Concatenate chunks
    in order. Do not combine captures, silently recapture, or infer hidden text.
    Report coverage, truncation or a teaser instead of claiming a full article.
@@ -96,6 +97,12 @@ Only the user's request authorizes a change or model submission.
   Shared Action edits affect both apps and require their own opt-in.
   Apply the identical edit and review token only within the user's request.
   Verify by reading the result. Deletion is reversible for 365 days.
+- Before a run, check capabilities and saved Actions together. Saul requires
+  a shared model-backed text Action. EZ also accepts local text Actions.
+  For the same Action in both apps, match its ID and Model Preset in both.
+  Paired tools only edit existing Actions. If creation is necessary, ask
+  for one shared Action in either app and any missing grants together.
+  Handle authorized edits, input, submission and verification yourself.
 - A model run can incur charges. Require explicit intent and Run in the Articles (Saul) or Current draft (EZ) row.
   Preview the exact source, model and destination first. Saul uses a frozen
   share or live tab and saves a Call. EZ uses its current draft and Library.
