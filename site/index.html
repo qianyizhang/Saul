@@ -594,9 +594,10 @@
           backProjects: '← Projects',
         },
         zh: {
-          htmlLang: 'zh-CN',
-          pageTitle: 'Saul & EZ — 个人上下文层',
-          pageDesc: 'Saul（Chrome）与 EZ（macOS）：跨模型、跨 Agent 的本地个人上下文层。',
+          htmlLang: 'zh-Hans',
+          pageTitle: 'Saul & EZ — A Personal Context Layer',
+          pageDesc:
+            'Saul（Chrome）与 EZ（macOS）：将阅读笔记、划词查询和常用提示词留在本地，供任何 AI 随时调用。',
           langSwitchText: 'EN',
           langSwitchAria: '切换为英文',
           roleDeck: '幻灯片集',
@@ -610,11 +611,11 @@
           prevLabel: '上一页',
           nextLabel: '下一页',
           stepCollect: '01 · 收集',
-          stepKeep: '02 · 沉淀',
+          stepKeep: '02 · 留存',
           stepHandoff: '03 · 交付',
-          s1Aria: '第 1 页（共 7 页）：个人上下文层',
-          s1Title: '个人上下文层。',
-          heroFlowAria: '收集、沉淀、交付',
+          s1Aria: '第 1 页（共 7 页）：A personal context layer',
+          s1Title: 'A personal context layer.',
+          heroFlowAria: '收集、留存、交付',
           flowCollect: 'Chrome + macOS',
           flowKeep: '一个本地资料库',
           flowHandoff: '任意模型或 Agent',
@@ -680,7 +681,7 @@
         } catch {
           /* ignore blocked storage */
         }
-        return navigator.language?.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+        return 'en';
       };
 
       let lang = resolveInitialLang();
