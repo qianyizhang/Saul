@@ -1,16 +1,16 @@
 import Foundation
 import SaulNativeValues
 
-@MainActor public final class ChatGPTAuth {
-  public private(set) var state = AuthState()
-  public var selected: AccountProfile? { state.selected }
+@MainActor package final class ChatGPTAuth {
+  package private(set) var state = AuthState()
+  package var selected: AccountProfile? { state.selected }
   private let storage: CredentialStore
   private let session: URLSession
   private let signInLeaseDirectory: URL?
   private var signingIn = false
   private var refreshTask: Task<String, Error>?
   private var refreshingID: String?
-  public init(
+  package init(
     storage: CredentialStore, session: URLSession? = nil, signInLeaseDirectory: URL? = nil
   ) {
     self.storage = storage
@@ -20,12 +20,12 @@ import SaulNativeValues
     configuration.timeoutIntervalForResource = 60
     self.session = session ?? URLSession(configuration: configuration)
   }
-  public func load() async throws {
+  package func load() async throws {
     let restored = try await storage.read()
     try Task.checkCancellation()
     state = restored
   }
-  public func select(_ id: String) throws {
+  package func select(_ id: String) throws {
     guard state.profiles.contains(where: { $0.id == id }) else {
       throw OwnerRequestError("Unknown account.")
     }
@@ -55,7 +55,7 @@ import SaulNativeValues
     return try work()
   }
 
-  public func signIn(
+  package func signIn(
     accountID: String?, enablePlan: Bool = false, suggestedAppName: String? = nil,
     openBrowser: (URL) -> Bool
   ) async throws {
@@ -159,7 +159,7 @@ import SaulNativeValues
     profile.appNameConfirmed = true
     try upsert(profile)
   }
-  public func accessToken(accountID: String? = nil) async throws -> String {
+  package func accessToken(accountID: String? = nil) async throws -> String {
     guard let profile = accountID.map({ id in state.profiles.first { $0.id == id } }) ?? selected,
       let credentials = profile.credentials
     else {
@@ -220,7 +220,7 @@ import SaulNativeValues
       throw error
     }
   }
-  public func signOut() async throws -> String? {
+  package func signOut() async throws -> String? {
     guard var profile = selected else { return nil }
     var warning: String?
     if let refresh = profile.credentials?.refreshToken {

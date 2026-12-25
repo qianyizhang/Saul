@@ -55,7 +55,7 @@ credential files or old Keychain items. An app opt-in does not import an API key
 or bind an account automatically. Saved attempts remain inspectable; Retry
 cannot use a retired standalone route or switch to another registration.
 
-The signed owner requires request envelope version 2. Choose an account
+The signed owner requires request envelope version 2. Saul and Swift both check the [credential request examples](fixtures/credential-requests.json). Choose an account
 through its connection. Manage the built-in OpenAI key with the same
 endpoint-bound operations as other connections. The Keychain identity stays
 the same. Standalone account selection and global key operations are retired.
@@ -172,8 +172,8 @@ When Saul starts replacing a shared API key, EZ can see who owns setup for
 that connection. While setup is active, the other app directs the user to
 its origin. Each app retains its own reviewed definition, previous definition,
 phase, operation identity and optional confirmed app name. Recovery records
-contain public metadata. Existing single-record recovery files and browser
-records remain readable.
+contain public metadata. Both apps read per-connection recovery records only.
+[Upgrade requirements](configuration.md#connection-data-upgrades)
 
 The signed owner reserves the connection and its bound registration, if any.
 It admits multiple readers of the same credential. A conflicting credential

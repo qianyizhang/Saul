@@ -3,8 +3,6 @@ import { LibraryStore } from './library-store.ts';
 import { browserMask, runMask, type HistoryVisibility } from './visibility.ts';
 import {
   annotationStore,
-  annotationConversation,
-  annotationActivity,
   annotationUrls,
   annotationAttempts,
   annotationImage,
@@ -242,10 +240,6 @@ export class SaulDatabase {
         return annotationImage(this.db, this.owner, message.payload);
       case 'DB_ANNOTATION':
         return annotationStore(this.db, this.owner, message.payload, Date.now(), this.visibility);
-      case 'DB_ANNOTATION_CONVERSATION':
-        return annotationConversation(this.db, this.owner, message.payload, this.visibility);
-      case 'DB_ANNOTATION_ACTIVITY':
-        return annotationActivity(this.db, this.owner, message.payload, this.visibility);
       case 'DB_ANNOTATION_ATTEMPT':
         return annotationAttempts(this.db, this.owner, message.payload, this.visibility);
       case 'DB_ANNOTATION_STATUS':
@@ -279,7 +273,6 @@ export class SaulDatabase {
       case 'DB_DIGEST_INTERRUPT':
       case 'DB_DIGEST_LIST':
       case 'DB_DIGEST_ITEM':
-      case 'DB_DIGEST_ITEMS_PAGE':
       case 'DB_DIGEST_SOURCE':
       case 'DB_DIGEST_RECOVER':
         return digestStore(this.db, message, this.owner, this.visibility);

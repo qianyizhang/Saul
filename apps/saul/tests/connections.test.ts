@@ -1,6 +1,8 @@
+import requests from '../../../contracts/fixtures/credential-requests.json';
 import { expect, it } from 'vitest';
 import { catalogIssue, validConnectionCatalog } from '../shared/protocol/connections-contract.mts';
 import {
+  CREDENTIALS_VERSION,
   validateCredentialEvent,
   validateCredentialRequest,
 } from '../shared/protocol/credentials-contract.mts';
@@ -57,30 +59,14 @@ it('validates catalog and status through the actual credential wire without acce
     }),
   ).toThrow();
 });
-it('rejects retired global credential commands', () => {
-  for (const request of [
-    { action: 'select', accountId: 'fixture' },
-    { action: 'api-key-save', key: 'fixture' },
-    { action: 'api-key-status' },
-    { action: 'api-key-remove' },
-  ])
-    expect(() => validateCredentialRequest(request)).toThrow(
-      'Unsupported Saul credential operation',
-    );
+it('matches the signed owner on current and retired credential operations', () => {
+  expect(CREDENTIALS_VERSION).toBe(requests.version);
+  for (const request of requests.accept)
+    expect(() => validateCredentialRequest(request), JSON.stringify(request)).not.toThrow();
+  for (const request of requests.reject)
+    expect(() => validateCredentialRequest(request), JSON.stringify(request)).toThrow();
 });
-
-it('accepts catalog intents and rejects obsolete refresh flags', () => {
-  const request = { action: 'connection-catalog', connectionKey: 'plan-a' };
-  for (const fields of [{}, { intent: 'check' }, { intent: 'display' }, { intent: 'refresh' }])
-    expect(() => validateCredentialRequest({ ...request, ...fields })).not.toThrow();
-  for (const fields of [
-    { force: true },
-    { intent: 'execution' },
-    { intent: ['check'] },
-    { intent: 'check', force: false },
-  ])
-    expect(() => validateCredentialRequest({ ...request, ...fields })).toThrow();
-
+it('accepts only boolean catalog default markers', () => {
   const model = catalog.models[0]!;
   expect(validConnectionCatalog({ ...catalog, models: [{ ...model, isDefault: true }] })).toBe(
     true,

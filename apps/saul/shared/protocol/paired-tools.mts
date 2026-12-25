@@ -29,7 +29,6 @@ const model = z.strictObject({
   effort: text.optional(),
   fast: z.boolean(),
   temperature: z.number().optional(),
-  topK: z.number().optional(),
   imageOptions: z
     .strictObject({ size: text, quality: text, outputFormat: text.optional() })
     .optional(),

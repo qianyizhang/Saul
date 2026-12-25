@@ -576,7 +576,7 @@ import SaulTestSupport
             try expectEqual(
                 f.model.lookup.selectedEntry?.response, "Second answer", "New attempt did not complete")
             try expectEqual(
-                try f.state.history.entry(.native(firstID))?.response, "Stopped partial",
+                try f.state.history.get(.native(firstID))?.value.response, "Stopped partial",
                 "Late callbacks rewrote stopped answer")
         },
         attemptCase("stop and delete waits for the attempt to settle, then masks it") { f in

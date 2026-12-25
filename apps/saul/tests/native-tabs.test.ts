@@ -1,6 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { handleTabCall, sortBlocks } from '../src/native/tabs';
-import { validateCall } from '../shared/protocol/protocol.mts';
+import { handleLocalToolCall as handleTabCall } from '../src/native/local-tool-call';
 import type { TabSnapshot } from '../shared/protocol/protocol.mts';
 
 const tab = (id: number, index: number, title: string, extra = {}) =>
@@ -22,7 +21,12 @@ const tab = (id: number, index: number, title: string, extra = {}) =>
   }) as chrome.tabs.Tab;
 let tabs: chrome.tabs.Tab[];
 const testBrowser = () => ({
-  storage: { session: { get: vi.fn(async () => ({})), set: vi.fn(async (_value: unknown) => {}) } },
+  storage: {
+    local: {
+      get: vi.fn(async () => ({ saul_local_tools_enabled: true, saul_local_tools_organize: true })),
+    },
+    session: { get: vi.fn(async () => ({})), set: vi.fn(async (_value: unknown) => {}) },
+  },
   windows: {
     create: vi.fn(async () => ({ id: 20 })),
     get: vi.fn(async (id: number) => ({ id, type: 'normal', incognito: id === 9 })),
@@ -148,12 +152,19 @@ describe('tab tools', () => {
       pinned: true,
     });
   });
-  it('previews sorting by default without moving anything', async () => {
+  it('allows a read-only preview but denies the same sort on apply', async () => {
+    browser.storage.local.get.mockResolvedValue({
+      saul_local_tools_enabled: true,
+      saul_local_tools_organize: false,
+    });
     expect(await handleTabCall('saul_tabs_sort', { windowId: 1, by: 'title' })).toEqual({
       dryRun: true,
       windowId: 1,
       tabIds: [1, 5, 3, 4, 2],
     });
+    await expect(
+      handleTabCall('saul_tabs_sort', { windowId: 1, by: 'title', dryRun: false }),
+    ).rejects.toThrow(/Organize/);
     expect(browser.tabs.move).not.toHaveBeenCalled();
     expect(browser.tabGroups.move).not.toHaveBeenCalled();
   });
@@ -166,17 +177,15 @@ describe('tab tools', () => {
     expect(browser.tabGroups.move.mock.calls).toEqual([[8, { index: 2 }]]);
     expect(browser.tabs.ungroup).not.toHaveBeenCalled();
   });
-  it('sorts domains stably and handles internal or pending URLs', () => {
-    const sample = [
+  it('sorts domains stably and handles internal or pending URLs', async () => {
+    tabs = [
       tab(1, 0, 'a', { url: 'chrome://settings' }),
       tab(2, 1, 'b', { url: '', pendingUrl: 'https://z.example' }),
       tab(3, 2, 'c', { url: 'https://a.example' }),
     ];
     expect(
-      sortBlocks(sample, 'domain', true)
-        .flat()
-        .map((t) => t.id),
-    ).toEqual([2, 1, 3]);
+      await handleTabCall('saul_tabs_sort', { windowId: 1, by: 'domain', descending: true }),
+    ).toMatchObject({ dryRun: true, tabIds: [2, 1, 3] });
   });
   it('validates all IDs before applying a group and rejects pinned or cross-window tabs', async () => {
     for (const tabIds of [
@@ -236,19 +245,6 @@ describe('tab tools', () => {
       ).rejects.toThrow();
     }
     expect(browser.tabs.move).not.toHaveBeenCalled();
-  });
-  it('rejects unknown operations, extra arguments, invalid values and duplicate IDs', () => {
-    for (const [name, args] of [
-      ['saul_tabs_close', {}],
-      ['saul_tabs_group', { tabIds: [2, 2] }],
-      ['saul_tabs_group', { tabIds: [] }],
-      ['saul_tabs_group', { tabIds: [2], color: 'invalid' }],
-      ['saul_tabs_list', { windowId: -1 }],
-      ['saul_tabs_sort', { windowId: 1, by: 'title', dryRun: 'false' }],
-      ['saul_tabs_list', { evaluate: 'script' }],
-    ] as const) {
-      expect(() => validateCall(name, args)).toThrow();
-    }
   });
 });
 

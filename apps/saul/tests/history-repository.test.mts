@@ -121,18 +121,19 @@ it('scopes cursors, masks bytes, guards stale revisions and expires retained rec
     });
   const target = { collection: 'library', id: 'ez:' + targetID } as const;
   try {
+    const older = randomUUID();
     add(targetID, 2);
-    add(randomUUID(), 1);
+    add(older, 1);
     const first = (await list('visible')).value as {
       cursor: string;
       items: { selectionId: string }[];
     };
-    expect(first.items[0]?.selectionId).toBe(target.id);
+    expect(first.items).toMatchObject([{ selectionId: target.id }]);
     expect(first.cursor).toBeTruthy();
     await expect(list('masked', first.cursor)).rejects.toThrow(/cursor/);
     add(randomUUID(), 3);
     const second = (await list('visible', first.cursor)).value as typeof first;
-    expect(second.items[0]?.selectionId).not.toBe(target.id);
+    expect(second.items).toMatchObject([{ selectionId: 'ez:' + older }]);
     expect(second.cursor).toBeUndefined();
 
     await expect(send({ kind: 'mask', target, expectedRevision: 0 })).rejects.toThrow(/changed/);
@@ -143,7 +144,11 @@ it('scopes cursors, masks bytes, guards stale revisions and expires retained rec
     await expect(send({ kind: 'restore', target }, identity)).rejects.toThrow(/different/);
     expect((await attachment('visible')).value).toBeNull();
     expect((await attachment('masked')).value).toMatchObject({ data: 'aW1hZ2U=' });
-    expect((await list('all')).value).toBeDefined();
+    expect((await list('masked')).value).toMatchObject({ items: [{ selectionId: target.id }] });
+    const all = (await list('all')).value as typeof first;
+    expect((await list('all', all.cursor)).value).toMatchObject({
+      items: [{ selectionId: target.id }],
+    });
 
     history.connection.exec({
       sql: "UPDATE history_record SET masked_at=? WHERE collection='library-native' AND id=?",
@@ -159,7 +164,7 @@ it('scopes cursors, masks bytes, guards stale revisions and expires retained rec
   }
 });
 
-it('commits generated annotation replies once in posting order and pages masked activity', async () => {
+it('commits generated annotation replies once in posting order and hides previously masked replies', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'saul-history-posting-'));
   const history = new SharedHistory(directory);
   const owner = randomUUID();
@@ -174,16 +179,16 @@ it('commits generated annotation replies once in posting order and pages masked 
       operationId: randomUUID(),
       command: { kind: 'commit', change, input },
     });
-  const read = (
-    view: string,
-    query: unknown,
-    visibility: 'visible' | 'masked' | 'all' = 'visible',
-  ) =>
+  const read = () =>
     history.run({
       operation: 'history',
       owner,
       operationId: randomUUID(),
-      command: { kind: 'entries', view, query, visibility },
+      command: {
+        kind: 'get',
+        view: 'annotations.record',
+        query: { scope, author, operation: { action: 'read', id } },
+      },
     });
   try {
     await commit('annotations.change', {
@@ -261,20 +266,13 @@ it('commits generated annotation replies once in posting order and pages masked 
       revision: 2,
     });
 
-    const first = (await read('annotations.conversation', { id, scope, limit: 1 })).value as {
-      cursor: string;
-      items: unknown[];
-    };
-    expect(first.items).toMatchObject([{ id: 'human', text: 'Human first' }]);
-    const next = (await read('annotations.conversation', { id, scope, cursor: first.cursor }))
-      .value;
-    expect(next).toMatchObject({ items: [{ id: 'generated', text: 'Generated second' }] });
-    const activity = (await read('annotations.activity', { annotationId: id })).value;
-    expect(activity).toMatchObject({
-      items: [
-        { id: 'generated', status: 'completed' },
-        { id: 'failed', status: 'failed' },
-      ],
+    expect((await read()).value).toMatchObject({
+      record: {
+        replies: [
+          { id: 'human', text: 'Human first' },
+          { id: 'generated', text: 'Generated second' },
+        ],
+      },
     });
     expect(
       history.connection.selectValue(
@@ -285,18 +283,11 @@ it('commits generated annotation replies once in posting order and pages masked 
       String(history.connection.selectValue('SELECT body FROM browser_annotation')),
     ).not.toContain('Generated second');
 
-    await history.run({
-      operation: 'history',
-      owner,
-      operationId: randomUUID(),
-      command: { kind: 'mask', target: { collection: 'annotations', id, entryId: 'generated' } },
+    history.connection.exec({
+      sql: "UPDATE history_entry SET masked_at=? WHERE collection='annotations' AND owner=? AND record_id=? AND id='generated'",
+      bind: [Date.now(), owner, id],
     });
-    expect((await read('annotations.conversation', { id, scope })).value).toMatchObject({
-      items: [{ id: 'human' }],
-    });
-    expect((await read('annotations.activity', { annotationId: id }, 'all')).value).toMatchObject({
-      items: [{ id: 'generated', maskedAt: expect.any(Number) }, { id: 'failed' }],
-    });
+    expect((await read()).value).toMatchObject({ record: { replies: [{ id: 'human' }] } });
     const revision = Number(
       history.connection.selectValue(
         "SELECT json_extract(body,'$.revision') FROM browser_annotation WHERE owner=? AND id=?",
@@ -337,7 +328,7 @@ it('commits generated annotation replies once in posting order and pages masked 
   }
 });
 
-it('protects saving Call items and scopes masks, reuse, receipts and permanent clear', async () => {
+it('protects saving Call items and scopes masks, reuse, receipts and record purge', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'saul-history-calls-'));
   const history = new SharedHistory(directory);
   const owner = randomUUID();
@@ -396,8 +387,7 @@ it('protects saving Call items and scopes masks, reuse, receipts and permanent c
     const snapshot = await send({ kind: 'get', view: 'library.mask-snapshot' });
     await send({ kind: 'mask-library', expectedSnapshot: String(snapshot.value) });
     expect((await lookup()).value).toMatchObject({ id });
-    const entry = { ...target, entryId: '0' };
-    await send({ kind: 'mask', target: entry });
+    await send({ kind: 'mask', target });
     expect((await lookup()).value).toBeNull();
     expect(
       (await send({ kind: 'attachment', view: 'calls.source', query: { id, index: 0 } })).value,
@@ -412,14 +402,10 @@ it('protects saving Call items and scopes masks, reuse, receipts and permanent c
         })
       ).value,
     ).toMatchObject(source);
-    expect(
-      (await send({ kind: 'entries', view: 'calls.items', query: { id }, visibility: 'all' }))
-        .value,
-    ).toMatchObject({ items: [{ maskedAt: expect.any(Number) }] });
     await expect(send(create, identity)).rejects.toThrow(/unavailable/);
-    await send({ kind: 'restore', target: entry });
+    await send({ kind: 'restore', target });
     expect((await lookup()).value).toMatchObject({ id });
-    await send({ kind: 'clear', collection: 'calls' });
+    await send({ kind: 'purge', target });
     expect((await lookup()).value).toBeNull();
     expect(
       String(
@@ -436,26 +422,18 @@ it('protects saving Call items and scopes masks, reuse, receipts and permanent c
   }
 });
 
-it('restoring a native parent respects its child mask, and purging the child erases both attachments', async () => {
+it('restoring a native parent respects its child mask, and expiry erases both attachments', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'saul-history-native-child-'));
   const history = new SharedHistory(directory);
   const owner = randomUUID();
   const id = randomUUID();
   const parent = { collection: 'library', id: 'ez:' + id } as const;
-  const child = { ...parent, entryId: id };
   const send = (command: HistoryRequest['command']) =>
     history.run({ operation: 'history', owner, operationId: randomUUID(), command });
   const image = (visibility: 'visible' | 'masked' | 'all') =>
     send({
       kind: 'attachment',
       view: 'library.image',
-      query: { selectionId: parent.id },
-      visibility,
-    });
-  const attempts = (visibility: 'visible' | 'masked' | 'all') =>
-    send({
-      kind: 'entries',
-      view: 'reading.attempts',
       query: { selectionId: parent.id },
       visibility,
     });
@@ -471,18 +449,18 @@ it('restoring a native parent respects its child mask, and purging the child era
       bind: [id, 1, saved, Buffer.from('output'), Buffer.from('input')],
     });
     await send({ kind: 'mask', target: parent });
-    await send({ kind: 'mask', target: child });
+    history.connection.exec({
+      sql: "UPDATE history_entry SET masked_at=? WHERE collection='library-native' AND id=?",
+      bind: [Date.now(), id],
+    });
     await send({ kind: 'restore', target: parent });
     expect((await image('visible')).value).toBeNull();
-    expect((await attempts('visible')).value).toEqual({ items: [] });
     expect((await image('masked')).value).toMatchObject({ data: 'b3V0cHV0' });
-    expect((await attempts('all')).value).toMatchObject({
-      items: [{ maskedAt: expect.any(Number) }],
+    history.connection.exec({
+      sql: "UPDATE history_entry SET masked_at=1 WHERE collection='library-native' AND id=?",
+      bind: [id],
     });
-    await send({ kind: 'purge', target: child });
     expect((await image('all')).value).toBeNull();
-    expect((await attempts('all')).value).toEqual({ items: [] });
-    await expect(send({ kind: 'restore', target: child })).rejects.toThrow(/unavailable/);
     expect(
       history.connection.selectObject('SELECT data,image,input_image FROM ez_entry WHERE id=?', [
         id,

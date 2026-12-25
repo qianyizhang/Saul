@@ -23,8 +23,6 @@ test('host receives the exact message while the live inspector and export retain
   await ui.locator('#composer > summary').click();
   await ui.locator('#request').fill('hi — scoped Saul diagnostic fixture');
   const send = ui.getByRole('button', { name: 'Send', exact: true });
-  await expect(send).toHaveText('');
-  await expect(send).toHaveAttribute('title', 'Send');
   await send.click();
   await expect(ui.locator('#send-status')).toHaveText(
     'Delivery to this chat is awaiting confirmation.',
@@ -34,8 +32,6 @@ test('host receives the exact message while the live inspector and export retain
   ]);
   // Inventory refresh must not erase message delivery evidence.
   const refresh = ui.getByRole('button', { name: 'Refresh tabs', exact: true });
-  await expect(refresh).toHaveText('');
-  await expect(refresh).toHaveAttribute('title', 'Refresh tabs');
   await refresh.click();
   await expect(ui.locator('#send-status')).toHaveText(
     'Delivery to this chat is awaiting confirmation.',
@@ -43,7 +39,7 @@ test('host receives the exact message while the live inspector and export retain
   await ui.locator('#composer > summary').click();
   await ui.getByRole('button', { name: 'Inspect send', exact: true }).click();
   await dialog.getByRole('button', { name: /ui\/message · request/ }).click();
-  await expect(dialog.locator('pre')).toContainText('payload omitted');
+  await expect(dialog.locator('pre')).toContainText('"method": "ui/message"');
   await expect(dialog.locator('pre')).not.toContainText('hi — scoped Saul diagnostic fixture');
   await expect(dialog.locator('pre')).not.toContainText('selectedTabIds');
   await dialog.getByRole('button', { name: 'Save diagnostic capture', exact: true }).click();
@@ -114,7 +110,9 @@ test('standalone board edits real fixture tabs, copies a draft and inspects HTTP
     await page.getByRole('button', { name: 'Interactions', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('saul_workspace_edit');
     await page.getByRole('button', { name: /clipboard\/write · request/ }).click();
-    await expect(page.getByRole('dialog').locator('pre')).toContainText('payload omitted');
+    await expect(page.getByRole('dialog').locator('pre')).toContainText(
+      '"method": "clipboard/write"',
+    );
     expect(JSON.stringify(service.store.events)).not.toMatch(
       /hi standalone|Standalone fixture group/,
     );

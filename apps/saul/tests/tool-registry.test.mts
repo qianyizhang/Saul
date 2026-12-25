@@ -9,8 +9,6 @@ import {
 } from '../shared/protocol/protocol.mts';
 import { validateToolResult } from '../shared/protocol/results.mts';
 import { appRequest } from '../shared/protocol/app-protocol.mts';
-import { validateDiagnosticCall } from '../shared/protocol/diagnostic-protocol.mts';
-import { eventSchema } from '../shared/protocol/diagnostic-events.mts';
 
 const review = 'a'.repeat(64);
 const change = { subject: 'Action', scope: 'local' as const, changes: [] };
@@ -138,11 +136,9 @@ const replies = {
   saul_summary_status: null,
 } satisfies ToolResults;
 
-it('derives an exact empty-argument type rather than the permissive object type', () => {
-  expectTypeOf<ToolArgs['saul_sessions']>().toEqualTypeOf<Record<string, never>>();
-});
-
 it('checks every operation result without stripping browser extension metadata', () => {
+  expectTypeOf<ToolArgs['saul_sessions']>().toEqualTypeOf<Record<string, never>>();
+  expectTypeOf<ToolArgs['saul_status']>().toEqualTypeOf<Record<string, never>>();
   expect(Object.keys(TOOL_OPERATIONS).sort()).toEqual(Object.keys(replies).sort());
   for (const name of Object.keys(replies) as (keyof typeof replies)[]) {
     const value = replies[name];
@@ -223,7 +219,11 @@ it('preserves argument bounds, duplicate checks and absence without injecting de
     author: { kind: 'agent', name: 'Fixture' },
     operation: { action: 'read', id: 'one', image: false },
   });
-  for (const name of ['missing', 'constructor', '__proto__'])
+  expect(() => validateCall('saul_tabs_list', { windowId: -1 })).toThrow();
+  expect(() =>
+    validateCall('saul_tabs_sort', { windowId: 1, by: 'title', dryRun: 'false' }),
+  ).toThrow();
+  for (const name of ['saul_tabs_close', 'missing', 'constructor', '__proto__'])
     expect(() => validateCall(name)).toThrow('Unknown tool');
 });
 
@@ -248,7 +248,7 @@ it('keeps transport commands private and derives advertised bounds from validato
   expect(group.inputSchema.required).toEqual(['tabIds']);
 });
 
-it('retains workspace and diagnostic validation after removing the schema interpreter', () => {
+it('requires the complete scope for workspace edits and preserves proposal defaults', () => {
   const session = 'a'.repeat(16);
   expect(appRequest('saul_workspace_show', {})).toEqual({ name: 'saul_workspace_show', args: {} });
   expect(
@@ -265,26 +265,4 @@ it('retains workspace and diagnostic validation after removing the schema interp
     { session, kind: 'group', interactionToken: 'token', revision: 'r', tabIds: [1, 1] },
   ])
     expect(() => appRequest('saul_workspace_edit', args)).toThrow();
-  expect(validateDiagnosticCall('diagnostics_events', {})).toEqual({});
-  expect(validateDiagnosticCall('diagnostics_events', { limit: 20 })).toEqual({ limit: 20 });
-  for (const limit of [0, 21, 1.5, null, undefined])
-    expect(() => validateDiagnosticCall('diagnostics_events', { limit })).toThrow();
-  const uuid = '11111111-1111-4111-8111-111111111111';
-  const event = {
-    id: uuid,
-    session: uuid,
-    interaction: uuid,
-    time: '2026-11-17T00:00:00.000Z',
-    source: 'app',
-    method: '',
-    direction: 'App → Host',
-    phase: 'request',
-    status: 'sending',
-    payload: { text: '', originalBytes: 0, redacted: false, truncated: false, omitted: false },
-  };
-  expect(eventSchema.parse(event)).toEqual(event);
-  expect(() =>
-    eventSchema.parse({ ...event, payload: { ...event.payload, extra: true } }),
-  ).toThrow();
-  expect(() => eventSchema.parse({ ...event, id: 'bad' })).toThrow();
 });

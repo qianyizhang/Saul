@@ -65,7 +65,7 @@ it('reopens a known saved attempt when the current provider setup is unavailable
 });
 
 it.each([
-  ['retry', 'entry-mask'],
+  ['retry', 'parent-mask'],
   ['follow-up', 'parent-purge'],
 ] as const)(
   'rejects prepared %s after a concurrent %s without starting a provider',
@@ -123,7 +123,6 @@ it.each([
       const target = {
         collection: 'library' as const,
         id: seeded.passageId,
-        ...(deletion === 'entry-mask' ? { entryId: runId } : {}),
       };
       const masked = await peer.run({
         operation: 'history',
@@ -131,7 +130,7 @@ it.each([
         operationId: randomUUID(),
         command: { kind: 'mask', target, expectedRevision: passage!.revision },
       });
-      if (deletion !== 'entry-mask') {
+      if (deletion !== 'parent-mask') {
         await peer.run({
           operation: 'history',
           owner: peerOwner,

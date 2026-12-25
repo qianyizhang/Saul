@@ -2,11 +2,11 @@ import Foundation
 import ImageIO
 import SaulNativeValues
 
-public struct ImagesClient: Sendable {
+package struct ImagesClient: Sendable {
   private let session: URLSession
   private static let responseLimit = 28 * 1024 * 1024
 
-  public init(session: URLSession? = nil) {
+  package init(session: URLSession? = nil) {
     if let session {
       self.session = session
     } else {
@@ -19,7 +19,7 @@ public struct ImagesClient: Sendable {
     }
   }
 
-  public func generate(_ input: ImageGenerationRequest, apiKey: String) async throws
+  package func generate(_ input: ImageGenerationRequest, apiKey: String) async throws
     -> Data
   {
     try input.validate()
@@ -115,7 +115,7 @@ public struct ImagesClient: Sendable {
     }
   }
 
-  public static func decodeImage(_ data: Data, format: String) throws -> Data {
+  package static func decodeImage(_ data: Data, format: String) throws -> Data {
     guard data.count <= responseLimit,
       let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
       let images = object["data"] as? [[String: Any]], images.count == 1,
@@ -137,8 +137,8 @@ public struct ImagesClient: Sendable {
       throw OwnerRequestError(
         "OpenAI returned no valid \(format.uppercased()) image. The previous image has been kept.")
     }
-    if let source = CGImageSourceCreateWithData(png as CFData, nil), format == "gif" {
-      for index in 0..<CGImageSourceGetCount(source) {
+    if format == "gif" {
+      for index in 1..<CGImageSourceGetCount(source) {
         guard CGImageSourceCreateImageAtIndex(source, index, nil) != nil else {
           throw OwnerRequestError("OpenAI returned an invalid GIF frame.")
         }

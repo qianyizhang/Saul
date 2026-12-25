@@ -13,7 +13,7 @@ test-services:
 test-ui:
 	bash scripts/check.sh ui $(CHECK_ARGS)
 test-tooling:
-	bash Tests/Tooling/check-swift-build.sh
+	bash Tests/Tooling/check-preview-failures.sh
 	bash Tests/Tooling/check-ui-style.sh
 test-install:
 	bash scripts/check-install.sh

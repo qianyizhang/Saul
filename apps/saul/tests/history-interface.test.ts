@@ -164,6 +164,33 @@ describe('History wire', () => {
     ).toThrow('Invalid History request');
   });
 
+  it('rejects retired entry and clear commands before they can become whole-record writes', () => {
+    const request = { operation: 'history', owner, operationId };
+    const target = { collection: 'calls', id: 'batch' };
+    for (const kind of ['mask', 'restore', 'purge']) {
+      validateHistoryRequest({ ...request, command: { kind, target } });
+      expect(() =>
+        validateHistoryRequest({
+          ...request,
+          command: { kind, target: { ...target, entryId: '0' } },
+        }),
+      ).toThrow('Invalid History request');
+    }
+    for (const collection of ['calls', 'annotations'])
+      expect(() =>
+        validateHistoryRequest({ ...request, command: { kind: 'clear', collection } }),
+      ).toThrow('Invalid History request');
+    for (const view of [
+      'annotations.conversation',
+      'annotations.activity',
+      'reading.attempts',
+      'calls.items',
+    ])
+      expect(() =>
+        decodeHistoryRequest({ ...request, command: { kind: 'entries', view, query: {} } }),
+      ).toThrow('Unsupported History view');
+  });
+
   it('requires a valid revision receipt and never replays purge automatically', () => {
     const request = createHistoryRequest(owner, operationId, {
       type: 'DB_PURGE_SELECTION',

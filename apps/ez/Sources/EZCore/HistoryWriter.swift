@@ -26,13 +26,14 @@ public actor HistoryWriter {
     {
         try connection().bookmark(record, enabled: enabled, write: write)
     }
-    public func mask(_ target: HistoryTarget, write: HistoryWrite) throws -> HistoryAcknowledgement {
+    public func mask(_ target: HistoryStore.RecordID, write: HistoryWrite) throws -> HistoryAcknowledgement {
         try connection().mask(target, write: write)
     }
-    public func restore(_ target: HistoryTarget, write: HistoryWrite) throws -> HistoryAcknowledgement {
+    public func restore(_ target: HistoryStore.RecordID, write: HistoryWrite) throws -> HistoryAcknowledgement
+    {
         try connection().restore(target, write: write)
     }
-    public func purge(_ target: HistoryTarget, write: HistoryWrite) throws -> HistoryAcknowledgement {
+    public func purge(_ target: HistoryStore.RecordID, write: HistoryWrite) throws -> HistoryAcknowledgement {
         try connection().purge(target, write: write)
     }
     public func libraryMaskSnapshot() throws -> String {
@@ -42,10 +43,6 @@ public actor HistoryWriter {
         try connection().maskLibrary(expectedSnapshot: expectedSnapshot, write: write)
     }
     public func pruneExpired() throws { try connection().expireMasks() }
-    public func receipt(_ operationID: String) throws -> HistoryAcknowledgement? {
-        try connection().receipt(operationID)
-    }
-
     private func connection() throws -> HistoryStore {
         if let store { return store }
         let store = try HistoryStore(writing: directory)

@@ -146,24 +146,7 @@ private let planUsageLimit = """
       defer { http.close() }
       let fixture = try PlanCatalogFixture(directory, http: http)
       let cacheURL = directory.appendingPathComponent("connection-catalogs.json")
-      let prior = ConnectionCatalog(
-        models: [ConnectionModel(id: "preferred", efforts: ["medium"], fastTier: "fast")],
-        fetchedAt: 5)
-      // This is the cache format deployed by the prior owner: no default marker or route prefix.
-      let oldCache = try JSONSerialization.data(withJSONObject: [
-        "plan-a": [
-          "identity": "a",
-          "catalog": try JSONSerialization.jsonObject(
-            with: JSONEncoder().encode(prior)),
-        ]
-      ])
-      try AtomicFile.write(oldCache, to: cacheURL)
-      response = "invalid reply"
-      let stale = try await fixture.catalog("plan-a", intent: "display")
-      try expectEqual(stale.models, prior.models, "Old cache could not be decoded for display")
-      try expect(stale.error != nil, "Old stale catalog lost its refresh error")
-      response = planModels
-      _ = try await fixture.catalog("plan-a", intent: "check")
+      let fresh = try await fixture.catalog("plan-a", intent: "check")
       guard
         var cache = try JSONSerialization.jsonObject(with: Data(contentsOf: cacheURL))
           as? [String: [String: Any]],
@@ -174,6 +157,9 @@ private let planUsageLimit = """
       cache["plan:a"] = entry
       try JSONSerialization.data(withJSONObject: cache).write(to: cacheURL)
       response = "invalid reply"
+      let stale = try await fixture.catalog("plan-a", intent: "display")
+      try expectEqual(stale.models, fresh.models, "Lost the current route's last good models")
+      try expect(stale.error != nil, "Stale catalog lost its refresh error")
       let before = http.requests.count
       try await expectAsyncThrows(CredentialStorageError.self) {
         _ = try await fixture.generate("a", key: "plan-a", effort: "medium", fast: true)

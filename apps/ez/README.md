@@ -33,8 +33,32 @@ request IDs. Establish a private reporting channel before
 
 | Goal                                       | Owner                                                          |
 | ------------------------------------------ | -------------------------------------------------------------- |
-| Build and check native code                | [Contributing](CONTRIBUTING.md), [Makefile](Makefile)          |
+| Build and check native code | [Development setup](#development-setup-and-gates), [Makefile](Makefile) |
 | Verify offline, installed or live behavior | [Tests](Tests/README.md), [verification](docs/verification.md) |
 | Review native UI                           | [Native design and previews](docs/design.md)                   |
 | Understand request and storage boundaries  | [Architecture](docs/architecture.md)                           |
-| Find planned work                          | [Roadmap](docs/roadmap.md)                                     |
+
+## Development setup and gates
+
+Run these commands from `apps/ez`. Core checks need Swift 6.3 and Apple
+Command Line Tools. The app and previews need Xcode with SwiftUI compiler plug-ins.
+
+- Use `make test-core` for core behavior. Run `make tools` for initial setup
+  and after `make clean`. After Swift changes run `make format` and `make check`.
+- From the repository root, install uv and run `bash scripts/install-hooks.sh`.
+  Use `bash scripts/pre-commit.sh run --all-files` for the worktree and add
+  `--hook-stage pre-push` for the native push gate. Commit hooks inspect staged files.
+- Check [tool versions and release hashes](scripts/bootstrap-tools.sh),
+  [hook pins](../../scripts/pre-commit.sh) and [CI toolchains](../../.github/workflows/native.yml)
+  when changing dependencies. Review licenses and shipped code. Keep hooks outside EZ.app.
+- Follow [EZ working rules](AGENTS.md) and [release checks](docs/releasing.md).
+  Use synthetic fixtures and verify packaging, focus, cancellation, consent
+  and recovery where affected.
+
+## Candidates
+
+Possible work includes Spotlight entry, language preferences, field validation,
+multi-select deletion, configurable retention, indexing, Action chaining,
+follow-up context selection and signed distribution with updates. These are
+uncommitted. [Agent delegation](../../docs/architecture.md#optional-shared-capabilities)
+remains deferred.

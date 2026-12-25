@@ -14,13 +14,13 @@ and read [native adaptations](docs/design.md). Use native controls and
 
 - Require a real caller for abstractions. Keep fixtures small and synthetic.
   Exclude credentials, user history, browser profiles and protocol dumps.
-- Keep planned features in [the roadmap](docs/roadmap.md).
+- Keep proposals in [Candidates](README.md#candidates).
 - Never silently switch the account, model, billing path, or requested service tier.
 
 ## Required checks
 
 Run `make format`, then `make check` after Swift changes. Run `make app` for bundle,
-resource, signing, or release changes. See [development setup](CONTRIBUTING.md#development-setup-and-gates)
+resource, signing, or release changes. See [development setup](README.md#development-setup-and-gates)
 for the native toolchain and [verification](docs/verification.md#repeatable-offline-gate)
 for the SwiftPM workaround. Keep the outer sandbox active.
 
@@ -46,6 +46,6 @@ notarization without the user's direction and supporting evidence.
 
 ## Shared agent skills
 
-Shared skills install from repo-kit at user scope. Use `gui-review` for
+Use the user-scope skills `gui-review` for
 screenshot annotations and `ui-discussion` for maps and journeys. Report
 offline, native and live checks separately using [verification](docs/verification.md).

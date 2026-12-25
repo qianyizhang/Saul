@@ -144,9 +144,9 @@ private struct HistoryContract: Decodable {
             try expectEqual(
                 try store.inputImage(for: entry, visibility: .all)?.data, fixturePNG,
                 "All view lost original attachment")
-            let deletedAttempt = try store.entries(entry.recordID, visibility: .all).entries.first
-            try expectEqual(deletedAttempt?.id, .native(entry.id), "Entry identity changed")
-            try expect(deletedAttempt?.maskedAt != nil, "All view did not mark the entry")
+            let deleted = try store.get(entry.recordID, visibility: .all)
+            try expectEqual(deleted?.value.id, entry.id, "Record identity changed")
+            try expect(deleted?.maskedAt != nil, "All view did not mark the record")
             let expired = HistoryVisibility.milliseconds(Date()) - HistoryVisibility.retention
             _ = try historySQL(
                 url, "UPDATE history_record SET masked_at=\(expired) WHERE collection='library-native'")
@@ -182,12 +182,13 @@ private struct HistoryContract: Decodable {
             try fixture.run(String(contentsOf: source, encoding: .utf8))
             try fixture.run("COMMIT")
             let browser = HistoryStore.RecordID.browser(selectionID: "search-selection")
-            let child = HistoryTarget.entry(browser, .browser("search-old"))
             try expectEqual(
                 try await writer.libraryMaskSnapshot(),
                 "ecc2f4f313d3c5bd62a72e56bb67f9af6fc0b81dd65cd1c4bf48d822776ee1d0",
                 "Snapshot differs from the Node adapter's shared fixture")
-            _ = try store.mask(child, write: HistoryWrite(expectedRevision: store.get(browser)?.revision))
+            try store.execute(
+                "UPDATE history_entry SET masked_at=? WHERE collection='library-browser' AND id='search-old'",
+                [HistoryVisibility.milliseconds(Date())])
             func lookup(_ query: String, status: String = "completed") throws -> HistoryEntry {
                 var entry = HistoryEntry(
                     mode: .ask, query: query, model: "fixture", effort: "", requestedServiceTier: nil)
@@ -217,7 +218,7 @@ private struct HistoryContract: Decodable {
             }
             try expect(try store.get(browser) != nil, "Blocked bulk move masked a browser record")
             try expect(try store.get(visible.recordID) != nil, "Blocked bulk move masked a native record")
-            try expectEqual(try await writer.receipt(failed.operationID), nil, "Blocked move wrote a receipt")
+            try expectEqual(try store.receipt(failed.operationID), nil, "Blocked move wrote a receipt")
             var settled = active
             settled.status = "cancelled"
             try store.append(settled)
@@ -237,7 +238,7 @@ private struct HistoryContract: Decodable {
             let confirmed = try await writer.libraryMaskSnapshot()
             let operation = HistoryWrite(expectedRevision: nil)
             let acknowledgement = try await writer.maskLibrary(expectedSnapshot: confirmed, write: operation)
-            try expectEqual(try await writer.receipt(operation.operationID), acknowledgement, "Receipt lost")
+            try expectEqual(try store.receipt(operation.operationID), acknowledgement, "Receipt lost")
             try expectEqual(try store.count(search: ""), 0, "Bulk move left visible history")
             let selected = try store.get(browser, visibility: .masked)
             let newlyMaskedAt = try store.get(visible.recordID, visibility: .masked)?.maskedAt
@@ -246,7 +247,7 @@ private struct HistoryContract: Decodable {
                 try store.get(prior.recordID, visibility: .masked)?.maskedAt, HistoryVisibility.date(oldest),
                 "Bulk move renewed a prior mask")
             _ = try await writer.restore(
-                .record(browser), write: HistoryWrite(expectedRevision: selected?.revision))
+                browser, write: HistoryWrite(expectedRevision: selected?.revision))
             let later = try lookup("New concurrent lookup")
             try expectEqual(
                 try await writer.maskLibrary(expectedSnapshot: confirmed, write: operation), acknowledgement,
@@ -254,8 +255,11 @@ private struct HistoryContract: Decodable {
             try expect(try store.get(later.recordID) != nil, "Retry masked a new record")
             try expect(try store.get(browser) != nil, "Retry re-masked a restored record")
             try expectEqual(
-                try store.entries(browser, visibility: .masked).entries.first?.maskedAt,
-                HistoryVisibility.date(oldest), "Restoring parent renewed or removed its child mask")
+                try historySQL(
+                    store.url,
+                    "SELECT masked_at FROM history_entry WHERE collection='library-browser' AND id='search-old'"
+                ),
+                String(oldest), "Restoring parent renewed or removed its child mask")
             try expectEqual(
                 try store.get(visible.recordID, visibility: .masked)?.maskedAt, newlyMaskedAt,
                 "Retry renewed bulk expiry")
@@ -267,7 +271,7 @@ private struct HistoryContract: Decodable {
                 "2", "Bulk move changed an independent scope")
             try expectThrows(EZError.self, matching: { $0.message.contains("Recently deleted") }) {
                 _ = try store.purge(
-                    .record(browser), write: HistoryWrite(expectedRevision: store.get(browser)?.revision))
+                    browser, write: HistoryWrite(expectedRevision: store.get(browser)?.revision))
             }
         },
         CheckCase("history contract: shared prompt search excludes masked attempts independently") {
@@ -288,9 +292,9 @@ private struct HistoryContract: Decodable {
                     try await reader.page(search: query).rows.map(\.recordID), [record],
                     "Search missed expected fixture prompt: \(query)")
             }
-            let revision = try store.get(record)?.revision
-            _ = try store.mask(
-                .entry(record, .browser("search-old")), write: HistoryWrite(expectedRevision: revision))
+            try store.execute(
+                "UPDATE history_entry SET masked_at=? WHERE collection='library-browser' AND id='search-old'",
+                [HistoryVisibility.milliseconds(Date())])
             try expectEqual(try await reader.page(search: old).total, 0, "Masked prompt leaked into search")
             try expectEqual(
                 try await reader.page(search: quoted).rows.map(\.recordID), [record],
@@ -331,30 +335,26 @@ private struct HistoryContract: Decodable {
             saved.status = "completed"
             saved.imageData = fixturePNG
             saved.inputImage = try ImageAttachment(data: fixturePNG, name: "source.png")
-            let start = try store.commit(
-                saved.recordID, snapshot: saved, write: HistoryWrite(expectedRevision: nil))
-            let record = HistoryTarget.record(saved.recordID)
-            let child = HistoryTarget.entry(saved.recordID, .native(saved.id))
-            let maskedChild = try store.mask(child, write: HistoryWrite(expectedRevision: start.revision))
+            let record = saved.recordID
+            _ = try store.commit(record, snapshot: saved, write: HistoryWrite(expectedRevision: nil))
+            try store.execute(
+                "UPDATE history_entry SET masked_at=? WHERE collection='library-native'",
+                [HistoryVisibility.milliseconds(Date())])
             try expectEqual(
                 try store.list(search: "Hidden").total, 0, "Masked child leaked into search")
             try expect(try store.image(for: saved) == nil, "Masked child returned visible image bytes")
             try expectEqual(
                 try store.image(for: saved, visibility: .masked), fixturePNG, "Masked child lost bytes")
             let maskedParent = try store.mask(
-                record, write: HistoryWrite(expectedRevision: maskedChild.revision))
-            let restoredParent = try store.restore(
+                record, write: HistoryWrite(expectedRevision: store.recordMetadata(record)?.revision))
+            _ = try store.restore(
                 record, write: HistoryWrite(expectedRevision: maskedParent.revision))
             try expect(try store.get(saved.recordID) == nil, "Restoring parent exposed the masked child")
-            let maskedEntries = try store.entries(saved.recordID, visibility: .masked)
             try expectEqual(
-                maskedEntries.entries.map(\.id), [.native(saved.id)], "Child mask or identity changed")
-            let restoredChild = try store.restore(
-                child, write: HistoryWrite(expectedRevision: restoredParent.revision))
-            try expectEqual(
-                try store.get(saved.recordID)?.value.query, "Hidden lookup", "Restore lost the lookup")
-            let purgedChild = try store.purge(
-                child, write: HistoryWrite(expectedRevision: restoredChild.revision))
+                try store.image(for: saved, visibility: .masked), fixturePNG,
+                "Restoring parent lost masked bytes")
+            try store.execute("UPDATE history_entry SET masked_at=1 WHERE collection='library-native'")
+            try store.expireMasks()
             try expect(
                 try store.image(for: saved, visibility: .all) == nil, "Purged child retained image bytes")
             try expectEqual(
@@ -362,12 +362,9 @@ private struct HistoryContract: Decodable {
                     store.url,
                     "SELECT count(*) FROM ez_entry WHERE data='{}' AND image IS NULL AND input_image IS NULL"),
                 "1", "Purged child retained contents or removed its parent")
-            try expectEqual(
-                try historySQL(store.url, "SELECT revision FROM history_record"),
-                String(purgedChild.revision), "Child purge lost parent revision")
             try expectThrows(EZError.self) { try store.append(saved) }
             let maskedShell = try store.mask(
-                record, write: HistoryWrite(expectedRevision: purgedChild.revision))
+                record, write: HistoryWrite(expectedRevision: store.recordMetadata(record)?.revision))
             _ = try store.purge(record, write: HistoryWrite(expectedRevision: maskedShell.revision))
             try expectEqual(
                 try historySQL(store.url, "SELECT count(*) FROM ez_entry"), "0", "Parent purge left a shell")

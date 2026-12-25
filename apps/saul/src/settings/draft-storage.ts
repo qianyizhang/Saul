@@ -8,6 +8,7 @@ import { configurationFor, type Configuration } from '../configuration/definitio
 
 type RetainedSettings = Pick<
   Configuration,
+  | 'chatgptPlan'
   | 'activeProvider'
   | 'activeProfileId'
   | 'openaiCompatible'
@@ -17,19 +18,17 @@ type RetainedSettings = Pick<
 
 export type SettingsValues = Omit<
   Configuration,
-  keyof RetainedSettings | 'chatgptPlan' | 'connections' | 'connectionProfiles'
+  keyof RetainedSettings | 'connections' | 'connectionProfiles'
 > & {
   connections: BoundConnection[];
   profiles: NonNullable<Configuration['profiles']>;
   configuration: NonNullable<Configuration['configuration']>;
-  planAccountId?: string;
 };
 
 export interface SettingsDraft {
   values: SettingsValues;
   retained: Readonly<
     RetainedSettings & {
-      planOptions?: Omit<NonNullable<Configuration['chatgptPlan']>, 'accountId'>;
       originalRoute?: Readonly<Configuration['openaiCompatible']>;
       /** Bindings whose connection is unavailable still round-trip in the saved document. */
       unlistedBindings?: Readonly<Record<string, string>>;
@@ -43,7 +42,6 @@ export function decodeDraftSettings(
   source: Configuration,
 ): Pick<SettingsDraft, 'values' | 'retained'> {
   const saved = structuredClone(source);
-  // The Calls scope owns the current defaults. These are only legacy migration inputs.
   const {
     activeProvider,
     activeProfileId: savedProfileId,
@@ -70,7 +68,6 @@ export function decodeDraftSettings(
       connections,
       profiles,
       configuration: structuredClone(configurationFor(source)),
-      planAccountId: chatgptPlan?.accountId,
     },
     retained: {
       activeProvider,
@@ -78,15 +75,7 @@ export function decodeDraftSettings(
       openaiCompatible,
       sharedPresetRevision,
       scopedConfigRevision,
-      ...(chatgptPlan
-        ? {
-            planOptions: {
-              model: chatgptPlan.model,
-              ...(chatgptPlan.effort === undefined ? {} : { effort: chatgptPlan.effort }),
-              ...(chatgptPlan.fast === undefined ? {} : { fast: chatgptPlan.fast }),
-            },
-          }
-        : {}),
+      ...(chatgptPlan && { chatgptPlan }),
       originalRoute: profiles.find((p) => p.id === activeProfileId)?.config,
       ...(connectionProfiles
         ? {
@@ -125,31 +114,22 @@ export type DraftInspectionSettings = Omit<Configuration, 'connections' | 'conne
 
 /** Active inspection uses the draft's joined rows. Legacy mirroring runs only on encoding. */
 export function draftInspectionSettings(draft: SettingsDraft): DraftInspectionSettings {
-  const { planAccountId, ...values } = draft.values;
   const {
     activeProvider,
     activeProfileId,
     openaiCompatible,
     sharedPresetRevision,
     scopedConfigRevision,
-    planOptions,
+    chatgptPlan,
   } = draft.retained;
   return {
-    ...values,
+    ...draft.values,
     activeProvider,
     activeProfileId,
     openaiCompatible,
     sharedPresetRevision,
     scopedConfigRevision,
-    ...(planOptions || planAccountId !== undefined
-      ? {
-          chatgptPlan: {
-            ...planOptions,
-            model: planOptions?.model ?? '',
-            accountId: planAccountId ?? '',
-          },
-        }
-      : {}),
+    ...(chatgptPlan && { chatgptPlan }),
   };
 }
 

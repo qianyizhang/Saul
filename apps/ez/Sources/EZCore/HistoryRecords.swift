@@ -34,34 +34,6 @@ public struct HistoryRecord<Value: Sendable>: Sendable {
     public let value: Value
 }
 
-public enum HistoryEntryID: Hashable, Sendable {
-    case native(UUID)
-    case browser(String)
-}
-
-public struct HistoryRecordEntry: Identifiable, Sendable {
-    public let id: HistoryEntryID
-    public let position: Int64
-    public let maskedAt: Date?
-    public let value: HistoryEntry
-}
-
-public struct HistoryEntryCursor: Equatable, Sendable {
-    let record: HistoryStore.RecordID
-    let position: Int64
-    let visibility: HistoryVisibility
-}
-
-public struct HistoryEntryPage: Sendable {
-    public let entries: [HistoryRecordEntry]
-    public let next: HistoryEntryCursor?
-}
-
-public enum HistoryTarget: Hashable, Sendable {
-    case record(HistoryStore.RecordID)
-    case entry(HistoryStore.RecordID, HistoryEntryID)
-}
-
 enum HistoryCollectionScope: String, Sendable {
     case libraryBrowser = "library-browser"
     case libraryNative = "library-native"
@@ -103,13 +75,13 @@ extension HistoryStore {
     }
 }
 
-public enum HistoryAttachmentRef: Sendable {
+enum HistoryAttachmentRef: Sendable {
     case input(HistoryStore.RecordID)
     case output(HistoryStore.RecordID, browserAttempt: String?)
 }
 
 extension HistoryStore {
-    public func attachment(_ ref: HistoryAttachmentRef, visibility: HistoryVisibility = .visible) throws
+    func attachment(_ ref: HistoryAttachmentRef, visibility: HistoryVisibility = .visible) throws
         -> Data?
     {
         try transaction(.deferred) {

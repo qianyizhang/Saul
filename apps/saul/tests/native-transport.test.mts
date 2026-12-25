@@ -295,10 +295,8 @@ describe('native transport', () => {
     }
     expect(board.store.events).toHaveLength(8);
     for (const event of board.store.events) {
-      expect(event.payload.omitted).toBe(true);
-      expect(JSON.stringify(await board.call('diagnostics_event', { id: event.id }))).not.toContain(
-        'PRIVATE',
-      );
+      expect(event).not.toHaveProperty('payload');
+      expect(JSON.stringify(event)).not.toContain('PRIVATE');
       if (event.phase === 'request') {
         const result = await board.call('diagnostics_capture', { interaction: event.interaction });
         expect(result).toMatchObject({ structuredContent: { eventCount: 2 } });

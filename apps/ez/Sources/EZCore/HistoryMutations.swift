@@ -113,19 +113,19 @@ extension HistoryStore {
             return current.revision + 1
         }
     }
-    public func mask(_ target: HistoryTarget, write: HistoryWrite) throws -> HistoryAcknowledgement {
+    public func mask(_ target: RecordID, write: HistoryWrite) throws -> HistoryAcknowledgement {
         try changeVisibility(target, action: "mask", write: write)
     }
 
     func maskLocallySettledAttempt(_ id: RecordID, write: HistoryWrite) throws -> HistoryAcknowledgement {
-        try changeVisibility(.record(id), action: "mask", write: write, releaseSettled: true)
+        try changeVisibility(id, action: "mask", write: write, releaseSettled: true)
     }
 
-    public func restore(_ target: HistoryTarget, write: HistoryWrite) throws -> HistoryAcknowledgement {
+    public func restore(_ target: RecordID, write: HistoryWrite) throws -> HistoryAcknowledgement {
         try changeVisibility(target, action: "restore", write: write)
     }
 
-    public func purge(_ target: HistoryTarget, write: HistoryWrite) throws -> HistoryAcknowledgement {
+    public func purge(_ target: RecordID, write: HistoryWrite) throws -> HistoryAcknowledgement {
         try changeVisibility(target, action: "purge", write: write)
     }
 
@@ -160,7 +160,7 @@ extension HistoryStore {
         return digest(Data(identities.joined(separator: "\n").utf8))
     }
 
-    public func receipt(_ operationID: String) throws -> HistoryAcknowledgement? {
+    func receipt(_ operationID: String) throws -> HistoryAcknowledgement? {
         try validateOperationID(operationID)
         try requireCurrentSchema()
         guard
@@ -219,12 +219,12 @@ extension HistoryStore {
     }
 
     private func changeVisibility(
-        _ target: HistoryTarget, action: String, write: HistoryWrite, releaseSettled: Bool = false
+        _ record: RecordID, action: String, write: HistoryWrite, releaseSettled: Bool = false
     ) throws -> HistoryAcknowledgement {
-        let (record, member) = try target.storage()
+        // Preserve the null member in existing whole-record retry fingerprints.
         return try mutation(
             action,
-            fields: [record.collection.rawValue, record.key, member as Any? ?? NSNull(), releaseSettled],
+            fields: [record.collection.rawValue, record.key, NSNull(), releaseSettled],
             write: write
         ) {
             guard let current = try recordMetadata(record) else {
@@ -234,45 +234,7 @@ extension HistoryStore {
             try validateRevision(revision, write)
             let filter: [Any?] = [record.collection.rawValue, record.key]
             let now = HistoryVisibility.milliseconds(Date())
-            if let member {
-                guard
-                    let row = try rows(
-                        "SELECT masked_at FROM history_entry WHERE collection=? AND record_id=? AND id=? AND owner=''",
-                        filter + [member]
-                    ).first
-                else { throw EZError("This saved history entry is unavailable.") }
-                let date = row["masked_at"] as? Int64
-                if action == "purge" {
-                    if record.collection == .libraryBrowser {
-                        try requireSettled(record.collection, record: record.key, entry: member)
-                        try execute(
-                            "DELETE FROM llm_run WHERE selection_id=? AND id=?", [record.key, member])
-                    } else {
-                        try requireSettled(record.collection, record: record.key)
-                        try execute(
-                            "DELETE FROM history_entry WHERE collection=? AND record_id=? AND id=? AND owner=''",
-                            filter + [member])
-                    }
-                } else {
-                    if action == "mask" && date != nil || action == "restore" && date == nil {
-                        return revision
-                    }
-                    if let date, date <= now - HistoryVisibility.retention {
-                        throw EZError("This deleted history entry has expired.")
-                    }
-                    try execute(
-                        "UPDATE history_entry SET masked_at=? WHERE collection=? AND record_id=? AND id=? AND owner=''",
-                        [action == "mask" ? now : nil] + filter + [member])
-                }
-                if try recordMetadata(record)?.revision == revision {
-                    try execute(
-                        "UPDATE history_record SET revision=revision+1 WHERE collection=? AND id=? AND owner=''",
-                        filter)
-                }
-                try setLatestEvent(
-                    target, kind: action == "mask" ? "masked" : action == "restore" ? "restored" : "purged",
-                    revision: revision + 1)
-            } else if action == "purge" {
+            if action == "purge" {
                 guard current.maskedAt != nil else {
                     throw EZError("Choose a current record in Recently deleted.")
                 }
@@ -297,7 +259,7 @@ extension HistoryStore {
         }
     }
 
-    private func requireSettled(_ scope: HistoryCollectionScope, record: String, entry: String? = nil)
+    private func requireSettled(_ scope: HistoryCollectionScope, record: String)
         throws
     {
         let browser = scope == .libraryBrowser
@@ -312,10 +274,6 @@ extension HistoryStore {
             predicate += " AND (id=? OR json_extract(data,'$.admissionSourceID')=?)"
             values += [record, record]
         }
-        if let entry {
-            predicate += " AND id=?"
-            values.append(entry)
-        }
         if try !rows("SELECT 1 FROM \(table) WHERE \(predicate) LIMIT 1", values).isEmpty {
             throw EZError(
                 "Stop the running request in \(browser ? "Saul" : "EZ") before deleting this history.")
@@ -324,13 +282,6 @@ extension HistoryStore {
 
     private func removeOrphanPages() throws {
         try execute("DELETE FROM page WHERE NOT EXISTS(SELECT 1 FROM selection WHERE page_id=page.id)")
-    }
-
-    private func setLatestEvent(_ target: HistoryTarget, kind: String, revision: Int64) throws {
-        let (record, entry) = try target.storage()
-        try execute(
-            "UPDATE history_event SET kind=?,entry_id=? WHERE collection=? AND record_id=? AND owner='' AND sequence=?",
-            [kind, entry, record.collection.rawValue, record.key, revision])
     }
 
     private func mutation(
@@ -411,21 +362,5 @@ extension HistoryStore {
 
     private func digest(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-    }
-}
-
-extension HistoryTarget {
-    fileprivate func storage() throws -> (HistoryStore.RecordID, String?) {
-        switch self {
-        case .record(let record): (record, nil)
-        case .entry(let record, let entry):
-            switch (record, entry) {
-            case (.native(let recordID), .native(let entryID)) where recordID == entryID:
-                (record, entryID.uuidString.lowercased())
-            case (.browser, .browser(let key)) where !key.isEmpty:
-                (record, key)
-            default: throw EZError("Invalid history entry identity.")
-            }
-        }
     }
 }

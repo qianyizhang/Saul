@@ -821,9 +821,6 @@ progress::-webkit-progress-value {
 }
 
 /* Settings keeps one task visible while all editors retain their drafts. */
-[hidden] {
-  display: none !important;
-}
 .settings-shell {
   max-width: 1120px;
   container-type: inline-size;

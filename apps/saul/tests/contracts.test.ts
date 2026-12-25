@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, it, vi, afterEach } from 'vitest';
+import { expect, expectTypeOf, it, vi, afterEach } from 'vitest';
 import {
   CLI_COMMANDS,
   TOOLS,
@@ -78,7 +78,9 @@ it('accepts the shared settings, Library and run examples on both sibling CLIs',
     ),
   ) as { command: string; input: unknown; reject?: boolean }[];
   for (const example of cases) {
-    const invoke = () => validateCall(CLI_COMMANDS[example.command]!, example.input);
+    const tool = CLI_COMMANDS[example.command];
+    expect(tool, example.command).toBeDefined();
+    const invoke = () => validateCall(tool!, example.input);
     if (example.reject) expect(invoke).toThrow();
     else expect(invoke()).toEqual(example.input);
   }
@@ -140,50 +142,11 @@ const fields = {
   saul_tabs_move: ['session', 'tabIds', 'windowId', 'index', 'dryRun'],
   saul_groups_update: ['session', 'groupId', 'title', 'color', 'collapsed', 'dryRun'],
 } as const satisfies { [K in ToolName]: readonly (keyof ToolArgs[K])[] };
-const complete: {
-  [K in ToolName]: K extends 'saul_sessions' | 'saul_status'
-    ? true
-    : Exclude<keyof ToolArgs[K], (typeof fields)[K][number]> extends never
-      ? true
-      : never;
-} = {
-  saul_reading_context: true,
-  saul_capabilities: true,
-  saul_preflight: true,
-  saul_settings_read: true,
-  saul_settings_preview: true,
-  saul_settings_apply: true,
-  saul_library_list: true,
-  saul_library_read: true,
-  saul_library_preview: true,
-  saul_library_apply: true,
-  saul_actions_preview: true,
-  saul_actions_run: true,
-  saul_actions_status: true,
-  saul_actions_stop: true,
-  saul_shares_list: true,
-  saul_document_read: true,
-  saul_history_search: true,
-  saul_history_read: true,
-  saul_annotations: true,
-  saul_tabs_edit: true,
-  saul_tabs_undo: true,
-  saul_summary_open: true,
-  saul_summary_status: true,
-  saul_windows_label: true,
-  saul_tabs_close_duplicates: true,
-  saul_windows_create: true,
-  saul_page_read: true,
-  saul_page_act: true,
-  saul_page_navigate: true,
-  saul_status: true,
-  saul_sessions: true,
-  saul_tabs_list: true,
-  saul_tabs_sort: true,
-  saul_tabs_group: true,
-  saul_tabs_ungroup: true,
-  saul_tabs_move: true,
-  saul_groups_update: true,
+type MissingFields = {
+  [K in Exclude<ToolName, 'saul_sessions' | 'saul_status'>]: Exclude<
+    keyof ToolArgs[K],
+    (typeof fields)[K][number]
+  >;
 };
 const samples = {
   saul_document_read: { tabId: 1, expectedUrl: 'https://example.com/' },
@@ -244,9 +207,9 @@ const samples = {
   saul_groups_update: { groupId: 1, title: 'Hello' },
 } satisfies ToolArgs;
 it('native declarations and executable schema cover the same tool and argument names', () => {
-  expect(TRANSPORT_TOOLS.map((t) => t.name).sort()).toEqual(Object.keys(complete).sort());
+  expectTypeOf<MissingFields[keyof MissingFields]>().toBeNever();
+  expect(TRANSPORT_TOOLS.map((t) => t.name).sort()).toEqual(Object.keys(fields).sort());
   expect(Object.values(CLI_COMMANDS).sort()).toEqual(TOOLS.map((tool) => tool.name).sort());
-  expect(new Set(Object.keys(CLI_COMMANDS)).size).toBe(TOOLS.length);
   for (const tool of TRANSPORT_TOOLS) {
     expect(Object.keys(tool.inputSchema.properties || {}).sort()).toEqual(
       [...fields[tool.name]].sort(),

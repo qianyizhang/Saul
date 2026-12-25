@@ -4,7 +4,7 @@ import SaulCredentialClient
 
 /// A kernel lease serializes refresh/write effects across all on-demand owner processes.
 /// An exited or killed process releases its lease without a stale PID-file recovery algorithm.
-public final class CredentialLease: Sendable {
+package final class CredentialLease: Sendable {
   private let descriptor: Int32
   private init(_ descriptor: Int32) { self.descriptor = descriptor }
   deinit {
@@ -12,7 +12,7 @@ public final class CredentialLease: Sendable {
     _ = close(descriptor)
   }
 
-  public static func acquire(in directory: URL, timeout: Duration = .seconds(30)) async throws
+  package static func acquire(in directory: URL, timeout: Duration = .seconds(30)) async throws
     -> CredentialLease
   {
     try FileManager.default.createDirectory(

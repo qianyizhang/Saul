@@ -117,8 +117,8 @@ extension AgentAccess {
         let write = HistoryWrite(expectedRevision: baseline)
         do {
             switch change {
-            case "delete": _ = try await library.writer.mask(.record(id), write: write)
-            case "restore": _ = try await library.writer.restore(.record(id), write: write)
+            case "delete": _ = try await library.writer.mask(id, write: write)
+            case "restore": _ = try await library.writer.restore(id, write: write)
             case "bookmark", "unbookmark":
                 _ = try await library.writer.bookmark(id, enabled: change == "bookmark", write: write)
             default: throw AgentError.invalid

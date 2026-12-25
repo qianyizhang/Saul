@@ -137,8 +137,7 @@ per-connection setup records only. Finish any single-slot setup before
 
 ## Examples
 
-[Shared settings](../config.example.json) and [example Call](fixtures/config.calls.json)
-are credential-free production-store fixtures for Swift and TypeScript. The
-example Call returns the title without inference; its code remains unapproved
-until explicitly selected. Models are illustrative and still require catalog
-support. The examples are not backups or import commands.
+[Shared settings with an example Call](fixtures/config.calls.json) exercises both
+production stores without credentials. The Call returns the title without
+inference and needs approval before it runs. The example models still need
+catalog support.

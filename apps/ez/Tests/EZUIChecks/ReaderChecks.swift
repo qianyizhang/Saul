@@ -90,7 +90,7 @@ import SwiftUI
                     throw CheckFailure("History did not open Recently deleted.")
                 }
                 try expect(librarySheet.frame.width < 800, "The History control opened the wrong sheet")
-                try expect(try store.entry(other.recordID) != nil, "Opening Recently deleted masked history")
+                try expect(try store.get(other.recordID) != nil, "Opening Recently deleted masked history")
                 try await Task.sleep(for: .milliseconds(240))
                 try await focus(librarySheet)
                 try await click(librarySheet, at: NSPoint(x: 100, y: 68))
@@ -98,7 +98,7 @@ import SwiftUI
                 if accept {
                     try await expectMasked(other, in: store)
                 } else {
-                    try expect(try store.entry(other.recordID) != nil, "Cancel masked the visible record")
+                    try expect(try store.get(other.recordID) != nil, "Cancel masked the visible record")
                 }
                 try expectEqual(
                     try store.get(entry.recordID, visibility: .masked)?.maskedAt, firstMask,
@@ -158,7 +158,7 @@ import SwiftUI
                 try pressKey(window, code: 51, characters: "\u{7F}")
                 try await rendered(host)
                 try expectEqual(model.search, "", "Delete missed the search field")
-                try expect(try store.entry(second.recordID) != nil, "Editing search removed history")
+                try expect(try store.get(second.recordID) != nil, "Editing search removed history")
                 try await click(window, at: row)
                 try pressKey(window, code: 125, characters: "\u{F701}", flags: [.function, .numericPad])
                 try await rendered(host)
@@ -166,7 +166,7 @@ import SwiftUI
                 try pressKey(window, code: 51, characters: "\u{7F}")
                 try await expectMasked(entry, in: store)
                 try expect(
-                    try store.entry(second.recordID) != nil, "Delete removed the previously clicked row")
+                    try store.get(second.recordID) != nil, "Delete removed the previously clicked row")
                 try expect(window.attachedSheet == nil, "Deleting an idle row asked for confirmation")
                 for next in [oldest, second] {
                     try await rendered(host)

@@ -1,10 +1,4 @@
-import type {
-  Annotation,
-  AnnotationReply,
-  AnnotationRequest,
-  AnnotationResult,
-  AnnotationScope,
-} from './annotations.ts';
+import type { Annotation, AnnotationRequest, AnnotationResult } from './annotations.ts';
 import { annotationIdSchema, pageUrl } from './annotations.ts';
 import { z } from 'zod';
 export interface AnnotationAttempt {
@@ -62,14 +56,6 @@ export const annotationStatusSchema = z
   .strict();
 export type AnnotationStatusRequest = z.infer<typeof annotationStatusSchema>;
 export interface AnnotationDbOperations {
-  DB_ANNOTATION_ACTIVITY: {
-    payload: { annotationId: string; limit?: number; cursor?: string };
-    result: { items: AnnotationAttempt[]; cursor?: string };
-  };
-  DB_ANNOTATION_CONVERSATION: {
-    payload: { scope: AnnotationScope; id: string; limit?: number; cursor?: string };
-    result: { items: AnnotationReply[]; cursor?: string };
-  };
   DB_ANNOTATION_URLS: { payload: { url: string; visibility?: 'masked' }; result: string[] };
   DB_ANNOTATION_IMAGE: { payload: { id: string; image?: string; error?: string }; result: void };
   DB_ANNOTATION: { payload: AnnotationRequest & { external?: true }; result: AnnotationResult };

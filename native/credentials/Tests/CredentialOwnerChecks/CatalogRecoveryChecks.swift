@@ -38,6 +38,37 @@ private func savedCatalogs(_ path: URL) throws -> [String: Any] {
       try expectEqual(Set(try savedCatalogs(path).keys), ["api:openai-api"], "Bad cache slot kept")
       try expectEqual(http.requests.count, 1, "Fresh valid slot was fetched again")
     },
+    CheckCase("catalog repair: key replacement cannot revive an old model on discovery failure") {
+      directory in
+      let http = HTTPFixture { request in
+        if request.value(forHTTPHeaderField: "Authorization") == "Bearer replacement" {
+          return HTTPReply("invalid reply")
+        }
+        return HTTPReply(#"{"data":[{"id":"gpt-4o"}]}"#)
+      }
+      defer { http.close() }
+      let client = try credentialConnection(directory: directory, http: http)
+      let first = try await apiCatalog(client)
+      try expectEqual(first.models.map(\.id), ["gpt-4o"], "Missing initial model")
+      let path = directory.appendingPathComponent("connection-catalogs.json")
+      var cache = try savedCatalogs(path)
+      cache["openai-api"] = cache["api:openai-api"]
+      try JSONSerialization.data(withJSONObject: cache).write(to: path)
+      _ = try await client.call([
+        "action": "connection-key-save", "connectionKey": "openai-api",
+        "endpoint": "https://api.openai.com/v1", "key": "replacement",
+      ])
+      let failed = try await apiCatalog(client)
+      try expect(failed.error != nil && failed.models.isEmpty, "Replayed previous key's models")
+      try await expectAsyncThrows(CredentialStorageError.self) {
+        _ = try await client.call([
+          "action": "api-chat", "connectionKey": "openai-api", "model": "gpt-4o",
+          "systemPrompt": "", "userPrompt": "No inference",
+        ])
+      }
+      try expect(
+        http.requests.allSatisfy { $0.httpMethod == "GET" }, "Previous key admitted inference")
+    },
     CheckCase("catalog repair: damaged JSON allows key replacement and cold discovery") {
       directory in
       let http = HTTPFixture { request in

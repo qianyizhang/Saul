@@ -147,10 +147,6 @@ a:hover {
 .notice .error-details {
   margin-block-start: var(--design-space-sm);
 }
-.notice.success {
-  background: var(--design-color-wash);
-  color: var(--accent);
-}
 .empty {
   padding: 32px 20px;
   text-align: center;
@@ -240,10 +236,7 @@ textarea::placeholder,
   color: var(--design-color-muted);
   opacity: 1;
 }
-:host button:focus-visible {
-  outline: 2px solid var(--design-color-primary);
-  outline-offset: 3px;
-}
+:host button:focus-visible,
 .saul-card summary:focus-visible {
   outline: 2px solid var(--design-color-primary);
   outline-offset: 3px;

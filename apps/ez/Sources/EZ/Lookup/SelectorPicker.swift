@@ -4,7 +4,6 @@ import SwiftUI
 struct SelectorOption<Value: Equatable>: Equatable {
     var value: Value
     var title: String
-    var symbol: String? = nil
     var enabled = true
 }
 
@@ -96,9 +95,6 @@ private struct NativeSelector<Value: Equatable>: NSViewRepresentable {
                 // addItem(withTitle:) deduplicates equal titles; menu items must retain distinct values.
                 let item = NSMenuItem(title: option.title, action: nil, keyEquivalent: "")
                 item.isEnabled = option.enabled
-                if let symbol = option.symbol {
-                    item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-                }
                 view.menu?.addItem(item)
             }
             context.coordinator.options = options

@@ -3,23 +3,23 @@ import LocalAuthentication
 import SaulCredentialClient
 import Security
 
-public enum CredentialRecord: String, Sendable {
+package enum CredentialRecord: String, Sendable {
   case chatGPT = "com.saul.credentials.chatgpt"
   case openAI = "com.saul.credentials.openai"
   case connections = "com.saul.credentials.connections"
-  public var account: String { self == .chatGPT ? "accounts" : "api-key" }
+  package var account: String { self == .chatGPT ? "accounts" : "api-key" }
 }
 
-public protocol CredentialRecords: Sendable {
+package protocol CredentialRecords: Sendable {
   func read(_ record: CredentialRecord) throws -> Data?
   func contains(_ record: CredentialRecord) throws -> Bool
   func write(_ data: Data?, to record: CredentialRecord) throws
 }
 
 /// Only the signed Saul owner uses this implementation. Clients exchange operations, not records.
-public struct KeychainRecords: CredentialRecords {
+package struct KeychainRecords: CredentialRecords {
   private let interactionAllowed: Bool
-  public init(interactionAllowed: Bool = true) { self.interactionAllowed = interactionAllowed }
+  package init(interactionAllowed: Bool = true) { self.interactionAllowed = interactionAllowed }
 
   private func query(_ record: CredentialRecord) -> [String: Any] {
     let context = LAContext()
@@ -31,7 +31,7 @@ public struct KeychainRecords: CredentialRecords {
       kSecUseAuthenticationContext as String: context,
     ]
   }
-  public func read(_ record: CredentialRecord) throws -> Data? {
+  package func read(_ record: CredentialRecord) throws -> Data? {
     var query = query(record)
     query[kSecReturnData as String] = true
     query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -42,7 +42,7 @@ public struct KeychainRecords: CredentialRecords {
     return data
   }
   /// Availability does not decrypt an unused provider's secret.
-  public func contains(_ record: CredentialRecord) throws -> Bool {
+  package func contains(_ record: CredentialRecord) throws -> Bool {
     var query = query(record)
     query[kSecReturnAttributes as String] = true
     query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -51,7 +51,7 @@ public struct KeychainRecords: CredentialRecords {
     guard status == errSecSuccess else { throw failure(status) }
     return true
   }
-  public func write(_ data: Data?, to record: CredentialRecord) throws {
+  package func write(_ data: Data?, to record: CredentialRecord) throws {
     guard let data else {
       let status = SecItemDelete(query(record) as CFDictionary)
       guard status == errSecSuccess || status == errSecItemNotFound else { throw failure(status) }
@@ -77,12 +77,12 @@ public struct KeychainRecords: CredentialRecords {
   }
 }
 
-public struct VerifiedCredentialRecords: Sendable {
+package struct VerifiedCredentialRecords: Sendable {
   private let records: any CredentialRecords
-  public init(_ records: any CredentialRecords) { self.records = records }
-  public func read(_ record: CredentialRecord) throws -> Data? { try records.read(record) }
-  public func contains(_ record: CredentialRecord) throws -> Bool { try records.contains(record) }
-  public func write(_ data: Data?, to record: CredentialRecord) throws {
+  package init(_ records: any CredentialRecords) { self.records = records }
+  package func read(_ record: CredentialRecord) throws -> Data? { try records.read(record) }
+  package func contains(_ record: CredentialRecord) throws -> Bool { try records.contains(record) }
+  package func write(_ data: Data?, to record: CredentialRecord) throws {
     try records.write(data, to: record)
     guard try records.read(record) == data else {
       throw CredentialStorageError(

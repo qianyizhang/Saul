@@ -31,4 +31,4 @@
 | Build an app                                         | `pnpm build:saul` or `pnpm build:ez`                                       |
 | Regenerate shared design outputs on macOS            | `pnpm design:generate`                                                     |
 
-- Gate membership and tool pins. [Workspace scripts](package.json), [hooks](.pre-commit-config.yaml), [EZ tool setup](apps/ez/CONTRIBUTING.md#development-setup-and-gates)
+- Gate membership and tool pins. [Workspace scripts](package.json), [hooks](.pre-commit-config.yaml), [EZ tool setup](apps/ez/README.md#development-setup-and-gates)

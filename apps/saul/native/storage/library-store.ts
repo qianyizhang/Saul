@@ -67,7 +67,6 @@ type LibraryOperation =
   | 'DB_CONTEXT'
   | 'DB_INPUT'
   | 'DB_IMAGE'
-  | 'DB_READING_ATTEMPTS_PAGE'
   | 'DB_RUNS'
   | 'DB_VIEW'
   | 'DB_UNREAD'
@@ -223,8 +222,6 @@ export class LibraryStore {
           mediaType: binary.startsWith('GIF8') ? 'image/gif' : 'image/png',
         };
       }
-      case 'DB_READING_ATTEMPTS_PAGE':
-        return this.attempts(message.payload);
       case 'DB_TOOL_HISTORY_READ':
         return this.toolRead(message.payload);
       case 'DB_RUNS':
@@ -266,34 +263,28 @@ export class LibraryStore {
         );
     }
   }
-  private attempts(
-    { selectionId, limit = 25, cursor }: DbOperations['DB_READING_ATTEMPTS_PAGE']['payload'],
-    savedOnly = false,
-  ): DbOperations['DB_READING_ATTEMPTS_PAGE']['result'] {
+  private savedAttempt(selectionId: string, cursor?: string) {
     const pagination = historyCursor(
       [this.owner, 'reading.attempts', selectionId, this.visibility],
       cursor,
     );
     const before = pagination.read();
     if (selectionId.startsWith('ez:')) {
-      const entry = this.ezHistory(selectionId.slice(3), savedOnly);
-      return { items: entry && before === undefined ? [entry.latest] : [] };
+      const entry = this.ezHistory(selectionId.slice(3), true);
+      return { attempt: before === undefined ? entry?.latest : undefined, cursor: undefined };
     }
-    const pageSize = Math.max(1, Math.min(100, limit));
     const rows = this.rows(
       `SELECT llm_run.id,status,response_raw,model,provider,created_at,latency_ms,error_message,reason,
             viewed_at,input_json,response_structured IS NOT NULL AS has_image,${effectiveRunMask} AS masked_at,e.position
            FROM llm_run JOIN history_entry e ON e.collection='library-browser'
              AND e.record_id=llm_run.selection_id AND e.owner='' AND e.id=llm_run.id
            WHERE llm_run.selection_id=? AND ${this.browserEntryFilter()}${before === undefined ? '' : ' AND e.position<?'}
-           ORDER BY e.position DESC LIMIT ?`,
-      [selectionId, ...(before === undefined ? [] : [before]), pageSize + 1],
+           ORDER BY e.position DESC LIMIT 2`,
+      [selectionId, ...(before === undefined ? [] : [before])],
     );
-    const next = rows.length > pageSize;
-    if (next) rows.pop();
     return {
-      items: rows.map((row) => this.run(row)),
-      ...(next ? { cursor: pagination.write(Number(rows.at(-1)!.position)) } : {}),
+      attempt: rows[0] && this.run(rows[0]),
+      cursor: rows.length > 1 ? pagination.write(Number(rows[0]!.position)) : undefined,
     };
   }
 
@@ -302,8 +293,8 @@ export class LibraryStore {
     cursor,
     textCursor,
   }: DbOperations['DB_TOOL_HISTORY_READ']['payload']): DbOperations['DB_TOOL_HISTORY_READ']['result'] {
-    const page = this.attempts({ selectionId: id, cursor, limit: 1 }, true);
-    const attempt = page.items[0];
+    const page = this.savedAttempt(id, cursor);
+    const attempt = page.attempt;
     if (!attempt) throw new Error('Saved History record unavailable.');
     const prompt = attempt.inspection?.userPrompt ?? '';
     const answer = attempt.responseRaw;

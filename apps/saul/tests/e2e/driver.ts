@@ -49,7 +49,11 @@ export async function sendWorkspace<T extends WorkspaceRequest>(
   }, message);
 }
 
-export async function configureFixtureProvider(page: Page, origin: string): Promise<void> {
+export async function configureFixtureProvider(
+  page: Page,
+  origin: string,
+  presetCount = 0,
+): Promise<void> {
   const settings = structuredClone(DEFAULT_CONFIGURATION);
   settings.openaiCompatible = {
     baseUrl: origin + '/v1',
@@ -66,6 +70,11 @@ export async function configureFixtureProvider(page: Page, origin: string): Prom
     model: 'test-model',
     profileId: 'default',
   };
+  const presets = settings.configuration!.presets;
+  while (presets.length < presetCount) {
+    const id = 'seed-' + presets.length;
+    presets.push({ ...presets[0]!, id, name: id });
+  }
   await page.evaluate(async (settings) => {
     await chrome.storage.local.set({ saul_user_settings: settings });
   }, settings);

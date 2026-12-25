@@ -1,6 +1,6 @@
 # Offline checks
 
-Run `make check` from `apps/ez` after [toolchain setup](../CONTRIBUTING.md#development-setup-and-gates).
+Run `make check` from `apps/ez` after [toolchain setup](../README.md#development-setup-and-gates).
 The [Makefile](../Makefile) defines the gate. [Verification](../docs/verification.md)
 covers the SwiftPM sandbox workaround, packaging and live acceptance.
 

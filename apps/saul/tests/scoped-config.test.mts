@@ -44,43 +44,38 @@ it('round trips preferences and recipes without account or key material, clearin
   ).toBe('');
 });
 
-for (const name of [
-  '../../../config.example.json',
-  '../../../contracts/fixtures/config.calls.json',
-]) {
-  it(`loads ${name} through production stores and preserves sibling scopes`, () => {
-    const directory = mkdtempSync(join(tmpdir(), 'saul-config-example-'));
-    try {
-      const original = readFileSync(new URL(name, import.meta.url), 'utf8');
-      const path = join(directory, 'settings.json');
-      writeFileSync(path, original);
-      const store = new SharedPresetsStore(path);
-      const library = store.read();
-      const local = structuredClone(DEFAULT_CONFIGURATION);
-      local.sharedPresetRevision = library.revision;
-      local.configuration!.presets = library.presets.map((p) => ({
-        ...p,
-        provider: 'chatgpt-plan',
-      }));
-      const restored = restoreSettings(local, store.readScope('settings'));
-      expect(restored.configuration!.recipes[0]!.presetId).toBe(library.presets[0]!.id);
-      expect(restored.configuration!.presets).toHaveLength(2);
-      expect(restored.configuration!.presets.every((p) => !Object.hasOwn(p, 'accountId'))).toBe(
-        true,
-      );
-      const calls = deserializeChoices(store.readScope('calls').value);
-      for (const choice of calls.library || []) {
-        expect(choice.revision.approved).not.toBe(true);
-        expect(actionHash(choice.revision)).toBe(choice.revision.revision);
-      }
-      const before = JSON.parse(original).apps.ez;
-      store.saveScope('settings', restored.scopedConfigRevision!, portableSettings(restored));
-      expect(JSON.parse(readFileSync(path, 'utf8')).apps.ez).toEqual(before);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
+it('loads shared settings and preserves unapproved Calls and the EZ scope', () => {
+  const name = '../../../contracts/fixtures/config.calls.json';
+  const directory = mkdtempSync(join(tmpdir(), 'saul-config-example-'));
+  try {
+    const original = readFileSync(new URL(name, import.meta.url), 'utf8');
+    const path = join(directory, 'settings.json');
+    writeFileSync(path, original);
+    const store = new SharedPresetsStore(path);
+    const library = store.read();
+    const local = structuredClone(DEFAULT_CONFIGURATION);
+    local.sharedPresetRevision = library.revision;
+    local.configuration!.presets = library.presets.map((p) => ({
+      ...p,
+      provider: 'chatgpt-plan',
+    }));
+    const restored = restoreSettings(local, store.readScope('settings'));
+    expect(restored.configuration!.recipes[0]!.presetId).toBe(library.presets[0]!.id);
+    expect(restored.configuration!.presets).toHaveLength(2);
+    expect(restored.configuration!.presets.every((p) => !Object.hasOwn(p, 'accountId'))).toBe(true);
+    const calls = deserializeChoices(store.readScope('calls').value);
+    expect(calls.library).toHaveLength(1);
+    for (const choice of calls.library!) {
+      expect(choice.revision.approved).not.toBe(true);
+      expect(actionHash(choice.revision)).toBe(choice.revision.revision);
     }
-  });
-}
+    const before = JSON.parse(original).apps.ez;
+    store.saveScope('settings', restored.scopedConfigRevision!, portableSettings(restored));
+    expect(JSON.parse(readFileSync(path, 'utf8')).apps.ez).toEqual(before);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 it('rejects multibyte scoped data before it can exceed native transport or change the saved file', () => {
   const directory = mkdtempSync(join(tmpdir(), 'saul-config-size-'));

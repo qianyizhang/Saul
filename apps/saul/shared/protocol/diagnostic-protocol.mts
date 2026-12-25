@@ -1,36 +1,16 @@
+import { z } from 'zod';
 import { eventSchema, uuidSchema } from './diagnostic-events.mts';
-import { integer, wireObject, inputSchema, parseArguments } from './tool-schema.mts';
+import { wireObject, inputSchema, parseArguments } from './tool-schema.mts';
 export const DIAGNOSTIC_OPERATIONS = {
   diagnostics_info: {
-    description: 'Build, recording health, canonical log path and retention; no payloads.',
-    input: wireObject({}),
-    readOnly: true,
-  },
-  diagnostics_tools: {
-    description: 'Catalog generated from every registered MCP tool.',
-    input: wireObject({}),
+    description: 'Server identity, recording health, retention and optional tool catalog.',
+    input: wireObject({ tools: z.boolean().optional() }),
     readOnly: true,
   },
   diagnostics_append: {
-    description: 'Record untrusted app observation metadata. Any supplied payload is discarded.',
+    description: 'Record untrusted app observation metadata. Payloads are rejected.',
     input: wireObject({ event: eventSchema }),
     readOnly: false,
-  },
-  diagnostics_events: {
-    description: 'At most 20 server observation summaries, without payload bodies.',
-    input: wireObject({
-      limit: integer
-        .refine((n) => n >= 1 && n <= 20)
-        .meta({ enum: Array.from({ length: 20 }, (_, i) => i + 1) })
-        .optional(),
-      interaction: uuidSchema.optional(),
-    }),
-    readOnly: true,
-  },
-  diagnostics_event: {
-    description: 'Read one metadata observation by event ID without repeating the action.',
-    input: wireObject({ id: uuidSchema }),
-    readOnly: true,
   },
   diagnostics_capture: {
     description: 'Save metadata for exactly one selected interaction.',

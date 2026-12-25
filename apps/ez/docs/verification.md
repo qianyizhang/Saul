@@ -2,7 +2,7 @@
 
 ## Repeatable offline gate
 
-- **Run** — [Toolchain and commands](../CONTRIBUTING.md#development-setup-and-gates). Gate membership lives in the [Makefile](../Makefile).
+- **Run** — [Toolchain and commands](../README.md#development-setup-and-gates). Gate membership lives in the [Makefile](../Makefile).
 - **Evidence** — [Offline cases and filters](../Tests/README.md). Core and app-state suites both run even if one fails. Fixtures use disposable storage, isolated HTTP, synthetic credentials and fixed-clock identity checks.
 - **SwiftPM** — Use `EZ_SWIFTPM_DISABLE_SANDBOX=1 make check` if nested manifest sandboxing fails. The outer sandbox stays active. Differently capitalized checkout paths can require clearing generated state.
 - **Packaging** — Validate the bundle through [the release guide](releasing.md). Icon dimensions alone cannot establish `iconutil` success.

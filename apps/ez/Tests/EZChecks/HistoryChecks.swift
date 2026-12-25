@@ -78,7 +78,7 @@ import SaulTestSupport
             try expect(try store.load().isEmpty, "Last deletion was not empty")
             try expectThrows(EZError.self) { try store.append(saved) }
             let revision = try store.get(saved.recordID, visibility: .masked)?.revision
-            _ = try store.restore(.record(saved.recordID), write: HistoryWrite(expectedRevision: revision))
+            _ = try store.restore(saved.recordID, write: HistoryWrite(expectedRevision: revision))
             try expectEqual(try store.load().count, 1, "Restore after deletion failed")
         },
         CheckCase("history: reads and deletes Saul records without changing frozen text") { directory in
@@ -137,7 +137,7 @@ import SaulTestSupport
             try expect(try store.get(entry.recordID) == nil, "Cross-app mask left browser history visible")
             let masked = try store.get(entry.recordID, visibility: .masked)
             _ = try store.purge(
-                .record(entry.recordID), write: HistoryWrite(expectedRevision: masked?.revision))
+                entry.recordID, write: HistoryWrite(expectedRevision: masked?.revision))
             try expectEqual(
                 try historySQL(store.url, "SELECT count(*) FROM llm_run"), "0",
                 "Cross-app purge left browser runs")

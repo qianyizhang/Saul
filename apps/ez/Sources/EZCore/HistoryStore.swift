@@ -106,11 +106,11 @@ public final class HistoryStore {
         if settledPending, case .native = id {
             _ = try maskLocallySettledAttempt(id, write: write)
         } else {
-            _ = try mask(.record(id), write: write)
+            _ = try mask(id, write: write)
         }
     }
 
-    public func load() throws -> [HistoryEntry] { try snapshot().entries() }
+    package func load() throws -> [HistoryEntry] { try snapshot().entries() }
 
     func requireCurrentSchema() throws {
         guard try rows("PRAGMA user_version").first?["user_version"] as? Int64 == 5 else {

@@ -17,12 +17,12 @@ struct LibraryMove {
 
     func restore(_ row: HistoryRow) async throws {
         guard let revision = row.revision else { throw EZError("Reload Recently deleted.") }
-        _ = try await writer.restore(.record(row.recordID), write: HistoryWrite(expectedRevision: revision))
+        _ = try await writer.restore(row.recordID, write: HistoryWrite(expectedRevision: revision))
     }
 
     func purge(_ row: HistoryRow) async throws {
         guard let revision = row.revision else { throw EZError("Reload Recently deleted.") }
-        _ = try await writer.purge(.record(row.recordID), write: HistoryWrite(expectedRevision: revision))
+        _ = try await writer.purge(row.recordID, write: HistoryWrite(expectedRevision: revision))
     }
 
     func prepareMove() async throws -> LibraryMove {

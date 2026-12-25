@@ -90,10 +90,6 @@ extension HistoryStore {
         }
     }
 
-    public func entry(_ id: RecordID) throws -> HistoryEntry? {
-        try get(id)?.value
-    }
-
     public func get(
         _ id: RecordID, visibility: HistoryVisibility = .visible
     ) throws
@@ -122,73 +118,6 @@ extension HistoryStore {
             return nil
         }
         return HistoryRecord(id: id, revision: revision, maskedAt: maskedAt, value: value)
-    }
-
-    public func entries(
-        _ record: RecordID,
-        visibility: HistoryVisibility = .visible, after cursor: HistoryEntryCursor? = nil
-    ) throws -> HistoryEntryPage {
-        if let cursor, cursor.record != record || cursor.visibility != visibility {
-            throw EZError("History entry scope changed. Reload the results.")
-        }
-        return try transaction(.deferred) {
-            try requireCurrentSchema()
-            let after = cursor?.position ?? -1
-            let values: [Any?] = [record.key, after]
-            let mask = HistoryVisibility.effectiveMask(parent: "h.masked_at", child: "d.masked_at")
-            let kind = record.collection.rawValue
-            let metadata = """
-                JOIN history_record h ON h.collection='\(kind)' AND h.id=? AND h.owner=''
-                JOIN history_entry d ON d.collection=h.collection AND d.record_id=h.id AND d.owner=h.owner
-                """
-            let filter = "d.position>? AND \(visibility.predicate(mask)) ORDER BY d.position LIMIT 101"
-            let results: [[String: Any]]
-            switch record {
-            case .native:
-                results = try rows(
-                    """
-                    SELECT e.data,e.image IS NOT NULL AS has_image,d.id AS entry_id,d.position,\(mask) AS effective_mask
-                    FROM ez_entry e \(metadata)
-                    WHERE e.id=h.id AND d.id=e.id AND \(filter)
-                    """, values)
-            case .browser:
-                results = try rows(
-                    """
-                    SELECT \(Self.browserColumns),d.id AS entry_id,d.position,\(mask) AS effective_mask
-                    FROM selection s JOIN page p ON p.id=s.page_id \(metadata)
-                    JOIN llm_run r ON r.selection_id=s.id AND r.id=d.id
-                    WHERE s.id=h.id AND r.status NOT IN ('queued','running','saving') AND \(filter)
-                    """, values)
-            }
-            let entries = try results.prefix(100).map { row -> HistoryRecordEntry in
-                guard let key = row["entry_id"] as? String, let position = row["position"] as? Int64 else {
-                    throw EZError("Invalid saved history entry.")
-                }
-                let snapshot: HistorySnapshot
-                let identity: HistoryEntryID
-                switch record {
-                case .native(let id):
-                    snapshot = HistorySnapshot(native: [row], browser: [])
-                    identity = .native(id)
-                case .browser:
-                    snapshot = HistorySnapshot(native: [], browser: [row])
-                    identity = .browser(key)
-                }
-                guard let entry = try snapshot.entries().first else {
-                    throw EZError("Invalid saved history entry.")
-                }
-                return HistoryRecordEntry(
-                    id: identity, position: position,
-                    maskedAt: (row["effective_mask"] as? Int64).map(HistoryVisibility.date), value: entry)
-            }
-            let next =
-                results.count > 100
-                ? entries.last.map {
-                    HistoryEntryCursor(record: record, position: $0.position, visibility: visibility)
-                }
-                : nil
-            return HistoryEntryPage(entries: entries, next: next)
-        }
     }
 
     public func page(search: String = "", after cursor: HistoryCursor? = nil) throws -> HistoryPage {

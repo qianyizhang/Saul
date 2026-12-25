@@ -1,3 +1,4 @@
+import { installCredentialPort } from './credential-port.ts';
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures.ts';
 import { getFirstHistory, getHistory, openFirstPageExplanation, sendDb } from './driver.ts';
@@ -29,56 +30,36 @@ test('Illustrate chooses GIF at runtime, saves exact bytes, previews and downloa
       },
     });
   }, settings);
+  await browser.worker.evaluate(installCredentialPort);
   await browser.worker.evaluate((encoded) => {
-    const original = chrome.runtime.connectNative.bind(chrome.runtime);
     const requests: unknown[] = [];
     Object.assign(globalThis, { illustrationRequests: requests });
-    chrome.runtime.connectNative = ((host: string) => {
-      if (host !== 'com.saul.credentials') return original(host);
-      const listeners: ((message: unknown) => void)[] = [];
-      return {
-        onMessage: {
-          addListener: (listener: (message: unknown) => void) => listeners.push(listener),
-        },
-        onDisconnect: { addListener: () => {} },
-        disconnect: () => {},
-        postMessage: (packet: {
-          id: string;
-          request?: { action: string; [key: string]: unknown };
-        }) => {
-          if (!packet.request) return;
-          const request = packet.request;
-          if (request.action === 'api-image') requests.push(request);
-          queueMicrotask(() =>
-            listeners.forEach((listener) =>
-              listener({
-                id: packet.id,
-                event:
-                  request.action === 'connection-catalog'
-                    ? {
-                        type: 'result',
-                        catalog: {
-                          fetchedAt: Date.now() / 1000,
-                          models: [
-                            {
-                              id: 'gpt-image-2.6-flare',
-                              name: 'Fixture image',
-                              capabilities: ['draw'],
-                              efforts: [],
-                              defaultEffort: '',
-                            },
-                          ],
-                        },
-                      }
-                    : request.action === 'api-image'
-                      ? { type: 'result', imageBase64: encoded }
-                      : { type: 'result', accounts: [], apiConnected: true },
-              }),
-            ),
-          );
-        },
-      } as unknown as chrome.runtime.Port;
-    }) as typeof chrome.runtime.connectNative;
+    globalThis.mockCredentialPort(({ request }, emit) => {
+      if (request.action === 'api-image') requests.push(request);
+      queueMicrotask(() =>
+        emit(
+          request.action === 'connection-catalog'
+            ? {
+                type: 'result',
+                catalog: {
+                  fetchedAt: Date.now() / 1000,
+                  models: [
+                    {
+                      id: 'gpt-image-2.6-flare',
+                      name: 'Fixture image',
+                      capabilities: ['draw'],
+                      efforts: [],
+                      defaultEffort: '',
+                    },
+                  ],
+                },
+              }
+            : request.action === 'api-image'
+              ? { type: 'result', imageBase64: encoded }
+              : { type: 'result', accounts: [], apiConnected: true },
+        ),
+      );
+    });
   }, gif.toString('base64'));
   let page = await browser.context.newPage();
   await page.goto(fixtureServer.origin + '/article');

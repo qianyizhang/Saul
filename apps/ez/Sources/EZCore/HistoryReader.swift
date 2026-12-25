@@ -8,7 +8,7 @@ public actor HistoryReader {
     private let directory: URL
     public init(directory: URL) { self.directory = directory }
 
-    public func load() throws -> [HistoryEntry] {
+    package func load() throws -> [HistoryEntry] {
         try Task.checkCancellation()
         let snapshot = try HistoryStore(reading: directory).snapshot()
         try Task.checkCancellation()
@@ -37,16 +37,6 @@ public actor HistoryReader {
     ) throws -> HistoryRecord<HistoryEntry>? {
         try Task.checkCancellation()
         return try HistoryStore(reading: directory).get(id, visibility: visibility)
-    }
-
-    public func entries(
-        _ id: HistoryStore.RecordID,
-        visibility: HistoryVisibility = .visible,
-        after cursor: HistoryEntryCursor? = nil
-    ) throws -> HistoryEntryPage {
-        try Task.checkCancellation()
-        return try HistoryStore(reading: directory).entries(
-            id, visibility: visibility, after: cursor)
     }
 
     public func count(search: String, excluding identities: [HistoryStore.RecordID]) throws -> Int {

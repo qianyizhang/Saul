@@ -2,14 +2,10 @@ import { ControlLabel } from '../../ui/ControlLabel';
 import type { SettingsOperations } from '../draft';
 import { ConnectionForm } from './ConnectionForm';
 import { ControlIcon } from '../../ui/ControlIcon';
-import { OverflowMenu } from '../../ui/OverflowMenu';
 import { SettingsDialog } from '../../ui/SettingsDialog';
 import { useConfirmation } from '../../ui/ConfirmationProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  connectionCapabilities,
-  type ConnectionDefinition,
-} from '../../../shared/protocol/shared-presets-contract.mts';
+import { type ConnectionDefinition } from '../../../shared/protocol/shared-presets-contract.mts';
 import {
   validConnectionStatus,
   type ConnectionStatus,
@@ -19,8 +15,14 @@ import { SettingsError } from './SettingsError';
 import type { ModelPreset } from '../../../shared/model/presets.ts';
 import type { PlanResults } from '../../../shared/protocol/credential-plan.mts';
 import { useConnectionCatalog } from './useConnectionCatalog';
-import { ConnectionManagement, type ConnectionManagementAction } from './ConnectionManagement';
-import { presetCountLabel, presetsUsingConnection } from '../connection-management';
+import {
+  ConnectionMenu,
+  ConnectionTitle,
+  CapabilityLabels,
+  ConnectionManagement,
+  type ConnectionManagementAction,
+} from './ConnectionManagement';
+import { presetsUsingConnection } from '../connection-management';
 import { useConnectionSetup } from '../useConnectionSetup';
 import type { Configuration } from '../../configuration/definition';
 import type { ConnectionChange } from '../connection-management';
@@ -140,28 +142,14 @@ function ConnectionRow({
     <article ref={row} tabIndex={-1} className="connection-row" aria-label={connection.name}>
       <div className="row between">
         <div className="row">
-          <strong>{connection.name}</strong>
-          <span className="small muted standard-only">{presetCountLabel(presetCount)}</span>
+          <ConnectionTitle connection={connection} count={presetCount} />
         </div>
-        <OverflowMenu label={`More for ${connection.name}`} compact className="connection-more">
-          <button
-            type="button"
-            className="btn"
-            disabled={locked || dirty}
-            onClick={() => manage('rename')}
-          >
-            Rename connection
-          </button>
-          {presetCount > 0 && (
-            <button
-              type="button"
-              className="btn"
-              disabled={locked || dirty}
-              onClick={() => manage('move')}
-            >
-              Move presets
-            </button>
-          )}
+        <ConnectionMenu
+          label={`More for ${connection.name}`}
+          count={presetCount}
+          disabled={locked || dirty}
+          manage={manage}
+        >
           <button
             type="button"
             className="btn"
@@ -187,22 +175,10 @@ function ConnectionRow({
           >
             {connection.kind === 'chatgpt-plan' ? 'Sign out' : 'Remove key'}
           </button>
-          <button
-            type="button"
-            className="btn danger"
-            disabled={locked || dirty}
-            onClick={() => manage('delete')}
-          >
-            Delete connection
-          </button>
-        </OverflowMenu>
+        </ConnectionMenu>
       </div>
       <p className="connection-capabilities">
-        {connectionCapabilities(connection).map((capability) => (
-          <span className="badge" key={capability}>
-            {capability[0]!.toUpperCase() + capability.slice(1)}
-          </span>
-        ))}
+        <CapabilityLabels connection={connection} badges />
       </p>
       {identity !== connection.name && <p className="connection-identity">{identity}</p>}
       <div className="row between">

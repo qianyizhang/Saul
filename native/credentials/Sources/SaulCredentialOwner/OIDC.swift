@@ -2,27 +2,27 @@ import CryptoKit
 import Foundation
 import Security
 
-public enum OIDC {
-  public static func base64URL(_ data: Data) -> String {
+package enum OIDC {
+  package static func base64URL(_ data: Data) -> String {
     data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(
       of: "/", with: "_"
     ).replacingOccurrences(of: "=", with: "")
   }
-  public static func decode(_ text: String) -> Data? {
+  package static func decode(_ text: String) -> Data? {
     let raw = text.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
     return Data(base64Encoded: raw + String(repeating: "=", count: (4 - raw.count % 4) % 4))
   }
-  public static func random() throws -> String {
+  package static func random() throws -> String {
     var bytes = [UInt8](repeating: 0, count: 32)
     guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
       throw OwnerRequestError("Could not generate secure sign-in randomness.")
     }
     return base64URL(Data(bytes))
   }
-  public static func challenge(_ verifier: String) -> String {
+  package static func challenge(_ verifier: String) -> String {
     base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
   }
-  public static func validate(
+  package static func validate(
     jwt: String, jwks: [[String: Any]], clientID: String, nonce: String?, now: Date = Date()
   ) throws -> [String: Any] {
     let pieces = jwt.split(separator: ".", omittingEmptySubsequences: false).map(String.init)

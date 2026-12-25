@@ -1,6 +1,5 @@
 import { callSchemas } from '../../shared/protocol/history-feature-schemas.mts';
 import { writableSnapshot } from './stored-snapshot.ts';
-import { historyCursor } from './history-cursor.ts';
 import type { Row } from './sql.ts';
 import { entryMask, maskFilter, recordMask, type HistoryVisibility } from './visibility.ts';
 import { MISSING_CALL_BATCH } from '../../shared/model/call-batch.ts';
@@ -172,24 +171,6 @@ export function digestStore(
             Number(r.item_count),
           ),
         }));
-    }
-    case 'DB_DIGEST_ITEMS_PAGE': {
-      const { id, limit = 25, cursor } = request.payload;
-      const pagination = historyCursor([owner, 'calls.items', id, visibility], cursor);
-      const after = pagination.read() ?? -1;
-      const pageSize = Math.max(1, Math.min(100, limit));
-      const rows = db.selectObjects(
-        `SELECT data,position,${itemVisibility} AS masked_at
-          FROM digest_item WHERE batch_id=? AND position>? AND ${maskFilter(itemVisibility, visibility)}
-          ORDER BY position LIMIT ?`,
-        [id, after, pageSize + 1],
-      );
-      const next = rows.length > pageSize;
-      if (next) rows.pop();
-      return {
-        items: rows.map(projectItem),
-        ...(next ? { cursor: pagination.write(Number(rows.at(-1)!.position)) } : {}),
-      };
     }
     case 'DB_DIGEST_ITEM': {
       const { id, item, source } = request.payload;

@@ -73,12 +73,6 @@ extension CredentialOwner {
     try checkedRoute(definition)
     var cache = try catalogCache.load()
     let current = cache[route.slot].flatMap { $0.identity == route.identity ? $0.catalog : nil }
-    let legacy = definition.flatMap { cache[$0.key] }.flatMap {
-      $0.identity == route.identity ? $0.catalog : nil
-    }
-    let previous = current ?? legacy
-    // A plan snapshot written before signed admission used weaker validation. Keep it for display
-    // on failure and replace it on the first successful refresh before using it for a run.
     if intent == .display, let current, current.isFresh { return current }
     let models: [ConnectionModel]
     do {
@@ -86,9 +80,8 @@ extension CredentialOwner {
     } catch {
       try Task.checkCancellation()
       try checkedRoute(definition)
-      var result = previous ?? ConnectionCatalog()
+      var result = current ?? ConnectionCatalog()
       result.error = "Couldn’t refresh models. \(error.localizedDescription)"
-      // A failed legacy refresh is evidence for display only; error keeps it out of plan admission.
       cache[route.slot] = ConnectionCatalogCache.Entry(identity: route.identity, catalog: result)
       try catalogCache.save(cache, keeping: route.slot)
       return result
@@ -99,7 +92,6 @@ extension CredentialOwner {
       models: models.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending },
       fetchedAt: Date().timeIntervalSince1970)
     cache[route.slot] = ConnectionCatalogCache.Entry(identity: route.identity, catalog: result)
-    if let definition { cache.removeValue(forKey: definition.key) }
     try catalogCache.save(cache, keeping: route.slot)
 
     if case .plan(let id) = route, intent == .check {

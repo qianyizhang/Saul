@@ -30,7 +30,7 @@ public final class SharedPresetsStore {
         }
     }
 
-    public func readAppSection(_ section: String) throws -> (revision: Int, value: [String: Any]?) {
+    package func readAppSection(_ section: String) throws -> (revision: Int, value: [String: Any]?) {
         try appSection(SharedSettingsDocument.load(at: url), section)
     }
     func configurationSnapshot() throws -> (
@@ -59,7 +59,7 @@ public final class SharedPresetsStore {
         else { throw EZError("Invalid scoped settings. Original file preserved.") }
         return (revision, value)
     }
-    @discardableResult public func saveAppSection(_ section: String, value: [String: Any], revision: Int)
+    @discardableResult package func saveAppSection(_ section: String, value: [String: Any], revision: Int)
         throws -> Int
     {
         try update { document in
@@ -90,10 +90,10 @@ public final class SharedPresetsStore {
             throw EZError("Cannot replace configuration. Previous settings are preserved.")
         }
     }
-    public func read() throws -> SharedPresets {
+    package func read() throws -> SharedPresets {
         try SharedSettingsDocument.library(SharedSettingsDocument.load(at: url))
     }
-    public func save(_ presets: [ModelPreset], revision: Int, connections: [ConnectionDefinition]? = nil)
+    package func save(_ presets: [ModelPreset], revision: Int, connections: [ConnectionDefinition]? = nil)
         throws
         -> SharedPresets
     {

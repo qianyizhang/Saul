@@ -1,17 +1,11 @@
+import { installCredentialPort } from './credential-port.ts';
 import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
 import { expect, type Worker, type BrowserContext, type Page } from '@playwright/test';
-import type {
-  CredentialEvent,
-  CredentialRequest,
-} from '../../shared/protocol/credentials-contract.mts';
+import type { CredentialRequest } from '../../shared/protocol/credentials-contract.mts';
 import { DEFAULT_CONFIGURATION, type Configuration } from '../../src/configuration/definition';
 import type { SharedPresets } from '../../shared/protocol/shared-presets-contract.mts';
 
-import type {
-  PlanRequest,
-  PlanEvent,
-  PlanAccount,
-} from '../../shared/protocol/credential-plan.mts';
+import type { PlanAccount } from '../../shared/protocol/credential-plan.mts';
 export async function installDigestProvider(
   worker: Worker,
   hold = false,
@@ -20,6 +14,7 @@ export async function installDigestProvider(
     { id: 'fixture', label: 'Fixture', signedIn: true, planEnabled: true },
   ],
 ) {
+  await worker.evaluate(installCredentialPort);
   await worker.evaluate(
     async ({ hold, failure, accounts, defaults }) => {
       const settings =
@@ -90,7 +85,7 @@ export async function installDigestProvider(
         );
       }
       const state = {
-        requests: [] as PlanRequest[],
+        requests: [] as CredentialRequest[],
         accounts,
         hold,
         active: 0,
@@ -98,112 +93,82 @@ export async function installDigestProvider(
         finishes: new Map<string, () => void>(),
       };
       Object.assign(globalThis, { digestFixture: state });
-      const original = chrome.runtime.connectNative.bind(chrome.runtime);
-      chrome.runtime.connectNative = ((host: string) => {
-        if (host !== 'com.saul.credentials') return original(host);
-        const listeners: ((m: { id: string; event: PlanEvent | CredentialEvent }) => void)[] = [];
-        return {
-          onMessage: {
-            addListener: (fn: (m: { id: string; event: PlanEvent | CredentialEvent }) => void) =>
-              listeners.push(fn),
-          },
-          onDisconnect: { addListener: () => {} },
-          disconnect: () => {},
-          postMessage: (message: {
-            version: number;
-            id: string;
-            request:
-              | PlanRequest
-              | Extract<
-                  CredentialRequest,
-                  { action: 'connection-catalog' | 'connection-run-hold' }
-                >;
-            cancel?: boolean;
-          }) => {
-            if (message.cancel) {
-              if (state.finishes.delete(message.id)) state.active--;
-              return;
-            }
-            if (message.version !== 2) throw new Error('Expected signed credential protocol v2');
-            const emit = (event: PlanEvent | CredentialEvent) =>
-              listeners.forEach((fn) => fn({ id: message.id, event }));
-            const request = message.request;
-            if (request.action !== 'connection-catalog' && request.action !== 'connection-run-hold')
-              state.requests.push(request);
-            queueMicrotask(() => {
-              const models = ['gpt-6-luna', 'fixture-work-model'];
-              if (request.action === 'connection-run-hold')
-                emit({ type: 'connection-held', generation: '0'.repeat(64) });
-              else if (request.action === 'connection-catalog')
-                listeners.forEach((fn) =>
-                  fn({
-                    id: message.id,
-                    event: {
-                      type: 'result',
-                      catalog: {
-                        fetchedAt: Date.now(),
-                        models: models.map((id) => ({
-                          id,
-                          name: id,
-                          capabilities: ['write'],
-                          efforts: ['medium', 'high'],
-                          defaultEffort: 'medium',
-                        })),
-                      },
-                    },
-                  }),
-                );
-              else if (request.action === 'accounts')
-                emit({
-                  type: 'result',
-                  accounts: state.accounts,
-                });
-              else if (request.action === 'models')
-                emit({
-                  type: 'result',
-                  models: models.map((slug) => ({
-                    slug,
-                    display_name: slug,
-                    supportedReasoningEfforts: [
-                      { effort: 'medium', description: 'Medium' },
-                      { effort: 'high', description: 'High' },
-                    ],
-                    defaultReasoningEffort: 'medium',
-                    isDefault: slug === 'gpt-6-luna',
-                    ...(slug === 'fixture-work-model' ? { fastTier: 'fast' } : {}),
+      globalThis.mockCredentialPort(
+        (message, emit) => {
+          const request = message.request;
+          if (request.action !== 'connection-catalog' && request.action !== 'connection-run-hold')
+            state.requests.push(request);
+          queueMicrotask(() => {
+            const models = ['gpt-6-luna', 'fixture-work-model'];
+            if (request.action === 'connection-run-hold')
+              emit({ type: 'connection-held', generation: '0'.repeat(64) });
+            else if (request.action === 'connection-catalog')
+              emit({
+                type: 'result',
+                catalog: {
+                  fetchedAt: Date.now(),
+                  models: models.map((id) => ({
+                    id,
+                    name: id,
+                    capabilities: ['write'],
+                    efforts: ['medium', 'high'],
+                    defaultEffort: 'medium',
                   })),
-                });
-              else if (message.request.action === 'generate') {
-                if (failure) {
-                  emit({ type: 'error', message: failure });
-                  return;
-                }
-                state.active++;
-                state.maxActive = Math.max(state.maxActive, state.active);
-                const p = { en: 'A concise source-backed finding.', zh: '简明且基于来源的结论。' };
-                const finish = () => {
-                  if (!state.finishes.delete(message.id)) return;
-                  state.active--;
-                  emit({
-                    type: 'delta',
-                    text: JSON.stringify({
-                      lead: p,
-                      points: [p, p],
-                      caution: null,
-                      flow: [],
-                      terms: [],
-                      question: null,
-                    }),
-                  });
-                  emit({ type: 'complete' });
-                };
-                state.finishes.set(message.id, finish);
-                if (!state.hold) finish();
+                },
+              });
+            else if (request.action === 'accounts')
+              emit({
+                type: 'result',
+                accounts: state.accounts,
+              });
+            else if (request.action === 'models')
+              emit({
+                type: 'result',
+                models: models.map((slug) => ({
+                  slug,
+                  display_name: slug,
+                  supportedReasoningEfforts: [
+                    { effort: 'medium', description: 'Medium' },
+                    { effort: 'high', description: 'High' },
+                  ],
+                  defaultReasoningEffort: 'medium',
+                  isDefault: slug === 'gpt-6-luna',
+                  ...(slug === 'fixture-work-model' ? { fastTier: 'fast' } : {}),
+                })),
+              });
+            else if (message.request.action === 'generate') {
+              if (failure) {
+                emit({ type: 'error', message: failure });
+                return;
               }
-            });
-          },
-        } as unknown as chrome.runtime.Port;
-      }) as typeof chrome.runtime.connectNative;
+              state.active++;
+              state.maxActive = Math.max(state.maxActive, state.active);
+              const p = { en: 'A concise source-backed finding.', zh: '简明且基于来源的结论。' };
+              const finish = () => {
+                if (!state.finishes.delete(message.id)) return;
+                state.active--;
+                emit({
+                  type: 'delta',
+                  text: JSON.stringify({
+                    lead: p,
+                    points: [p, p],
+                    caution: null,
+                    flow: [],
+                    terms: [],
+                    question: null,
+                  }),
+                });
+                emit({ type: 'complete' });
+              };
+              state.finishes.set(message.id, finish);
+              if (!state.hold) finish();
+            }
+          });
+        },
+        ({ id }) => {
+          if (state.finishes.delete(id)) state.active--;
+        },
+      );
     },
     { hold, failure, accounts, defaults: DEFAULT_CONFIGURATION },
   );

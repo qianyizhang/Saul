@@ -1,6 +1,6 @@
 # Product behavior
 
-- [Saul terms and surfaces](../GLOSSARY.md)
+- [Saul terms and surfaces](../../../GLOSSARY.md#saul)
 - [Calls and summaries](calls.md) covers page capture, the reader, PDFs and retry.
 - [Browser annotations](annotations.md) covers capture, replies, evidence and retention.
 - Saul targets Google Chrome MV3. See [native bridge support](native-messaging.md) and [testing](testing.md) for platform coverage and evidence limits.

@@ -1,3 +1,4 @@
+import { installCredentialPort } from './credential-port.ts';
 import { test, expect } from './fixtures.ts';
 import { openPresetModal, settingsSection } from './driver.ts';
 import type {
@@ -88,6 +89,7 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   sandbox,
 }, info) => {
   const { worker, popup } = await sandbox.launch();
+  await worker.evaluate(installCredentialPort);
   await worker.evaluate(async (defaults) => {
     const key = 'saul_user_settings';
     const saved = ((await chrome.storage.local.get(key))[key] as Configuration) || defaults;
@@ -128,69 +130,55 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
       [key]: settings,
       saul_user_settings_recovery_backup: settings,
     });
-    const original = chrome.runtime.connectNative.bind(chrome.runtime);
     const state = {
       denied: true,
       connected: false,
       requests: [] as CredentialRequest[],
     };
     Object.assign(globalThis, { credentialFixture: state });
-    chrome.runtime.connectNative = ((host: string) => {
-      if (host !== 'com.saul.credentials') return original(host);
-      const listeners: ((packet: { id: string; event: CredentialEvent }) => void)[] = [];
-      return {
-        onMessage: {
-          addListener: (fn: (packet: { id: string; event: CredentialEvent }) => void) =>
-            listeners.push(fn),
-        },
-        onDisconnect: { addListener: () => {} },
-        disconnect: () => {},
-        postMessage: (message: { version: number; id: string; request: CredentialRequest }) => {
-          if (message.version !== 2) throw new Error('Expected signed credential protocol v2');
-          state.requests.push(message.request);
-          queueMicrotask(() => {
-            let event: CredentialEvent;
-            switch (message.request.action) {
-              case 'status':
-              case 'accounts':
-                event = state.denied
-                  ? { type: 'error', message: 'Synthetic Keychain denial' }
-                  : { type: 'result', accounts: [], apiConnected: state.connected };
-                break;
-              case 'connection-status':
-                event = {
-                  type: 'result',
-                  connection: {
-                    connected: state.connected,
-                    endpoint: 'https://api.openai.com/v1',
+    globalThis.mockCredentialPort((message, emit) => {
+      state.requests.push(message.request);
+      queueMicrotask(() => {
+        let event: CredentialEvent;
+        switch (message.request.action) {
+          case 'status':
+          case 'accounts':
+            event = state.denied
+              ? { type: 'error', message: 'Synthetic Keychain denial' }
+              : { type: 'result', accounts: [], apiConnected: state.connected };
+            break;
+          case 'connection-status':
+            event = {
+              type: 'result',
+              connection: {
+                connected: state.connected,
+                endpoint: 'https://api.openai.com/v1',
+              },
+            };
+            break;
+          case 'connection-catalog':
+            event = {
+              type: 'result',
+              catalog: {
+                fetchedAt: Date.now() / 1000,
+                models: [
+                  {
+                    id: 'future-model',
+                    name: 'Future model',
+                    capabilities: ['write'],
+                    efforts: [],
+                    defaultEffort: '',
                   },
-                };
-                break;
-              case 'connection-catalog':
-                event = {
-                  type: 'result',
-                  catalog: {
-                    fetchedAt: Date.now() / 1000,
-                    models: [
-                      {
-                        id: 'future-model',
-                        name: 'Future model',
-                        capabilities: ['write'],
-                        efforts: [],
-                        defaultEffort: '',
-                      },
-                    ],
-                  },
-                };
-                break;
-              default:
-                event = { type: 'error', message: 'Unexpected fixture operation' };
-            }
-            listeners.forEach((fn) => fn({ id: message.id, event }));
-          });
-        },
-      } as unknown as chrome.runtime.Port;
-    }) as typeof chrome.runtime.connectNative;
+                ],
+              },
+            };
+            break;
+          default:
+            event = { type: 'error', message: 'Unexpected fixture operation' };
+        }
+        emit(event);
+      });
+    });
   }, DEFAULT_CONFIGURATION);
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();

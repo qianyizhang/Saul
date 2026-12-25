@@ -22,6 +22,7 @@ export function createBoardService(options: {
     if (!isRecord(args)) throw new Error('Expected diagnostic arguments');
     switch (name) {
       case 'diagnostics_info':
+        if (args.tools) return { tools };
         return {
           app: 'Saul Tab board',
           version: '1.4.0',
@@ -31,8 +32,6 @@ export function createBoardService(options: {
           appObservations:
             'Untrusted app-origin reports; server observations have separate interaction IDs',
         };
-      case 'diagnostics_tools':
-        return { tools };
       case 'diagnostics_append': {
         const event = eventSchema.parse(args.event);
         if (
@@ -43,23 +42,6 @@ export function createBoardService(options: {
           throw new Error('Unknown observation method');
         store.append({ ...event, source: 'app' });
         return { stored: !store.error };
-      }
-      case 'diagnostics_events':
-        return {
-          events: store.events
-            .filter(
-              (e) =>
-                e.source === 'server' && (!args.interaction || e.interaction === args.interaction),
-            )
-            .slice(-(typeof args.limit === 'number' ? args.limit : 20))
-            .map((event) =>
-              Object.fromEntries(Object.entries(event).filter(([key]) => key !== 'payload')),
-            ),
-        };
-      case 'diagnostics_event': {
-        const event = store.events.find((e) => e.id === args.id);
-        if (!event) throw new Error('Observation expired or belongs to another server');
-        return { event };
       }
       case 'diagnostics_capture':
         return store.capture(String(args.interaction));

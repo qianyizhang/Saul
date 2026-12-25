@@ -39,6 +39,7 @@ struct ConnectionCatalogCache {
     let decoder = JSONDecoder()
     for (key, value) in object {
       guard
+        key.hasPrefix("api:") || key.hasPrefix("plan:"),
         let bytes = try? JSONSerialization.data(
           withJSONObject: value, options: [.fragmentsAllowed]),
         let entry = try? decoder.decode(Entry.self, from: bytes),

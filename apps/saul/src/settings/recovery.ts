@@ -105,7 +105,6 @@ const fieldNames: Record<string, string> = {
   selectedRecipeId: 'Default action',
   systemPrompt: 'Instructions',
   template: 'Prompt template',
-  planAccountId: 'Plan account',
   config: 'Connection details',
   responseLanguage: 'Response language',
   sharedCredentials: 'Credential owner',
@@ -203,18 +202,9 @@ export function reviewSettings(
       };
       const config = merged.configuration;
       if (!object(config)) throw new Error('The reviewed configuration is unavailable.');
-      const { planAccountId, ...owned } = merged;
-      const latestSettings = settingsFromDraft(latest);
       const settings = decodeConfiguration({
-        ...latestSettings,
-        ...owned,
-        chatgptPlan:
-          latestSettings.chatgptPlan || planAccountId !== undefined
-            ? {
-                ...(latestSettings.chatgptPlan ?? { model: '' }),
-                accountId: planAccountId,
-              }
-            : undefined,
+        ...settingsFromDraft(latest),
+        ...merged,
         ...encodeDraftConnections(
           ordered(
             merged.connections,

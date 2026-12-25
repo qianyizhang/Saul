@@ -1,6 +1,6 @@
 # EZ surfaces and use
 
-[Glossary](../GLOSSARY.md) owns names; [architecture](architecture.md) owns execution
+[Glossary](../../../GLOSSARY.md#ez) owns names; [architecture](architecture.md) owns execution
 and persistence; [design](design.md) owns presentation.
 
 | Surface                | Responsibility                                                                                                                |

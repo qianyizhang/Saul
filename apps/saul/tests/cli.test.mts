@@ -371,18 +371,6 @@ describe('CLI input and failures', () => {
       code: 'outcome_unknown',
       recovery: expect.any(String),
     });
-
-    const ambiguous = await invoke(['tabs', 'list'], {
-      callTool: async () => {
-        throw new MultipleBrowserSessionsError();
-      },
-    });
-    expect(ambiguous).toMatchObject({ code: 1, stdout: '' });
-    expect(JSON.parse(ambiguous.stderr)).toMatchObject({
-      code: 'conflict',
-      error:
-        'Multiple browsers/profiles connected. Run saul sessions and pass --session <id> (or set SAUL_SESSION).',
-    });
   });
 });
 

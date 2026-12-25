@@ -44,4 +44,4 @@ since evolved:
 
 Native SwiftUI and screenshot review remain per [ADR 0001](0001-screenshot-first-design-review.md).
 Full Jinja, multi-device sync, action import/export and per-field validation remain
-deferred; candidates live in [roadmap](../roadmap.md).
+deferred; candidates live in [Candidates](../../README.md#candidates).

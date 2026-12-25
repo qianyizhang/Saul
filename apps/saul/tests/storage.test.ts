@@ -224,14 +224,9 @@ it('searches frozen prompts across visible attempts and retains quotes saved in 
   ])
     expect(await search(query)).toEqual(['search-selection']);
   expect(await search('50ANY_exact')).toEqual([]);
-  await store.run({
-    operation: 'history',
-    operationId: randomUUID(),
-    owner,
-    command: {
-      kind: 'mask',
-      target: { collection: 'library', id: 'search-selection', entryId: 'search-old' },
-    },
+  store.connection.exec({
+    sql: "UPDATE history_entry SET masked_at=? WHERE collection='library-browser' AND id='search-old'",
+    bind: [Date.now()],
   });
   expect(await search('first question only')).toEqual([]);
   expect(await search('quoted older answer')).toEqual(['search-selection']);

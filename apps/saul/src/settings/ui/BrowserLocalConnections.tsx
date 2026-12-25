@@ -1,25 +1,25 @@
-import { configurationNameLimit } from '../../../shared/model/presets.ts';
 import type { SettingsOperations } from '../draft';
 import { ConnectionForm } from './ConnectionForm';
 import { ControlIcon } from '../../ui/ControlIcon';
 import { SettingsDialog } from '../../ui/SettingsDialog';
 import { useEffect, useRef, useState } from 'react';
-import { OverflowMenu } from '../../ui/OverflowMenu';
-import { connectionCapabilities } from '../../../shared/protocol/shared-presets-contract.mts';
 import type { Configuration } from '../../configuration/definition';
 import { localProfile, selectLocalProfile } from '../../configuration/connections';
 import type { DraftInspectionSettings } from '../draft-storage';
 import type { SettingsEdit } from '../draft';
 import { officialOpenAI } from '../../../shared/protocol/credentials-contract.mts';
-import { ConnectionManagement, type ConnectionManagementAction } from './ConnectionManagement';
+import {
+  ConnectionName,
+  ConnectionMenu,
+  ConnectionTitle,
+  CapabilityLabels,
+  ConnectionManagement,
+  type ConnectionManagementAction,
+} from './ConnectionManagement';
 import { SettingsModalFooter, type SaveState } from './SettingsFeedback';
 import { SettingsRecovery } from './SettingsRecovery';
 import type { RecoveryChoice, SettingsReview } from '../recovery';
-import {
-  presetCountLabel,
-  presetsUsingConnection,
-  type ConnectionChange,
-} from '../connection-management';
+import { presetsUsingConnection, type ConnectionChange } from '../connection-management';
 
 export function BrowserLocalConnections({
   actions,
@@ -156,15 +156,10 @@ export function BrowserLocalConnections({
                     onClick={() => openConnectionModal(c.key)}
                   >
                     <span className="action-row-title">
-                      <strong>{c.name}</strong>
-                      <span className="small muted standard-only">
-                        {presetCountLabel(presetCount)}
-                      </span>
+                      <ConnectionTitle connection={c} count={presetCount} />
                     </span>
                     <span className="small muted">
-                      {connectionCapabilities(c)
-                        .map((cap) => cap[0]!.toUpperCase() + cap.slice(1))
-                        .join(' · ')}
+                      <CapabilityLabels connection={c} />
                     </span>
                   </button>
                   <div className="action-row-controls">
@@ -194,40 +189,17 @@ export function BrowserLocalConnections({
                         ))}
                       </select>
                     )}
-                    <OverflowMenu label={`Manage ${c.name}`} compact className="connection-more">
-                      <button
-                        type="button"
-                        className="btn"
-                        disabled={disabled}
-                        onClick={() => openConnectionModal(c.key)}
-                      >
-                        Rename connection
-                      </button>
-                      {presetCount > 0 && (
-                        <button
-                          type="button"
-                          className="btn"
-                          disabled={managementDisabled}
-                          onClick={() => {
-                            setManagement({ key: c.key, action: 'move' });
-                            onDirty(true);
-                          }}
-                        >
-                          Move presets
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn danger"
-                        disabled={managementDisabled}
-                        onClick={() => {
-                          setManagement({ key: c.key, action: 'delete' });
-                          onDirty(true);
-                        }}
-                      >
-                        Delete connection
-                      </button>
-                    </OverflowMenu>
+                    <ConnectionMenu
+                      label={`Manage ${c.name}`}
+                      count={presetCount}
+                      disabled={managementDisabled}
+                      renameDisabled={disabled}
+                      manage={(action) => {
+                        if (action === 'rename') return openConnectionModal(c.key);
+                        setManagement({ key: c.key, action });
+                        onDirty(true);
+                      }}
+                    />
                   </div>
                 </li>
               );
@@ -311,28 +283,18 @@ export function BrowserLocalConnections({
             />
           ) : (
             <fieldset className="stack settings-fields" disabled={disabled || draft.saving}>
-              <label className="field">
-                Name
-                <input
-                  aria-label="Library connection name"
-                  value={editingConnection.name}
-                  maxLength={configurationNameLimit}
-                  onChange={(e) =>
-                    edit({
-                      type: 'connection-name',
-                      key: editingConnection.key,
-                      name: e.target.value,
-                    })
-                  }
-                />
-              </label>
+              <ConnectionName
+                local
+                value={editingConnection.name}
+                onChange={(name) =>
+                  edit({ type: 'connection-name', key: editingConnection.key, name })
+                }
+              />
               <dl className="saul-metadata">
                 <div>
                   <dt>Capabilities</dt>
                   <dd>
-                    {connectionCapabilities(editingConnection)
-                      .map((c) => c[0]!.toUpperCase() + c.slice(1))
-                      .join(' · ')}
+                    <CapabilityLabels connection={editingConnection} />
                   </dd>
                 </div>
               </dl>

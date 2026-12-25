@@ -14,7 +14,7 @@ import {
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { eventSchema, omittedPayload, type Event } from '../shared/protocol/diagnostic-events.mts';
+import { eventSchema, type Event } from '../shared/protocol/diagnostic-events.mts';
 
 const UUID = /^[a-f0-9-]{36}$/;
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -96,7 +96,7 @@ export class LogStore {
     }
   }
   append(input: Event) {
-    const event = eventSchema.parse({ ...input, payload: omittedPayload });
+    const event = eventSchema.parse(input);
     if (this.events.some((item) => item.id === event.id)) return;
     this.events.push(event);
     if (this.events.length > 500) this.events.shift();

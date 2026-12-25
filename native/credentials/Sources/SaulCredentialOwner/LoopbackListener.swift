@@ -1,16 +1,16 @@
 import Foundation
 import Network
 
-@MainActor public final class LoopbackListener {
+@MainActor package final class LoopbackListener {
   private var listener: NWListener?
   private var waiter: CheckedContinuation<[String: String], Error>?
   private var ready: CheckedContinuation<URL, Error>?
   private var connections: [NWConnection] = []
   private var expectedState = ""
   private var timer: Task<Void, Never>?
-  public init() {}
+  package init() {}
 
-  public func start(state: String) async throws -> URL {
+  package func start(state: String) async throws -> URL {
     expectedState = state
     let parameters = NWParameters.tcp
     parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
@@ -42,7 +42,7 @@ import Network
       listener.start(queue: .main)
     }
   }
-  public func callback() async throws -> [String: String] {
+  package func callback() async throws -> [String: String] {
     try await withTaskCancellationHandler {
       try Task.checkCancellation()
       return try await withCheckedThrowingContinuation { continuation in
@@ -56,7 +56,7 @@ import Network
       Task { @MainActor in self.cancel() }
     }
   }
-  public func cancel(error: Error = CancellationError()) {
+  package func cancel(error: Error = CancellationError()) {
     listener?.cancel()
     listener = nil
     timer?.cancel()
@@ -122,7 +122,7 @@ import Network
       }
     }
   }
-  public static func parse(request: String, expectedState: String) throws -> [String: String] {
+  package static func parse(request: String, expectedState: String) throws -> [String: String] {
     let first = request.components(separatedBy: "\r\n")[0].split(separator: " ")
     guard first.count == 3, first[0] == "GET", let url = URLComponents(string: String(first[1])),
       url.scheme == nil, url.host == nil, url.path == "/auth/callback"

@@ -1,3 +1,8 @@
 // Bundled only into disposable test snapshots.
-export { handleTabCall } from '../../src/native/tabs';
+import { handleTabCallUnlocked, withTabLock } from '../../src/native/tabs';
+
+export function handleTabCall(name: string, args: unknown) {
+  return withTabLock(() => handleTabCallUnlocked(name, args));
+}
+
 export { handleLocalToolCall } from '../../src/native/local-tool-call';

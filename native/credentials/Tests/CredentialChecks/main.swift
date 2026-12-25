@@ -88,41 +88,24 @@ import SaulTestSupport
           "version": version, "id": "fixture", "request": operation,
         ]), caller: caller)
     }
-    try request(["action": "status"])
-    try request(["action": "status"], version: CredentialRequest.version)
-    try expectThrows(CredentialStorageError.self) { try request(["action": "status"], version: 3) }
-    try expectThrows(CredentialStorageError.self) { try request(["action": "status"], version: 1) }
-    try expectThrows(CredentialStorageError.self) {
-      try request(["action": "connection-catalog", "connectionKey": "plan-a", "force": true])
+    let examples = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .appendingPathComponent("../../../../contracts/fixtures/credential-requests.json")
+    guard
+      let wire = try JSONSerialization.jsonObject(with: Data(contentsOf: examples))
+        as? [String: Any],
+      let version = wire["version"] as? Int,
+      let accepted = wire["accept"] as? [[String: Any]], !accepted.isEmpty,
+      let rejected = wire["reject"] as? [[String: Any]], !rejected.isEmpty
+    else { throw CheckFailure("Invalid credential request examples") }
+    try expectEqual(
+      CredentialRequest.version, version, "Saul and the signed owner must use the same envelope")
+    for operation in accepted { try request(operation) }
+    for operation in rejected {
+      try expectThrows(CredentialStorageError.self) { try request(operation) }
     }
-    for action in ["api-key-save", "api-key-status", "api-key-remove", "select"] {
-      try expectThrows(CredentialStorageError.self) { try request(["action": action]) }
-    }
-    for intent in ["display", "refresh", "check"] {
-      try request(
-        ["action": "connection-catalog", "connectionKey": "plan-a", "intent": intent],
-        version: CredentialRequest.version)
-    }
-    try expectThrows(CredentialStorageError.self) {
-      try request(
-        ["action": "connection-catalog", "connectionKey": "plan-a", "intent": "check"], version: 1)
-    }
-    for fields in [
-      ["intent": ["check"]], ["intent": "execution"], ["intent": "check", "force": false],
-    ]
-      as [[String: Any]]
-    {
-      let catalog: [String: Any] = ["action": "connection-catalog", "connectionKey": "plan-a"]
+    for unsupported in [1, version + 1] {
       try expectThrows(CredentialStorageError.self) {
-        try request(catalog.merging(fields) { _, new in new }, version: CredentialRequest.version)
-      }
-    }
-    for version in [1, CredentialRequest.version] {
-      try expectThrows(CredentialStorageError.self) {
-        try request(["action": "migration-verified"], version: version)
-      }
-      try expectThrows(CredentialStorageError.self) {
-        try request(["action": "api-key-import", "key": "fixture"], version: version)
+        try request(["action": "status"], version: unsupported)
       }
     }
     for action in ["api-chat", "generate"] {
@@ -161,8 +144,7 @@ import SaulTestSupport
       try request(["action": "login", "consent": 1])
     }
     let namedRegistration = ["action": "login", "suggestedAppName": "Saul 0123456789AB"]
-    try request(namedRegistration, version: CredentialRequest.version)
-    try expectThrows(CredentialStorageError.self) { try request(namedRegistration, version: 1) }
+    try request(namedRegistration)
     try expectThrows(CredentialStorageError.self) {
       try request(
         ["action": "login", "suggestedAppName": "Saul 0123456789AB\n"],

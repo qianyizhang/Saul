@@ -40,8 +40,6 @@ interface InstallationJournal {
   id: string;
   next: string;
   previous: string | null;
-  legacy: boolean;
-  hadBin: boolean;
   registrations: RegistrationChange[];
 }
 interface InstallationTicket {
@@ -403,8 +401,8 @@ function recover(root: string, io: InstallationFs) {
     !transactionPattern.test(journal.id) ||
     !generationPattern.test(journal.next) ||
     (journal.previous !== null && !generationPattern.test(journal.previous)) ||
-    journal.legacy !== false ||
-    typeof journal.hadBin !== 'boolean' ||
+    ('legacy' in journal && journal.legacy !== false) ||
+    ('hadBin' in journal && journal.hadBin !== (journal.previous !== null)) ||
     !Array.isArray(journal.registrations)
   )
     throw new Error('Invalid installation recovery journal; preserve it for inspection.');
@@ -477,7 +475,7 @@ function recover(root: string, io: InstallationFs) {
       atomicFile(item.path, Buffer.from(item.before.data, 'base64'), item.before.mode, io);
     else if (now) io.unlinkSync(item.path);
   }
-  if (!journal.previous && !journal.hadBin) removeExpectedLink(join(root, 'bin'), 'bridge/bin', io);
+  if (!journal.previous) removeExpectedLink(join(root, 'bin'), 'bridge/bin', io);
   io.unlinkSync(path);
   syncDirectory(root, io);
 }
@@ -585,8 +583,6 @@ function activate(
     id,
     next: name,
     previous: previous?.generation ?? null,
-    legacy: false,
-    hadBin: Boolean(info(join(root, 'bin'), io)),
     registrations,
   };
   atomicFile(join(root, '.install-transaction.json'), JSON.stringify(journal), 0o600, io);

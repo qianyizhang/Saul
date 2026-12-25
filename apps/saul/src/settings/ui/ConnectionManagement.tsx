@@ -1,17 +1,121 @@
 import { configurationNameLimit } from '../../../shared/model/presets.ts';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { OverflowMenu } from '../../ui/OverflowMenu';
 import { SettingsDialog } from '../../ui/SettingsDialog';
 import { useConfirmation } from '../../ui/ConfirmationProvider';
 import type { Configuration } from '../../configuration/definition';
-import type { ConnectionDefinition } from '../../../shared/protocol/shared-presets-contract.mts';
+import {
+  connectionCapabilities,
+  type ConnectionDefinition,
+} from '../../../shared/protocol/shared-presets-contract.mts';
 import {
   compatibleDestination,
+  presetCountLabel,
   connectionManagementLabel,
   presetsUsingConnection,
   type ConnectionChange,
 } from '../connection-management';
 
 export type ConnectionManagementAction = ConnectionChange['action'];
+
+export function ConnectionTitle({
+  connection,
+  count,
+}: {
+  connection: ConnectionDefinition;
+  count: number;
+}) {
+  return (
+    <>
+      <strong>{connection.name}</strong>
+      <span className="small muted standard-only">{presetCountLabel(count)}</span>
+    </>
+  );
+}
+
+export function CapabilityLabels({
+  connection,
+  badges = false,
+}: {
+  connection: ConnectionDefinition;
+  badges?: boolean;
+}) {
+  const labels = connectionCapabilities(connection).map((c) => c[0]!.toUpperCase() + c.slice(1));
+  return badges
+    ? labels.map((label) => (
+        <span key={label} className="badge">
+          {label}
+        </span>
+      ))
+    : labels.join(' · ');
+}
+
+export function ConnectionName({
+  value,
+  onChange,
+  local = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  local?: boolean;
+}) {
+  return (
+    <label className="field">
+      {local ? 'Name' : 'Connection name'}
+      <input
+        name="name"
+        aria-label={local ? 'Library connection name' : undefined}
+        required={!local}
+        maxLength={configurationNameLimit}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
+export function ConnectionMenu({
+  label,
+  count,
+  disabled,
+  renameDisabled = disabled,
+  manage,
+  children,
+}: {
+  label: string;
+  count: number;
+  disabled: boolean;
+  renameDisabled?: boolean;
+  manage: (action: ConnectionManagementAction) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <OverflowMenu label={label} compact className="connection-more">
+      <button
+        type="button"
+        className="btn"
+        disabled={renameDisabled}
+        onClick={() => manage('rename')}
+      >
+        Rename connection
+      </button>
+      {count > 0 && (
+        <button type="button" className="btn" disabled={disabled} onClick={() => manage('move')}>
+          Move presets
+        </button>
+      )}
+      {children}
+      <button
+        type="button"
+        className="btn danger"
+        disabled={disabled}
+        onClick={() => manage('delete')}
+      >
+        Delete connection
+      </button>
+    </OverflowMenu>
+  );
+}
 
 export function ConnectionManagement({
   action,
@@ -110,18 +214,7 @@ export function ConnectionManagement({
           </p>
         )}
         <fieldset className="stack settings-fields" disabled={saving}>
-          {action === 'rename' && (
-            <label className="field">
-              Connection name
-              <input
-                name="name"
-                required
-                maxLength={configurationNameLimit}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-          )}
+          {action === 'rename' && <ConnectionName value={name} onChange={setName} />}
           {action === 'move' &&
             (destinations.length ? (
               <>

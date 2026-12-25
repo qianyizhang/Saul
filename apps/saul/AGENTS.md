@@ -1,7 +1,7 @@
 # Working on Saul
 
 Start with [architecture](docs/architecture.md), [product behavior](docs/product.md)
-and [browser terminology](GLOSSARY.md). The [root guide](../../AGENTS.md)
+and [browser terminology](../../GLOSSARY.md#saul). The [root guide](../../AGENTS.md)
 owns the workspace gates, design review, artifacts and ADRs.
 
 - Extend the [operation registry](shared/protocol/protocol.mts) for tab and page

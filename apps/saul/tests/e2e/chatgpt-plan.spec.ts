@@ -1,3 +1,4 @@
+import { installCredentialPort } from './credential-port.ts';
 import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
 import { openPresetModal, settingsSection } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
@@ -10,10 +11,7 @@ import {
 } from './driver.ts';
 import type { PlanRequest, PlanEvent } from '../../shared/protocol/credential-plan.mts';
 import { DEFAULT_CONFIGURATION, type Configuration } from '../../src/configuration/definition';
-import type {
-  CredentialRequest,
-  CredentialEvent,
-} from '../../shared/protocol/credentials-contract.mts';
+import type { CredentialRequest } from '../../shared/protocol/credentials-contract.mts';
 import {
   DEFAULT_CONNECTIONS,
   type SharedPresets,
@@ -28,6 +26,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
   const initialApiRequests = fixtureServer.requests.length;
   // Replace only the OS transport. UI, sender validation, offscreen runner and
   // durable database are production code; no native registration or real quota.
+  await worker.evaluate(installCredentialPort);
   await worker.evaluate(
     async ({ connections, defaults }) => {
       const saved =
@@ -97,105 +96,85 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
         sendGeneration: (_event: PlanEvent) => {},
       };
       Object.assign(globalThis, { planFixture: state });
-      const original = chrome.runtime.connectNative.bind(chrome.runtime);
-      chrome.runtime.connectNative = ((host: string) => {
-        if (host !== 'com.saul.credentials') return original(host);
-        const listeners: ((m: { id: string; event: CredentialEvent }) => void)[] = [];
-        return {
-          onMessage: {
-            addListener: (fn: (m: { id: string; event: CredentialEvent }) => void) =>
-              listeners.push(fn),
-          },
-          onDisconnect: { addListener: () => {} },
-          postMessage: (message: {
-            version: number;
-            id: string;
-            request: CredentialRequest;
-            cancel?: boolean;
-          }) => {
-            if (message.cancel) {
-              state.cancelled = true;
-              return;
+      globalThis.mockCredentialPort(
+        (message, emit) => {
+          state.requests.push(message.request);
+          const account = {
+            id: 'oaiapp_fixture',
+            label: 'Fixture account · fixture',
+            signedIn: state.signedIn,
+            planEnabled: state.signedIn,
+          };
+          queueMicrotask(() => {
+            switch (message.request.action) {
+              case 'connection-capabilities':
+                emit({ type: 'result', connectionCoordination: 1 });
+                break;
+              case 'connection-setups':
+                emit({ type: 'result', connectionSetups: [] });
+                break;
+              case 'status':
+                emit({ type: 'result', accounts: [account], apiConnected: false });
+                break;
+              case 'connection-status':
+                emit({
+                  type: 'result',
+                  connection: {
+                    connected: state.signedIn,
+                    identity: account.label,
+                    signedIn: state.signedIn,
+                  },
+                });
+                break;
+              case 'connection-catalog':
+                emit({
+                  type: 'result',
+                  catalog: {
+                    fetchedAt: Date.now() / 1000,
+                    models: [
+                      {
+                        id: 'plan-fixture-model',
+                        name: 'Plan fixture model',
+                        capabilities: ['write'],
+                        efforts: ['low', 'high'],
+                        defaultEffort: 'low',
+                        fastTier: 'priority',
+                      },
+                    ],
+                  },
+                });
+                break;
+              case 'accounts':
+                emit({ type: 'result', accounts: [account] });
+                break;
+              case 'logout':
+                state.signedIn = false;
+                emit({
+                  type: 'result',
+                  account: { ...account, signedIn: false, planEnabled: false },
+                });
+                break;
+              case 'generate':
+                state.sendGeneration = emit;
+                if (state.phased) return;
+                emit({ type: 'delta', text: 'A plan-backed explanation.' });
+                if (!state.hold)
+                  emit(
+                    state.fail
+                      ? {
+                          type: 'error',
+                          message: 'ChatGPT app usage limit reached. Manage usage.',
+                          reason: 'subscription_sharing_usage_limit_exceeded',
+                        }
+                      : { type: 'complete' },
+                  );
             }
-            if (message.version !== 2) throw new Error('Expected signed credential protocol v2');
-            state.requests.push(message.request);
-            const emit = (event: CredentialEvent) =>
-              listeners.forEach((fn) => fn({ id: message.id, event }));
-            const account = {
-              id: 'oaiapp_fixture',
-              label: 'Fixture account · fixture',
-              signedIn: state.signedIn,
-              planEnabled: state.signedIn,
-            };
-            queueMicrotask(() => {
-              switch (message.request.action) {
-                case 'connection-capabilities':
-                  emit({ type: 'result', connectionCoordination: 1 });
-                  break;
-                case 'connection-setups':
-                  emit({ type: 'result', connectionSetups: [] });
-                  break;
-                case 'status':
-                  emit({ type: 'result', accounts: [account], apiConnected: false });
-                  break;
-                case 'connection-status':
-                  emit({
-                    type: 'result',
-                    connection: {
-                      connected: state.signedIn,
-                      identity: account.label,
-                      signedIn: state.signedIn,
-                    },
-                  });
-                  break;
-                case 'connection-catalog':
-                  emit({
-                    type: 'result',
-                    catalog: {
-                      fetchedAt: Date.now() / 1000,
-                      models: [
-                        {
-                          id: 'plan-fixture-model',
-                          name: 'Plan fixture model',
-                          capabilities: ['write'],
-                          efforts: ['low', 'high'],
-                          defaultEffort: 'low',
-                          fastTier: 'priority',
-                        },
-                      ],
-                    },
-                  });
-                  break;
-                case 'accounts':
-                  emit({ type: 'result', accounts: [account] });
-                  break;
-                case 'logout':
-                  state.signedIn = false;
-                  emit({
-                    type: 'result',
-                    account: { ...account, signedIn: false, planEnabled: false },
-                  });
-                  break;
-                case 'generate':
-                  state.sendGeneration = emit;
-                  if (state.phased) return;
-                  emit({ type: 'delta', text: 'A plan-backed explanation.' });
-                  if (!state.hold)
-                    emit(
-                      state.fail
-                        ? {
-                            type: 'error',
-                            message: 'ChatGPT app usage limit reached. Manage usage.',
-                            reason: 'subscription_sharing_usage_limit_exceeded',
-                          }
-                        : { type: 'complete' },
-                    );
-              }
-            });
-          },
-          disconnect: () => {},
-        } as unknown as chrome.runtime.Port;
-      }) as typeof chrome.runtime.connectNative;
+          });
+        },
+        () => {
+          state.cancelled = true;
+        },
+      );
     },
     {
       defaults: DEFAULT_CONFIGURATION,

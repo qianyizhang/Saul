@@ -70,7 +70,6 @@ export type SettingsEdit =
       name?: string;
     }
   | { type: 'connection-profile'; key: string; profileId: string }
-  | { type: 'plan-account'; accountId: string }
   | { type: 'add-connection'; id: string }
   | { type: 'preset-profile'; id: string }
   | { type: 'remove-preset' }
@@ -278,14 +277,6 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
         values: next,
       };
     }
-    case 'plan-account':
-      return {
-        ...draft,
-        values: {
-          ...settings,
-          planAccountId: edit.accountId,
-        },
-      };
     case 'connection': {
       const profile = settings.profiles?.find((p) => p.id === edit.id);
       if (!profile) throw new Error('Choose an existing connection.');

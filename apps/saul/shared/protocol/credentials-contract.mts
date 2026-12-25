@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { MAX_IMAGE_BASE64_LENGTH } from '../model/image.ts';
 import {
   validConnectionGeneration,
@@ -18,7 +19,7 @@ import {
   validConnectionEndpoint,
   validImageSize,
   validImageQuality,
-  validImageFormat,
+  IMAGE_OPTIONS,
   validSpeechVoice,
 } from './shared-presets-contract.mts';
 import {
@@ -39,67 +40,101 @@ export function officialOpenAI(baseUrl: string): boolean {
     baseUrl.replace(/\/+$/, ''),
   );
 }
-export type ConnectionCatalogIntent = 'display' | 'refresh' | 'check';
+const catalogIntent = z.enum(['display', 'refresh', 'check']);
+export type ConnectionCatalogIntent = z.infer<typeof catalogIntent>;
+const connectionKey = z.string().refine(validConnectionKey);
+const endpoint = z.string().refine(validConnectionEndpoint);
+const token = z.string().refine(validConnectionToken);
+const identifier = z.string().min(1).max(256);
+const generation = {
+  model: identifier,
+  connectionKey: connectionKey.optional(),
+  runGeneration: z.string().refine(validConnectionGeneration).optional(),
+};
+
+const credentialOperation = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('status') }),
+  z.strictObject({ action: z.literal('connection-capabilities') }),
+  z.strictObject({ action: z.literal('connection-setups') }),
+  z
+    .strictObject({
+      action: z.literal('connection-run-hold'),
+      connectionKey: connectionKey.optional(),
+      accountId: identifier.optional(),
+    })
+    .refine((request) => !!request.connectionKey || !!request.accountId),
+  z.strictObject({
+    action: z.literal('connection-setup-hold'),
+    connectionKey,
+    accountId: identifier.optional(),
+    operationId: token,
+    previousToken: token.optional(),
+  }),
+  z.strictObject({ action: z.literal('connection-setup-release'), connectionKey, token }),
+  z.strictObject({
+    action: z.literal('confirm-app-name'),
+    accountId: identifier,
+    suggestedAppName: z.string().refine(validSuggestedAppName),
+    setupToken: token.optional(),
+  }),
+  z.strictObject({ action: z.literal('connection-status'), connectionKey }),
+  z.strictObject({
+    action: z.literal('connection-catalog'),
+    connectionKey,
+    intent: catalogIntent.optional(),
+  }),
+  z.strictObject({
+    action: z.literal('connection-key-save'),
+    connectionKey,
+    endpoint,
+    key: z
+      .string()
+      .max(512)
+      .regex(/^[!-~]*$/),
+    setupToken: token.optional(),
+  }),
+  z.strictObject({
+    action: z.literal('connection-key-remove'),
+    connectionKey,
+    endpoint,
+    setupToken: token.optional(),
+  }),
+  z.strictObject({ action: z.literal('connection-key-status'), connectionKey, endpoint }),
+  z.strictObject({
+    action: z.literal('api-chat'),
+    ...generation,
+    systemPrompt: z.string().max(100_000),
+    userPrompt: z.string().min(1).max(200_000),
+    images: z.custom<string[]>(validVisionImages).optional(),
+    temperature: z.number().min(0).max(2).optional(),
+    maxTokens: z.int().min(1).max(1_000_000).optional(),
+  }),
+  z.strictObject({
+    action: z.literal('api-realtime'),
+    ...generation,
+    model: identifier.regex(/^gpt-realtime(?:-[a-z0-9.]+)*$/),
+    voice: z.string().refine(validSpeechVoice),
+  }),
+  z
+    .strictObject({
+      action: z.literal('api-image'),
+      ...generation,
+      prompt: z.string().min(1).max(32_000),
+      size: z.string().refine(validImageSize),
+      quality: z.string().refine(validImageQuality),
+      outputFormat: z.enum(IMAGE_OPTIONS.outputFormat),
+    })
+    .refine(
+      (request) => request.outputFormat !== 'gif' || request.model.startsWith('gpt-image-2.6-'),
+    ),
+]);
+
 export type CredentialRequest =
   | Exclude<PlanRequest, { action: 'login' | 'logout' | 'generate' }>
   | (Extract<PlanRequest, { action: 'login' | 'logout' }> & { setupToken?: string })
   | (Extract<PlanRequest, { action: 'generate' }> & { runGeneration?: string })
-  | { action: 'connection-capabilities' | 'connection-setups' }
-  | { action: 'connection-run-hold'; connectionKey?: string; accountId?: string }
-  | {
-      action: 'connection-setup-hold';
-      connectionKey: string;
-      accountId?: string;
-      operationId: string;
-      previousToken?: string;
-    }
-  | { action: 'connection-setup-release'; connectionKey: string; token: string }
-  | { action: 'confirm-app-name'; accountId: string; suggestedAppName: string; setupToken?: string }
-  | { action: 'connection-status'; connectionKey: string }
-  | { action: 'connection-catalog'; connectionKey: string; intent?: ConnectionCatalogIntent }
-  | {
-      action: 'connection-key-save';
-      connectionKey: string;
-      endpoint: string;
-      key: string;
-      setupToken?: string;
-    }
-  | {
-      action: 'connection-key-remove';
-      connectionKey: string;
-      endpoint: string;
-      setupToken?: string;
-    }
-  | { action: 'connection-key-status'; connectionKey: string; endpoint: string }
-  | { action: 'status' }
-  | {
-      action: 'api-chat';
-      runGeneration?: string;
-      connectionKey?: string;
-      model: string;
-      systemPrompt: string;
-      userPrompt: string;
-      images?: string[];
-      temperature?: number;
-      maxTokens?: number;
-    }
-  | {
-      action: 'api-realtime';
-      model: string;
-      voice: string;
-      connectionKey?: string;
-      runGeneration?: string;
-    }
-  | {
-      action: 'api-image';
-      runGeneration?: string;
-      connectionKey?: string;
-      prompt: string;
-      model: string;
-      size: string;
-      quality: string;
-      outputFormat: 'png' | 'gif';
-    };
+  | z.input<typeof credentialOperation>;
+
 type CredentialSummary = PlanResults['accounts'] & {
   apiConnected?: boolean;
   selectedAccountId?: string;
@@ -170,144 +205,44 @@ const text = (value: unknown, max: number, empty = false): value is string =>
 export function validateCredentialRequest(value: unknown): asserts value is CredentialRequest {
   if (!isRecord(value) || typeof value.action !== 'string')
     throw new Error('Invalid Saul credential operation.');
-  const setupTokenActions = [
-    'login',
-    'logout',
-    'confirm-app-name',
-    'connection-key-save',
-    'connection-key-remove',
-  ];
-  const generationActions = ['generate', 'api-chat', 'api-realtime', 'api-image'];
   if (
-    (Object.hasOwn(value, 'setupToken') &&
-      (!setupTokenActions.includes(value.action) || !validConnectionToken(value.setupToken))) ||
-    (Object.hasOwn(value, 'runGeneration') &&
-      (!generationActions.includes(value.action) ||
-        !validConnectionGeneration(value.runGeneration)))
+    (Object.hasOwn(value, 'setupToken') && !validConnectionToken(value.setupToken)) ||
+    (Object.hasOwn(value, 'runGeneration') && !validConnectionGeneration(value.runGeneration))
   )
     throw new Error('Invalid connection coordination request.');
   if (['accounts', 'login', 'logout', 'models', 'generate'].includes(value.action)) {
-    const { setupToken, runGeneration, ...plan } = value;
-    void setupToken;
-    void runGeneration;
+    const plan = { ...value };
+    if (value.action === 'login' || value.action === 'logout') delete plan.setupToken;
+    if (value.action === 'generate') delete plan.runGeneration;
     validatePlanRequest(plan);
     return;
   }
-  const operations: Record<string, string[]> = {
-    status: [],
-    'connection-capabilities': [],
-    'connection-setups': [],
-    'connection-run-hold': ['connectionKey', 'accountId'],
-    'connection-setup-hold': ['connectionKey', 'accountId', 'operationId', 'previousToken'],
-    'connection-setup-release': ['connectionKey', 'token'],
-    'confirm-app-name': ['accountId', 'suggestedAppName', 'setupToken'],
-    'connection-status': ['connectionKey'],
-    'connection-catalog': ['connectionKey', 'intent'],
-    'connection-key-save': ['connectionKey', 'endpoint', 'key', 'setupToken'],
-    'connection-key-remove': ['connectionKey', 'endpoint', 'setupToken'],
-    'connection-key-status': ['connectionKey', 'endpoint'],
-    'api-chat': [
-      'model',
-      'systemPrompt',
-      'userPrompt',
-      'images',
-      'temperature',
-      'maxTokens',
-      'connectionKey',
-      'runGeneration',
-    ],
-    'api-realtime': ['model', 'voice', 'connectionKey', 'runGeneration'],
-    'api-image': [
-      'prompt',
-      'model',
-      'size',
-      'quality',
-      'outputFormat',
-      'connectionKey',
-      'runGeneration',
-    ],
-  };
-  const fields = operations[value.action];
-  if (!fields || Object.keys(value).some((key) => key !== 'action' && !fields.includes(key)))
-    throw new Error('Unsupported Saul credential operation.');
-  if (
-    value.action === 'confirm-app-name' &&
-    (!text(value.accountId, 256) || !validSuggestedAppName(value.suggestedAppName))
-  )
-    throw new Error('Invalid ChatGPT app name confirmation.');
-  if (
-    ((value.action.startsWith('connection-') &&
-      !['connection-capabilities', 'connection-setups', 'connection-run-hold'].includes(
-        value.action,
-      )) ||
-      value.connectionKey !== undefined) &&
-    !validConnectionKey(value.connectionKey)
-  )
-    throw new Error('Choose a saved connection.');
-  if (
-    ((value.action === 'connection-run-hold' || value.action === 'connection-setup-hold') &&
-      value.accountId !== undefined &&
-      !text(value.accountId, 256)) ||
-    (value.action === 'connection-run-hold' &&
-      value.connectionKey === undefined &&
-      value.accountId === undefined) ||
-    (value.action === 'connection-setup-hold' &&
-      (!validConnectionToken(value.operationId) ||
-        (value.previousToken !== undefined && !validConnectionToken(value.previousToken)))) ||
-    (value.action === 'connection-setup-release' && !validConnectionToken(value.token))
-  )
-    throw new Error('Invalid connection coordination request.');
-  if (
-    value.intent !== undefined &&
-    value.intent !== 'display' &&
-    value.intent !== 'refresh' &&
-    value.intent !== 'check'
-  )
-    throw new Error('Invalid catalog intent.');
-  if (value.action === 'connection-key-status' && !validConnectionEndpoint(value.endpoint))
-    throw new Error('Enter a valid endpoint.');
-  if (value.action === 'connection-key-save' || value.action === 'connection-key-remove') {
-    if (
-      !validConnectionEndpoint(value.endpoint) ||
-      (value.action === 'connection-key-save' &&
-        (!text(value.key, 512, true) || !/^[!-~]*$/.test(value.key)))
-    )
+  if (credentialOperation.safeParse(value).success) return;
+  // Never echo submitted credentials or raw validation issues across the bridge.
+  switch (value.action) {
+    case 'api-image':
+      throw new Error(
+        'Choose a supported Draw model and image options. GIF requires GPT Image 2.6.',
+      );
+    case 'api-chat':
+      throw new Error('Invalid OpenAI API request.');
+    case 'api-realtime':
+      throw new Error('Choose a supported Realtime model and voice.');
+    case 'connection-key-save':
+    case 'connection-key-remove':
+    case 'connection-key-status':
       throw new Error('Enter a valid endpoint and key without spaces.');
+    case 'connection-catalog':
+      throw new Error('Choose a saved connection and a valid catalog intent.');
+    case 'confirm-app-name':
+      throw new Error('Invalid ChatGPT app name confirmation.');
+    case 'connection-run-hold':
+    case 'connection-setup-hold':
+    case 'connection-setup-release':
+      throw new Error('Invalid connection coordination request.');
+    default:
+      throw new Error('Unsupported Saul credential operation.');
   }
-  if (
-    value.action === 'api-image' &&
-    (!text(value.prompt, 32_000) ||
-      !text(value.model, 256) ||
-      !validImageSize(value.size) ||
-      !validImageQuality(value.quality) ||
-      !validImageFormat(value.outputFormat) ||
-      (value.outputFormat === 'gif' && !value.model.startsWith('gpt-image-2.6-')))
-  )
-    throw new Error('Choose a supported Draw model and image options. GIF requires GPT Image 2.6.');
-  if (
-    value.action === 'api-chat' &&
-    (!text(value.model, 256) ||
-      !text(value.systemPrompt, 100_000, true) ||
-      !text(value.userPrompt, 200_000) ||
-      (value.images !== undefined && !validVisionImages(value.images)) ||
-      (value.temperature !== undefined &&
-        (typeof value.temperature !== 'number' ||
-          !Number.isFinite(value.temperature) ||
-          value.temperature < 0 ||
-          value.temperature > 2)) ||
-      (value.maxTokens !== undefined &&
-        (!Number.isSafeInteger(value.maxTokens) ||
-          Number(value.maxTokens) < 1 ||
-          Number(value.maxTokens) > 1_000_000)))
-  )
-    throw new Error('Invalid OpenAI API request.');
-  if (
-    value.action === 'api-realtime' &&
-    (!text(value.model, 256) ||
-      !/^gpt-realtime(?:-[a-z0-9.]+)*$/.test(value.model) ||
-      !validSpeechVoice(value.voice))
-  )
-    throw new Error('Choose a supported Realtime model and voice.');
 }
 
 export function validateCredentialEvent(value: unknown): asserts value is CredentialEvent {

@@ -20,7 +20,7 @@ For shared Actions update EZ, the Saul extension and its storage helper together
 
 - **ChatGPT plan** — [Signed macOS owner](#shared-saul-credentials-on-macos) in addition to the storage helper.
 - **API routes** — Browser-owned connections keep local keys. Compatible endpoints work without ChatGPT sign-in. See [provider choices](../apps/saul/docs/product.md#settings-and-models).
-- **Native-only setup** — EZ builds and installs through Make and Apple tools without Node. [Toolchain](../apps/ez/CONTRIBUTING.md#development-setup-and-gates)
+- **Native-only setup** — EZ builds and installs through Make and Apple tools without Node. [Toolchain](../apps/ez/README.md#development-setup-and-gates)
 
 ## EZ agent access and skill
 

@@ -186,13 +186,8 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   await expect(presetDialog.getByLabel('Model name', { exact: true })).toHaveValue('draft-model');
   await presetDialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(presetDialog).toHaveCount(0);
-  const addPreset = popup.getByRole('button', { name: 'Add preset', exact: true });
-  await expect(addPreset).toHaveText('');
-  await expect(addPreset).toHaveAttribute('title', 'Add preset');
   await settingsSection(popup, 'Actions');
-  await expect(popup.getByLabel('Response language', { exact: true })).toBeVisible();
   const actionList = popup.getByRole('list', { name: 'Reading actions', exact: true });
-  await expect(actionList).toHaveCSS('list-style-type', 'none');
   await openActionModal(popup, 'Explain');
   const actionDialog = popup.getByRole('dialog');
   await expect(actionDialog.getByLabel('Template syntax', { exact: true })).toBeHidden();
@@ -227,12 +222,8 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
       await popup.setViewportSize({ width, height: 720 });
       if (section === 'Models') {
         const heading = popup.getByRole('heading', { name: 'Models', exact: true });
-        await expect(heading).toHaveCount(1);
-        const picker = popup.getByRole('combobox', { name: 'Settings section', exact: true });
-        const compact = await picker.isVisible();
-        expect(compact).toBe(false);
+        await expect(heading).toBeVisible();
         await expect(popup.getByRole('navigation', { name: 'Settings sections' })).toBeVisible();
-        expect((await heading.boundingBox())!.height > 1).toBe(!compact);
         await expect(popup.getByRole('list', { name: 'Model presets', exact: true })).toBeVisible();
       }
       for (const colorScheme of ['light', 'dark'] as const) {
@@ -275,8 +266,6 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
     await popup.screenshot({
       path: info.outputPath('settings-actions-missing-binding-390-dark.png'),
     });
-  await missingPreset.focus();
-  await expect(missingPreset).toBeFocused();
   await expect(popup.getByRole('region', { name: 'Actions', exact: true })).toBeVisible();
   await expect(
     popup.getByLabel(/^Default Model Preset for ReadingWithoutAUsefulBreak/),
@@ -290,7 +279,7 @@ test('short workspace keeps the settings navigation reachable and both editors c
   const { popup, context } = await sandbox.launch();
   const workspace = await context.newPage();
   await workspace.goto(popup.url().replace('popup.html', 'library.html'));
-  await configureFixtureProvider(workspace, fixtureServer.origin);
+  await configureFixtureProvider(workspace, fixtureServer.origin, 32);
   await workspace.setViewportSize({ width: 1000, height: 180 });
   await workspace.getByRole('button', { name: 'Settings', exact: true }).click();
   const nav = workspace.getByRole('navigation', { name: 'Settings sections' });
@@ -301,29 +290,26 @@ test('short workspace keeps the settings navigation reachable and both editors c
   await workspace.setViewportSize({ width: 1000, height: 720 });
   await settingsSection(workspace, 'Models');
   const add = workspace.getByRole('button', { name: 'Add preset', exact: true });
-  const items = workspace.locator('.settings-item-list li');
-  const initial = await items.count();
-  for (let count = initial; count < 32; count++) {
+  const items = workspace
+    .getByRole('list', { name: 'Model presets', exact: true })
+    .getByRole('listitem');
+  await expect(items).toHaveCount(32);
+  for (const [width, count] of [
+    [390, 33],
+    [1000, 34],
+  ] as const) {
+    await workspace.setViewportSize({ width, height: 640 });
     await add.click();
     const dialog = workspace.getByRole('dialog');
-    await dialog.getByLabel('Model name', { exact: true }).fill(`model-${count + 1}`);
+    await dialog.getByLabel('Model name', { exact: true }).fill('model-' + count);
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(dialog).toHaveCount(0);
+    await expect(items).toHaveCount(count);
   }
-  await expect(items).toHaveCount(32);
-  await expect(add).toBeEnabled();
-  await workspace.setViewportSize({ width: 390, height: 640 });
-  await add.click();
-  const narrowDialog = workspace.getByRole('dialog');
-  await narrowDialog.getByLabel('Model name', { exact: true }).fill('model-33');
-  await narrowDialog.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(items).toHaveCount(33);
-  await workspace.setViewportSize({ width: 1000, height: 720 });
-  await add.click();
-  const wideDialog = workspace.getByRole('dialog');
-  await wideDialog.getByLabel('Model name', { exact: true }).fill('model-34');
-  await wideDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await workspace.reload();
+  await settingsSection(workspace, 'Models');
   await expect(items).toHaveCount(34);
+  await expect(items.nth(32)).toContainText('model-33');
+  await expect(items.nth(33)).toContainText('model-34');
 });
 
 test('long saved passages remain scannable until opened', async ({

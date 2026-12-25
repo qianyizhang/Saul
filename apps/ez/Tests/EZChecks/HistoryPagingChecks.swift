@@ -113,13 +113,13 @@ import SaulTestSupport
                 page.rows, all, "Mixed-source list differs from saved-history projection"
             )
             try expectEqual(try store.page(search: "Old").total, 1, "Search missed an older saved attempt")
-            let older = HistoryTarget.entry(.browser(selectionID: "s"), .browser("older"))
-            let revision = try store.get(.browser(selectionID: "s"))?.revision
-            _ = try store.mask(older, write: HistoryWrite(expectedRevision: revision))
+            try store.execute(
+                "UPDATE history_entry SET masked_at=? WHERE collection='library-browser' AND id='older'",
+                [HistoryVisibility.milliseconds(Date())])
             try expectEqual(try store.page(search: "Old").total, 0, "Search included a masked older attempt")
             let found = try store.page(search: "needle")
             try expectEqual(found.total, 1, "Browser answer search missed the full text")
-            let detail = try store.entry(found.rows[0].recordID)
+            let detail = try store.get(found.rows[0].recordID)?.value
             try expectEqual(detail?.sourceRunID, "current", "Detail selected an active or obsolete attempt")
             try expectEqual(detail?.instructions, "Frozen", "Browser detail lost frozen instructions")
         },

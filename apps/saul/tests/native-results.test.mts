@@ -20,16 +20,14 @@ it('accepts an unselected browser and a validated current inventory', () => {
   expect(validateToolResult('saul_tabs_list', snapshot)).toEqual(snapshot);
 });
 it('rejects malformed browser results before exposing typed data', () => {
+  expect(() => validateToolResult('saul_tabs_list', null)).toThrow('Invalid browser result');
   for (const invalid of [
-    null,
     {},
     { ...snapshot, tabs: [{ id: 10 }] },
     { ...snapshot, windows: [{ id: '1', focused: false }] },
   ]) {
     expect(() => validateToolResult('saul_tabs_list', invalid)).toThrow('Invalid browser result');
-    expect(() => workspaceState({ ...state, snapshot: invalid === null ? {} : invalid })).toThrow(
-      'Invalid Saul workspace',
-    );
+    expect(() => workspaceState({ ...state, snapshot: invalid })).toThrow('Invalid Saul workspace');
   }
 });
 it('checks that annotation outcomes match the requested changes', () => {
@@ -41,7 +39,6 @@ it('checks that annotation outcomes match the requested changes', () => {
       changes: [{ id: 'one', revision: 1, operationId: 'purge', action: 'purge' }],
     },
   };
-  expect(validateToolResult('saul_annotations', { records: [] })).toEqual({ records: [] });
   expect(validateToolResult('saul_annotations', { outcomes: [{ id: 'one' }] }, args)).toEqual({
     outcomes: [{ id: 'one' }],
   });

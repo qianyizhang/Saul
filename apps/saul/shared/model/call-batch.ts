@@ -186,10 +186,6 @@ export const activeItem = (item: DigestItem) =>
   ['queued', 'capturing', 'running', 'saving'].includes(item.status);
 
 export interface DigestDbOperations {
-  DB_DIGEST_ITEMS_PAGE: {
-    payload: { id: string; limit?: number; cursor?: string };
-    result: { items: DigestItem[]; cursor?: string };
-  };
   DB_DIGEST_ACTION_REVISIONS: { payload: undefined; result: string[] };
   DB_DIGEST_FIND: {
     payload: { urls: string[]; actionRevision?: string; actionPresetId?: string };

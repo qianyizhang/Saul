@@ -26,7 +26,7 @@ const tabView = (tab: Tab) => ({
   discarded: tab.discarded ?? false,
 });
 
-export function sortBlocks(tabs: Tab[], by: 'title' | 'domain', descending = false) {
+function sortBlocks(tabs: Tab[], by: 'title' | 'domain', descending = false) {
   const blocks: Tab[][] = [];
   const groups = new Map<number, Tab[]>();
   for (const tab of [...tabs].sort((a, b) => a.index - b.index)) {
@@ -61,9 +61,6 @@ export function withTabLock<T>(operation: () => Promise<T>): Promise<T> {
   const task = operationQueue.then(operation);
   operationQueue = task.catch(() => undefined);
   return task;
-}
-export function handleTabCall(name: string, args: Args = {}) {
-  return withTabLock(() => handleTabCallUnlocked(name, args));
 }
 // Shared by the native bridge and trusted extension workspace, never webpage callers.
 export function handleTabCallUnlocked(name: 'saul_tabs_list', args?: Args): Promise<TabSnapshot>;

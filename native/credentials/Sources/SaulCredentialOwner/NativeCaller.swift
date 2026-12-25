@@ -4,9 +4,9 @@ import SaulCredentialClient
 import Security
 import os
 
-public enum NativeCaller {
+package enum NativeCaller {
   private static let log = Logger(subsystem: "local.saul.credentials", category: "Caller")
-  public static func authorize(arguments: [String], extensionIDs: [String]) throws
+  package static func authorize(arguments: [String], extensionIDs: [String]) throws
     -> CredentialCaller
   {
     let caller: CredentialCaller

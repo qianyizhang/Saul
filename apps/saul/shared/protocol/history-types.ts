@@ -97,10 +97,6 @@ export interface DbOperations
   DB_PASSAGE: { payload: { selectionId: string }; result: Passage | undefined };
   DB_CONTEXT: { payload: { selectionId: string; runId?: string }; result: ResolvedContext };
   DB_INPUT: { payload: { selectionId: string; runId?: string }; result: RunInput | undefined };
-  DB_READING_ATTEMPTS_PAGE: {
-    payload: { selectionId: string; limit?: number; cursor?: string };
-    result: { items: RunResult[]; cursor?: string };
-  };
   DB_RUNS: { payload: { selectionId: string }; result: RunResult[] };
   DB_VIEW: { payload: { selectionId: string; runId: string }; result: void };
   DB_UNREAD: { payload: undefined; result: number };

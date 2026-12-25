@@ -122,7 +122,7 @@ import SaulTestSupport
             try expect(try store.load().isEmpty, "Deleted images left a visible history record")
             let masked = try store.get(entry.recordID, visibility: .masked)
             _ = try store.purge(
-                .record(entry.recordID), write: HistoryWrite(expectedRevision: masked?.revision))
+                entry.recordID, write: HistoryWrite(expectedRevision: masked?.revision))
             try expectEqual(
                 try historySQL(store.url, "SELECT count(*) FROM ez_entry"), "0",
                 "Image row survived permanent deletion")

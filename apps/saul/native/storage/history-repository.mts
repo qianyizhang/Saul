@@ -14,7 +14,7 @@ import type { SqlDatabase } from './sql.ts';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const retention = 365 * DAY_MS;
 type Command = HistoryRequest['command'];
-type Target = { collection: 'library' | 'calls' | 'annotations'; id: string; entryId?: string };
+type Target = { collection: 'library' | 'calls' | 'annotations'; id: string };
 type Collection = 'library-browser' | 'library-native' | 'calls' | 'annotations';
 type Key = { collection: Collection; id: string; owner: string; entryId?: string };
 type Reply = { type: 'result'; value: unknown; revision?: number };
@@ -37,14 +37,12 @@ function key(target: Target, owner: string): Key {
     return {
       collection: native ? 'library-native' : 'library-browser',
       id: native ? target.id.slice(3) : target.id,
-      entryId: native ? target.entryId?.replace(/^ez:/, '') : target.entryId,
       owner: '',
     };
   }
   return {
     collection: target.collection,
     id: target.id,
-    entryId: target.entryId,
     owner: target.collection === 'annotations' ? owner : '',
   };
 }
@@ -337,29 +335,14 @@ export class HistoryRepository {
       });
       return 0;
     }
-    if (command.kind === 'clear') {
-      if (command.collection === 'calls') {
-        this.db.exec('DELETE FROM digest_batch;');
-      } else {
-        this.db.exec({ sql: 'DELETE FROM browser_annotation WHERE owner=?', bind: [owner] });
-      }
-      return 0;
-    }
     if (command.kind !== 'mask' && command.kind !== 'restore' && command.kind !== 'purge')
       throw new Error('Unsupported History lifecycle operation.');
     const target = key(command.target, owner);
-    if (
-      target.collection === 'library-native' &&
-      target.entryId !== undefined &&
-      target.entryId !== target.id
-    )
-      throw new Error('Saved History entry is unavailable.');
     const current = this.revision(target);
     if (current === undefined) throw new Error('Saved History record is unavailable.');
     if (command.kind === 'purge') {
       if (
         command.target.collection === 'library' &&
-        !target.entryId &&
         (typeof command.expectedRevision !== 'number' ||
           !this.db.selectValue(
             'SELECT 1 FROM history_record WHERE collection=? AND id=? AND owner=? AND masked_at IS NOT NULL',
@@ -368,32 +351,10 @@ export class HistoryRepository {
       )
         throw new Error('Choose a current record in Recently deleted.');
       if (!this.purge(target)) throw new Error('Saved History entry is unavailable.');
-      return target.entryId ? (this.revision(target) ?? current + 1) : current + 1;
+      return current + 1;
     }
     const maskedAt = command.kind === 'mask' ? Date.now() : null;
-    if (target.entryId) {
-      this.db.exec({
-        sql: 'UPDATE history_entry SET masked_at=? WHERE collection=? AND record_id=? AND owner=? AND id=? AND masked_at IS NOT ? AND (masked_at IS NULL OR ? IS NULL)',
-        bind: [
-          maskedAt,
-          target.collection,
-          target.id,
-          target.owner,
-          target.entryId,
-          maskedAt,
-          maskedAt,
-        ],
-      });
-      if (this.db.changes())
-        this.entryEvent(target, command.kind === 'mask' ? 'entry-masked' : 'entry-restored');
-      else if (
-        !this.db.selectValue(
-          'SELECT 1 FROM history_entry WHERE collection=? AND record_id=? AND owner=? AND id=?',
-          [target.collection, target.id, target.owner, target.entryId],
-        )
-      )
-        throw new Error('Saved History entry is unavailable.');
-    } else if (target.collection === 'annotations') {
+    if (target.collection === 'annotations') {
       const body =
         maskedAt === null ? "json_remove(body,'$.deletedAt')" : "json_set(body,'$.deletedAt',?)";
       const changed = maskedAt === null ? 'deleted_at IS NOT NULL' : 'deleted_at IS NULL';

@@ -1,3 +1,4 @@
+import { installCredentialPort } from './credential-port.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, openPresetModal, settingsSection } from './driver.ts';
 import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
@@ -36,6 +37,7 @@ type ConnectionFixture = {
 type FixtureGlobal = typeof globalThis & { connectionFixture: ConnectionFixture };
 
 async function configureConnections(worker: Worker) {
+  await worker.evaluate(installCredentialPort);
   await worker.evaluate(async (defaults) => {
     const state: ConnectionFixture = {
       denied: true,
@@ -118,204 +120,176 @@ async function configureConnections(worker: Worker) {
         return { id: message.id, event: { type: 'result', ...result } };
       },
     );
-    const original = chrome.runtime.connectNative.bind(chrome.runtime);
-    chrome.runtime.connectNative = ((host: string) => {
-      if (host !== 'com.saul.credentials') return original(host);
-      const listeners: ((packet: { id: string; event: CredentialEvent }) => void)[] = [];
-      let initialRequest: CredentialRequest | undefined;
-      return {
-        onMessage: { addListener: (fn: (typeof listeners)[number]) => listeners.push(fn) },
-        onDisconnect: { addListener: () => {} },
-        disconnect: () => {},
-        postMessage: (
-          message: { version: number; id: string } & (
-            { request: CredentialRequest } | { cancel: true }
-          ),
-        ) => {
-          if (message.version !== 2) throw new Error('Expected signed credential protocol v2');
-          if ('cancel' in message) {
-            if (initialRequest) state.cancellations.push(initialRequest);
-            return;
-          }
-          const r = (initialRequest = message.request);
-          state.requests.push(r);
-          const send = (event: CredentialEvent) =>
-            listeners.forEach((fn) => fn({ id: message.id, event }));
-          queueMicrotask(() => {
-            let event: CredentialEvent;
-            if (r.action === 'connection-capabilities')
-              event = { type: 'result', connectionCoordination: 1 };
-            else if (r.action === 'connection-setups')
-              event = { type: 'result', connectionSetups: state.reservations };
-            else if (r.action === 'connection-setup-hold') {
-              const current = state.reservations.find(
-                (item) => item.connectionKey === r.connectionKey,
-              );
-              if (current?.token !== r.previousToken) {
-                send({ type: 'error', message: 'Connection setup changed.' });
-                return;
-              }
-              const token = crypto.randomUUID();
-              state.reservations = state.reservations.filter(
-                (item) => item.connectionKey !== r.connectionKey,
-              );
-              state.reservations.push({
-                connectionKey: r.connectionKey,
-                origin: 'saul',
-                operationId: r.operationId,
-                accountId: r.accountId,
-                token,
-              });
-              event = { type: 'connection-held', token };
-            } else if (r.action === 'connection-setup-release') {
-              const current = state.reservations.find(
-                (item) => item.connectionKey === r.connectionKey,
-              );
-              if (current?.token !== r.token || current.active) {
-                send({
-                  type: 'error',
-                  message: 'Connection setup changed. Review the current setup.',
-                });
-                return;
-              }
-              state.reservations = state.reservations.filter((item) => item.token !== r.token);
-              event = { type: 'result' };
-            } else if (r.action === 'accounts')
-              event = {
-                type: 'result',
-                accounts: [
-                  {
-                    id: 'fixture-account',
-                    label: 'alex@example.com',
-                    signedIn: true,
-                    planEnabled: true,
-                  },
-                  ...state.newAccounts,
-                  {
-                    id: 'fixture-spare',
-                    label: 'alex@example.com · spare',
-                    signedIn: true,
-                    planEnabled: state.sparePlanEnabled,
-                  },
-                ],
-              };
-            else if (r.action === 'login') {
-              if (state.holdLoginReply) return;
-              if (r.accountId === 'fixture-account') state.signedOut = false;
-              if (r.accountId === 'fixture-spare') state.sparePlanEnabled = r.consent === true;
-              const registered = {
-                id: r.accountId ?? `fixture-new-${state.newAccounts.length}`,
-                label: r.suggestedAppName ? 'alex@example.com · newReg' : 'alex@example.com',
-                signedIn: true,
-                planEnabled: true,
-              };
-              if (!r.accountId) state.newAccounts.push(registered);
-              event = { type: 'result', account: registered };
-            } else if (r.action === 'confirm-app-name') {
-              const account = state.newAccounts.find((candidate) => candidate.id === r.accountId);
-              if (!account) throw new Error('Unknown new account');
-              account.label = 'alex@example.com · ' + r.suggestedAppName;
-              event = { type: 'result' };
-            } else if (r.action === 'logout') {
-              if (state.rejectLogout) {
-                send({ type: 'error', message: 'Could not write the local account change.' });
-                return;
-              }
-              state.signedOut = true;
-              event = {
-                type: 'result',
-                account: {
-                  id: r.accountId,
-                  label: 'alex@example.com',
-                  signedIn: false,
-                  planEnabled: false,
-                },
-                warning: 'Signed out locally. Remote revocation was not confirmed.',
-              };
-            } else if (r.action === 'connection-key-status') {
-              event = { type: 'result', connection: { connected: true, endpoint: r.endpoint } };
-            } else if (r.action === 'connection-status') {
-              const provider = state.library.connections?.find((p) => p.key === r.connectionKey);
-              event = {
-                type: 'result',
-                connection:
-                  provider?.kind === 'chatgpt-plan'
-                    ? {
-                        connected: !state.signedOut,
-                        identity: state.signedOut
-                          ? 'alex@example.com · registration'
-                          : (state.newAccounts.find((a) => a.id === provider.accountId)?.label ??
-                            'alex@example.com'),
-                        signedIn: !state.signedOut,
-                      }
-                    : {
-                        connected: true,
-                        endpoint: provider?.baseUrl ?? 'https://api.openai.com/v1',
-                        keySuffix: '7K2m',
-                      },
-              };
-              if (
-                provider?.kind === 'chatgpt-plan' &&
-                state.signedOut &&
-                state.holdSignedOutStatus
-              ) {
-                state.heldStatuses.push(() => send(event));
-                return;
-              }
-            } else if (r.action === 'connection-catalog') {
-              if (
-                r.connectionKey === 'openai-api' &&
-                r.intent === 'display' &&
-                state.holdDisplays
-              ) {
-                state.heldDisplays.push(() =>
-                  send({ type: 'error', message: 'Stale passive catalog reply.' }),
-                );
-                return;
-              }
-              event = {
-                type: 'result',
-                catalog: {
-                  fetchedAt: Date.now() / 1000,
-                  models: state.removed
-                    ? []
-                    : [
-                        {
-                          id: 'future-model',
-                          name: 'Future model',
-                          capabilities: ['write'],
-                          efforts: [],
-                          defaultEffort: '',
-                          ...(r.intent ? { isDefault: true } : {}),
-                        },
-                      ],
-                },
-              };
-            } else if (r.action === 'api-chat') {
-              send({ type: 'delta', text: 'Hello from the managed test.' });
-              send({ type: 'complete' });
+    globalThis.mockCredentialPort(
+      ({ request: r }, send) => {
+        state.requests.push(r);
+        queueMicrotask(() => {
+          let event: CredentialEvent;
+          if (r.action === 'connection-capabilities')
+            event = { type: 'result', connectionCoordination: 1 };
+          else if (r.action === 'connection-setups')
+            event = { type: 'result', connectionSetups: state.reservations };
+          else if (r.action === 'connection-setup-hold') {
+            const current = state.reservations.find(
+              (item) => item.connectionKey === r.connectionKey,
+            );
+            if (current?.token !== r.previousToken) {
+              send({ type: 'error', message: 'Connection setup changed.' });
               return;
-            } else if (r.action === 'connection-key-save') {
-              event = state.denied
-                ? { type: 'error', message: 'Synthetic key storage denied' }
-                : {
-                    type: 'result',
-                    connection: {
+            }
+            const token = crypto.randomUUID();
+            state.reservations = state.reservations.filter(
+              (item) => item.connectionKey !== r.connectionKey,
+            );
+            state.reservations.push({
+              connectionKey: r.connectionKey,
+              origin: 'saul',
+              operationId: r.operationId,
+              accountId: r.accountId,
+              token,
+            });
+            event = { type: 'connection-held', token };
+          } else if (r.action === 'connection-setup-release') {
+            const current = state.reservations.find(
+              (item) => item.connectionKey === r.connectionKey,
+            );
+            if (current?.token !== r.token || current.active) {
+              send({
+                type: 'error',
+                message: 'Connection setup changed. Review the current setup.',
+              });
+              return;
+            }
+            state.reservations = state.reservations.filter((item) => item.token !== r.token);
+            event = { type: 'result' };
+          } else if (r.action === 'accounts')
+            event = {
+              type: 'result',
+              accounts: [
+                {
+                  id: 'fixture-account',
+                  label: 'alex@example.com',
+                  signedIn: true,
+                  planEnabled: true,
+                },
+                ...state.newAccounts,
+                {
+                  id: 'fixture-spare',
+                  label: 'alex@example.com · spare',
+                  signedIn: true,
+                  planEnabled: state.sparePlanEnabled,
+                },
+              ],
+            };
+          else if (r.action === 'login') {
+            if (state.holdLoginReply) return;
+            if (r.accountId === 'fixture-account') state.signedOut = false;
+            if (r.accountId === 'fixture-spare') state.sparePlanEnabled = r.consent === true;
+            const registered = {
+              id: r.accountId ?? `fixture-new-${state.newAccounts.length}`,
+              label: r.suggestedAppName ? 'alex@example.com · newReg' : 'alex@example.com',
+              signedIn: true,
+              planEnabled: true,
+            };
+            if (!r.accountId) state.newAccounts.push(registered);
+            event = { type: 'result', account: registered };
+          } else if (r.action === 'confirm-app-name') {
+            const account = state.newAccounts.find((candidate) => candidate.id === r.accountId);
+            if (!account) throw new Error('Unknown new account');
+            account.label = 'alex@example.com · ' + r.suggestedAppName;
+            event = { type: 'result' };
+          } else if (r.action === 'logout') {
+            if (state.rejectLogout) {
+              send({ type: 'error', message: 'Could not write the local account change.' });
+              return;
+            }
+            state.signedOut = true;
+            event = {
+              type: 'result',
+              account: {
+                id: r.accountId,
+                label: 'alex@example.com',
+                signedIn: false,
+                planEnabled: false,
+              },
+              warning: 'Signed out locally. Remote revocation was not confirmed.',
+            };
+          } else if (r.action === 'connection-key-status') {
+            event = { type: 'result', connection: { connected: true, endpoint: r.endpoint } };
+          } else if (r.action === 'connection-status') {
+            const provider = state.library.connections?.find((p) => p.key === r.connectionKey);
+            event = {
+              type: 'result',
+              connection:
+                provider?.kind === 'chatgpt-plan'
+                  ? {
+                      connected: !state.signedOut,
+                      identity: state.signedOut
+                        ? 'alex@example.com · registration'
+                        : (state.newAccounts.find((a) => a.id === provider.accountId)?.label ??
+                          'alex@example.com'),
+                      signedIn: !state.signedOut,
+                    }
+                  : {
                       connected: true,
-                      endpoint: r.endpoint,
-                      keySuffix: r.key.slice(-4),
+                      endpoint: provider?.baseUrl ?? 'https://api.openai.com/v1',
+                      keySuffix: '7K2m',
                     },
-                  };
-              if (state.holdKeyReply) {
-                state.heldKeyReplies.push(() => send(event));
-                return;
-              }
-            } else event = { type: 'error', message: 'Unexpected credential operation' };
-            send(event);
-          });
-        },
-      } as unknown as chrome.runtime.Port;
-    }) as typeof chrome.runtime.connectNative;
+            };
+            if (provider?.kind === 'chatgpt-plan' && state.signedOut && state.holdSignedOutStatus) {
+              state.heldStatuses.push(() => send(event));
+              return;
+            }
+          } else if (r.action === 'connection-catalog') {
+            if (r.connectionKey === 'openai-api' && r.intent === 'display' && state.holdDisplays) {
+              state.heldDisplays.push(() =>
+                send({ type: 'error', message: 'Stale passive catalog reply.' }),
+              );
+              return;
+            }
+            event = {
+              type: 'result',
+              catalog: {
+                fetchedAt: Date.now() / 1000,
+                models: state.removed
+                  ? []
+                  : [
+                      {
+                        id: 'future-model',
+                        name: 'Future model',
+                        capabilities: ['write'],
+                        efforts: [],
+                        defaultEffort: '',
+                        ...(r.intent ? { isDefault: true } : {}),
+                      },
+                    ],
+              },
+            };
+          } else if (r.action === 'api-chat') {
+            send({ type: 'delta', text: 'Hello from the managed test.' });
+            send({ type: 'complete' });
+            return;
+          } else if (r.action === 'connection-key-save') {
+            event = state.denied
+              ? { type: 'error', message: 'Synthetic key storage denied' }
+              : {
+                  type: 'result',
+                  connection: {
+                    connected: true,
+                    endpoint: r.endpoint,
+                    keySuffix: r.key.slice(-4),
+                  },
+                };
+            if (state.holdKeyReply) {
+              state.heldKeyReplies.push(() => send(event));
+              return;
+            }
+          } else event = { type: 'error', message: 'Unexpected credential operation' };
+          send(event);
+        });
+      },
+      ({ request }) => state.cancellations.push(request),
+    );
   }, DEFAULT_CONFIGURATION);
 }
 

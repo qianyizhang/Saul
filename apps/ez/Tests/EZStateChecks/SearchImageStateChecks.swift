@@ -189,7 +189,7 @@ import SaulTestSupport
             model.lookup.send()
             try await done.wait()
             let failed = model.lookup.selectedEntry!
-            try expect(try store.entry(failed.recordID) == nil, "Failed image edit retained its stored input")
+            try expect(try store.get(failed.recordID) == nil, "Failed image edit retained its stored input")
             model.lookup.removeImageInput()
             done = CheckSignal()
             model.lookup.retry(failed.id)

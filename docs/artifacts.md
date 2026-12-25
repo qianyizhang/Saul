@@ -52,7 +52,10 @@ After an interruption, confirm producers have exited before running recovery.
 Open **Manifest** or read `.artifacts/shared/screenshots/manifest.json`.
 Keep the manifest and linked WebPs together. The viewer and agents share
 the [version 1 model](../scripts/ui-review/model.mts) and
-[capture catalog](../scripts/ui-review/catalog.mts). Compare the same fixture
+[capture catalog](../scripts/ui-review/catalog.mts). Declare image names, pages,
+themes, modes and viewports with the [Saul fixtures](../apps/saul/tests/e2e/review-captures.ts)
+or [EZ previews](../apps/ez/Tests/review-captures.mts). Keep the journey and page IDs
+stable when renaming an image. Compare the same fixture
 and page, holding other dimensions constant. Never substitute another frame
 for a missing counterpart. Exact links use `left` and `right` frame IDs or
 `none`. Follow each frame’s `variant` and `image` in the manifest. WebP paths

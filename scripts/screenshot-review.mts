@@ -199,14 +199,14 @@ async function captureApp(app: App, runId: string, run: ReviewRun, manifest: Man
       : new Set<string>();
     if (error && !failed.size) for (const spec of specs) failed.add(spec);
     const files = await pngFiles(join(source, 'results'));
-    for (const { id, specs, images } of selected) {
+    for (const { id, specs, files: declared } of selected) {
+      const missing = new Set(declared.keys());
       const bad = specs.filter((spec) => failed.has(spec));
       if (bad.length) issue(id, `Fixtures failed or did not finish: ${bad.join(', ')}. ${error}`);
       for (const { name, parentPath } of files) {
-        if (
-          images.test(name) &&
-          specs.some((spec) => !failed.has(spec) && basename(parentPath).startsWith(`${spec}-`))
-        ) {
+        const spec = declared.get(name);
+        if (spec && !failed.has(spec) && basename(parentPath).startsWith(spec + '-')) {
+          missing.delete(name);
           const path = join(parentPath, name);
           let measured: Capture['measured'];
           if (id === 'side-panel') {
@@ -220,6 +220,9 @@ async function captureApp(app: App, runId: string, run: ReviewRun, manifest: Man
           captures.push({ scope: { app, surface: id }, name, path, measured });
         }
       }
+      for (const name of missing) {
+        if (!failed.has(declared.get(name)!)) issue(id, 'Missing declared capture: ' + name);
+      }
     }
   } else {
     await mkdir(source, { recursive: true });
@@ -230,9 +233,13 @@ async function captureApp(app: App, runId: string, run: ReviewRun, manifest: Man
     );
     for (const { surface } of scopes) {
       if (error) issue(surface, `Native preview did not finish. ${error}`);
+      const missing = new Set(nativeSurfaces.find(({ id }) => id === surface)!.files);
       for (const { name, parentPath } of await pngFiles(join(source, surface))) {
+        missing.delete(name);
         captures.push({ scope: { app, surface }, name, path: join(parentPath, name) });
       }
+      if (!error && missing.size)
+        issue(surface, 'Missing declared captures: ' + [...missing].join(', '));
     }
   }
   if (interruption) {

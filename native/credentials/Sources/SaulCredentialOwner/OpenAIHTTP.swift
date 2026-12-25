@@ -1,15 +1,15 @@
 import Foundation
 import SaulNativeValues
 
-public enum OpenAIHTTP {
-  public static func form(_ values: [String: String]) -> Data {
+package enum OpenAIHTTP {
+  package static func form(_ values: [String: String]) -> Data {
     let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
     return Data(
       values.sorted(by: { $0.key < $1.key }).map {
         "\($0.key.addingPercentEncoding(withAllowedCharacters: allowed)!)=\($0.value.addingPercentEncoding(withAllowedCharacters: allowed)!)"
       }.joined(separator: "&").utf8)
   }
-  public static func json(_ request: URLRequest, session: URLSession = .shared) async throws
+  package static func json(_ request: URLRequest, session: URLSession = .shared) async throws
     -> [String:
     Any]
   {

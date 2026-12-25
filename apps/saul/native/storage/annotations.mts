@@ -1,6 +1,5 @@
 import { annotationSchemas } from '../../shared/protocol/history-feature-schemas.mts';
 import { writableSnapshot } from './stored-snapshot.ts';
-import { historyCursor } from './history-cursor.ts';
 import { entryMask, maskFilter, type HistoryVisibility } from './visibility.ts';
 import { createHash } from 'node:crypto';
 import {
@@ -633,91 +632,4 @@ export function annotationImage(
       bind: [JSON.stringify(a), owner, p.id],
     });
   });
-}
-
-export function annotationConversation(
-  db: SqlDatabase,
-  owner: string,
-  {
-    id,
-    scope,
-    limit = 25,
-    cursor,
-  }: { id: string; scope: AnnotationScope; limit?: number; cursor?: string },
-  visibility: HistoryVisibility,
-) {
-  const row = db.selectObject('SELECT body FROM browser_annotation WHERE owner=? AND id=?', [
-    owner,
-    id,
-  ]);
-  if (!row) throw new Error('Annotation is unavailable.');
-  const a = JSON.parse(String(row.body)) as StoredAnnotation;
-  if (!allowed(a, scope)) throw new Error('Annotation is outside the assigned scope.');
-  if (visibility === 'visible' && a.deletedAt !== undefined) return { items: [] };
-  const pagination = historyCursor(
-    [
-      owner,
-      'annotations.conversation',
-      id,
-      visibility,
-      [...scope.urls].sort(),
-      [...scope.ids].sort(),
-    ],
-    cursor,
-  );
-  const after = pagination.read() ?? -1;
-  const pageSize = Math.max(1, Math.min(100, limit));
-  const positions = new Map(
-    db
-      .selectObjects(
-        "SELECT id,position FROM history_entry WHERE collection='annotations' AND record_id=? AND owner=?",
-        [id, owner],
-      )
-      .map((entry) => [String(entry.id), Number(entry.position)]),
-  );
-  const items = projectedAnnotation(db, owner, a, visibility)
-    .replies.filter((reply) => (positions.get(reply.id) ?? -1) > after)
-    .slice(0, pageSize + 1);
-  const hasMore = items.length > pageSize;
-  if (hasMore) items.pop();
-  const last = items.at(-1);
-  return {
-    items,
-    ...(hasMore && last
-      ? {
-          cursor: pagination.write(positions.get(last.id)!),
-        }
-      : {}),
-  };
-}
-
-export function annotationActivity(
-  db: SqlDatabase,
-  owner: string,
-  { annotationId, limit = 25, cursor }: { annotationId: string; limit?: number; cursor?: string },
-  visibility: HistoryVisibility,
-) {
-  const pagination = historyCursor(
-    [owner, 'annotations.activity', annotationId, visibility],
-    cursor,
-  );
-  const before = pagination.read();
-  const pageSize = Math.max(1, Math.min(100, limit));
-  const rows = db.selectObjects(
-    `SELECT t.body,e.position,COALESCE(a.deleted_at,e.masked_at) AS masked_at FROM browser_annotation_attempt t
-      JOIN browser_annotation a ON a.owner=t.owner AND a.id=t.annotation_id
-      JOIN history_entry e ON e.collection='annotations' AND e.owner=t.owner AND e.record_id=t.annotation_id AND e.id=t.id
-      WHERE t.owner=? AND t.annotation_id=? AND ${maskFilter('COALESCE(a.deleted_at,e.masked_at)', visibility)}
-      ${before === undefined ? '' : ' AND e.position<?'}
-      ORDER BY e.position DESC LIMIT ?`,
-    [owner, annotationId, ...(before === undefined ? [] : [before]), pageSize + 1],
-  );
-  const next = rows.length > pageSize;
-  if (next) rows.pop();
-  const items = rows.map((row) => {
-    const attempt = JSON.parse(String(row.body)) as AnnotationAttempt;
-    delete attempt.image;
-    return { ...attempt, ...(row.masked_at == null ? {} : { maskedAt: Number(row.masked_at) }) };
-  });
-  return { items, ...(next ? { cursor: pagination.write(Number(rows.at(-1)!.position)) } : {}) };
 }

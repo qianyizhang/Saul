@@ -15,7 +15,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { createBoardService } from '../native/board-service.mts';
 import { startBoardWeb } from '../.build/native/board-http.mjs';
-import { Recorder, omittedPayload } from '../shared/protocol/diagnostic-events.mts';
+import { Recorder } from '../shared/protocol/diagnostic-events.mts';
 import { LogStore, MAX_FILE_BYTES } from '../native/diagnostic-store.mts';
 import { MCP_TOOLS } from '../shared/protocol/app-protocol.mts';
 const roots: string[] = [];
@@ -31,34 +31,30 @@ function value(result: Awaited<ReturnType<ReturnType<typeof createBoardService>[
   if (!('structuredContent' in result)) throw new Error(JSON.stringify(result));
   return result.structuredContent as Record<string, unknown>;
 }
-it('discards legacy payloads before live inspection, rotation and scoped export', async () => {
+it('rejects payloads, separates app reports and exports only one interaction', async () => {
   const board = service();
-  expect((value(await board.call('diagnostics_tools', {})).tools as unknown[]).length).toBe(
-    MCP_TOOLS.length,
-  );
+  const tools = value(await board.call('diagnostics_info', { tools: true })).tools as {
+    name: string;
+  }[];
+  expect(tools.map((t) => t.name)).toEqual(MCP_TOOLS.map((t) => t.name));
+  expect(
+    tools
+      .filter((t) => t.name.startsWith('diagnostics_'))
+      .map((t) => t.name)
+      .sort(),
+  ).toEqual(['diagnostics_append', 'diagnostics_capture', 'diagnostics_info']);
   const log = new Recorder('app');
   const target = crypto.randomUUID();
   const event = log.record(target, 'ui/message', 'App → Host', 'request', 'sending');
-  const legacy = {
-    ...event,
-    source: 'server',
-    payload: {
-      ...event.payload,
-      text: JSON.stringify({
-        result: { text: 'PRIVATE SELECTED TEXT', share: 'SECRET', image: 'PRIVATE image' },
-      }),
-      originalBytes: 99,
-      omitted: false,
-    },
-  };
-  for (const field of ['method', 'direction', 'time', 'status']) {
+  for (const field of ['method', 'direction', 'time', 'status', 'id', 'payload']) {
     expect(
-      await board.call('diagnostics_append', { event: { ...legacy, [field]: 'PRIVATE' } }),
+      await board.call('diagnostics_append', { event: { ...event, [field]: 'PRIVATE' } }),
     ).toMatchObject({ isError: true });
   }
   expect(board.store.events).toHaveLength(0);
-  await board.call('diagnostics_append', { event: legacy });
-  await board.call('diagnostics_append', { event: legacy });
+  const claimed = { ...event, source: 'server' };
+  await board.call('diagnostics_append', { event: claimed });
+  await board.call('diagnostics_append', { event: claimed });
   const other = log.record(
     crypto.randomUUID(),
     'clipboard/write',
@@ -69,10 +65,8 @@ it('discards legacy payloads before live inspection, rotation and scoped export'
   await board.call('diagnostics_append', { event: other });
   const disk = readFileSync(join(board.store.directory, 'app.jsonl'), 'utf8');
   expect(disk).not.toContain('PRIVATE');
-  expect(disk).not.toContain('SECRET');
   expect(disk.trim().split('\n')).toHaveLength(2);
-  expect(value(await board.call('diagnostics_event', { id: event.id }))).toEqual({ event });
-  expect(event.payload).toEqual(omittedPayload);
+  expect(board.store.events).toContainEqual(event);
   expect(JSON.stringify(board.store.events)).not.toContain('PRIVATE');
   const captured = value(await board.call('diagnostics_capture', { interaction: target }));
   const body = readFileSync(String(captured.path), 'utf8');
@@ -81,13 +75,12 @@ it('discards legacy payloads before live inspection, rotation and scoped export'
   expect(
     await board.call('diagnostics_capture', { interaction: crypto.randomUUID() }),
   ).toMatchObject({ isError: true });
-  expect(await board.call('diagnostics_events', { limit: 21 })).toMatchObject({ isError: true });
   expect(
     readdirSync(board.store.directory).filter((name) => name.startsWith('capture-')),
   ).toHaveLength(1);
   const file = join(board.store.directory, 'app.jsonl');
   writeFileSync(file, disk.padEnd(MAX_FILE_BYTES));
-  await board.call('diagnostics_append', { event: { ...legacy, id: crypto.randomUUID() } });
+  await board.call('diagnostics_append', { event: { ...event, id: crypto.randomUUID() } });
   for (const path of [file, file + '.1'])
     expect(readFileSync(path, 'utf8')).not.toContain('PRIVATE');
 });
@@ -133,10 +126,7 @@ it('standalone HTTP preserves Unicode split across network chunks', async () => 
   try {
     const log = new Recorder('app');
     const event = log.record(crypto.randomUUID(), 'ui/message', 'App → Host', 'request', 'sending');
-    const wire = { ...event, payload: { ...event.payload, omitted: false, text: 'café 中文 🧪' } };
-    const body = Buffer.from(
-      JSON.stringify({ name: 'diagnostics_append', arguments: { event: wire } }),
-    );
+    const body = Buffer.from(JSON.stringify({ name: 'diagnostics_append', arguments: { event } }));
     const split = body.indexOf(Buffer.from('→')) + 1;
     expect(split).toBeGreaterThan(0);
     const result = await new Promise<{ status?: number; body: string }>((resolve, reject) => {
@@ -164,7 +154,7 @@ it('standalone HTTP preserves Unicode split across network chunks', async () => 
     });
     expect(result.status).toBe(200);
     expect(JSON.parse(result.body)).not.toMatchObject({ isError: true });
-    expect(value(await board.call('diagnostics_event', { id: event.id }))).toEqual({ event });
+    expect(board.store.events).toContainEqual(event);
   } finally {
     await new Promise<void>((resolve) => local.server.close(() => resolve()));
   }
@@ -206,7 +196,7 @@ it('storage failure retains live observations and rejects captures without chang
   const log = new Recorder('app');
   const event = log.record(crypto.randomUUID(), 'ui/message', 'App → Host', 'request', 'sending');
   expect(value(await board.call('diagnostics_append', { event }))).toEqual({ stored: false });
-  expect(value(await board.call('diagnostics_event', { id: event.id }))).toEqual({ event });
+  expect(board.store.events).toContainEqual(event);
   expect(value(await board.call('diagnostics_info'))).toMatchObject({ health: 'memory-only' });
   expect(await board.call('diagnostics_capture', { interaction: event.interaction })).toMatchObject(
     { isError: true },

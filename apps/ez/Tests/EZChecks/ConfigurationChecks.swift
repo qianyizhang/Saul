@@ -101,34 +101,33 @@ import SaulTestSupport
             let saul = (json?["apps"] as? [String: Any])?["saul"] as? [String: Any]
             try expectEqual(saul?["future"] as? Bool, true, "Sibling app scope lost")
         },
-        CheckCase("configuration: documented examples load in the native production store") { directory in
-            for name in ["config.example.json", "contracts/fixtures/config.calls.json"] {
-                let source = URL(fileURLWithPath: #filePath)
-                    .deletingLastPathComponent().appendingPathComponent("../../../../" + name)
-                    .standardizedFileURL
-                let sharedURL = directory.appendingPathComponent("settings.json")
-                try Data(contentsOf: source).write(to: sharedURL)
-                let shared = SharedPresetsStore(url: sharedURL)
-                let store = ConfigurationStore(
-                    directory: directory.appendingPathComponent("ez"), shared: shared)
-                let loaded = try store.load()!
-                try expectEqual(loaded.presets.count, 2, "Example model presets were not loaded")
-                try expectEqual(loaded.actions.first?.name, "Explain", "Example action was not loaded")
-                let original = try Data(contentsOf: sharedURL)
-                let before = try JSONSerialization.jsonObject(with: original) as? [String: Any]
-                try store.save(loaded)
-                let after =
-                    try JSONSerialization.jsonObject(with: Data(contentsOf: sharedURL)) as? [String: Any]
-                guard let oldApps = before?["apps"] as? [String: Any],
-                    let newApps = after?["apps"] as? [String: Any],
-                    let oldScope = oldApps["saul"], let newScope = newApps["saul"]
-                else { throw EZError("Example app scopes missing") }
-                let oldSaul = try JSONSerialization.data(
-                    withJSONObject: oldScope, options: .sortedKeys)
-                let newSaul = try JSONSerialization.data(
-                    withJSONObject: newScope, options: .sortedKeys)
-                try expectEqual(oldSaul, newSaul, "Saving EZ changed Saul's scope")
-            }
+        CheckCase("configuration: the shared example loads in the native production store") { directory in
+            let name = "contracts/fixtures/config.calls.json"
+            let source = URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().appendingPathComponent("../../../../" + name)
+                .standardizedFileURL
+            let sharedURL = directory.appendingPathComponent("settings.json")
+            try Data(contentsOf: source).write(to: sharedURL)
+            let shared = SharedPresetsStore(url: sharedURL)
+            let store = ConfigurationStore(
+                directory: directory.appendingPathComponent("ez"), shared: shared)
+            let loaded = try store.load()!
+            try expectEqual(loaded.presets.count, 2, "Example model presets were not loaded")
+            try expectEqual(loaded.actions.first?.name, "Explain", "Example action was not loaded")
+            let original = try Data(contentsOf: sharedURL)
+            let before = try JSONSerialization.jsonObject(with: original) as? [String: Any]
+            try store.save(loaded)
+            let after =
+                try JSONSerialization.jsonObject(with: Data(contentsOf: sharedURL)) as? [String: Any]
+            guard let oldApps = before?["apps"] as? [String: Any],
+                let newApps = after?["apps"] as? [String: Any],
+                let oldScope = oldApps["saul"], let newScope = newApps["saul"]
+            else { throw EZError("Example app scopes missing") }
+            let oldSaul = try JSONSerialization.data(
+                withJSONObject: oldScope, options: .sortedKeys)
+            let newSaul = try JSONSerialization.data(
+                withJSONObject: newScope, options: .sortedKeys)
+            try expectEqual(oldSaul, newSaul, "Saving EZ changed Saul's scope")
         },
         CheckCase("configuration: shared presets ignore standalone files and reject stale edits") {
             directory in

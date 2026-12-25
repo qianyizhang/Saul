@@ -1,3 +1,4 @@
+import { savedChoices } from './helpers/settings';
 import { expect, it } from 'vitest';
 import {
   createSettingsDraft,
@@ -10,46 +11,29 @@ import { DEFAULT_CONFIGURATION } from '../src/configuration/definition';
 
 const baseDraft = () => createSettingsDraft(DEFAULT_CONFIGURATION);
 
-it('ignores inspection of a bound plan account but reviews an explicit standalone account edit', () => {
-  const source = structuredClone(DEFAULT_CONFIGURATION);
-  source.chatgptPlan = { accountId: 'local-A', model: 'saved-model' };
-  source.connections.push({
-    key: 'bound-plan',
-    name: 'Bound plan',
-    kind: 'chatgpt-plan',
-    accountId: 'bound-B',
-  });
-  source.configuration!.presets.push({
-    id: 'bound',
-    name: 'Bound',
-    provider: 'chatgpt-plan',
-    connectionKey: 'bound-plan',
-    model: 'bound-model',
-  });
+it('keeps the latest account when reviewing an unrelated edit on a bound preset', () => {
+  const source = savedChoices();
   const base = createSettingsDraft(source);
-  const selected = editSettingsDraft(base, { type: 'select-preset', id: 'bound' });
-  expect(reviewSettings(base, selected, source).changes).toEqual([]);
-  expect(reviewSettings(base, selected, source).apply({}).dirty).toBe(false);
-  const mine = editSettingsDraft(selected, { type: 'plan-account', accountId: 'explicit-C' });
-  const latest = { ...source, chatgptPlan: { ...source.chatgptPlan, accountId: 'elsewhere-D' } };
-  const review = reviewSettings(base, mine, latest);
-  expect(review.changes).toHaveLength(1);
-  const change = review.changes[0]!;
-  expect(change).toMatchObject({
-    label: 'Plan account',
-    original: 'local-A',
-    mine: 'explicit-C',
-    latest: 'elsewhere-D',
-    conflict: true,
+  const selected = editSettingsDraft(base, { type: 'select-preset', id: 'plan-b' });
+  const latest = {
+    ...source,
+    scopedConfigRevision: 7,
+    chatgptPlan: { accountId: 'elsewhere-D', model: 'new-model', effort: 'low', fast: true },
+  };
+  const inspection = reviewSettings(base, selected, latest);
+  expect(inspection.changes).toEqual([]);
+  expect(inspection.apply({}).dirty).toBe(false);
+  const mine = editSettingsDraft(selected, {
+    type: 'settings',
+    patch: { responseLanguage: 'Chinese' },
   });
-  expect(() => review.apply({})).toThrow('Choose Mine or Latest');
-  const applied = review.apply({ [change.id]: 'mine' });
-  expect(applied.draft.presetId).toBe('bound');
-  expect(settingsForSave(applied.draft).chatgptPlan?.accountId).toBe('explicit-C');
-  expect(
-    settingsForSave(review.apply({ [change.id]: 'latest' }).draft).chatgptPlan?.accountId,
-  ).toBe('elsewhere-D');
-  expect(reviewSettings(base, mine, settingsForSave(mine)).apply({}).dirty).toBe(false);
+  const applied = reviewSettings(base, mine, latest).apply({});
+  expect(applied.draft.presetId).toBe('plan-b');
+  expect(settingsForSave(applied.draft)).toMatchObject({
+    chatgptPlan: latest.chatgptPlan,
+    scopedConfigRevision: 7,
+    responseLanguage: 'Chinese',
+  });
 });
 
 it('rebuilds the saved active route from reviewed profile edits and keeps latest transport defaults', () => {
@@ -103,14 +87,6 @@ it('requires a choice for a field edited on both sides', () => {
   const saved = review.apply({ [change.id]: 'latest' });
   expect(saved.draft.values.configuration?.presets[0]?.name).toBe('Elsewhere');
   expect(saved.dirty).toBe(false);
-});
-
-it('does not mistake selecting a preset or a storage revision for an edit', () => {
-  const base = editSettingsDraft(baseDraft(), { type: 'add-preset', id: 'second' });
-  const mine = editSettingsDraft(base, { type: 'select-preset', id: 'preset-current' });
-  const latest = structuredClone(settingsFromDraft(base));
-  latest.scopedConfigRevision = 7;
-  expect(reviewSettings(base, mine, latest).changes).toEqual([]);
 });
 
 it('restores the inspected preset after an identity remap without treating inspection as an edit', () => {

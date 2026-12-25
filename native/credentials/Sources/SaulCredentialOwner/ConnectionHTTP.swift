@@ -1,26 +1,26 @@
 import Foundation
 import SaulCredentialClient
 
-public enum ConnectionRoute: String, Sendable {
+package enum ConnectionRoute: String, Sendable {
   case models, responses
   case chat = "chat/completions"
   case realtime = "realtime/client_secrets"
 }
 
-public struct CredentialHTTPError: LocalizedError, Sendable {
-  public let status: Int
-  public let code: String?
-  public var errorDescription: String? {
+package struct CredentialHTTPError: LocalizedError, Sendable {
+  package let status: Int
+  package let code: String?
+  package var errorDescription: String? {
     "OpenAI request failed (HTTP \(status)). Check the selected Saul connection and try again."
   }
-  public init(status: Int, code: String? = nil) {
+  package init(status: Int, code: String? = nil) {
     self.status = status
     self.code = code
   }
 }
 
-public struct CredentialResponseError: LocalizedError, Sendable {
-  public let reason: String
+package struct CredentialResponseError: LocalizedError, Sendable {
+  package let reason: String
   let code: String?
   let incomplete: Bool
 
@@ -30,7 +30,7 @@ public struct CredentialResponseError: LocalizedError, Sendable {
     self.reason = incomplete ? "incomplete" : code ?? "provider-error"
   }
 
-  public var errorDescription: String? {
+  package var errorDescription: String? {
     if incomplete {
       switch code {
       case "max_output_tokens":
@@ -58,9 +58,9 @@ public struct CredentialResponseError: LocalizedError, Sendable {
 
 /// The credential owner supplies an endpoint bound to the saved key, never an arbitrary caller URL.
 /// Provider error bodies never leave this owner, because they can echo credentials.
-public struct ConnectionHTTP: Sendable {
+package struct ConnectionHTTP: Sendable {
   private let session: URLSession
-  public init(session: URLSession? = nil) {
+  package init(session: URLSession? = nil) {
     if let session {
       self.session = session
     } else {
@@ -72,7 +72,7 @@ public struct ConnectionHTTP: Sendable {
       self.session = URLSession(configuration: configuration)
     }
   }
-  public static func request(
+  package static func request(
     route: ConnectionRoute, body: Data?, credential: String,
     endpoint: String = "https://api.openai.com/v1"
   ) throws
@@ -98,7 +98,7 @@ public struct ConnectionHTTP: Sendable {
     request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
     return request
   }
-  public func json(
+  package func json(
     route: ConnectionRoute, body: Data? = nil, credential: String,
     endpoint: String = "https://api.openai.com/v1"
   ) async throws
@@ -126,7 +126,7 @@ public struct ConnectionHTTP: Sendable {
     }
     return result
   }
-  public func stream(
+  package func stream(
     route: ConnectionRoute, body: Data, credential: String,
     endpoint: String = "https://api.openai.com/v1",
     onEvent: @MainActor @Sendable (Data, Double) async throws -> Bool
@@ -167,13 +167,13 @@ public struct ConnectionHTTP: Sendable {
   }
 }
 
-public struct CredentialSSE {
+package struct CredentialSSE {
   private var line = Data()
   private var event: [String] = []
   private var eventBytes = 0
   private var afterCR = false
-  public init() {}
-  public mutating func append(_ byte: UInt8) throws -> Data? {
+  package init() {}
+  package mutating func append(_ byte: UInt8) throws -> Data? {
     if afterCR {
       afterCR = false
       if byte == 10 { return nil }
@@ -209,7 +209,7 @@ public struct CredentialSSE {
     }
     return nil
   }
-  public func requireComplete() throws {
+  package func requireComplete() throws {
     guard line.isEmpty, event.isEmpty else {
       throw CredentialStorageError("OpenAI returned a truncated event.")
     }

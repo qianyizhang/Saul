@@ -1,3 +1,4 @@
+import { savedChoices } from './helpers/settings';
 import { expect, it, vi } from 'vitest';
 import { createConfigurationStore, SETTINGS_STORAGE_KEY } from '../src/configuration/store';
 import { DEFAULT_CONFIGURATION } from '../src/configuration/definition';
@@ -13,65 +14,32 @@ it('rejects unsupported providers without rewriting saved settings', async () =>
   expect(f.storage.write).not.toHaveBeenCalled();
 });
 
-it('commits an unrelated edit after inspection without retargeting the saved account or API defaults', async () => {
-  const source = structuredClone(DEFAULT_CONFIGURATION);
-  source.chatgptPlan = { accountId: 'local-A', model: 'saved-model' };
-  source.activeProfileId = 'default';
-  source.profiles = [
-    { id: 'default', name: 'Default', config: { ...source.openaiCompatible } },
-    {
-      id: 'other',
-      name: 'Other',
-      config: {
-        ...source.openaiCompatible,
-        baseUrl: 'https://other.example.test/v1',
-        apiKey: 'fixture-key',
-      },
-    },
-  ];
-  source.connections.push({
-    key: 'plan-b',
-    name: 'Plan B',
-    kind: 'chatgpt-plan',
-    accountId: 'bound-B',
-  });
-  source.configuration!.presets.push(
-    {
-      id: 'plan-b',
-      name: 'Plan B',
-      provider: 'chatgpt-plan',
-      connectionKey: 'plan-b',
-      model: 'bound-model',
-    },
-    {
-      id: 'other',
-      name: 'Other',
-      provider: 'openai-compatible',
-      profileId: 'other',
-      model: 'other-model',
-    },
-  );
-  const f = fixture(source);
-  for (const id of ['plan-b', 'other']) {
+it.each(['other', 'plan-b', 'speech', 'preset-illustration'])(
+  'inspecting %s and saving a preference persists only that preference',
+  async (id) => {
+    const f = fixture(savedChoices());
     const before = ready(await f.owner({ action: 'read' }));
-    let draft = editSettingsDraft(createSettingsDraft(before.settings), {
-      type: 'select-preset',
-      id,
-    });
-    draft = editSettingsDraft(draft, {
+    const saved = structuredClone(before.settings);
+    const original = createSettingsDraft(before.settings);
+    const expected = structuredClone(settingsForSave(original));
+    const selected = editSettingsDraft(original, { type: 'select-preset', id });
+    expect(selected.presetId).toBe(id);
+    expect(settingsForSave(selected)).toEqual(expected);
+    const edited = editSettingsDraft(selected, {
       type: 'settings',
-      patch: { responseLanguage: id === 'plan-b' ? 'Chinese' : 'English' },
+      patch: { responseLanguage: 'Chinese' },
     });
-    const payload = settingsForSave(draft);
-    const saved = ready(
-      await f.owner({ action: 'commit', baseline: before.revision, settings: payload }),
+    ready(
+      await f.owner({
+        action: 'commit',
+        baseline: before.revision,
+        settings: settingsForSave(edited),
+      }),
     );
-    expect(saved.settings.openaiCompatible).toEqual(before.settings.openaiCompatible);
-    expect(saved.settings.activeProfileId).toBe('default');
-    expect(saved.settings.activeProvider).toBe(before.settings.activeProvider);
-    expect(saved.settings.chatgptPlan).toEqual(before.settings.chatgptPlan);
-  }
-});
+    const reopened = ready(await createConfigurationStore(f.storage)({ action: 'read' }));
+    expect(reopened.settings).toEqual({ ...saved, responseLanguage: 'Chinese' });
+  },
+);
 
 function fixture(initial?: unknown) {
   const values: Record<string, unknown> =

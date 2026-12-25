@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  Recorder,
-  eventSchema,
-  eventMetadataSchema,
-  type Event,
-} from '../shared/protocol/diagnostic-events.mts';
+import { Recorder } from '../shared/protocol/diagnostic-events.mts';
 
 type Remote = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 export type Flow = { name: string; steps: string[]; request: unknown; reads: string[] };
@@ -149,7 +144,7 @@ export class AppDiagnostics {
           'pre',
           this.remote
             ? 'Reading server identity…'
-            : 'No server diagnostics adapter. This view keeps observations in memory; an explicit capture is downloaded.',
+            : 'No server connection. Only in-memory observations are available.',
         );
         content.append(server);
         if (this.remote)
@@ -169,7 +164,7 @@ export class AppDiagnostics {
         );
         content.append(status);
         if (this.remote)
-          void this.remote('diagnostics_tools', {})
+          void this.remote('diagnostics_info', { tools: true })
             .then((value) => {
               if (generation !== current) return;
               const tools = z
@@ -226,114 +221,51 @@ export class AppDiagnostics {
     const status = node('p', this.recording),
       list = node('ol'),
       payload = node('pre', 'Select one observation. Inspection never repeats the action.');
-    const refresh = node('button', 'Read server event summaries'),
-      save = node('button', 'Save diagnostic capture');
+    const save = node('button', 'Save diagnostic capture');
     status.setAttribute('role', 'status');
     save.disabled = true;
-    refresh.disabled = !this.remote;
     const receipt = node(
       'p',
-      'Save metadata for one interaction. Captures follow the displayed session retention.',
+      'Save only the selected interaction’s metadata. Message and tool content stays private.',
     );
     receipt.setAttribute('role', 'status');
-    const remoteEvents: Omit<Event, 'payload'>[] = [];
     let selected: string | undefined,
-      revision = 0,
       saving = false;
     const render = () => {
       list.replaceChildren();
-      for (const event of [
-        ...this.log.events.filter((event) => !interaction || event.interaction === interaction),
-        ...remoteEvents,
-      ]) {
+      for (const event of this.log.events.toReversed()) {
+        if (interaction && event.interaction !== interaction) continue;
         const item = node('li'),
           button = node(
             'button',
             `${event.time.slice(11, 19)} · ${event.source} · ${event.method} · ${event.phase} · ${event.status}`,
           );
         button.onclick = () => {
-          const current = ++revision;
-          selected = undefined;
-          save.disabled = true;
-          payload.textContent = 'Reading selected observation…';
-          void (async () => {
-            const local = this.log.events.find((candidate) => candidate.id === event.id);
-            const captured =
-              local ??
-              eventSchema.parse(
-                z
-                  .object({ event: z.unknown().transform((value) => eventSchema.parse(value)) })
-                  .parse(await this.remote?.('diagnostics_event', { id: event.id })).event,
-              );
-            if (current !== revision || !content.isConnected) return;
-            payload.textContent = JSON.stringify(captured, null, 2);
-            selected = captured.interaction;
-            save.disabled = saving;
-            receipt.textContent = `Selected interaction ${selected}. Only metadata will be saved.`;
-          })().catch((error) => {
-            if (current === revision) {
-              payload.textContent = String(error);
-              selected = undefined;
-              save.disabled = true;
-            }
-          });
+          selected = event.interaction;
+          payload.textContent = JSON.stringify(event, null, 2);
+          save.disabled = saving || !this.remote;
         };
         item.append(button);
         list.append(item);
       }
     };
     this.render = render;
-    refresh.onclick = () => {
-      refresh.disabled = true;
-      void this.remote?.('diagnostics_events', { limit: 20 })
-        .then((value) => {
-          const result = z
-            .object({
-              events: z.array(z.unknown().transform((value) => eventMetadataSchema.parse(value))),
-            })
-            .parse(value);
-          remoteEvents.splice(0, remoteEvents.length, ...result.events);
-          render();
-          status.textContent =
-            'Latest 20 server summaries; server wire IDs do not establish app interaction correlation.';
-        })
-        .catch((error) => {
-          status.textContent = String(error);
-        })
-        .finally(() => {
-          refresh.disabled = false;
-        });
-    };
     save.onclick = () => {
       const target = selected;
       if (!target || saving) return;
       saving = true;
       save.disabled = true;
       void (async () => {
-        if (this.remote) {
-          await Promise.all([...this.persistence]);
-          // Reconcile retained local events after a previous metadata write gap.
-          // This only records frozen observations; it never repeats their action.
-          for (const event of this.log.events.filter((event) => event.interaction === target))
-            await this.remote('diagnostics_append', { event });
-          const result = z
-            .object({ path: z.string(), eventCount: z.number() })
-            .parse(await this.remote('diagnostics_capture', { interaction: target }));
-          receipt.textContent = `Saved ${result.eventCount} observations for ${target} to ${result.path}`;
-        } else {
-          const events = this.log.events.filter((event) => event.interaction === target);
-          if (!events.length) throw new Error('Interaction expired');
-          const body = JSON.stringify({ interaction: target, events }, null, 2);
-          if (new TextEncoder().encode(body).length > 2 * 1024 * 1024)
-            throw new Error('Capture exceeds 2 MiB');
-          const url = URL.createObjectURL(new Blob([body], { type: 'application/json' })),
-            link = node('a');
-          link.href = url;
-          link.download = `diagnostic-${target}.json`;
-          link.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-          receipt.textContent = `Download requested for ${target}; check the browser for file receipt.`;
-        }
+        if (!this.remote) throw new Error('Server unavailable');
+        await Promise.all([...this.persistence]);
+        // Reconcile retained local events after a previous metadata write gap.
+        // This only records frozen observations; it never repeats their action.
+        for (const event of this.log.events.filter((event) => event.interaction === target))
+          await this.remote('diagnostics_append', { event });
+        const result = z
+          .object({ path: z.string(), eventCount: z.number() })
+          .parse(await this.remote('diagnostics_capture', { interaction: target }));
+        receipt.textContent = `Saved ${result.eventCount} observations for ${target} to ${result.path}`;
       })()
         .catch((error) => {
           receipt.textContent = `Capture not confirmed for ${target}: ${String(error)}`;
@@ -343,7 +275,7 @@ export class AppDiagnostics {
           save.disabled = !selected;
         });
     };
-    content.append(status, refresh, list, payload, save, receipt);
+    content.append(status, list, save, receipt, payload);
     render();
   }
 }

@@ -3,7 +3,7 @@ import fixture from '../../../contracts/fixtures/presentation.json';
 import { controlSymbols } from '../browser/control-symbols';
 import { SETTINGS_SECTIONS } from '../src/settings/ui/settings-sections';
 import { formatOption, formatSeconds, requestedSpeed, servedTier } from '../src/ui/format';
-import { attemptStatus, saveState } from '../src/ui/status';
+import { attemptStatus } from '../src/ui/status';
 
 describe('shared presentation', () => {
   it('names and orders Settings destinations consistently with EZ', () => {
@@ -18,10 +18,6 @@ describe('shared presentation', () => {
       expect(attemptStatus(state as Parameters<typeof attemptStatus>[0])).toEqual({ label, tone });
     },
   );
-
-  it.each(fixture.saveState)('reports save state $state', ({ state, label, tone }) => {
-    expect(saveState(state as Parameters<typeof saveState>[0])).toEqual({ label, tone });
-  });
 
   it.each(fixture.options)('formats $kind $value', ({ kind, value, label }) => {
     expect(formatOption(value, kind as Parameters<typeof formatOption>[1])).toBe(label);

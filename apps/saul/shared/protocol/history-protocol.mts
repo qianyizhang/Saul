@@ -20,8 +20,6 @@ import {
 } from './reading-history.mts';
 import {
   annotationIdSchema,
-  annotationReplySchema,
-  scopeSchema,
   pageUrl,
   requestSchema,
   validAnnotationResult,
@@ -219,43 +217,6 @@ type LifecycleType = keyof typeof LIFE;
 // Feature-local names and shapes travel through the four read operations and one writer.
 const OPERATIONS = {
   DB_LIBRARY_MASK_SNAPSHOT: read('get', 'library.mask-snapshot', empty, librarySnapshot, noTargets),
-  DB_DIGEST_ITEMS_PAGE: read(
-    'entries',
-    'calls.items',
-    z.strictObject({ id, limit: integer.optional(), cursor: id.optional() }),
-    z.strictObject({ items: callSchemas.item.array(), cursor: id.optional() }),
-    callsTarget,
-  ),
-  DB_READING_ATTEMPTS_PAGE: read(
-    'entries',
-    'reading.attempts',
-    z.strictObject({ ...selection, limit: integer.optional(), cursor: id.optional() }),
-    z.strictObject({ items: checkRun.array(), cursor: id.optional() }),
-    selectionTarget,
-  ),
-  DB_ANNOTATION_ACTIVITY: read(
-    'entries',
-    'annotations.activity',
-    z.strictObject({
-      annotationId: annotationIdSchema,
-      limit: integer.optional(),
-      cursor: id.optional(),
-    }),
-    z.strictObject({ items: annotationSchemas.attempt.array(), cursor: id.optional() }),
-    singleTarget('annotations', 'annotationId'),
-  ),
-  DB_ANNOTATION_CONVERSATION: read(
-    'entries',
-    'annotations.conversation',
-    z.strictObject({
-      scope: scopeSchema,
-      id: annotationIdSchema,
-      limit: integer.optional(),
-      cursor: id.optional(),
-    }),
-    z.strictObject({ items: annotationReplySchema.array(), cursor: id.optional() }),
-    annotationTarget,
-  ),
   DB_ANNOTATION: commit(
     'annotations.change',
     requestSchema.safeExtend({ external: z.literal(true).optional() }),
@@ -476,7 +437,7 @@ const byName = new Map<string, FeatureType>([
 ]);
 const collection = z.enum(['library', 'calls', 'annotations']);
 const revision = integer.nullable().optional();
-const target = z.strictObject({ collection, id, entryId: id.optional() });
+const target = z.strictObject({ collection, id });
 const commandSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.enum(['list', 'get', 'entries', 'attachment']),
@@ -497,7 +458,6 @@ const commandSchema = z.discriminatedUnion('kind', [
     expectedRevision: revision,
   }),
   z.strictObject({ kind: z.literal('mask-library'), expectedSnapshot: librarySnapshot }),
-  z.strictObject({ kind: z.literal('clear'), collection: z.enum(['calls', 'annotations']) }),
 ]);
 const requestSchemaV1 = z.strictObject({
   operation: z.literal('history'),

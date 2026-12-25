@@ -10,80 +10,8 @@ import {
 } from '../src/settings/draft';
 import { DEFAULT_CONFIGURATION } from '../src/configuration/definition';
 import { configurationFor, validateConfiguration } from '../src/configuration/definition';
-import type { Configuration } from '../src/configuration/definition';
 
-function savedChoices(): Configuration {
-  const settings = structuredClone(DEFAULT_CONFIGURATION);
-  settings.activeProfileId = 'default';
-  settings.openaiCompatible.model = 'saved-api-model';
-  settings.profiles = [
-    { id: 'default', name: 'Default', config: { ...settings.openaiCompatible } },
-    {
-      id: 'other',
-      name: 'Other',
-      config: {
-        ...settings.openaiCompatible,
-        baseUrl: 'https://other.example.test/v1',
-        apiKey: 'fixture-key',
-      },
-    },
-  ];
-  settings.chatgptPlan = { accountId: 'local-A', model: 'saved-plan-model' };
-  settings.connections.push({
-    key: 'plan-b',
-    name: 'Plan B',
-    kind: 'chatgpt-plan',
-    accountId: 'bound-B',
-  });
-  settings.configuration!.presets.push(
-    {
-      id: 'other',
-      name: 'Other',
-      provider: 'openai-compatible',
-      profileId: 'other',
-      model: 'other-model',
-      temperature: 0.8,
-    },
-    {
-      id: 'plan-b',
-      name: 'Plan B',
-      provider: 'chatgpt-plan',
-      connectionKey: 'plan-b',
-      model: 'plan-model',
-      effort: 'high',
-      fast: true,
-    },
-    {
-      id: 'speech',
-      name: 'Speech',
-      provider: 'openai-compatible',
-      connectionKey: 'openai-api',
-      capability: 'speak',
-      model: 'speech-model',
-      speechOptions: { voice: 'cedar' },
-    },
-  );
-  return settings;
-}
-
-it.each(['other', 'plan-b', 'speech', 'preset-illustration'])(
-  'inspecting %s leaves all owned values and the save payload unchanged',
-  (id) => {
-    const original = createSettingsDraft(savedChoices());
-    const selected = editSettingsDraft(original, { type: 'select-preset', id });
-    expect(selected.presetId).toBe(id);
-    expect(selected.values).toBe(original.values);
-    expect(settingsForSave(selected)).toEqual(settingsForSave(original));
-    const edited = editSettingsDraft(selected, {
-      type: 'settings',
-      patch: { responseLanguage: 'Chinese' },
-    });
-    expect(settingsForSave(edited)).toEqual({
-      ...settingsForSave(original),
-      responseLanguage: 'Chinese',
-    });
-  },
-);
+import { savedChoices } from './helpers/settings';
 
 it('derives the inspected route without replacing the standalone account or saved provider', () => {
   let draft = createSettingsDraft(savedChoices());
@@ -94,10 +22,9 @@ it('derives the inspected route without replacing the standalone account or save
     effort: 'high',
     fast: true,
   });
-  draft = editSettingsDraft(draft, { type: 'plan-account', accountId: 'explicit-C' });
   draft = editSettingsDraft(draft, { type: 'preset', patch: { model: 'edited-plan-model' } });
   expect(settingsForSave(draft).chatgptPlan).toEqual({
-    accountId: 'explicit-C',
+    accountId: 'local-A',
     model: 'saved-plan-model',
   });
   expect(inspectDraftPreset(draft).plan?.accountId).toBe('bound-B');
@@ -327,13 +254,17 @@ it('preserves a shared Draw preset through unrelated settings and connection-nam
 it('edits provider connections without overwriting a selected Speak or Write preset', () => {
   let draft = createSettingsDraft(DEFAULT_CONFIGURATION);
   draft = editSettingsDraft(draft, { type: 'preset', patch: { model: 'write-choice' } });
-  const write = structuredClone(configurationFor(settingsFromDraft(draft)).presets[0]);
   draft = editSettingsDraft(draft, {
     type: 'connection',
     id: 'default',
     patch: { apiKey: 'private', baseUrl: 'https://api.openai.com/v1' },
   });
-  expect(configurationFor(settingsFromDraft(draft)).presets[0]).toEqual(write);
+  draft = editSettingsDraft(draft, { type: 'settings', patch: { responseLanguage: 'Chinese' } });
+  draft = editSettingsDraft(draft, { type: 'preset-name', name: 'Chosen' });
+  expect(settingsForSave(draft).configuration!.presets[0]).toMatchObject({
+    name: 'Chosen',
+    model: 'write-choice',
+  });
   draft = editSettingsDraft(draft, { type: 'add-preset', id: 'speak' });
   draft = editSettingsDraft(draft, { type: 'preset-connection', key: 'openai-api' });
   draft = editSettingsDraft(draft, { type: 'preset', patch: { capability: 'speak' } });
@@ -342,7 +273,6 @@ it('edits provider connections without overwriting a selected Speak or Write pre
     patch: { speechOptions: { voice: 'cedar' } },
   });
   const speech = structuredClone(configurationFor(settingsFromDraft(draft)).presets.at(-1));
-  draft = editSettingsDraft(draft, { type: 'plan-account', accountId: 'explicit-account' });
   draft = editSettingsDraft(draft, {
     type: 'connection',
     id: 'default',
@@ -352,19 +282,6 @@ it('edits provider connections without overwriting a selected Speak or Write pre
   expect(settingsFromDraft(draft).profiles![0]!.config.apiKey).toBe('');
   draft = editSettingsDraft(draft, { type: 'select-preset', id: 'preset-current' });
   expect(configurationFor(settingsForSave(draft)).presets.at(-1)).toEqual(speech);
-});
-
-it('keeps the chosen Write model when editing its connection, preferences and name', () => {
-  let draft = createSettingsDraft(DEFAULT_CONFIGURATION);
-  draft = editSettingsDraft(draft, { type: 'preset', patch: { model: 'chosen-model' } });
-  draft = editSettingsDraft(draft, {
-    type: 'connection',
-    id: 'default',
-    patch: { apiKey: 'fixture-key' },
-  });
-  draft = editSettingsDraft(draft, { type: 'settings', patch: { responseLanguage: 'Chinese' } });
-  draft = editSettingsDraft(draft, { type: 'preset-name', name: 'Chosen' });
-  expect(configurationFor(settingsForSave(draft)).presets[0]?.model).toBe('chosen-model');
 });
 
 it('gives a new reading action a Write preset when a Speak preset is being edited', () => {
