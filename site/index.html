@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        const saved = localStorage.getItem('color-scheme');
+        if (saved === 'light' || saved === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+        }
+      } catch {
+        /* ignore blocked storage */
+      }
+    </script>
+    <title>Saul &amp; EZ — A Personal Context Layer</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23fafaf7'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23296e59'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="Saul (Chrome) and EZ (macOS): a personal context layer across any model or AI agent."
+    />
+    <link rel="stylesheet" href="./design-tokens.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div
+      class="deck"
+      role="region"
+      aria-roledescription="carousel"
+      data-i18n-aria="deckLabel"
+      aria-label="Saul and EZ deck"
+    >
+      <header class="deck-header">
+        <button
+          type="button"
+          class="brand"
+          id="go-home"
+          data-i18n-aria="homeLabel"
+          aria-label="Return to first slide"
+        >
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>Saul &amp; EZ</span>
+        </button>
+        <div class="header-actions">
+          <a
+            class="icon-link"
+            href="https://github.com/qianyizhang/Saul"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub ↗
+          </a>
+          <button
+            type="button"
+            class="lang-btn"
+            id="lang-toggle"
+            aria-label="Switch language to Chinese"
+          >
+            中文
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            id="theme-toggle"
+            data-i18n-aria="themeLabel"
+            aria-label="Switch color theme"
+          >
+            <span class="only-light" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+              </svg>
+            </span>
+            <span class="only-dark" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2" />
+                <path d="M12 20v2" />
+                <path d="m4.93 4.93 1.41 1.41" />
+                <path d="m17.66 17.66 1.41 1.41" />
+                <path d="M2 12h2" />
+                <path d="M20 12h2" />
+                <path d="m6.34 17.66-1.41 1.41" />
+                <path d="m19.07 4.93-1.41 1.41" />
+              </svg>
+            </span>
+            <span class="sr-only only-light" data-i18n="toDark">Switch to dark theme</span>
+            <span class="sr-only only-dark" data-i18n="toLight">Switch to light theme</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="stage" id="stage">
+        <!-- Slide 1: Thesis -->
+        <section
+          class="slide"
+          data-slide="0"
+          data-active="true"
+          role="group"
+          aria-roledescription="slide"
+          data-i18n-aria="s1Aria"
+          aria-label="1 of 7: A personal context layer"
+        >
+          <p class="slide-tag reveal" style="--step: 0">Saul + EZ</p>
+          <h1 class="slide-title slide-title--hero reveal" style="--step: 1" data-i18n="s1Title">
+            A personal context layer.
+          </h1>
+          <div class="hero-flow hero-flow--with-arrows" aria-label="Collect, Keep, Hand off">
+            <div class="flow-pill reveal" style="--step: 2">
+              <span class="flow-pill-num" data-i18n="stepCollect">01 · Collect</span>
+              <span class="flow-pill-label" data-i18n="flowCollect">Chrome + macOS</span>
+            </div>
+            <div class="flow-arrow" style="--step: 3" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 12h16" />
+                <path d="m14 6 6 6-6 6" />
+              </svg>
+            </div>
+            <div class="flow-pill flow-pill--core reveal" style="--step: 4">
+              <span class="flow-pill-num" data-i18n="stepKeep">02 · Keep</span>
+              <span class="flow-pill-label" data-i18n="flowKeep">One local Library</span>
+            </div>
+            <div class="flow-arrow" style="--step: 5" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 12h16" />
+                <path d="m14 6 6 6-6 6" />
+              </svg>
+            </div>
+            <div class="flow-pill reveal" style="--step: 6">
+              <span class="flow-pill-num" data-i18n="stepHandoff">03 · Hand off</span>
+              <span class="flow-pill-label" data-i18n="flowHandoff">Any model or agent</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 2: Collect · Chrome -->
+        <section
+          class="slide"
+          data-slide="1"
+          role="group"
+          aria-roledescription="slide"
+          data-i18n-aria="s2Aria"
+          aria-label="2 of 7: Explain in the margin"
+        >
+          <p class="slide-tag reveal" style="--step: 0" data-i18n="stepCollect">01 · Collect</p>
+          <h2 class="slide-title reveal" style="--step: 1" data-i18n="s2Title">
+            Explain in the margin.
+          </h2>
+          <div class="visual-single reveal" style="--step: 2">
+            <div class="window window--wide">
+              <div class="window-bar">
+                <span class="window-dots" aria-hidden="true"
+                  ><span></span><span></span><span></span
+                ></span>
+                <span>Saul · Chrome</span>
+              </div>
+              <div class="window-body">
+                <img
+                  class="only-light"
+                  src="./assets/saul-reading-light.webp"
+                  alt="Saul explanation card anchored beside a highlighted phrase on a webpage in light mode"
+                  width="1000"
+                  height="800"
+                  fetchpriority="high"
+                />
+                <img
+                  class="only-dark"
+                  src="./assets/saul-reading-dark.webp"
+                  alt="Saul explanation card anchored beside a highlighted phrase on a webpage in dark mode"
+                  width="1000"
+                  height="800"
+                  fetchpriority="high"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 3: Collect · macOS -->
+        <section
+          class="slide"
+          data-slide="2"
+          role="group"
+          aria-roledescription="slide"
+          data-i18n-aria="s3Aria"
+          aria-label="3 of 7: Look up from anywhere"
+        >
+          <p class="slide-tag reveal" style="--step: 0" data-i18n="stepCollect">01 · Collect</p>
+          <h2 class="slide-title reveal" style="--step: 1" data-i18n="s3Title">
+            Look up from anywhere.
+          </h2>
+          <div class="visual-single reveal" style="--step: 2">
+            <div class="window window--narrow">
+              <div class="window-bar">
+                <span class="window-dots" aria-hidden="true"
+                  ><span></span><span></span><span></span
+                ></span>
+                <span>EZ · macOS</span>
+              </div>
+              <div class="window-body">
+                <img
+                  class="only-light"
+                  src="./assets/ez-quick-lookup-light.webp"
+                  alt="EZ Quick Lookup floating panel on macOS in light mode"
+                  width="440"
+                  height="600"
+                />
+                <img
+                  class="only-dark"
+                  src="./assets/ez-quick-lookup-dark.webp"
+                  alt="EZ Quick Lookup floating panel on macOS in dark mode"
+                  width="440"
+                  height="600"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 4: Keep -->
+        <section
+          class="slide"
+          data-slide="3"
+          role="group"
+          aria-roledescription="slide"
+          data-i18n-aria="s4Aria"
+          aria-label="4 of 7: Two apps, one memory"
+        >
+          <p class="slide-tag reveal" style="--step: 0" data-i18n="stepKeep">02 · Keep</p>
+          <h2 class="slide-title reveal" style="--step: 1" data-i18n="s4Title">
+            Two apps, one memory.
+          </h2>
+          <div class="visual-pair visual-pair--memory">
+            <div class="window reveal" style="--step: 2">
+              <div class="window-bar">
+                <span class="window-dots" aria-hidden="true"
+                  ><span></span><span></span><span></span
+                ></span>
+                <span data-i18n="winSaulLib">Saul · Library</span>
+              </div>
+              <div class="window-body">
+                <img
+                  class="only-light"
+                  src="./assets/saul-library-light.webp"
+                  alt="Saul Library view in light mode"
+                  width="1000"
+                  height="600"
+                />
+                <img
+                  class="only-dark"
+                  src="./assets/saul-library-dark.webp"
+                  alt="Saul Library view in dark mode"
+                  width="1000"
+                  height="600"
+                />
+              </div>
+            </div>
+            <div class="window reveal" style="--step: 3">
+              <div class="window-bar">
+                <span class="window-dots" aria-hidden="true"
+                  ><span></span><span></span><span></span
+                ></span>
+                <span data-i18n="winEzNote">EZ · Notebook</span>
+              </div>
+              <div class="window-body">
+                <img
+                  class="only-light"
+                  src="./assets/ez-notebook-light.webp"
+                  alt="EZ macOS Notebook window in light mode"
+                  width="960"
+                  height="700"
+                />
+                <img
+                  class="only-dark"
+                  src="./assets/ez-notebook-dark.webp"
+                  alt="EZ macOS Notebook window in dark mode"
+                  width="960"
+                  height="700"
+                />
+              </div>
+            </div>
+          </div>
+          <ul class="chip-row reveal" style="--step: 4" aria-label="Shared guarantees">
+            <li data-i18n="chipLocal">Local on this Mac</li>
+            <li data-i18n="chipActions">Shared Actions</li>
+            <li data-i18n="chipModel">ChatGPT plan or API</li>
+            <li data-i18n="chipExport">Markdown export</li>
+          </ul>
+        </section>
+
+        <!-- Slide 5: Hand off · Context -->
+        <section
+          class="slide"
+          data-slide="4"
+          role="group"
+          aria-roledescription="slide"
+          data-i18n-aria="s5Aria"
+          aria-label="5 of 7: Share what you choose"
+        >
+          <p class="slide-tag reveal" style="--step: 0" data-i18n="stepHandoff">03 · Hand off</p>
+          <h2 class="slide-title reveal" style="--step: 1" data-i18n="s5Title">
+            Share what you choose.
+          </h2>
+          <div class="visual-pair visual-pair--agent">
+            <div class="window window--light-paper reveal" style="--step: 2">
+              <div class="window-bar">
+                <span class="window-dots" aria-hidden="true"
+                  ><span></span><span></span><span></span
+                ></span>
+                <span data-i18n="winShare">Saul · Timed share</span>
+              </div>
+              <div class="window-body">
+                <img
+                  src="./assets/article-share-light.webp"
+                  alt="Article page shared for 30 minutes with Undo"
+                  width="760"
+                  height="520"
+                />
+              </div>
+            </div>
+            <div class="window reveal" style="--step: 3">
+              <div class="window-bar">
+                <span class="window-dots" aria-hidden="true"
+                  ><span></span><span></span><span></span
+                ></span>
+                <span data-i18n="winGrants">EZ · Agent grants</span>
+              </div>
+              <div class="window-body">
+                <img
+                  class="only-light"
+                  src="./assets/agent-permissions-light.webp"
+                  alt="Per-agent permissions grid in light mode"
+                  width="550"
+                  height="620"
+                />
+                <img
+                  class="only-dark"
+                  src="./assets/agent-permissions-dark.webp"
+                  alt="Per-agent permissions grid in dark mode"
+                  width="550"
+                  height="620"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 6: Hand off · Action -->
+        <section
+          class="slide"
+          data-slide="5"
+          role="group"
+          aria-roledescription="slide"
+          data-i18n-aria="s6Aria"
+          aria-label="6 of 7: Review before apply"
+        >
+          <p class="slide-tag reveal" style="--step: 0" data-i18n="stepHandoff">03 · Hand off</p>
+          <h2 class="slide-title reveal" style="--step: 1" data-i18n="s6Title">
+            Review before apply.
+          </h2>
+          <div class="visual-single reveal" style="--step: 2">
+            <div class="window window--wide window--light-paper">
+              <div class="window-bar">
+                <span class="window-dots" aria-hidden="true"
+                  ><span></span><span></span><span></span
+                ></span>
+                <span data-i18n="winTabs">Saul · Tab board</span>
+              </div>
+              <div class="window-body window-body--tab">
+                <img
+                  src="./assets/tab-proposal-light.webp"
+                  alt="Tab board proposal preview with Discard and Apply buttons"
+                  width="1000"
+                  height="570"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 7: Manifesto -->
+        <section
+          class="slide"
+          data-slide="6"
+          role="group"
+          aria-roledescription="slide"
+          data-i18n-aria="s7Aria"
+          aria-label="7 of 7: Principles"
+        >
+          <ol class="manifesto" aria-label="Principles">
+            <li class="reveal" style="--step: 0">
+              <span class="manifesto-num" aria-hidden="true">01</span>
+              <span class="manifesto-line" data-i18n="take1">Context outlives the harness.</span>
+            </li>
+            <li class="reveal" style="--step: 1">
+              <span class="manifesto-num" aria-hidden="true">02</span>
+              <span class="manifesto-line" data-i18n="take2">Restraint beats sprawl.</span>
+            </li>
+            <li class="reveal" style="--step: 2">
+              <span class="manifesto-num" aria-hidden="true">03</span>
+              <span class="manifesto-line" data-i18n="take3">Control scales trust.</span>
+            </li>
+          </ol>
+          <a
+            class="cta-btn reveal"
+            style="--step: 3"
+            href="https://github.com/qianyizhang/Saul"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="ctaGithub"
+          >
+            View on GitHub ↗
+          </a>
+        </section>
+      </main>
+
+      <footer class="deck-footer">
+        <span class="deck-counter" id="deck-counter" aria-live="polite">01 / 07</span>
+        <nav class="deck-dots" id="deck-dots" data-i18n-aria="dotsLabel" aria-label="Slides"></nav>
+        <div class="deck-arrows">
+          <button
+            type="button"
+            class="icon-btn"
+            id="prev-slide"
+            data-i18n-aria="prevLabel"
+            aria-label="Previous slide"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            id="next-slide"
+            data-i18n-aria="nextLabel"
+            aria-label="Next slide"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module">
+      /* i18n dictionary (EN / ZH) */
+      const messages = {
+        en: {
+          htmlLang: 'en',
+          pageTitle: 'Saul & EZ — A Personal Context Layer',
+          pageDesc:
+            'Saul (Chrome) and EZ (macOS): a personal context layer across any model or AI agent.',
+          langSwitchText: '中文',
+          langSwitchAria: 'Switch language to Chinese',
+          deckLabel: 'Saul and EZ deck',
+          homeLabel: 'Return to first slide',
+          themeLabel: 'Switch color theme',
+          toDark: 'Switch to dark theme',
+          toLight: 'Switch to light theme',
+          dotsLabel: 'Slides',
+          prevLabel: 'Previous slide',
+          nextLabel: 'Next slide',
+          stepCollect: '01 · Collect',
+          stepKeep: '02 · Keep',
+          stepHandoff: '03 · Hand off',
+          s1Aria: '1 of 7: A personal context layer',
+          s1Title: 'A personal context layer.',
+          flowCollect: 'Chrome + macOS',
+          flowKeep: 'One local Library',
+          flowHandoff: 'Any model or agent',
+          s2Aria: '2 of 7: Explain in the margin',
+          s2Title: 'Explain in the margin.',
+          s3Aria: '3 of 7: Look up from anywhere',
+          s3Title: 'Look up from anywhere.',
+          s4Aria: '4 of 7: Two apps, one memory',
+          s4Title: 'Two apps, one memory.',
+          winSaulLib: 'Saul · Library',
+          winEzNote: 'EZ · Notebook',
+          chipLocal: 'Local on this Mac',
+          chipActions: 'Shared Actions',
+          chipModel: 'ChatGPT plan or API',
+          chipExport: 'Markdown export',
+          s5Aria: '5 of 7: Share what you choose',
+          s5Title: 'Share what you choose.',
+          winShare: 'Saul · Timed share',
+          winGrants: 'EZ · Agent grants',
+          s6Aria: '6 of 7: Review before apply',
+          s6Title: 'Review before apply.',
+          winTabs: 'Saul · Tab board',
+          s7Aria: '7 of 7: Principles',
+          take1: 'Context outlives the harness.',
+          take2: 'Restraint beats sprawl.',
+          take3: 'Control scales trust.',
+          ctaGithub: 'View on GitHub ↗',
+        },
+        zh: {
+          htmlLang: 'zh-CN',
+          pageTitle: 'Saul & EZ — 个人上下文层',
+          pageDesc: 'Saul（Chrome）与 EZ（macOS）：跨模型、跨 Agent 的本地个人上下文层。',
+          langSwitchText: 'EN',
+          langSwitchAria: '切换为英文',
+          deckLabel: 'Saul 与 EZ 演示文稿',
+          homeLabel: '回到第一页',
+          themeLabel: '切换配色主题',
+          toDark: '切换为深色模式',
+          toLight: '切换为浅色模式',
+          dotsLabel: '页面导航',
+          prevLabel: '上一页',
+          nextLabel: '下一页',
+          stepCollect: '01 · 收集',
+          stepKeep: '02 · 沉淀',
+          stepHandoff: '03 · 交付',
+          s1Aria: '第 1 页（共 7 页）：个人上下文层',
+          s1Title: '个人上下文层。',
+          flowCollect: 'Chrome + macOS',
+          flowKeep: '一个本地资料库',
+          flowHandoff: '任意模型或 Agent',
+          s2Aria: '第 2 页（共 7 页）：边读边解，留在页边',
+          s2Title: '边读边解，留在页边。',
+          s3Aria: '第 3 页（共 7 页）：随处呼出，即查即走',
+          s3Title: '随处呼出，即查即走。',
+          s4Aria: '第 4 页（共 7 页）：两个应用，一份记忆',
+          s4Title: '两个应用，一份记忆。',
+          winSaulLib: 'Saul · 资料库',
+          winEzNote: 'EZ · 笔记',
+          chipLocal: '仅存本机',
+          chipActions: '共享 Actions',
+          chipModel: '订阅或 API 任选',
+          chipExport: 'Markdown 导出',
+          s5Aria: '第 5 页（共 7 页）：按需分享，权限分明',
+          s5Title: '按需分享，权限分明。',
+          winShare: 'Saul · 限时分享',
+          winGrants: 'EZ · Agent 授权',
+          s6Aria: '第 6 页（共 7 页）：先预览，再执行',
+          s6Title: '先预览，再执行。',
+          winTabs: 'Saul · 标签看板',
+          s7Aria: '第 7 页（共 7 页）：三条原则',
+          take1: '上下文比框架更长久。',
+          take2: '克制胜过堆叠。',
+          take3: '可控才敢托付。',
+          ctaGithub: '在 GitHub 查看 ↗',
+        },
+      };
+
+      const langToggle = document.getElementById('lang-toggle');
+      const descMeta = document.querySelector('meta[name="description"]');
+
+      const resolveInitialLang = () => {
+        const param = new URLSearchParams(window.location.search).get('lang');
+        if (param === 'zh' || param === 'en') return param;
+        try {
+          const stored = localStorage.getItem('lang');
+          if (stored === 'zh' || stored === 'en') return stored;
+        } catch {
+          /* ignore blocked storage */
+        }
+        return navigator.language?.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+      };
+
+      let lang = resolveInitialLang();
+
+      /* Two-state color-scheme toggle */
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      const themeToggle = document.getElementById('theme-toggle');
+      const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+
+      const systemScheme = () => (darkMedia.matches ? 'dark' : 'light');
+      const readStoredTheme = () => {
+        try {
+          const v = localStorage.getItem('color-scheme');
+          return v === 'light' || v === 'dark' ? v : null;
+        } catch {
+          return null;
+        }
+      };
+
+      const applyScheme = (stored) => {
+        if (meta) meta.content = stored ?? 'light dark';
+      };
+
+      themeToggle?.addEventListener('click', () => {
+        const rendered = readStoredTheme() ?? systemScheme();
+        const target = rendered === 'dark' ? 'light' : 'dark';
+        const nextStored = target === systemScheme() ? null : target;
+        try {
+          if (nextStored) localStorage.setItem('color-scheme', nextStored);
+          else localStorage.removeItem('color-scheme');
+        } catch {
+          /* apply in memory */
+        }
+        applyScheme(nextStored);
+      });
+
+      /* Slide deck controller with directional View Transitions */
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const dotsNav = document.getElementById('deck-dots');
+      const counter = document.getElementById('deck-counter');
+      const prevBtn = document.getElementById('prev-slide');
+      const nextBtn = document.getElementById('next-slide');
+      const homeBtn = document.getElementById('go-home');
+      const total = slides.length;
+
+      const dotButtons = slides.map((_, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dot-btn';
+        btn.addEventListener('click', () => goTo(idx));
+        dotsNav?.appendChild(btn);
+        return btn;
+      });
+
+      const applyLang = (nextLang) => {
+        lang = nextLang === 'zh' ? 'zh' : 'en';
+        const dict = messages[lang];
+        document.documentElement.lang = dict.htmlLang;
+        document.title = dict.pageTitle;
+        if (descMeta) descMeta.content = dict.pageDesc;
+
+        for (const el of document.querySelectorAll('[data-i18n]')) {
+          const key = el.getAttribute('data-i18n');
+          if (key && key in dict) el.textContent = dict[key];
+        }
+        for (const el of document.querySelectorAll('[data-i18n-aria]')) {
+          const key = el.getAttribute('data-i18n-aria');
+          if (key && key in dict) el.setAttribute('aria-label', dict[key]);
+        }
+        dotButtons.forEach((btn, idx) => {
+          btn.setAttribute('aria-label', slides[idx].getAttribute('aria-label') || `${idx + 1}`);
+        });
+        if (langToggle) {
+          langToggle.textContent = dict.langSwitchText;
+          langToggle.setAttribute('aria-label', dict.langSwitchAria);
+        }
+      };
+
+      langToggle?.addEventListener('click', () => {
+        const nextLang = lang === 'zh' ? 'en' : 'zh';
+        try {
+          localStorage.setItem('lang', nextLang);
+        } catch {
+          /* ignore blocked storage */
+        }
+        applyLang(nextLang);
+      });
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === 'color-scheme') applyScheme(readStoredTheme());
+        if (event.key === 'lang' && (event.newValue === 'zh' || event.newValue === 'en')) {
+          applyLang(event.newValue);
+        }
+      });
+
+      const parseHash = () => {
+        const num = Number.parseInt(window.location.hash.replace('#', ''), 10);
+        return Number.isInteger(num) && num >= 1 && num <= total ? num - 1 : 0;
+      };
+
+      let current = parseHash();
+
+      const render = (index) => {
+        slides.forEach((slide, idx) => {
+          slide.dataset.active = idx === index ? 'true' : 'false';
+        });
+        dotButtons.forEach((btn, idx) => {
+          if (idx === index) btn.setAttribute('aria-current', 'step');
+          else btn.removeAttribute('aria-current');
+        });
+        if (counter) {
+          counter.textContent = `${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+        }
+        if (prevBtn) prevBtn.disabled = index === 0;
+        if (nextBtn) nextBtn.disabled = index === total - 1;
+      };
+
+      const goTo = (target, { updateHash = true, animate = true } = {}) => {
+        const next = Math.max(0, Math.min(total - 1, target));
+        if (next === current) return;
+        const direction = next > current ? 'forward' : 'backward';
+        const commit = () => {
+          current = next;
+          render(current);
+        };
+
+        if (animate && document.startViewTransition) {
+          document.startViewTransition({ update: commit, types: [direction] });
+        } else {
+          commit();
+        }
+
+        if (updateHash) {
+          const url = new URL(window.location.href);
+          url.hash = next === 0 ? '' : `#${next + 1}`;
+          history.replaceState(null, '', url);
+        }
+      };
+
+      applyLang(lang);
+      render(current);
+
+      prevBtn?.addEventListener('click', () => goTo(current - 1));
+      nextBtn?.addEventListener('click', () => goTo(current + 1));
+      homeBtn?.addEventListener('click', () => goTo(0));
+
+      window.addEventListener('hashchange', () => goTo(parseHash(), { updateHash: false }));
+
+      window.addEventListener('keydown', (event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') {
+          if (event.key === ' ' && event.target instanceof HTMLButtonElement) return;
+          event.preventDefault();
+          goTo(current + 1);
+        } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+          event.preventDefault();
+          goTo(current - 1);
+        } else if (event.key === 'Home') {
+          event.preventDefault();
+          goTo(0);
+        } else if (event.key === 'End') {
+          event.preventDefault();
+          goTo(total - 1);
+        } else if (event.key >= '1' && event.key <= String(total)) {
+          goTo(Number(event.key) - 1);
+        }
+      });
+
+      /* Gentle debounced wheel & touch swipe navigation */
+      let wheelLock = 0;
+      window.addEventListener(
+        'wheel',
+        (event) => {
+          const now = Date.now();
+          if (now - wheelLock < 420) return;
+          const delta =
+            Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+          if (Math.abs(delta) < 28) return;
+          wheelLock = now;
+          goTo(delta > 0 ? current + 1 : current - 1);
+        },
+        { passive: true },
+      );
+
+      let touchStartX = 0;
+      let touchStartY = 0;
+      window.addEventListener(
+        'touchstart',
+        (event) => {
+          touchStartX = event.changedTouches[0].clientX;
+          touchStartY = event.changedTouches[0].clientY;
+        },
+        { passive: true },
+      );
+      window.addEventListener(
+        'touchend',
+        (event) => {
+          const dx = event.changedTouches[0].clientX - touchStartX;
+          const dy = event.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+            goTo(dx < 0 ? current + 1 : current - 1);
+          }
+        },
+        { passive: true },
+      );
+    </script>
+  </body>
+</html>

@@ -6,8 +6,15 @@ import { describe, expect, it } from 'vitest';
 import { pullRequestPaths, selectChecks } from '../scripts/ci-scope.mts';
 
 describe('PR check scope', () => {
-  it('does not provision Chromium or macOS for documentation edits', () => {
-    expect(selectChecks(['README.md', 'apps/ez/docs/releasing.md'])).toMatchObject({
+  it('does not provision Chromium or macOS for documentation or site edits', () => {
+    expect(
+      selectChecks([
+        'README.md',
+        'apps/ez/docs/releasing.md',
+        'site/index.html',
+        'site/styles.css',
+      ]),
+    ).toMatchObject({
       docs: true,
       smoke: false,
       native: false,

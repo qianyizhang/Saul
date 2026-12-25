@@ -21,5 +21,6 @@ also run formatting and link checks. All other PRs run `pnpm check:shared` and
 ## Main and manual runs
 
 - **Deliverables** — Development ZIPs from full [browser](../.github/workflows/ci.yml) and [native](../.github/workflows/native.yml) workflows. Use the ZIP from the tested revision.
+- **Project page** — [Pages workflow](../.github/workflows/pages.yml) runs `pnpm build:site` and deploys `.output/site` to GitHub Pages whenever `site/`, shared design tokens or its build script change on `main`.
 - **High-risk PRs** — Exercise the relevant full workflow before merging storage, credentials, signing or harness changes.
 - **Distribution** — [EZ release requirements](../apps/ez/docs/releasing.md#distribution).

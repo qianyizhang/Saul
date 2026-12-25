@@ -24,6 +24,7 @@
     "check": "pnpm check:shared && pnpm check:saul && pnpm check:ez",
     "build:saul": "pnpm --dir apps/saul build",
     "build:ez": "make -C apps/ez app",
+    "build:site": "node scripts/build-site.mts",
     "test:e2e": "pnpm --dir apps/saul test:e2e",
     "artifacts:clean": "node scripts/clean-artifacts.mts"
   },

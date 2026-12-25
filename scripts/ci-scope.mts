@@ -6,7 +6,7 @@ type NativeCheck = 'design' | 'core' | 'state' | 'credentials' | 'install';
 type Plan = Record<'docs' | 'smoke' | 'native' | NativeCheck, boolean>;
 
 const docsFile =
-  /^(?:(?:docs|apps\/(?:saul|ez)\/docs)\/.+\.md|(?:apps\/(?:saul|ez)\/)?(?:AGENTS|GLOSSARY|README|CONTRIBUTING)\.md)$/u;
+  /^(?:(?:docs|apps\/(?:saul|ez)\/docs)\/.+\.md|site\/.+|(?:apps\/(?:saul|ez)\/)?(?:AGENTS|GLOSSARY|README|CONTRIBUTING)\.md)$/u;
 const workspaceTooling =
   /^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|eslint\.config\.mjs|tsconfig\.json|vitest\.config\.ts)$/u;
 

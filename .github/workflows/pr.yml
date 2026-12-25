@@ -60,6 +60,7 @@ jobs:
           pnpm install --frozen-lockfile --config.recursive-install=false
           pnpm format:check
           pnpm check:links
+          pnpm build:site
       - if: needs.scope.outputs.docs != 'true'
         run: |
           pnpm install --frozen-lockfile

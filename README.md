@@ -1,5 +1,7 @@
 # Saul workspace
 
+> [Overview deck](https://qianyizhang.github.io/Saul/) ([中文](https://qianyizhang.github.io/Saul/?lang=zh)) — a local personal context layer across Chrome and macOS.
+
 | App                         | Goal                                                              | Runtime                           |
 | --------------------------- | ----------------------------------------------------------------- | --------------------------------- |
 | [Saul](apps/saul/README.md) | Explain selections, summarize pages and organize tabs             | Chrome extension and Node helpers |
