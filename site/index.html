@@ -32,6 +32,7 @@
       class="deck"
       role="region"
       aria-roledescription="carousel"
+      data-i18n-role-desc="roleDeck"
       data-i18n-aria="deckLabel"
       aria-label="Saul and EZ deck"
     >
@@ -47,6 +48,9 @@
           <span>Saul &amp; EZ</span>
         </button>
         <div class="header-actions">
+          <a class="icon-link" href="https://qianyizhang.github.io/" data-i18n="backProjects">
+            ← Projects
+          </a>
           <a
             class="icon-link"
             href="https://github.com/qianyizhang/Saul"
@@ -116,6 +120,7 @@
           data-active="true"
           role="group"
           aria-roledescription="slide"
+          data-i18n-role-desc="roleSlide"
           data-i18n-aria="s1Aria"
           aria-label="1 of 7: A personal context layer"
         >
@@ -123,7 +128,11 @@
           <h1 class="slide-title slide-title--hero reveal" style="--step: 1" data-i18n="s1Title">
             A personal context layer.
           </h1>
-          <div class="hero-flow hero-flow--with-arrows" aria-label="Collect, Keep, Hand off">
+          <div
+            class="hero-flow hero-flow--with-arrows"
+            data-i18n-aria="heroFlowAria"
+            aria-label="Collect, Keep, Hand off"
+          >
             <div class="flow-pill reveal" style="--step: 2">
               <span class="flow-pill-num" data-i18n="stepCollect">01 · Collect</span>
               <span class="flow-pill-label" data-i18n="flowCollect">Chrome + macOS</span>
@@ -171,6 +180,7 @@
           data-slide="1"
           role="group"
           aria-roledescription="slide"
+          data-i18n-role-desc="roleSlide"
           data-i18n-aria="s2Aria"
           aria-label="2 of 7: Explain in the margin"
         >
@@ -190,6 +200,7 @@
                 <img
                   class="only-light"
                   src="./assets/saul-reading-light.webp"
+                  data-i18n-alt="altSaulReadLight"
                   alt="Saul explanation card anchored beside a highlighted phrase on a webpage in light mode"
                   width="1000"
                   height="800"
@@ -198,6 +209,7 @@
                 <img
                   class="only-dark"
                   src="./assets/saul-reading-dark.webp"
+                  data-i18n-alt="altSaulReadDark"
                   alt="Saul explanation card anchored beside a highlighted phrase on a webpage in dark mode"
                   width="1000"
                   height="800"
@@ -214,6 +226,7 @@
           data-slide="2"
           role="group"
           aria-roledescription="slide"
+          data-i18n-role-desc="roleSlide"
           data-i18n-aria="s3Aria"
           aria-label="3 of 7: Look up from anywhere"
         >
@@ -233,6 +246,7 @@
                 <img
                   class="only-light"
                   src="./assets/ez-quick-lookup-light.webp"
+                  data-i18n-alt="altEzLookupLight"
                   alt="EZ Quick Lookup floating panel on macOS in light mode"
                   width="440"
                   height="600"
@@ -240,6 +254,7 @@
                 <img
                   class="only-dark"
                   src="./assets/ez-quick-lookup-dark.webp"
+                  data-i18n-alt="altEzLookupDark"
                   alt="EZ Quick Lookup floating panel on macOS in dark mode"
                   width="440"
                   height="600"
@@ -255,6 +270,7 @@
           data-slide="3"
           role="group"
           aria-roledescription="slide"
+          data-i18n-role-desc="roleSlide"
           data-i18n-aria="s4Aria"
           aria-label="4 of 7: Two apps, one memory"
         >
@@ -274,6 +290,7 @@
                 <img
                   class="only-light"
                   src="./assets/saul-library-light.webp"
+                  data-i18n-alt="altSaulLibLight"
                   alt="Saul Library view in light mode"
                   width="1000"
                   height="600"
@@ -281,6 +298,7 @@
                 <img
                   class="only-dark"
                   src="./assets/saul-library-dark.webp"
+                  data-i18n-alt="altSaulLibDark"
                   alt="Saul Library view in dark mode"
                   width="1000"
                   height="600"
@@ -298,6 +316,7 @@
                 <img
                   class="only-light"
                   src="./assets/ez-notebook-light.webp"
+                  data-i18n-alt="altEzNoteLight"
                   alt="EZ macOS Notebook window in light mode"
                   width="960"
                   height="700"
@@ -305,6 +324,7 @@
                 <img
                   class="only-dark"
                   src="./assets/ez-notebook-dark.webp"
+                  data-i18n-alt="altEzNoteDark"
                   alt="EZ macOS Notebook window in dark mode"
                   width="960"
                   height="700"
@@ -312,7 +332,12 @@
               </div>
             </div>
           </div>
-          <ul class="chip-row reveal" style="--step: 4" aria-label="Shared guarantees">
+          <ul
+            class="chip-row reveal"
+            style="--step: 4"
+            data-i18n-aria="chipsAria"
+            aria-label="Shared guarantees"
+          >
             <li data-i18n="chipLocal">Local on this Mac</li>
             <li data-i18n="chipActions">Shared Actions</li>
             <li data-i18n="chipModel">ChatGPT plan or API</li>
@@ -326,6 +351,7 @@
           data-slide="4"
           role="group"
           aria-roledescription="slide"
+          data-i18n-role-desc="roleSlide"
           data-i18n-aria="s5Aria"
           aria-label="5 of 7: Share what you choose"
         >
@@ -344,6 +370,7 @@
               <div class="window-body">
                 <img
                   src="./assets/article-share-light.webp"
+                  data-i18n-alt="altShareLight"
                   alt="Article page shared for 30 minutes with Undo"
                   width="760"
                   height="520"
@@ -361,6 +388,7 @@
                 <img
                   class="only-light"
                   src="./assets/agent-permissions-light.webp"
+                  data-i18n-alt="altGrantsLight"
                   alt="Per-agent permissions grid in light mode"
                   width="550"
                   height="620"
@@ -368,6 +396,7 @@
                 <img
                   class="only-dark"
                   src="./assets/agent-permissions-dark.webp"
+                  data-i18n-alt="altGrantsDark"
                   alt="Per-agent permissions grid in dark mode"
                   width="550"
                   height="620"
@@ -383,6 +412,7 @@
           data-slide="5"
           role="group"
           aria-roledescription="slide"
+          data-i18n-role-desc="roleSlide"
           data-i18n-aria="s6Aria"
           aria-label="6 of 7: Review before apply"
         >
@@ -401,6 +431,7 @@
               <div class="window-body window-body--tab">
                 <img
                   src="./assets/tab-proposal-light.webp"
+                  data-i18n-alt="altTabsLight"
                   alt="Tab board proposal preview with Discard and Apply buttons"
                   width="1000"
                   height="570"
@@ -416,10 +447,11 @@
           data-slide="6"
           role="group"
           aria-roledescription="slide"
+          data-i18n-role-desc="roleSlide"
           data-i18n-aria="s7Aria"
           aria-label="7 of 7: Principles"
         >
-          <ol class="manifesto" aria-label="Principles">
+          <ol class="manifesto" data-i18n-aria="manifestoAria" aria-label="Principles">
             <li class="reveal" style="--step: 0">
               <span class="manifesto-num" aria-hidden="true">01</span>
               <span class="manifesto-line" data-i18n="take1">Context outlives the harness.</span>
@@ -500,6 +532,8 @@
             'Saul (Chrome) and EZ (macOS): a personal context layer across any model or AI agent.',
           langSwitchText: '中文',
           langSwitchAria: 'Switch language to Chinese',
+          roleDeck: 'carousel',
+          roleSlide: 'slide',
           deckLabel: 'Saul and EZ deck',
           homeLabel: 'Return to first slide',
           themeLabel: 'Switch color theme',
@@ -513,17 +547,29 @@
           stepHandoff: '03 · Hand off',
           s1Aria: '1 of 7: A personal context layer',
           s1Title: 'A personal context layer.',
+          heroFlowAria: 'Collect, Keep, Hand off',
           flowCollect: 'Chrome + macOS',
           flowKeep: 'One local Library',
           flowHandoff: 'Any model or agent',
           s2Aria: '2 of 7: Explain in the margin',
           s2Title: 'Explain in the margin.',
+          altSaulReadLight:
+            'Saul explanation card anchored beside a highlighted phrase on a webpage in light mode',
+          altSaulReadDark:
+            'Saul explanation card anchored beside a highlighted phrase on a webpage in dark mode',
           s3Aria: '3 of 7: Look up from anywhere',
           s3Title: 'Look up from anywhere.',
+          altEzLookupLight: 'EZ Quick Lookup floating panel on macOS in light mode',
+          altEzLookupDark: 'EZ Quick Lookup floating panel on macOS in dark mode',
           s4Aria: '4 of 7: Two apps, one memory',
           s4Title: 'Two apps, one memory.',
           winSaulLib: 'Saul · Library',
           winEzNote: 'EZ · Notebook',
+          altSaulLibLight: 'Saul Library view in light mode',
+          altSaulLibDark: 'Saul Library view in dark mode',
+          altEzNoteLight: 'EZ macOS Notebook window in light mode',
+          altEzNoteDark: 'EZ macOS Notebook window in dark mode',
+          chipsAria: 'Shared guarantees',
           chipLocal: 'Local on this Mac',
           chipActions: 'Shared Actions',
           chipModel: 'ChatGPT plan or API',
@@ -532,14 +578,20 @@
           s5Title: 'Share what you choose.',
           winShare: 'Saul · Timed share',
           winGrants: 'EZ · Agent grants',
+          altShareLight: 'Article page shared for 30 minutes with Undo',
+          altGrantsLight: 'Per-agent permissions grid in light mode',
+          altGrantsDark: 'Per-agent permissions grid in dark mode',
           s6Aria: '6 of 7: Review before apply',
           s6Title: 'Review before apply.',
           winTabs: 'Saul · Tab board',
+          altTabsLight: 'Tab board proposal preview with Discard and Apply buttons',
           s7Aria: '7 of 7: Principles',
+          manifestoAria: 'Principles',
           take1: 'Context outlives the harness.',
           take2: 'Restraint beats sprawl.',
           take3: 'Control scales trust.',
           ctaGithub: 'View on GitHub ↗',
+          backProjects: '← Projects',
         },
         zh: {
           htmlLang: 'zh-CN',
@@ -547,6 +599,8 @@
           pageDesc: 'Saul（Chrome）与 EZ（macOS）：跨模型、跨 Agent 的本地个人上下文层。',
           langSwitchText: 'EN',
           langSwitchAria: '切换为英文',
+          roleDeck: '幻灯片集',
+          roleSlide: '幻灯片',
           deckLabel: 'Saul 与 EZ 演示文稿',
           homeLabel: '回到第一页',
           themeLabel: '切换配色主题',
@@ -560,45 +614,69 @@
           stepHandoff: '03 · 交付',
           s1Aria: '第 1 页（共 7 页）：个人上下文层',
           s1Title: '个人上下文层。',
+          heroFlowAria: '收集、沉淀、交付',
           flowCollect: 'Chrome + macOS',
           flowKeep: '一个本地资料库',
           flowHandoff: '任意模型或 Agent',
           s2Aria: '第 2 页（共 7 页）：边读边解，留在页边',
           s2Title: '边读边解，留在页边。',
+          altSaulReadLight: '浅色模式下，网页划词旁固定显示的 Saul 解释卡片',
+          altSaulReadDark: '深色模式下，网页划词旁固定显示的 Saul 解释卡片',
           s3Aria: '第 3 页（共 7 页）：随处呼出，即查即走',
           s3Title: '随处呼出，即查即走。',
+          altEzLookupLight: '浅色模式下，macOS 上的 EZ 快速查询浮窗',
+          altEzLookupDark: '深色模式下，macOS 上的 EZ 快速查询浮窗',
           s4Aria: '第 4 页（共 7 页）：两个应用，一份记忆',
           s4Title: '两个应用，一份记忆。',
           winSaulLib: 'Saul · 资料库',
           winEzNote: 'EZ · 笔记',
+          altSaulLibLight: '浅色模式下的 Saul 资料库界面',
+          altSaulLibDark: '深色模式下的 Saul 资料库界面',
+          altEzNoteLight: '浅色模式下的 EZ macOS 笔记窗口',
+          altEzNoteDark: '深色模式下的 EZ macOS 笔记窗口',
+          chipsAria: '核心保障',
           chipLocal: '仅存本机',
           chipActions: '共享 Actions',
-          chipModel: '订阅或 API 任选',
+          chipModel: 'ChatGPT 订阅或 API',
           chipExport: 'Markdown 导出',
           s5Aria: '第 5 页（共 7 页）：按需分享，权限分明',
           s5Title: '按需分享，权限分明。',
           winShare: 'Saul · 限时分享',
           winGrants: 'EZ · Agent 授权',
+          altShareLight: '限时 30 分钟分享网页文章并支持撤销的界面',
+          altGrantsLight: '浅色模式下按 Agent 分项管理的权限列表',
+          altGrantsDark: '深色模式下按 Agent 分项管理的权限列表',
           s6Aria: '第 6 页（共 7 页）：先预览，再执行',
           s6Title: '先预览，再执行。',
           winTabs: 'Saul · 标签看板',
+          altTabsLight: '带有放弃与应用按钮的标签看板整理方案预览',
           s7Aria: '第 7 页（共 7 页）：三条原则',
+          manifestoAria: '三条原则',
           take1: '上下文比框架更长久。',
           take2: '克制胜过堆叠。',
           take3: '可控才敢托付。',
           ctaGithub: '在 GitHub 查看 ↗',
+          backProjects: '← 项目索引',
         },
       };
 
       const langToggle = document.getElementById('lang-toggle');
       const descMeta = document.querySelector('meta[name="description"]');
 
+      const normalizeLang = (value) => {
+        if (!value) return null;
+        const lower = value.trim().toLowerCase();
+        if (lower === 'zh' || lower.startsWith('zh-')) return 'zh';
+        if (lower === 'en' || lower.startsWith('en-')) return 'en';
+        return null;
+      };
+
       const resolveInitialLang = () => {
-        const param = new URLSearchParams(window.location.search).get('lang');
-        if (param === 'zh' || param === 'en') return param;
+        const param = normalizeLang(new URLSearchParams(window.location.search).get('lang'));
+        if (param) return param;
         try {
-          const stored = localStorage.getItem('lang');
-          if (stored === 'zh' || stored === 'en') return stored;
+          const stored = normalizeLang(localStorage.getItem('lang'));
+          if (stored) return stored;
         } catch {
           /* ignore blocked storage */
         }
@@ -672,6 +750,14 @@
           const key = el.getAttribute('data-i18n-aria');
           if (key && key in dict) el.setAttribute('aria-label', dict[key]);
         }
+        for (const el of document.querySelectorAll('[data-i18n-alt]')) {
+          const key = el.getAttribute('data-i18n-alt');
+          if (key && key in dict) el.setAttribute('alt', dict[key]);
+        }
+        for (const el of document.querySelectorAll('[data-i18n-role-desc]')) {
+          const key = el.getAttribute('data-i18n-role-desc');
+          if (key && key in dict) el.setAttribute('aria-roledescription', dict[key]);
+        }
         dotButtons.forEach((btn, idx) => {
           btn.setAttribute('aria-label', slides[idx].getAttribute('aria-label') || `${idx + 1}`);
         });
@@ -688,13 +774,19 @@
         } catch {
           /* ignore blocked storage */
         }
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('lang')) {
+          url.searchParams.set('lang', nextLang);
+          history.replaceState(null, '', url);
+        }
         applyLang(nextLang);
       });
 
       window.addEventListener('storage', (event) => {
         if (event.key === 'color-scheme') applyScheme(readStoredTheme());
-        if (event.key === 'lang' && (event.newValue === 'zh' || event.newValue === 'en')) {
-          applyLang(event.newValue);
+        if (event.key === 'lang') {
+          const next = normalizeLang(event.newValue);
+          if (next) applyLang(next);
         }
       });
 

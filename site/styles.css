@@ -14,8 +14,8 @@
   --color-wash: var(--design-color-wash, light-dark(#eaf2ec, #253d31));
 
   --font-sans:
-    system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI',
-    sans-serif;
+    system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Segoe UI', sans-serif;
   --radius-control: var(--design-radius-control, 5px);
   --radius-panel: var(--design-radius-panel, 12px);
   --radius-pill: var(--design-radius-pill, 9999px);
@@ -49,6 +49,10 @@ body {
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+html:lang(zh) {
+  line-height: 1.6;
 }
 
 img,
@@ -104,6 +108,8 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
   border: 0;
   padding: 4px 6px;
   background: transparent;
@@ -149,6 +155,8 @@ a:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   height: 30px;
   min-width: 40px;
   padding: 0 9px;
@@ -173,6 +181,7 @@ a:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 30px;
   height: 30px;
   padding: 0;
@@ -269,6 +278,7 @@ a:hover {
 .slide-title {
   margin: 0;
   text-align: center;
+  text-wrap: balance;
   font-size: clamp(26px, 3.6vw, 42px);
   font-weight: 600;
   line-height: 1.15;
@@ -281,14 +291,19 @@ a:hover {
 }
 
 :lang(zh) .slide-title {
-  letter-spacing: 0;
-  line-height: 1.22;
+  letter-spacing: 0.01em;
+  line-height: 1.24;
+  padding-inline-start: 0.4em;
 }
 
 :lang(zh) .slide-tag,
 :lang(zh) .flow-pill-num {
   letter-spacing: 0.04em;
   text-transform: none;
+}
+
+:lang(zh) .flow-pill-label {
+  letter-spacing: 0;
 }
 
 .slide-tag {
@@ -612,11 +627,17 @@ html:active-view-transition-type(backward)::view-transition-new(slide-stage) {
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
 :lang(zh) .manifesto-line {
-  letter-spacing: 0;
-  line-height: 1.28;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+}
+
+:lang(zh) .chip-row li,
+:lang(zh) .cta-btn {
+  letter-spacing: 0.01em;
 }
 
 .cta-btn {
@@ -745,5 +766,15 @@ html:active-view-transition-type(backward)::view-transition-new(slide-stage) {
   .deck-header,
   .deck-footer {
     padding-inline: 16px;
+  }
+
+  .header-actions {
+    gap: 4px;
+  }
+
+  .icon-link {
+    padding: 0 7px;
+    font-size: 12.5px;
+    white-space: nowrap;
   }
 }
