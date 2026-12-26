@@ -1,3 +1,4 @@
+import { bridgeHarness } from './bridge-harness';
 import { afterEach, expect, it, vi } from 'vitest';
 import { initStorageBridge } from '../src/native/storage-bridge';
 import { STORAGE_PORT } from '../shared/protocol/storage-protocol.mts';
@@ -11,58 +12,7 @@ const historyRead = {
     command: { kind: 'list', view: 'library.records', query: {} },
   },
 };
-function harness() {
-  let accept: (port: chrome.runtime.Port) => void = () => {};
-  const nativeListeners: ((value: unknown) => void)[] = [];
-  const native = {
-    postMessage: vi.fn(),
-    onMessage: { addListener: (fn: (v: unknown) => void) => nativeListeners.push(fn) },
-    onDisconnect: { addListener: vi.fn() },
-  };
-  const connectNative = vi.fn(() => native);
-  vi.stubGlobal('chrome', {
-    runtime: {
-      id: 'extension',
-      getURL: (path: string) => `chrome-extension://extension/${path}`,
-      onMessage: { addListener: vi.fn() },
-      onConnect: {
-        addListener: (fn: typeof accept) => {
-          accept = fn;
-        },
-      },
-      connectNative,
-    },
-  });
-  initStorageBridge();
-  function connect(url: string, tab = false) {
-    let receive = (_value: unknown) => {},
-      disconnect = () => {};
-    const port = {
-      name: STORAGE_PORT,
-      sender: { id: 'extension', url, ...(tab ? { tab: { id: 1 } } : {}) },
-      postMessage: vi.fn(),
-      disconnect: vi.fn(),
-      onMessage: {
-        addListener: (fn: typeof receive) => {
-          receive = fn;
-        },
-      },
-      onDisconnect: {
-        addListener: (fn: typeof disconnect) => {
-          disconnect = fn;
-        },
-      },
-    };
-    accept(port as unknown as chrome.runtime.Port);
-    return { port, receive, disconnect };
-  }
-  return {
-    native,
-    connectNative,
-    connect,
-    emit: (value: unknown) => nativeListeners.forEach((fn) => fn(value)),
-  };
-}
+const harness = () => bridgeHarness(STORAGE_PORT, initStorageBridge);
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();

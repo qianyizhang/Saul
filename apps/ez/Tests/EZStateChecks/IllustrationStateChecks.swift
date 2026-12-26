@@ -52,7 +52,6 @@ private actor IllustrationKeyFixture {
 {
     var config = Configuration.starters(model: "fixture", effort: "low", fast: false)
     config.bindFixtureAccount()
-    config.addIllustration()
     for index in config.presets.indices where config.presets[index].capability == .draw {
         config.presets[index].model = "gpt-image-2.6-flare"
     }

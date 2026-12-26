@@ -41,7 +41,6 @@ export function officialOpenAI(baseUrl: string): boolean {
   );
 }
 const catalogIntent = z.enum(['display', 'refresh', 'check']);
-export type ConnectionCatalogIntent = z.infer<typeof catalogIntent>;
 const connectionKey = z.string().refine(validConnectionKey);
 const endpoint = z.string().refine(validConnectionEndpoint);
 const token = z.string().refine(validConnectionToken);

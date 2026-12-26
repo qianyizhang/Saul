@@ -292,7 +292,6 @@ import SaulTestSupport
             let local = directory.appendingPathComponent("local")
             let shared = directory.appendingPathComponent("shared")
             var config = Configuration.starters(model: "fixture", effort: "", fast: false)
-            config.addIllustration()
             for index in config.presets.indices where config.presets[index].capability == .draw {
                 config.presets[index].model = "gpt-image-2.6-flare"
             }
@@ -470,7 +469,6 @@ import SaulTestSupport
                     return .text(response)
                 }, append: { try store.append($0) }, delete: { try store.discardPending($0) })
             var config = Configuration.starters(model: "fixture", effort: "low", fast: false)
-            config.addSearchAndMeme()
             for index in config.presets.indices where config.presets[index].model.isEmpty {
                 config.presets[index].model =
                     config.presets[index].capability == .draw ? "gpt-image-2.6-flare" : "fixture"
@@ -524,7 +522,6 @@ private func sketchDarkPixels(_ image: CGImage, at rect: CGRect) throws -> Int {
     readInputImage: (@MainActor (HistoryEntry) async throws -> ImageAttachment?)? = nil
 ) throws -> AppModel {
     var config = Configuration.starters(model: "fixture", effort: "low", fast: false)
-    config.addSearchAndMeme()
     for index in config.presets.indices where config.presets[index].capability == .draw {
         config.presets[index].model = "gpt-image-2.6-flare"
     }

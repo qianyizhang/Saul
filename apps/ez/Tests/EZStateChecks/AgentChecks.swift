@@ -189,7 +189,6 @@ import SaulTestSupport
             let store = try HistoryStore(directory: directory)
             var config = Configuration.starters(model: "fixture", effort: "low", fast: false)
             config.bindFixtureAccount()
-            config.addSearchAndMeme()
             for index in config.presets.indices where config.presets[index].model.isEmpty {
                 config.presets[index].model =
                     config.presets[index].capability == .draw ? "gpt-image-2.6-flare" : "fixture"

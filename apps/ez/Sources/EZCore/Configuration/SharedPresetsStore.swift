@@ -30,9 +30,6 @@ public final class SharedPresetsStore {
         }
     }
 
-    package func readAppSection(_ section: String) throws -> (revision: Int, value: [String: Any]?) {
-        try appSection(SharedSettingsDocument.load(at: url), section)
-    }
     func configurationSnapshot() throws -> (
         revision: Int, value: [String: Any]?, library: SharedPresets, actions: [Action]
     ) {
@@ -59,22 +56,15 @@ public final class SharedPresetsStore {
         else { throw EZError("Invalid scoped settings. Original file preserved.") }
         return (revision, value)
     }
-    @discardableResult package func saveAppSection(_ section: String, value: [String: Any], revision: Int)
-        throws -> Int
-    {
-        try update { document in
-            try setAppSection(&document, section, value: value, revision: revision)
-        }
-    }
-    private func setAppSection(
-        _ document: inout [String: Any], _ section: String, value: [String: Any], revision: Int
+    private func setConfiguration(
+        _ document: inout [String: Any], value: [String: Any], revision: Int
     ) throws -> Int {
-        guard try appSection(document, section).revision == revision else {
+        guard try appSection(document, "configuration").revision == revision else {
             throw EZError("EZ settings changed. Reload before saving again.")
         }
         var apps = document["apps"] as? [String: Any] ?? [:]
         var ez = apps["ez"] as? [String: Any] ?? [:]
-        ez[section] = ["revision": revision + 1, "value": value]
+        ez["configuration"] = ["revision": revision + 1, "value": value]
         apps["ez"] = ez
         document["apps"] = apps
         return revision + 1
@@ -215,8 +205,8 @@ public final class SharedPresetsStore {
                 throw EZError("Configuration must be an object.")
             }
             for key in ["presets", "connections", "sharedPresetRevision"] { value.removeValue(forKey: key) }
-            let savedScope = try setAppSection(
-                &document, "configuration", value: value, revision: scopedRevision)
+            let savedScope = try setConfiguration(
+                &document, value: value, revision: scopedRevision)
             let library: SharedPresets
             if let revision = configuration.sharedPresetRevision {
                 try ActionSection.save(configuration, in: &document)

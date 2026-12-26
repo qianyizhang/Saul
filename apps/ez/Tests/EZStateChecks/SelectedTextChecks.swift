@@ -53,10 +53,7 @@ import SaulTestSupport
             }
         },
         stateCase("selected text preserves a Draw draft with only a format override") { f in
-            var config = f.configuration
-            config.addIllustration()
-            try f.model.saveConfiguration(config)
-            f.model.lookup.chooseAction(config.actions.first { $0.capability == .draw }?.id)
+            f.model.lookup.chooseAction(f.configuration.actions.first { $0.capability == .draw }?.id)
             f.model.lookup.chooseOutputFormat("gif")
             try expect(
                 f.model.lookup.query.isEmpty && f.model.lookup.hasRetainedDraft, "Missing format-only draft")

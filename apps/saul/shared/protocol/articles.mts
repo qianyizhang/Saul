@@ -61,7 +61,6 @@ export const documentRead = wireObject({
     ? v.tabId !== undefined && !!v.expectedUrl && !v.cursor && !v.shareId
     : !!v.cursor !== !!v.shareId;
 }, 'Supply tabId and expectedUrl together, or only shareId or cursor.');
-export type DocumentRead = z.infer<typeof documentRead>;
 export const articleTools = {
   saul_document_read: {
     command: 'documents read',

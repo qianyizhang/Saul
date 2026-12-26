@@ -38,6 +38,23 @@ type ConnectionFixture = {
 };
 type FixtureGlobal = typeof globalThis & { connectionFixture: ConnectionFixture };
 
+async function pendingPlan(worker: Worker, id: string, name: string, confirmedName?: string) {
+  await worker.evaluate(
+    ({ id, name, confirmedName }) =>
+      chrome.storage.local.set({
+        saul_pending_connection_setups: {
+          [id]: {
+            id,
+            phase: 'settings',
+            definition: { key: id, name, kind: 'chatgpt-plan', accountId: 'fixture-spare' },
+            ...(confirmedName && { confirmedName }),
+          },
+        },
+      }),
+    { id, name, confirmedName },
+  );
+}
+
 async function configureConnections(worker: Worker) {
   await worker.evaluate(installCredentialPort);
   await worker.evaluate(async (defaults) => {
@@ -300,22 +317,7 @@ test('the toolbar opens recovery in a persistent Connections tab before sign-in'
 }) => {
   const { worker, context, popup } = await sandbox.launch();
   await configureConnections(worker);
-  await worker.evaluate(async () => {
-    await chrome.storage.local.set({
-      saul_pending_connection_setups: {
-        'toolbar-recovery': {
-          id: 'toolbar-recovery',
-          phase: 'settings',
-          definition: {
-            key: 'toolbar-recovery',
-            name: 'Toolbar recovery',
-            kind: 'chatgpt-plan',
-            accountId: 'fixture-spare',
-          },
-        },
-      },
-    });
-  });
+  await pendingPlan(worker, 'toolbar-recovery', 'Toolbar recovery');
   await popup.reload();
   // Chrome's action host is ephemeral. The harness loads the same document in a tab.
   await popup.evaluate(() => document.documentElement.classList.add('toolbar-popup'));
@@ -657,23 +659,7 @@ test('Plan setup recovery enables the original account through explicit consent 
 }) => {
   const { worker, popup } = await sandbox.launch();
   await configureConnections(worker);
-  await worker.evaluate(async () => {
-    await chrome.storage.local.set({
-      saul_pending_connection_setups: {
-        'connection-recover-plan': {
-          id: 'connection-recover-plan',
-          phase: 'settings',
-          definition: {
-            key: 'connection-recover-plan',
-            name: 'Recovered plan',
-            kind: 'chatgpt-plan',
-            accountId: 'fixture-spare',
-          },
-          confirmedName: 'Saul AABBCCDDEEFF',
-        },
-      },
-    });
-  });
+  await pendingPlan(worker, 'connection-recover-plan', 'Recovered plan', 'Saul AABBCCDDEEFF');
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Connections');
@@ -733,23 +719,10 @@ for (const end of ['cancel sign-in', 'close the Settings window'] as const) {
   }) => {
     const { worker, popup } = await sandbox.launch();
     await configureConnections(worker);
-    await worker.evaluate(async () => {
+    await worker.evaluate(() => {
       (globalThis as FixtureGlobal).connectionFixture.holdLoginReply = true;
-      await chrome.storage.local.set({
-        saul_pending_connection_setups: {
-          'pending-plan': {
-            id: 'pending-plan',
-            phase: 'settings',
-            definition: {
-              key: 'pending-plan',
-              name: 'Pending plan',
-              kind: 'chatgpt-plan',
-              accountId: 'fixture-spare',
-            },
-          },
-        },
-      });
     });
+    await pendingPlan(worker, 'pending-plan', 'Pending plan');
     await popup.reload();
     await popup.getByRole('button', { name: 'Settings', exact: true }).click();
     await settingsSection(popup, 'Connections');
@@ -868,22 +841,7 @@ test('Plan recovery cannot authorize an account bound elsewhere after the recove
 }) => {
   const { worker, popup } = await sandbox.launch();
   await configureConnections(worker);
-  await worker.evaluate(async () => {
-    await chrome.storage.local.set({
-      saul_pending_connection_setups: {
-        'connection-old-plan': {
-          id: 'connection-old-plan',
-          phase: 'settings',
-          definition: {
-            key: 'connection-old-plan',
-            name: 'Old plan setup',
-            kind: 'chatgpt-plan',
-            accountId: 'fixture-spare',
-          },
-        },
-      },
-    });
-  });
+  await pendingPlan(worker, 'connection-old-plan', 'Old plan setup');
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Connections');

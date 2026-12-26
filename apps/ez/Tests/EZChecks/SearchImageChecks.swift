@@ -10,7 +10,6 @@ import SaulTestSupport
         CheckCase("search: required tool, search completion, citations and follow-up survive history") {
             directory in
             var config = Configuration.starters(model: "fixture", effort: "low", fast: false)
-            config.addSearchAndMeme()
             for index in config.presets.indices where config.presets[index].model.isEmpty {
                 config.presets[index].model =
                     config.presets[index].capability == .draw ? "gpt-image-2.6-flare" : "gpt-test"
@@ -148,18 +147,25 @@ import SaulTestSupport
             _ = try historySQL(store.url, "UPDATE ez_entry SET input_image=NULL")
             try expectThrows(EZError.self) { _ = try store.inputImage(for: saved) }
         },
-        CheckCase("actions: seed current starters and decode old actions") { _ in
-            var config = Configuration.starters(model: "fixture", effort: "low", fast: false)
-            let originals = config.actions
-            config.addSearchAndMeme()
-            for index in config.presets.indices where config.presets[index].model.isEmpty {
-                config.presets[index].model =
-                    config.presets[index].capability == .draw ? "gpt-image-2.6-flare" : "gpt-test"
-            }
-            try expect(config.actions.starts(with: originals), "Existing actions replaced")
+        CheckCase("actions: seed current starters and decode old actions") { directory in
+            var config = Configuration.starters()
+            try expectEqual(
+                config.presets.map(\.name), ["Current", "Illustration", "Research", "Make meme"],
+                "Starter presets")
+            try expectEqual(
+                config.actions.map(\.name),
+                QueryMode.allCases.map(\.rawValue) + ["Lookup", "Illustration", "Research", "Make meme"],
+                "Starter actions")
+            try expect(
+                config.presets.allSatisfy { $0.model.isEmpty }, "Starters should await model discovery")
+            try expectEqual(config.unassignedStarterID, config.presets.first?.id, "Missing Current marker")
+            let store = ConfigurationStore(
+                directory: directory,
+                shared: SharedPresetsStore(url: directory.appendingPathComponent("settings.json")))
+            config = try store.save(config)
             config.actions.removeAll { $0.webSearch }
-            let reopened = try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(config))
-            try expectEqual(reopened.actions, config.actions, "Removed starter returned")
+            try store.save(config)
+            try expectEqual(try store.load()?.actions, config.actions, "Removed starter returned")
             let old =
                 "{\"id\":\"\(UUID())\",\"name\":\"Old\",\"presetID\":\"\(UUID())\",\"template\":\"{{text}}\"}"
             let action = try JSONDecoder().decode(Action.self, from: Data(old.utf8))

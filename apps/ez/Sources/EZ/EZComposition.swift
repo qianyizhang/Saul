@@ -85,13 +85,11 @@ import SaulNativeValues
             setPreference: { prefs.set(!$0, forKey: "saulCredentialsDisconnected") })
         let writer = HistoryWriter(directory: historyDirectory)
         let reader = HistoryReader(directory: historyDirectory)
-        var initial = Configuration.starters(model: "", effort: "low", fast: false)
-        initial.addSearchAndMeme()
         return AppModel(
             directory: directory, historyDirectory: historyDirectory,
             session: session,
             configurationStore: ConfigurationStore(directory: directory, shared: SharedPresetsStore()),
-            initialConfiguration: initial,
+            initialConfiguration: .starters(),
             historyPreparation: .open { try await writer.prepare() },
             minimumMode: prefs.object(forKey: "minimumMode") as? Bool ?? true,
             setMinimumMode: { prefs.set($0, forKey: "minimumMode") },

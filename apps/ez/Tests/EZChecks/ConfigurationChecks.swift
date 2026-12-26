@@ -15,13 +15,14 @@ import SaulTestSupport
             try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: target)
             let shared = SharedPresetsStore(url: alias.appendingPathComponent("settings.json"))
             try expectThrows(ConnectionCoordination.SettingsLockError.self) {
-                try shared.saveAppSection("configuration", value: [:], revision: 0)
+                try ConfigurationStore(directory: root, shared: shared).save(Configuration())
             }
             try expectEqual(
                 try FileManager.default.contentsOfDirectory(atPath: target.path), [], "Alias was used")
             let canonical = SharedPresetsStore(url: target.appendingPathComponent("settings.json"))
             try expectEqual(
-                try canonical.saveAppSection("configuration", value: [:], revision: 0), 1,
+                try ConfigurationStore(directory: root, shared: canonical).save(Configuration())
+                    .sharedPresetRevision, 1,
                 "The canonical settings path should remain usable")
         },
         CheckCase("configuration: removing a shared preset checks both apps and stages rebinds atomically") {
@@ -90,9 +91,14 @@ import SaulTestSupport
             try expectEqual(
                 try Data(contentsOf: shared.url), original, "Preset conflict partially saved the app scope")
             draft = try store.load()!
-            _ = try shared.saveAppSection(
-                "configuration", value: ["actions": []],
-                revision: shared.readAppSection("configuration").revision)
+            // Change only the EZ scope so the preset revision still matches the draft.
+            let other = ConfigurationStore(directory: directory, shared: shared)
+            var local = try other.load()!
+            local.sharedPresetRevision = nil
+            local.actions = []
+            try other.save(local)
+            try expectEqual(
+                try shared.read().revision, draft.sharedPresetRevision, "Expected only a scope conflict")
             let concurrent = try Data(contentsOf: shared.url)
             try expectThrows(EZError.self) { try store.save(draft) }
             try expectEqual(

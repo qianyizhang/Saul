@@ -72,8 +72,7 @@ and report bounded, status-specific errors.
 ## Web search and image inputs
 
 Native actions can enable `webSearch` (off by default) or require one named
-`imageInput`; neither field belongs to shared presets. Migrations seed
-Illustration, Research and Make meme once, preserving user edits and removals.
+`imageInput`; neither field belongs to shared presets. Illustration, Research and Make meme follow the [starter rules](#unified-configuration).
 
 API search requires `web_search` with `tool_choice: required` and completed
 search activity to report success. Retain validated HTTP(S) citations and offsets

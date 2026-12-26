@@ -250,7 +250,13 @@ public struct Configuration: Codable, Equatable {
         self.actions = actions
     }
 
-    public static func starters(model: String, effort: String, fast: Bool) -> Configuration {
+    public static let makeMemeActionID = UUID(uuidString: "8ED3A908-D0BF-4FB8-8A61-86549BE9ED49")!
+    private static let researchInstructions =
+        "Search the web to answer the following question. Answer directly in the user's language, cite sources inline, and state material uncertainty."
+
+    public static func starters(model: String = "", effort: String = "low", fast: Bool = false)
+        -> Configuration
+    {
         let preset = ModelPreset(name: "Current", model: model, effort: effort, fast: fast)
         var actions = QueryMode.allCases.map { mode in
             Action(
@@ -262,7 +268,45 @@ public struct Configuration: Codable, Equatable {
                 name: "Lookup", presetID: preset.id,
                 systemPrompt: Self.lookupInstructions, template: Self.lookupInput
             ))
-        var result = Configuration(presets: [preset], actions: actions)
+
+        let illustration = ModelPreset(
+            id: UUID(uuidString: "C14B29F3-3EC2-4EFC-8BED-E05531AEF2CB")!,
+            name: "Illustration", model: "",
+            effort: "", fast: false,
+            connectionKey: "openai-api", capability: .draw, imageOptions: ImageOptions())
+        actions.append(
+            Action(
+                id: UUID(uuidString: "8BE72259-67B7-4DCF-8F8D-88E5B68F23CB")!, name: "Illustration",
+                presetID: illustration.id,
+                template: "Create a clear illustration of the following context:\n\n{{context}}",
+                capability: .draw))
+
+        let researchPreset = ModelPreset(
+            id: UUID(uuidString: "D036EAF4-2134-4AF6-A755-0742AE678352")!,
+            name: "Research", model: "",
+            effort: "", fast: false, connectionKey: "openai-api")
+        actions.append(
+            Action(
+                id: UUID(uuidString: "2C033F95-23BE-487B-A133-CC97898568C1")!, name: "Research",
+                presetID: researchPreset.id,
+                systemPrompt: Self.researchInstructions, template: "{{Question}}",
+                webSearch: true))
+
+        let memePreset = ModelPreset(
+            id: UUID(uuidString: "8F092456-F150-4B43-B9FB-D58345429826")!,
+            name: "Make meme", model: "",
+            effort: "", fast: false, connectionKey: "openai-api", capability: .draw,
+            imageOptions: ImageOptions())
+        actions.append(
+            Action(
+                id: Self.makeMemeActionID, name: "Make meme",
+                presetID: memePreset.id,
+                template:
+                    "Turn the supplied sketch into a meme. Preserve its recognizable subjects and composition. Follow these instructions, using any quoted caption exactly:\n\n{{Instructions}}",
+                capability: .draw, imageInput: "Sketch"))
+
+        var result = Configuration(
+            presets: [preset, illustration, researchPreset, memePreset], actions: actions)
         if model.isEmpty { result.unassignedStarterID = preset.id }
         return result
     }
@@ -300,70 +344,5 @@ public struct Configuration: Codable, Equatable {
             if let image = preset.imageOptions { try image.validate() }
             if let speech = preset.speechOptions { try speech.validate() }
         }
-    }
-
-    @discardableResult public mutating func addIllustration() -> Bool {
-        let actionID = UUID(uuidString: "8BE72259-67B7-4DCF-8F8D-88E5B68F23CB")!
-        guard !actions.contains(where: { $0.id == actionID }) else { return false }
-        let preset = ModelPreset(
-            id: UUID(uuidString: "C14B29F3-3EC2-4EFC-8BED-E05531AEF2CB")!,
-            name: uniqueName("Illustration", in: presets.map(\.name)), model: "",
-            effort: "", fast: false,
-            connectionKey: "openai-api", capability: .draw, imageOptions: ImageOptions())
-        if !presets.contains(where: { $0.id == preset.id }) { presets.append(preset) }
-        actions.append(
-            Action(
-                id: actionID, name: uniqueName("Illustration", in: actions.map(\.name)),
-                presetID: preset.id,
-                template: "Create a clear illustration of the following context:\n\n{{context}}",
-                capability: .draw))
-        return true
-    }
-    public static let makeMemeActionID = UUID(uuidString: "8ED3A908-D0BF-4FB8-8A61-86549BE9ED49")!
-    private static let researchInstructions =
-        "Search the web to answer the following question. Answer directly in the user's language, cite sources inline, and state material uncertainty."
-
-    public mutating func addSearchAndMeme() {
-        addIllustration()
-        let researchID = UUID(uuidString: "2C033F95-23BE-487B-A133-CC97898568C1")!
-        let researchPreset = ModelPreset(
-            id: UUID(uuidString: "D036EAF4-2134-4AF6-A755-0742AE678352")!,
-            name: uniqueName("Research", in: presets.map(\.name)), model: "",
-            effort: "", fast: false, connectionKey: "openai-api")
-        if !presets.contains(where: { $0.id == researchPreset.id }) { presets.append(researchPreset) }
-        if !actions.contains(where: { $0.id == researchID }) {
-            actions.append(
-                Action(
-                    id: researchID, name: uniqueName("Research", in: actions.map(\.name)),
-                    presetID: researchPreset.id,
-                    systemPrompt: Self.researchInstructions, template: "{{Question}}",
-                    webSearch: true))
-        }
-        let memeID = Self.makeMemeActionID
-        let memePreset = ModelPreset(
-            id: UUID(uuidString: "8F092456-F150-4B43-B9FB-D58345429826")!,
-            name: uniqueName("Make meme", in: presets.map(\.name)), model: "",
-            effort: "", fast: false, connectionKey: "openai-api", capability: .draw,
-            imageOptions: ImageOptions())
-        if !presets.contains(where: { $0.id == memePreset.id }) { presets.append(memePreset) }
-        if !actions.contains(where: { $0.id == memeID }) {
-            actions.append(
-                Action(
-                    id: memeID, name: uniqueName("Make meme", in: actions.map(\.name)),
-                    presetID: memePreset.id,
-                    template:
-                        "Turn the supplied sketch into a meme. Preserve its recognizable subjects and composition. Follow these instructions, using any quoted caption exactly:\n\n{{Instructions}}",
-                    capability: .draw, imageInput: "Sketch"))
-        }
-    }
-
-    private func uniqueName(_ proposed: String, in names: [String]) -> String {
-        var name = proposed
-        var suffix = 2
-        while names.contains(where: { $0.lowercased() == name.lowercased() }) {
-            name = "\(proposed) (\(suffix))"
-            suffix += 1
-        }
-        return name
     }
 }

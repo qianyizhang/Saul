@@ -1,8 +1,9 @@
 import EZCheckSupport
-import EZCore
 import Foundation
 import SaulNativeValues
 import SaulTestSupport
+
+@testable import EZCore
 
 @MainActor func actionContractChecks() -> [CheckCase] {
     [
@@ -58,7 +59,7 @@ import SaulTestSupport
             let edited = try store.load()!
             try expectEqual(edited.actions.last?.name, "Edited", "Shared edit lost")
             try expectEqual(Array(edited.actions.dropLast()), original, "Local identities changed")
-            let local = try shared.readAppSection("configuration").value!
+            let local = try shared.configurationSnapshot().value!
             try expectEqual((local["recipes"] as? [Any])?.count, original.count, "Duplicated shared Actions")
             try expectThrows(EZError.self) { try store.save(loaded) }
         },
@@ -89,7 +90,7 @@ import SaulTestSupport
             let saved = try shared.read()
             try expectEqual(saved.connections[1].name, "Renamed in EZ", "Provider edit stayed app-scoped")
             try expectEqual(saved.connections[1].key, "openai-api", "Provider rename changed its binding")
-            let scope = try shared.readAppSection("configuration").value!
+            let scope = try shared.configurationSnapshot().value!
             try expect(scope["connections"] == nil, "Connection definitions have two persisted owners")
             let bytes = try Data(contentsOf: shared.url)
             for raw in invalidValues {
@@ -217,11 +218,9 @@ import SaulTestSupport
             "action contract: typed Draw preset and action survive shared settings and literal preparation"
         ) { directory in
             var config = Configuration.starters(model: "fixture", effort: "low", fast: false)
-            try expect(config.addIllustration(), "Illustration was not seeded")
             for index in config.presets.indices where config.presets[index].capability == .draw {
                 config.presets[index].model = "gpt-image-2.6-flare"
             }
-            try expect(!config.addIllustration(), "Illustration seed duplicated")
             let action = config.actions.first { $0.capability == .draw }!
             let preset = config.presets.first { $0.id == action.presetID }!
             let store = ConfigurationStore(
@@ -258,7 +257,6 @@ import SaulTestSupport
         { directory in
             let store = try HistoryStore(directory: directory)
             var config = Configuration.starters(model: "fixture", effort: "", fast: false)
-            config.addIllustration()
             for index in config.presets.indices where config.presets[index].capability == .draw {
                 config.presets[index].model = "gpt-image-2.6-flare"
             }

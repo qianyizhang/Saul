@@ -7,7 +7,7 @@ export async function ensureOffscreenDocument(): Promise<void> {
     await chrome.offscreen.createDocument({
       url: 'offscreen.html',
       reasons: [chrome.offscreen.Reason.WORKERS],
-      justification: 'Persistent reading jobs and source/migration workers',
+      justification: 'Run reading, Calls and annotation replies and process PDFs in a worker',
     });
   })();
   try {

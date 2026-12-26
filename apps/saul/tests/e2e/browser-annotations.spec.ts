@@ -1,12 +1,46 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, type ExtensionSandbox, type FixtureServer } from './support.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { summaryPanelDriver } from './summary-panel-driver.ts';
-import type { Annotation, AnnotationResult } from '../../shared/protocol/annotations.ts';
+import type {
+  Annotation,
+  AnnotationResult,
+  AnnotationSummary,
+} from '../../shared/protocol/annotations.ts';
 import type { AnnotationEditorStatus } from '../../shared/protocol/annotation-attempts.ts';
 
 test.use({ browserToolsFixtures: true });
-async function savePageComment(page: import('@playwright/test').Page, text = 'A page comment') {
+async function listAnnotations(popup: Page, url: string) {
+  return popup.evaluate(async (url) => {
+    const response = await chrome.runtime.sendMessage({
+      target: 'saul-annotation',
+      action: 'operate',
+      url,
+      operation: { action: 'list', url, filter: 'all', offset: 0 },
+    });
+    if (!response.result?.records) throw new Error(response.error ?? 'Missing annotation list');
+    return response.result.records as AnnotationSummary[];
+  }, url);
+}
+
+async function readAnnotation(popup: Page, url: string, id: string, image: boolean) {
+  return popup.evaluate(
+    async ({ url, id, image }) => {
+      const response = await chrome.runtime.sendMessage({
+        target: 'saul-annotation',
+        action: 'operate',
+        url,
+        operation: { action: 'read', id, image },
+      });
+      if (!response.result?.record) throw new Error(response.error ?? 'Missing annotation');
+      return response.result.record as Annotation;
+    },
+    { url, id, image },
+  );
+}
+
+async function savePageComment(page: Page, text = 'A page comment') {
   await expect
     .poll(() => page.evaluate(() => document.activeElement?.localName))
     .toBe('saul-annotation-card');
@@ -69,15 +103,7 @@ test('typing in an annotation stays out of the page chat composer @capture-readi
   await page.keyboard.press('Enter');
   const marker = page.getByRole('button', { name: 'Open annotation 1', exact: true });
   await expect(marker).toBeVisible();
-  const comments = await popup.evaluate(async (url) => {
-    const response = await chrome.runtime.sendMessage({
-      target: 'saul-annotation',
-      action: 'operate',
-      url,
-      operation: { action: 'list', url, filter: 'all', offset: 0 },
-    });
-    return response.result.records.map((record: Annotation) => record.comment);
-  }, page.url());
+  const comments = (await listAnnotations(popup, page.url())).map((record) => record.comment);
   expect(comments).toEqual(['First line\nSecond line']);
 
   await marker.click();
@@ -399,16 +425,7 @@ test('explicit edits preserve a concurrent comment and an older save cannot eras
 }, info) => {
   const { panel, popup, source } = await openSelectionEditor(sandbox, fixtureServer);
   try {
-    const read = () =>
-      popup.evaluate(async (url) => {
-        const r = await chrome.runtime.sendMessage({
-          target: 'saul-annotation',
-          action: 'operate',
-          url,
-          operation: { action: 'list', url, filter: 'all', offset: 0 },
-        });
-        return r.result.records[0] as Annotation;
-      }, source.url());
+    const read = async () => (await listAnnotations(popup, source.url()))[0]!;
     const fillComment = (text: string) =>
       panel.evaluate((text) => {
         const field = document.querySelector<HTMLTextAreaElement>('#annotation-comment')!;
@@ -729,18 +746,11 @@ test('saves a text-only comment on the page, explicitly opens the index, and res
         ),
       )
       .toBe('Saved');
-    const saved = await popup.evaluate(async (url) => {
-      const r = await chrome.runtime.sendMessage({
-        target: 'saul-annotation',
-        action: 'operate',
-        url,
-        operation: { action: 'list', url, filter: 'all', offset: 0 },
-      });
-      return r.result as AnnotationResult;
-    }, fixtureServer.origin + '/article');
-    const id = saved.records![0]!.id;
-    expect(saved.records![0]!.target.kind).toBe('text');
-    expect(saved.records![0]!.hasImage).toBe(false);
+    const articleUrl = fixtureServer.origin + '/article';
+    const saved = (await listAnnotations(popup, articleUrl))[0]!;
+    const id = saved.id;
+    expect(saved.target.kind).toBe('text');
+    expect(saved.hasImage).toBe(false);
     await panel.click('Respond to annotations · 1');
     await panel.evaluate(() => {
       const select = [...document.querySelectorAll<HTMLSelectElement>('select')].find((s) =>
@@ -847,36 +857,11 @@ test('saves a text-only comment on the page, explicitly opens the index, and res
     await panel.screenshot(info.outputPath('annotation-minimum-dark.png'));
     await panel.click('Mark done');
     await expect
-      .poll(async () => {
-        const r = await popup.evaluate(
-          async ({ url, id }) =>
-            (
-              await chrome.runtime.sendMessage({
-                target: 'saul-annotation',
-                action: 'operate',
-                url,
-                operation: { action: 'read', id, image: false },
-              })
-            ).result.record as Annotation,
-          { url: fixtureServer.origin + '/article', id },
-        );
-        return r.state;
-      })
+      .poll(async () => (await readAnnotation(popup, articleUrl, id, false)).state)
       .toBe('done');
     await panel.detach();
     ({ context, popup, worker } = await sandbox.launch());
-    const restored = await popup.evaluate(
-      async ({ url, id }) =>
-        (
-          await chrome.runtime.sendMessage({
-            target: 'saul-annotation',
-            action: 'operate',
-            url,
-            operation: { action: 'read', id, image: true },
-          })
-        ).result.record as Annotation,
-      { url: fixtureServer.origin + '/article', id },
-    );
+    const restored = await readAnnotation(popup, articleUrl, id, true);
     expect(restored.comment).toContain('Explain the selected');
     expect(restored.replies).toHaveLength(1);
     expect(restored.state).toBe('done');
@@ -908,22 +893,8 @@ test('element and area picking preserve source DOM and Escape cancels', async ({
   const rect = await source.locator('#concept').boundingBox();
   await source.mouse.click(rect!.x + 10, rect!.y + 10);
   await savePageComment(source);
-  await expect
-    .poll(async () =>
-      popup.evaluate(
-        async (url) =>
-          (
-            await chrome.runtime.sendMessage({
-              target: 'saul-annotation',
-              action: 'operate',
-              url,
-              operation: { action: 'list', url, filter: 'all', offset: 0 },
-            })
-          ).result.records.length,
-        fixtureServer.origin + '/article',
-      ),
-    )
-    .toBe(1);
+  const list = () => listAnnotations(popup, fixtureServer.origin + '/article');
+  await expect.poll(list).toHaveLength(1);
   await source.bringToFront();
   await start();
   await source.mouse.move(50, 60);
@@ -931,26 +902,11 @@ test('element and area picking preserve source DOM and Escape cancels', async ({
   await source.mouse.move(260, 180, { steps: 4 });
   await source.mouse.up();
   await expect
-    .poll(async () =>
-      popup.evaluate(
-        async (url) =>
-          (
-            await chrome.runtime.sendMessage({
-              target: 'saul-annotation',
-              action: 'operate',
-              url,
-              operation: { action: 'list', url, filter: 'all', offset: 0 },
-            })
-          ).result.records
-            .map(
-              (a: { target: { kind: string }; hasImage: boolean }) =>
-                a.target.kind + ':' + a.hasImage,
-            )
-            .join(','),
-        fixtureServer.origin + '/article',
-      ),
-    )
-    .toBe('element:false,area:true');
+    .poll(async () => (await list()).map((a) => [a.target.kind, a.hasImage]))
+    .toEqual([
+      ['element', false],
+      ['area', true],
+    ]);
   await expect(source.locator('#concept')).toHaveText('Gradient descent');
   await source.evaluate(() => {
     const input = document.createElement('div');
@@ -1114,51 +1070,13 @@ for (const race of ['navigation', 'scroll', 'zoom'] as const)
     await page.mouse.move(260, 180, { steps: 4 });
     await page.mouse.up();
     const url = fixtureServer.origin + '/article';
+    const list = () => listAnnotations(popup, url);
+    await expect.poll(list).toHaveLength(1);
+    const saved = (await list())[0]!;
+    expect(saved.hasImage).toBe(false);
+    expect(saved.url).toBe(url);
     await expect
-      .poll(async () =>
-        popup.evaluate(
-          async (url) =>
-            (
-              await chrome.runtime.sendMessage({
-                target: 'saul-annotation',
-                action: 'operate',
-                url,
-                operation: { action: 'list', url, filter: 'all', offset: 0 },
-              })
-            ).result.records.length,
-          url,
-        ),
-      )
-      .toBe(1);
-    const saved = await popup.evaluate(
-      async (url) =>
-        (
-          await chrome.runtime.sendMessage({
-            target: 'saul-annotation',
-            action: 'operate',
-            url,
-            operation: { action: 'list', url, filter: 'all', offset: 0 },
-          })
-        ).result as AnnotationResult,
-      url,
-    );
-    expect(saved.records![0]!.hasImage).toBe(false);
-    expect(saved.records![0]!.url).toBe(url);
-    await expect
-      .poll(async () =>
-        popup.evaluate(
-          async (url) =>
-            (
-              await chrome.runtime.sendMessage({
-                target: 'saul-annotation',
-                action: 'operate',
-                url,
-                operation: { action: 'list', url, filter: 'all', offset: 0 },
-              })
-            ).result.records[0].imageError,
-          url,
-        ),
-      )
+      .poll(async () => (await list())[0]!.imageError)
       .toContain(race === 'scroll' ? 'scrolled' : 'changed');
   });
 
@@ -1253,19 +1171,7 @@ test('page index groups confirmed headings, preserves original IDs, and keeps un
       // The card's closed shadow root is accessible only to the extension.
       await expect.poll(() => cardControl(label, true)).toBe(true);
     };
-    const read = () =>
-      popup.evaluate(
-        async (url) =>
-          (
-            await chrome.runtime.sendMessage({
-              target: 'saul-annotation',
-              action: 'operate',
-              url,
-              operation: { action: 'read', id: 'legacy-1', image: false },
-            })
-          ).result.record as Annotation,
-        urls[1]!,
-      );
+    const read = () => readAnnotation(popup, urls[1]!, 'legacy-1', false);
     await clickCard('Reply');
     await source.keyboard.insertText('Scoped reply');
     await clickCard('Reply');
@@ -1434,19 +1340,7 @@ test('closing and retrying an anchored draft retains the full comment and create
   await expect
     .poll(() => page.evaluate(() => document.activeElement?.localName))
     .toBe('saul-annotation-card');
-  const list = () =>
-    popup.evaluate(
-      async (url) =>
-        (
-          await chrome.runtime.sendMessage({
-            target: 'saul-annotation',
-            action: 'operate',
-            url,
-            operation: { action: 'list', url, filter: 'all', offset: 0 },
-          })
-        ).result.records as Annotation[],
-      page.url(),
-    );
+  const list = () => listAnnotations(popup, page.url());
   expect(await list()).toHaveLength(0);
   const cardHandle = await page.context().newCDPSession(page);
   try {
@@ -1473,18 +1367,7 @@ test('closing and retrying an anchored draft retains the full comment and create
   await expect(page.getByRole('button', { name: 'Open annotation', exact: true })).toBeVisible();
   const rows = await list();
   expect(rows).toHaveLength(1);
-  const saved = await popup.evaluate(
-    async ({ id, url }) =>
-      (
-        await chrome.runtime.sendMessage({
-          target: 'saul-annotation',
-          action: 'operate',
-          url,
-          operation: { action: 'read', id, image: true },
-        })
-      ).result.record as Annotation,
-    { id: rows[0]!.id, url: page.url() },
-  );
+  const saved = await readAnnotation(popup, page.url(), rows[0]!.id, true);
   expect(saved.comment).toBe(text);
   expect(saved.image).toBeUndefined();
   await page.getByRole('button', { name: 'Dismiss', exact: true }).click();

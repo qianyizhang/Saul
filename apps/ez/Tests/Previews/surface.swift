@@ -635,7 +635,17 @@ private struct SurfacePreviewControls: View {
         var config = Configuration.starters(model: "fixture-luna", effort: "medium", fast: true)
         config.bindFixtureAccount()
         config.presets[0].name = "lit"
-        config.presets.append(ModelPreset(name: "steady", model: "fixture-luna", effort: "high", fast: false))
+        // Keep preview choices focused on the capabilities used by this scene.
+        if !scenario.hasPrefix("Meme") && !scenario.hasPrefix("Research") {
+            config.actions.removeAll {
+                $0.webSearch || $0.imageInput != nil
+                    || ($0.capability == .draw && !scenario.hasPrefix("Draw"))
+            }
+            let used = Set(config.actions.map(\.presetID))
+            config.presets.removeAll { !used.contains($0.id) }
+        }
+        config.presets.insert(
+            ModelPreset(name: "steady", model: "fixture-luna", effort: "high", fast: false), at: 1)
         if scenario == "Article draft" {
             config.actions[0] = Action(
                 name: "Article check", presetID: config.presets[0].id,
@@ -659,8 +669,6 @@ private struct SurfacePreviewControls: View {
                     name: "Long form", presetID: config.presets[0].id,
                     template: (1...8).map { "{{Input \($0)}}" }.joined(separator: "\n")))
         }
-        if scenario.hasPrefix("Draw") { config.addIllustration() }
-        if scenario.hasPrefix("Meme") || scenario.hasPrefix("Research") { config.addSearchAndMeme() }
         // Production starters await model discovery. Supply offline IDs before making synthetic requests.
         for index in config.presets.indices where config.presets[index].model.isEmpty {
             config.presets[index].model =
