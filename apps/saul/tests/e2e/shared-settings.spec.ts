@@ -7,7 +7,7 @@ import type { SharedPresets } from '../../shared/protocol/shared-presets-contrac
 
 // Replace only the OS message transport. Production Settings, its write owner,
 // scoped projection and typed library validation stay in the actual extension.
-test('shared provider edits keep stable preset bindings and preserve Draw through unrelated saves', async ({
+test('shared provider edits keep stable preset bindings and preserve Draw through unrelated saves @capture-workspace', async ({
   sandbox,
   fixtureServer,
 }, info) => {

@@ -1,3 +1,4 @@
+import { captureClipboard } from './clipboard.ts';
 import { summaryMore } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
@@ -97,23 +98,13 @@ test('summary reuse compares input without inference; inspection searches large 
   await expect(saved).toBeHidden();
   await inspector.getByText('Captured source', { exact: true }).press('Enter');
   await expect(saved.locator('pre')).toBeVisible();
-  await changed.evaluate(() => {
-    Object.defineProperty(navigator.clipboard, 'writeText', {
-      configurable: true,
-      value: async (clipboardFixture: string) => {
-        Object.assign(globalThis, { clipboardFixture });
-      },
-    });
-  });
+  const clipboard = await captureClipboard(changed);
   const capturedFields = inspector.getByRole('button', {
     name: 'Copy captured fields',
     exact: true,
   });
   await capturedFields.click();
-  const clipboard = () =>
-    changed.evaluate(
-      () => (globalThis as unknown as { clipboardFixture: string }).clipboardFixture,
-    );
+
   await expect.poll(clipboard).toContain('Page URL\t' + source.url());
   const prompt = inspector.getByRole('region', { name: 'Prompt · user', exact: true });
   await prompt.getByRole('button', { name: 'Copy Prompt · user', exact: true }).click();

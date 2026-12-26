@@ -1,5 +1,13 @@
 # Native UI regression journeys
 
+Use `make test-ui` for [background interactions](../Tests/README.md#native-sessions)
+and root `make ss APP=ez SURFACE=…` for layout. Use the interactive preview,
+Computer Use or `make test-ui-foreground` only for remaining checks that need
+real windows. Coordinate desktop time with the user first. If they resume work,
+stop and report which focus or input checks remain.
+
+## Interactive preview
+
 Use production views in **EZ Surface Preview.app**, with disposable history,
 synthetic providers and no accounts, Keychain, network or global shortcut:
 
@@ -12,8 +20,7 @@ open 'dist/EZ Surface Preview.app'
 Start at 780 × 640, then repeat affected states in dark, Min/Standard and
 **Minimum panel**. Fixture changes reset draft, search, configuration and history;
 quitting removes temporary storage. Never use personal data. The control strip is
-test-only. Use native Computer Use/accessibility; Playwright cannot operate these
-SwiftUI/AppKit controls.
+test-only. Use native accessibility for interactive SwiftUI/AppKit controls.
 
 ## Fixed journey
 
@@ -49,7 +56,7 @@ with a parent outside the first page and active search. The saved parent opens
 without sending a request. When that record is masked, the follow-up answer
 and its drafts stay open and Recently deleted is named as the recovery route.
 
-Run `make test-ui` in the original suite order for the Action chooser. The
+When the desktop is available, run `make test-ui-foreground` in the original suite order for the Action chooser. The
 suite opens, searches, dismisses and reopens the chooser in production Notebook
 and Quick Lookup windows. Focus returns to the control after Escape.
 
@@ -97,7 +104,8 @@ installed Keychain, model access, and billing need separate acceptance.
 
 ## Row click targets
 
-Run `make test-ui`, then check both modes and appearances:
+Run `make test-ui` for background row checks. Use `make test-ui-foreground` for
+Settings focus and Space when the desktop is available. Check both modes and appearances:
 
 - Click blank trailing space, padding and corners of Settings action/preset rows
   and Settings toolbar buttons. Selected and unselected hit areas must match.

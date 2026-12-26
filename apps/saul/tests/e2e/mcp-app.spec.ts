@@ -13,7 +13,7 @@ import {
   workspaceInputGeometry,
 } from './workspace-fixture.ts';
 
-test('the board composer retains a newer draft while chat delivery is pending', async ({
+test('the board composer retains a newer draft while chat delivery is pending @capture-tab-board', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -51,7 +51,7 @@ test('the board composer retains a newer draft while chat delivery is pending', 
   expect(messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'First message' }] }]);
 });
 
-test('the board composer retains the draft and attachment after rejected chat delivery', async ({
+test('the board composer retains the draft and attachment after rejected chat delivery @capture-tab-board', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -206,7 +206,7 @@ test('macOS native Chrome names import initially and apply through the reviewed 
   await captureWorkspace(host, ui, info.outputPath('native-name-import-apply.png'));
 });
 
-test('MCP App renders real tabs, sends a Codex request and applies only after its review button @smoke', async ({
+test('MCP App renders real tabs, sends a Codex request and applies only after its review button @smoke @capture-tab-board', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -299,7 +299,7 @@ test('MCP App renders real tabs, sends a Codex request and applies only after it
   expect(await ui.locator('body').evaluate((body) => body.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('shared window labels load initially and duplicate removals stay editable until Apply', async ({
+test('shared window labels load initially and duplicate removals stay editable until Apply @capture-tab-board', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -511,7 +511,7 @@ test('window rename preserves IME composition before saving or cancelling', asyn
   await expect(ui.locator('#proposal')).toBeVisible();
 });
 
-test('compact board keeps tab controls discoverable and cancels rename and move with Escape', async ({
+test('compact board keeps tab controls discoverable and cancels rename and move with Escape @capture-tab-board', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -609,7 +609,7 @@ test('compact board keeps tab controls discoverable and cancels rename and move 
   await captureWorkspace(host, ui, info.outputPath('board-mobile.png'));
 });
 
-test('multi-tab preview, folded selection and nearby Undo describe the same move @smoke', async ({
+test('multi-tab preview, folded selection and nearby Undo describe the same move @smoke @capture-tab-board', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -657,7 +657,7 @@ test('multi-tab preview, folded selection and nearby Undo describe the same move
   expect(revision(await snapshot())).toBe(revision(before));
 });
 
-test('window cards fold, reorder locally and accept direct drops while folded', async ({
+test('window cards fold, reorder locally and accept direct drops while folded @capture-tab-board', async ({
   sandbox,
   fixtureServer,
 }, info) => {

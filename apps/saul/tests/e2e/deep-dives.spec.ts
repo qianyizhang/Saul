@@ -128,7 +128,7 @@ async function publish(tab: Page, text?: string) {
   }, text);
 }
 
-test('deep dive verifies the first message, reuses the article, and saves both links across restart', async ({
+test('deep dive verifies the first message, reuses the article, and saves both links across restart @capture-popup', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -242,7 +242,7 @@ test('deep dive verifies the first message, reuses the article, and saves both l
   await expect(dive).toHaveCount(0);
 });
 
-test('unconfirmed sign-in leaves a reopenable manual draft and links it after the user sends', async ({
+test('unconfirmed sign-in leaves a reopenable manual draft and links it after the user sends @capture-popup', async ({
   sandbox,
   fixtureServer,
 }, info) => {

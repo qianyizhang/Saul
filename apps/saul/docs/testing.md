@@ -31,6 +31,7 @@ before retrying Playwright.
 - **Build provenance** — Rebuild when built sources changed or the revision is uncertain. Both E2E paths accept Playwright filters and run the startup probe.
 - **Browser cache** — Reuse Playwright’s default cache. If overridden, use the same absolute `PLAYWRIGHT_BROWSERS_PATH` for install, check and test.
 - **Concurrent work** — Use distinct `SAUL_TEST_RUN` names. Playwright replaces prior results for the same name. See [run naming and reports](../tests/e2e/artifacts.ts).
+- **Desktop use** — Local headless runs use two workers. Pass `--workers=1` for lower peak load. Headed, benchmark and CI runs default to one. Copy assertions use [fixture buffers](../tests/e2e/clipboard.ts). Test system clipboard integration separately.
 
 ## PDF summaries
 

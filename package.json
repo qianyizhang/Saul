@@ -21,7 +21,7 @@
     "check:shared": "pnpm design:check:web && pnpm format:check && pnpm lint && pnpm check:tracked-files && tsc --noEmit && pnpm check:links && pnpm test",
     "check:saul": "pnpm --dir apps/saul lint && pnpm --dir apps/saul typecheck && pnpm --dir apps/saul test",
     "check:ez": "pnpm design:check && make -C apps/ez check",
-    "check": "pnpm check:shared && pnpm check:saul && pnpm check:ez",
+    "check": "make -j2 check-web check-native",
     "build:saul": "pnpm --dir apps/saul build",
     "build:ez": "make -C apps/ez app",
     "build:site": "node scripts/build-site.mts",

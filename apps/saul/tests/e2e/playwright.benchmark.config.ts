@@ -5,6 +5,7 @@ import { artifactConfig } from './artifacts.ts';
 export default defineConfig({
   ...base,
   ...artifactConfig('benchmark'),
+  workers: 1,
   globalSetup: './browser-preflight.ts',
   testDir: '.',
   testMatch: '**/*.benchmark.ts',

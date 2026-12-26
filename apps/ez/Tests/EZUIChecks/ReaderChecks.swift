@@ -7,8 +7,8 @@ import SwiftUI
 @testable import EZFixtureSupport
 
 @MainActor enum ReaderChecks {
-    static func cases() -> [CheckCase] {
-        let readerPages = [true, false].map { minimum in
+    static func navigationChecks() -> [CheckCase] {
+        [true, false].map { minimum in
             CheckCase("reader navigation: scoped answer actions in \(minimum ? "Min Mode" : "Standard")") {
                 directory in
                 let model = fixtureModel(directory: directory)
@@ -24,12 +24,18 @@ import SwiftUI
 
                 let probe = ReaderProbe()
                 let host = NSHostingView(rootView: ReaderFixture(model: model, entry: entry, probe: probe))
-                let window = NSWindow(
-                    contentRect: NSRect(x: 150, y: 150, width: 440, height: 360),
-                    styleMask: [.titled], backing: .buffered, defer: false)
+                let frame = NSRect(x: 150, y: 150, width: 440, height: 360)
+                let window =
+                    ClickTargetChecks.foreground
+                    ? NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+                    : BackgroundWindow(bounds: frame)
                 window.isReleasedWhenClosed = false
                 window.contentView = host
-                window.makeKeyAndOrderFront(nil)
+                if ClickTargetChecks.foreground {
+                    window.makeKeyAndOrderFront(nil)
+                } else {
+                    window.orderBack(nil)
+                }
                 defer { window.close() }
 
                 try await rendered(host)
@@ -42,6 +48,9 @@ import SwiftUI
                 }
             }
         }
+    }
+
+    static func cases() -> [CheckCase] {
         let bulkMove = [true, false].map { accept in
             CheckCase(
                 "recently deleted: History can \(accept ? "confirm" : "cancel") a recoverable bulk move"
@@ -113,7 +122,7 @@ import SwiftUI
                 try expect(!librarySheet.isVisible, "Recently deleted did not close")
             }
         }
-        return readerPages + bulkMove + [
+        return navigationChecks() + bulkMove + [
             CheckCase("history keyboard: Delete edits search and advances through focused rows") {
                 directory in
                 let store = try HistoryStore(directory: directory)

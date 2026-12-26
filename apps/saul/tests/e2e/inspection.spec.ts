@@ -9,7 +9,7 @@ import {
   openFirstPageExplanation,
 } from './driver.ts';
 
-test('inspection matches the submitted request, retains literal output, and survives settings changes and restart', async ({
+test('inspection matches the submitted request, retains literal output, and survives settings changes and restart @capture-workspace', async ({
   sandbox,
   fixtureServer,
 }, info) => {

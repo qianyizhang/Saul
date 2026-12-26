@@ -69,7 +69,7 @@ test('call messages reject malformed launches and workspace capture requests', a
   });
 });
 
-test('PDF viewer capture supports query strings and extensionless documents, with a real packaged worker @smoke', async ({
+test('PDF viewer capture supports query strings and extensionless documents, with a real packaged worker @smoke @capture-summaries', async ({
   sandbox,
   fixtureServer,
 }, info) => {

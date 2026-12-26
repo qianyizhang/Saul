@@ -190,9 +190,14 @@ async function captureApp(app: App, runId: string, run: ReviewRun, manifest: Man
     const specs = [...new Set<string>(selected.flatMap(({ specs }) => [...specs]))];
     const error = await runProducer(
       'pnpm',
-      ['test:e2e', ...specs.map((spec) => `tests/e2e/${spec}.spec.ts`)],
+      [
+        'test:e2e',
+        ...specs.map((spec) => `tests/e2e/${spec}.spec.ts`),
+        '--grep',
+        selected.map(({ id }) => `@capture-${id}\\b`).join('|'),
+      ],
       root,
-      { SAUL_TEST_RUN: runId, SAUL_CAPTURE_REVIEW: '1', SAUL_JSON_REPORT_ONLY: '1' },
+      { SAUL_TEST_RUN: runId, SAUL_CAPTURE_REVIEW: '1', SAUL_JSON_REPORT_ONLY: '1', HEADED: '' },
     );
     const failed = error
       ? await failedSpecs(source, specs).catch(() => new Set(specs))

@@ -1,3 +1,4 @@
+import { captureClipboard } from './clipboard.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer } from './support.ts';
 import {
@@ -39,15 +40,11 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
     await expect(send).toBeDisabled();
     await expect(send).toHaveText('');
     await expect(send).toHaveAttribute('title', 'Send follow-up');
-    await browser.context.grantPermissions(['clipboard-read', 'clipboard-write'], {
-      origin: fixtureServer.origin,
-    });
+    const clipboard = await captureClipboard(page, browser.worker);
     const copy = card.getByRole('button', { name: 'Copy explanation', exact: true });
     await expect(copy).toHaveText('');
     await copy.click();
-    await expect
-      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toContain('steepest increase');
+    await expect.poll(clipboard).toContain('steepest increase');
     await expect(copy).toHaveAttribute('title', 'Copied');
     expect(fixtureServer.requests).toHaveLength(1);
     const restingHeight = (await question.boundingBox())!.height;

@@ -1,4 +1,4 @@
-.PHONY: build check check-scripts test-tooling test-credentials test test-core test-state test-services test-ui test-install lint lint-swift lint-shell lint-workflows check-credential-boundary format tools app run install signing-setup clean surface-preview credentials-app credentials-install
+.PHONY: build check check-scripts test-tooling test-credentials test test-core test-state test-services test-ui test-ui-foreground test-install lint lint-swift lint-shell lint-workflows check-credential-boundary format tools app run install signing-setup clean surface-preview credentials-app credentials-install
 build:
 	./scripts/swift.sh build --product ez-cli
 	./scripts/swift.sh build --product EZ
@@ -12,6 +12,8 @@ test-services:
 	bash scripts/check.sh services $(CHECK_ARGS)
 test-ui:
 	bash scripts/check.sh ui $(CHECK_ARGS)
+test-ui-foreground:
+	bash scripts/check.sh ui --foreground $(CHECK_ARGS)
 test-tooling:
 	bash Tests/Tooling/check-preview-failures.sh
 	bash Tests/Tooling/check-ui-style.sh

@@ -1,3 +1,4 @@
+import { captureClipboard } from './clipboard.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { openWorkspace, matchWorkspaceWindow } from './workspace-fixture.ts';
@@ -5,7 +6,7 @@ import { startBoardWeb } from '../../.build/native/board-http.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 test.use({ browserToolsFixtures: true });
-test('host receives the exact message while the live inspector and export retain only metadata', async ({
+test('host receives the exact message while the live inspector and export retain only metadata @capture-tab-board', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -65,16 +66,16 @@ test('host receives the exact message while the live inspector and export retain
       fullPage: true,
     });
 });
-test('standalone board edits real fixture tabs, copies a draft and inspects HTTP boundaries without a host', async ({
+test('standalone board edits real fixture tabs, copies a draft and inspects HTTP boundaries without a host @capture-tab-board', async ({
   sandbox,
   fixtureServer,
 }, info) => {
   const { context, service, call } = await openWorkspace(sandbox, fixtureServer);
   const local = await startBoardWeb({ service });
   try {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: local.origin });
     const page = await context.newPage();
     await page.goto(local.url);
+    const clipboard = await captureClipboard(page);
     await matchWorkspaceWindow(page);
     await expect(page.locator('.tab-title').filter({ hasText: /^Research$/ })).toBeVisible();
     await page.getByRole('checkbox', { name: 'Select Research', exact: true }).check();
@@ -102,7 +103,7 @@ test('standalone board edits real fixture tabs, copies a draft and inspects HTTP
       'title',
       'Copy message',
     );
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('hi standalone');
+    expect(await clipboard()).toBe('hi standalone');
     await expect(page.locator('#request')).toHaveValue('hi standalone');
     await page.getByRole('button', { name: 'App info', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('standalone');

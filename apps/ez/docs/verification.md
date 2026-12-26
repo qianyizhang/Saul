@@ -10,7 +10,8 @@
 Connection ownership is covered by native [process and credential checks](../../../native/credentials/Tests/CredentialOwnerChecks/CoordinationChecks.swift)
 and [app recovery checks](../Tests/EZStateChecks/ConnectionSetupStateChecks.swift).
 The latter consume the [same recovery cases as Saul](../../../contracts/fixtures/connection-setup.json).
-Use `make test-services test-ui` for Services delivery and native keyboard/focus checks.
+Use `make test-services test-ui` for the Services callback and background UI checks.
+The [full foreground suite](../Tests/README.md#native-sessions) needs exclusive keyboard focus.
 
 ## Native and live acceptance
 

@@ -17,7 +17,7 @@ async function savePageComment(page: import('@playwright/test').Page, text = 'A 
   await expect(page.getByRole('button', { name: 'Open annotation', exact: true })).toBeVisible();
 }
 
-test('typing in an annotation stays out of the page chat composer', async ({
+test('typing in an annotation stays out of the page chat composer @capture-reading', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -92,7 +92,7 @@ test('typing in an annotation stays out of the page chat composer', async ({
   await expect(composer).toContainText('x');
 });
 
-test('annotation status recovers at startup and attaches an image at the same revision', async ({
+test('annotation status recovers at startup and attaches an image at the same revision @capture-side-panel', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -393,7 +393,7 @@ test('reply submission admits one append and keeps the next draft', async ({
   }
 });
 
-test('explicit edits preserve a concurrent comment and an older save cannot erase another editor’s draft', async ({
+test('explicit edits preserve a concurrent comment and an older save cannot erase another editor’s draft @capture-side-panel', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -661,7 +661,7 @@ test('explicit edits preserve a concurrent comment and an older save cannot eras
   }
 });
 
-test('saves a text-only comment on the page, explicitly opens the index, and restores its Call reply after restart @smoke', async ({
+test('saves a text-only comment on the page, explicitly opens the index, and restores its Call reply after restart @smoke @capture-side-panel', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -1162,7 +1162,7 @@ for (const race of ['navigation', 'scroll', 'zoom'] as const)
       .toContain(race === 'scroll' ? 'scrolled' : 'changed');
   });
 
-test('page index groups confirmed headings, preserves original IDs, and keeps unrelated routes separate', async ({
+test('page index groups confirmed headings, preserves original IDs, and keeps unrelated routes separate @capture-reading', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -1339,7 +1339,7 @@ test('page index groups confirmed headings, preserves original IDs, and keeps un
   }
 });
 
-test('closing and retrying an anchored draft retains the full comment and creates one record', async ({
+test('closing and retrying an anchored draft retains the full comment and creates one record @capture-reading', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -1504,7 +1504,7 @@ test('closing and retrying an anchored draft retains the full comment and create
   }
 });
 
-test('corner dock groups explanations and annotations without overlap', async ({
+test('corner dock groups explanations and annotations without overlap @capture-reading', async ({
   sandbox,
   fixtureServer,
 }, info) => {

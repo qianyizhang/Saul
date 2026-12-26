@@ -17,7 +17,10 @@ enforce [repository exclusions](../.gitignore). [Hosted CI](ci.md) has its own r
 Run `make ss` from the root to build and capture both apps with offline fixtures.
 The encoder uses `python3` with [Pillow and WebP support](https://pillow.readthedocs.io/en/stable/installation/basic-installation.html).
 The browser build uses the repository's pinned Node, pnpm and Playwright Chromium.
-EZ uses the macOS Swift toolchain and its offline preview.
+EZ uses the macOS Swift toolchain and its transparent offline preview.
+For Saul, tag each producing test with `@capture-<surface>` for each surface it supplies.
+`make ss` runs just those tests headlessly and reports any missing declared frame.
+The full browser gate still runs all specs.
 
 Serve [UI Review](http://127.0.0.1:4394/) in a separate terminal while reviewing
 links. Reload after a capture. Ctrl+C stops the viewer.

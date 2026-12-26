@@ -6,7 +6,7 @@ import type { Configuration } from '../../src/configuration/definition';
 import type { Locator } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-test('compact workspace supports reading, tab controls and reachable settings @smoke', async ({
+test('compact workspace supports reading, tab controls and reachable settings @smoke @capture-popup @capture-workspace @capture-reading', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -220,7 +220,7 @@ function textContrast(target: Locator, pseudo: '::placeholder' | null = null) {
   }, pseudo);
 }
 
-test('shared appearance supports concept notes, page lists, errors and reduced-motion streaming', async ({
+test('shared appearance supports concept notes, page lists, errors and reduced-motion streaming @capture-reading', async ({
   sandbox,
 }, info) => {
   const server = await createFixtureServer(taggedAnswer, { gated: true });

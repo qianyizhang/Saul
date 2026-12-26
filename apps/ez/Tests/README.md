@@ -31,9 +31,13 @@ with `defer`. Keep fixtures out of shipped resources.
 
 ## Native sessions
 
-- **Window input** — `make test-ui` requires a graphical session. It exercises
-  [row clicks](../docs/ui-qa.md#row-click-targets), chooser focus and
-  [draft editing](../../../design/keyboard.md#editing-a-draft) with window-local events.
+- **Background UI** — `make test-ui` checks symbols, [row clicks](../docs/ui-qa.md#row-click-targets),
+  shortcuts, selectors, long drafts and reader navigation in transparent windows.
+  They ignore physical mouse input and cannot take keyboard focus.
+- **Foreground UI** — `make test-ui-foreground` runs the complete suite in its original order.
+  It takes focus and opens real windows, panels, menus and sheets. Reserve desktop time
+  for chooser focus, [draft editing](../../../design/keyboard.md#editing-a-draft) and
+  other native input checks. Use `CHECK_ARGS='--list'` to see either suite without opening windows.
 - **Services** — `make test-services` needs the macOS pasteboard server. The
   [callback check](Services/) uses private pasteboards. Verify menu discovery,
   cold launch and focus return separately in the installed app.

@@ -44,7 +44,7 @@ test('Back preserves the filtered popup page, scroll and keyboard position', asy
   expect(await popup.evaluate(() => scrollY)).toBe(before);
 });
 
-test('History moves shared records recoverably and preserves previous masks through restart', async ({
+test('History moves shared records recoverably and preserves previous masks through restart @capture-popup', async ({
   sandbox,
   fixtureServer,
 }, info) => {

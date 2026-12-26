@@ -23,14 +23,17 @@
 
 ## Develop
 
-| Goal                                                 | Root command                                                               |
-| ---------------------------------------------------- | -------------------------------------------------------------------------- |
-| Install JS dependencies with Node 24 and pinned pnpm | `pnpm install --frozen-lockfile`                                           |
-| Install Saul and EZ                                  | `make install` · [setup and app selection](docs/setup.md)                  |
-| Review fixture screenshots                           | `make ss` · [surfaces and comparison](docs/artifacts.md#screenshot-review) |
-| Install Git hooks with uv                            | `bash scripts/install-hooks.sh`                                            |
-| Verify shared, Chrome and macOS code                 | `pnpm check`                                                               |
-| Build an app                                         | `pnpm build:saul` or `pnpm build:ez`                                       |
-| Regenerate shared design outputs on macOS            | `pnpm design:generate`                                                     |
+| Goal                                                 | Root command                                                                               |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Install JS dependencies with Node 24 and pinned pnpm | `pnpm install --frozen-lockfile`                                                           |
+| Install Saul and EZ                                  | `make install` · [setup and app selection](docs/setup.md)                                  |
+| Review fixture screenshots                           | `make ss` · [surfaces and comparison](docs/artifacts.md#screenshot-review)                 |
+| Install Git hooks with uv                            | `bash scripts/install-hooks.sh`                                                            |
+| Verify shared, Chrome and macOS code                 | `pnpm check`                                                                               |
+| Check EZ UI without taking keyboard focus            | `make -C apps/ez test-ui` · [foreground coverage](apps/ez/Tests/README.md#native-sessions) |
+| Build an app                                         | `pnpm build:saul` or `pnpm build:ez`                                                       |
+| Regenerate shared design outputs on macOS            | `pnpm design:generate`                                                                     |
 
+- `pnpm check` runs the shared and Saul checks alongside the independent EZ gate.
+  For lower peak load, use `make check-web check-native` to run them in sequence.
 - Gate membership and tool pins. [Workspace scripts](package.json), [hooks](.pre-commit-config.yaml), [EZ tool setup](apps/ez/README.md#development-setup-and-gates)

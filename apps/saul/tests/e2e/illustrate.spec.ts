@@ -6,7 +6,7 @@ import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
 import { reviewScreenshots } from './artifacts.ts';
 
 const gif = readFileSync(new URL('../../../../contracts/fixtures/animation.gif', import.meta.url));
-test('Illustrate chooses GIF at runtime, saves exact bytes, previews and downloads after restart', async ({
+test('Illustrate chooses GIF at runtime, saves exact bytes, previews and downloads after restart @capture-reading', async ({
   sandbox,
   fixtureServer,
 }, info) => {

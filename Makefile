@@ -1,5 +1,12 @@
 .DEFAULT_GOAL := help
-.PHONY: help install ss
+.PHONY: help install ss check-web check-native
+
+# pnpm closes make's jobserver descriptors. Keep nested make invocations serial.
+check-web:
+	MAKEFLAGS= pnpm check:shared && MAKEFLAGS= pnpm check:saul
+
+check-native:
+	MAKEFLAGS= pnpm check:ez
 
 APP ?= all
 SURFACE ?= all

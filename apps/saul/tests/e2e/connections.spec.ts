@@ -1,3 +1,4 @@
+import { captureClipboard } from './clipboard.ts';
 import { installCredentialPort } from './credential-port.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, openPresetModal, settingsSection } from './driver.ts';
@@ -907,7 +908,6 @@ test('registering a new app copies the name and requires explicit confirmation t
   sandbox,
 }, info) => {
   const { worker, popup } = await sandbox.launch();
-  await popup.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await configureConnections(worker);
   await popup.reload();
   await popup.setViewportSize({ width: 390, height: 850 });
@@ -920,6 +920,7 @@ test('registering a new app copies the name and requires explicit confirmation t
   const name = popup.getByRole('textbox', { name: 'Name to paste in ChatGPT', exact: true });
   await expect(name).toHaveValue(/^Saul [0-9A-F]{12}$/);
   const suggestion = await name.inputValue();
+  const clipboard = await captureClipboard(popup);
   await expect(popup.getByRole('button', { name: 'Save connection', exact: true })).toHaveCount(0);
   expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await popup.screenshot({
@@ -933,7 +934,7 @@ test('registering a new app copies the name and requires explicit confirmation t
     popup.getByText('Account · alex@example.com · newReg', { exact: true }),
   ).toBeVisible();
   await expect(popup.getByRole('combobox', { name: 'Saved account', exact: true })).toHaveCount(0);
-  expect(await popup.evaluate(() => navigator.clipboard.readText())).toBe(suggestion);
+  expect(await clipboard()).toBe(suggestion);
   const confirmed = popup.getByRole('checkbox', { name: 'I used ' + suggestion + ' in ChatGPT' });
   await expect(confirmed).not.toBeChecked();
   await popup.screenshot({

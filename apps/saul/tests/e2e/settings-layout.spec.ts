@@ -4,7 +4,7 @@ import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider } from './support.ts';
 
-test('permission effects follow access levels in both modes and helper setup repairs the bridge', async ({
+test('permission effects follow access levels in both modes and helper setup repairs the bridge @capture-workspace', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -133,7 +133,7 @@ test('permission effects follow access levels in both modes and helper setup rep
   await expect(localTools.getByRole('alert')).toHaveCount(0);
 });
 
-test('focused settings preserves drafts across sections and keeps Min Mode concise @smoke', async ({
+test('focused settings preserves drafts across sections and keeps Min Mode concise @smoke @capture-workspace', async ({
   sandbox,
   fixtureServer,
 }, info) => {

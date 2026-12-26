@@ -138,7 +138,7 @@ async function clients(worker: Worker) {
   return { home, env, cli, read, shares, callMcp, link };
 }
 
-test('paired CLI and MCP read an immutable article, isolate shares and stop on revoke', async ({
+test('paired CLI and MCP read an immutable article, isolate shares and stop on revoke @capture-reading @capture-workspace', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -696,7 +696,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
   }
 });
 
-test('paired settings edits and authorized model calls use reviewed settings and immutable text', async ({
+test('paired settings edits and authorized model calls use reviewed settings and immutable text @capture-workspace', async ({
   sandbox,
   fixtureServer,
 }, info) => {

@@ -32,7 +32,10 @@ live inference. Report live verification separately.
 
 ## macOS UI and browser verification
 
-Use the built app for native visual checks. Keep bundles in `dist/` and captures
+Start with [background UI checks](Tests/README.md#native-sessions) and
+[fixture captures](../../docs/artifacts.md#screenshot-review). For checks that
+need the foreground, follow [native UI journeys](docs/ui-qa.md) in the built app.
+Keep bundles in `dist/` and captures
 under [disposable outputs](../../docs/artifacts.md#layout-and-retention).
 Read `macos-browser-testing.md` in `$CODEX_HOME/practices` (default `~/.codex/practices`)
 before browser tests.

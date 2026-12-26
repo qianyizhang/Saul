@@ -167,7 +167,7 @@ test('Window scopes live selection, edits groups directly, preserves pins and of
     await popup.screenshot({ path: info.outputPath('window.png'), fullPage: true });
 });
 
-test('Tab board groups across windows, moves directly without deduplication, and opens the shared summary reader', async ({
+test('Tab board groups across windows, moves directly without deduplication, and opens the shared summary reader @capture-tab-board', async ({
   sandbox,
   fixtureServer,
 }, info) => {

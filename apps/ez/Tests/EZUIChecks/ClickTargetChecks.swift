@@ -9,14 +9,24 @@ import SwiftUI
 
 /// Real SwiftUI row buttons, window-local mouse events, and no global input or personal data.
 @main struct ClickTargetChecks {
+    static var foreground: Bool { CommandLine.arguments.dropFirst().first == "--foreground" }
+
     @MainActor static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         Task { @MainActor in
-            exit(
-                await CheckRunner.run(
-                    cases() + DraftKeyboardChecks.cases() + LookupChoiceChecks.cases() + ReaderChecks.cases())
-            )
+            var checks = cases()
+            var arguments = Array(CommandLine.arguments.dropFirst())
+            if foreground {
+                arguments.removeFirst()
+                checks += DraftKeyboardChecks.cases() + LookupChoiceChecks.cases() + ReaderChecks.cases()
+            } else {
+                checks += ReaderChecks.navigationChecks()
+                print(
+                    "Background UI checks only. Use make test-ui-foreground for native focus, panels and menus."
+                )
+            }
+            exit(await CheckRunner.run(checks, arguments: arguments))
         }
         app.run()
     }
@@ -32,6 +42,15 @@ import SwiftUI
                         "Missing symbol \(name)")
                 }
             })
+        if foreground { checks += settingsChecks() }
+        checks += rowChecks()
+        if foreground { checks += editorChecks() }
+        checks += draftChecks()
+        return checks
+    }
+
+    @MainActor private static func settingsChecks() -> [CheckCase] {
+        var checks: [CheckCase] = []
         checks.append(
             CheckCase("Settings: Add, discard and Save return to the list") { directory in
                 let model = fixtureModel(directory: directory, includesLibrary: true)
@@ -201,6 +220,11 @@ import SwiftUI
                 try expectEqual(
                     access.entries.first?.grants, AgentAccess.draftGrants, "Read left Organize enabled")
             })
+        return checks
+    }
+
+    @MainActor private static func rowChecks() -> [CheckCase] {
+        var checks: [CheckCase] = []
         for selected in [false, true] {
             for title in ["Ask", "Dictionary"] {
                 checks.append(
@@ -328,6 +352,11 @@ import SwiftUI
                 try expect(!menu.isEnabled, "Menu has no available choices")
                 try expectEqual(menu.toolTip, "Model · Old (unavailable)", "Offered scrolling while disabled")
             })
+        return checks
+    }
+
+    @MainActor private static func editorChecks() -> [CheckCase] {
+        var checks: [CheckCase] = []
         checks.append(
             CheckCase("settings fields: clicking the padded edge focuses the native editor") { _ in
                 let host = ClickHost(
@@ -350,6 +379,11 @@ import SwiftUI
                     }
                 }
             })
+        return checks
+    }
+
+    @MainActor private static func draftChecks() -> [CheckCase] {
+        var checks: [CheckCase] = []
         for compact in [false, true] {
             checks.append(
                 CheckCase("draft input: expand and collapse a long \(compact ? "panel" : "notebook") draft") {
@@ -389,22 +423,39 @@ import SwiftUI
     init(_ view: some View, width: CGFloat = 145, height: CGFloat = 32, panel: Bool = false) {
         let rect = NSRect(x: 100, y: 100, width: width + 40, height: height + 40)
         // Text focus needs a key window even when another app is active.
-        window =
-            panel
-            ? NSPanel(
-                contentRect: rect, styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false
-            )
-            : NSWindow(contentRect: rect, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        if !ClickTargetChecks.foreground {
+            window = BackgroundWindow(bounds: rect)
+        } else {
+            window =
+                panel
+                ? NSPanel(
+                    contentRect: rect, styleMask: [.titled, .nonactivatingPanel], backing: .buffered,
+                    defer: false
+                )
+                : NSWindow(
+                    contentRect: rect, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        }
         window.isReleasedWhenClosed = false
         window.title = "EZ row regression"
         window.contentView = NSHostingView(rootView: view.frame(width: width, height: height).padding(20))
-        window.makeKeyAndOrderFront(nil)
+        if ClickTargetChecks.foreground {
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            window.orderBack(nil)
+        }
     }
 
     func close() { window.close() }
 
     func ready() async throws {
         window.contentView?.layoutSubtreeIfNeeded()
+        if !ClickTargetChecks.foreground {
+            try await Task.sleep(for: .milliseconds(20))
+            try expect(
+                window.alphaValue == 0 && !window.isKeyWindow && window.ignoresMouseEvents,
+                "Offscreen fixture presented a window")
+            return
+        }
         // Let SwiftUI commit layout before dispatching an AppKit event into the hosted view.
         try await Task.sleep(for: .milliseconds(50))
     }

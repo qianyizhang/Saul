@@ -3,7 +3,7 @@ import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { installDigestProvider } from './digest-fixture.ts';
 
-test('full reader links remain compatible and keep single-page reading clear @smoke', async ({
+test('full reader links remain compatible and keep single-page reading clear @smoke @capture-summaries', async ({
   sandbox,
   fixtureServer,
 }, info) => {
@@ -113,7 +113,7 @@ test('full reader links remain compatible and keep single-page reading clear @sm
   await configuration.close();
 });
 
-test('single-page setup with no usable Write presets keeps the source and Presets visible', async ({
+test('single-page setup with no usable Write presets keeps the source and Presets visible @capture-summaries', async ({
   sandbox,
   fixtureServer,
 }, info) => {

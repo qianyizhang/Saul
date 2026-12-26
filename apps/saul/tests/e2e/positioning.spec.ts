@@ -93,7 +93,7 @@ test('Explain follows text layout changes inside an unchanged container', async 
   await expectBelowSelection(page, trigger);
 });
 
-test('the explanation card can move away from the text and reopens at its anchor', async ({
+test('the explanation card can move away from the text and reopens at its anchor @capture-reading', async ({
   sandbox,
   fixtureServer,
 }, info) => {

@@ -577,12 +577,10 @@ private struct SurfacePreviewControls: View {
                     .background(Color(nsColor: .windowBackgroundColor))
                     .environment(\.iconFirst, model.minimumMode)
                     .environment(\.colorScheme, scheme))
-            let window = NSWindow(
-                contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+            let window = BackgroundWindow(bounds: bounds)
             window.appearance = NSApp.appearance
             host.appearance = window.appearance
             window.contentView = host
-            window.isReleasedWhenClosed = false
             defer { window.close() }
             if settles {
                 window.orderBack(nil)

@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.ts';
 import { installDigestProvider } from './digest-fixture.ts';
 import { summaryPanelDriver } from './summary-panel-driver.ts';
 
-test('summary side panel keeps the source active, survives tab switches and closure, and reopens saved work without regeneration', async ({
+test('summary side panel keeps the source active, survives tab switches and closure, and reopens saved work without regeneration @capture-side-panel', async ({
   sandbox,
   fixtureServer,
 }, info) => {
