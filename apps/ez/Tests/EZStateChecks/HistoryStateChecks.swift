@@ -13,7 +13,7 @@ import SaulTestSupport
             let library = directory.appendingPathComponent("library")
             let model = fixtureModel(directory: directory, historyDirectory: library, includesLibrary: true)
             defer { model.shutdown() }
-            await model.waitForHistory()
+            await model.history.waitForPreparation()
             var revealed: URL?
             model.showHistoryFileInFinder { revealed = $0 }
             try expectEqual(
@@ -37,7 +37,7 @@ import SaulTestSupport
             let draft = f.model.lookup.inputValues
             await f.model.deleteLookup(entry.recordID)?.value
             try expect(
-                f.model.entries.isEmpty && f.model.lookup.selection == nil,
+                f.model.history.entries.isEmpty && f.model.lookup.selection == nil,
                 "Successful deletion left lookup selected")
             try expect(f.model.lookup.inputValues == draft, "Deletion discarded draft")
             try expect(try f.history.load().isEmpty, "Deletion did not persist")
@@ -61,7 +61,7 @@ import SaulTestSupport
             let removal = f.model.deleteLookup(rows[2].recordID)
             f.model.lookup.selection = nil
             await removal?.value
-            try expectEqual(f.model.entries.map(\.id), [rows[3].id], "Wrong filtered row removed")
+            try expectEqual(f.model.history.entries.map(\.id), [rows[3].id], "Wrong filtered row removed")
             try expect(f.model.lookup.selection == nil, "Late deletion reopened a closed selection")
         },
         CheckCase("state: failed deletion keeps lookup selection and draft and displays error") { directory in
@@ -73,7 +73,7 @@ import SaulTestSupport
             try FileManager.default.createDirectory(at: f.history.url, withIntermediateDirectories: true)
             await f.model.deleteLookup(entry.recordID)?.value
             try expect(
-                f.model.entries == [HistoryRow(entry)] && f.model.lookup.selection == entry.id,
+                f.model.history.entries == [HistoryRow(entry)] && f.model.lookup.selection == entry.id,
                 "Failed deletion removed visible lookup")
             try expect(
                 f.model.lookup.inputValues == draft && f.model.error != nil,
@@ -88,11 +88,11 @@ import SaulTestSupport
             let model = fixtureModel(directory: directory, historyDirectory: folder, includesLibrary: true)
             defer { model.shutdown() }
             await model.refreshHistory()?.value
-            guard let original = model.entries.first, let library = model.library,
+            guard let original = model.history.entries.first, let library = model.library,
                 let revision = original.revision
             else { throw CheckFailure("Library did not open shared record") }
             model.lookup.selection = original.id
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             _ = try historySQL(
                 url,
                 """
@@ -108,13 +108,15 @@ import SaulTestSupport
 
             await model.deleteLookup(original.recordID)?.value
             try expect(
-                model.entries.isEmpty && model.lookup.selection == nil, "Mask left visible Library history")
+                model.history.entries.isEmpty && model.lookup.selection == nil,
+                "Mask left visible Library history")
             let deleted = try await library.list(after: nil)
             guard let masked = deleted.rows.first else { throw CheckFailure("Recently deleted is empty") }
             try expectEqual(masked.recordID, original.recordID, "Mask changed identity")
             try await library.restore(masked)
             await model.refreshHistory()?.value
-            try expectEqual(model.entries.first?.recordID, original.recordID, "Restore changed identity")
+            try expectEqual(
+                model.history.entries.first?.recordID, original.recordID, "Restore changed identity")
 
             await model.deleteLookup(original.recordID)?.value
             let remasked = try await library.list(after: nil)
@@ -215,12 +217,14 @@ import SaulTestSupport
             }
             try await openStarted.wait()
             let refresh = model.refreshHistory()
-            try expect(refresh != nil && model.entries.isEmpty, "Read did not wait for history preparation")
+            try expect(
+                refresh != nil && model.history.entries.isEmpty, "Read did not wait for history preparation")
             try expect(
                 !model.canDeleteLookup(original.recordID), "History mutation was enabled before preparation")
             await release.signal()
             await refresh?.value
-            try expectEqual(model.entries.map(\.status), ["interrupted"], "Old pending row did not recover")
+            try expectEqual(
+                model.history.entries.map(\.status), ["interrupted"], "Old pending row did not recover")
             let stored = try historySQL(store.url, "SELECT json_extract(data, '$.status') FROM ez_entry")
             try expectEqual(stored, "interrupted", "Recovery appeared in the read but never committed")
         },
@@ -240,10 +244,10 @@ import SaulTestSupport
             }
             try await started.wait()
             guard let refresh = model.refreshHistory() else { throw CheckFailure("No history refresh") }
-            try expect(model.historyLoading, "Refresh did not wait for preparation")
+            try expect(model.history.loading, "Refresh did not wait for preparation")
             await release.signal()
             await refresh.value
-            try expect(!model.historyLoading, "Failed preparation left the history loading")
+            try expect(!model.history.loading, "Failed preparation left the history loading")
             try expectEqual(model.storageWarning, "History cannot open.", "Preparation error was lost")
         },
         CheckCase("state: loading saved history checks its previously unopened connection") { directory in
@@ -266,9 +270,11 @@ import SaulTestSupport
             let model = fixtureModel(directory: directory, connectionChecks: checks)
             defer { model.shutdown() }
             await model.refreshHistory()?.value
-            try expect(model.connectionCatalog(preset.connectionKey) == nil, "Fixture warmed the connection")
+            try expect(
+                model.session.checks.report(preset.connectionKey)?.catalog == nil,
+                "Fixture warmed the connection")
             model.lookup.selection = entry.id
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             try expectEqual(model.lookup.selectedEntry?.presetSnapshot, preset, "Saved detail did not load")
             try await requested.wait()
         },
@@ -288,7 +294,7 @@ import SaulTestSupport
             try blocker.run("ROLLBACK")
             await deleting.value
             try expect(
-                f.model.entries.isEmpty && f.model.lookup.selection == nil,
+                f.model.history.entries.isEmpty && f.model.lookup.selection == nil,
                 "Acknowledged delete was not applied")
             try expect(try f.history.load().isEmpty, "Delete was not committed")
         },
@@ -311,7 +317,7 @@ import SaulTestSupport
                     return try await reading.value
                 })
             defer { model.shutdown() }
-            model.showHistory([entry])
+            model.history.show([entry])
             model.lookup.selection = entry.id
             let writer = try HistoryFixtureWriter(store.url, reservation: .exclusive)
             guard let refresh = model.refreshHistory() else { throw CheckFailure("No history refresh") }
@@ -321,7 +327,8 @@ import SaulTestSupport
             await refresh.value
             try expect(model.storageWarning?.contains("locked") == true, "Read failure was not reported")
             try expectEqual(model.lookup.selection, entry.id, "Read failure cleared selection")
-            try expectEqual(model.entries.map(\.id), [entry.id], "Read failure replaced saved history")
+            try expectEqual(
+                model.history.entries.map(\.id), [entry.id], "Read failure replaced saved history")
             try writer.run("ROLLBACK")
             await model.refreshHistory()?.value
             try expect(model.storageWarning == nil, "Successful refresh left a stale warning")
@@ -348,7 +355,7 @@ import SaulTestSupport
                 release?.resume(returning: [])
                 model.shutdown()
             }
-            model.showHistory([saved])
+            model.history.show([saved])
             model.lookup.selection = saved.id
             guard let pending = model.refreshHistory() else { throw CheckFailure("No history refresh") }
             try await readStarted.wait()
@@ -357,10 +364,11 @@ import SaulTestSupport
             release = nil
             await pending.value
             try expect(
-                model.entries.isEmpty && model.lookup.selection == nil, "A stale reply resurrected a deletion"
+                model.history.entries.isEmpty && model.lookup.selection == nil,
+                "A stale reply resurrected a deletion"
             )
             try expect(try store.load().isEmpty, "Deletion did not persist")
-            try expectEqual(model.historyTotal, 0, "Stale page resurrected the deleted count")
+            try expectEqual(model.history.total, 0, "Stale page resurrected the deleted count")
         },
         CheckCase("state: terminal lookup preserves the first history load and newer attempt state") {
             directory in
@@ -419,8 +427,8 @@ import SaulTestSupport
                 release = nil
                 await loading.value
                 try expectEqual(
-                    Set(model.entries.map(\.id)), [old.id, current.id], "Startup lost history rows")
-                try expectEqual(model.historyTotal, 2, "Startup count ignored the new outcome")
+                    Set(model.history.entries.map(\.id)), [old.id, current.id], "Startup lost history rows")
+                try expectEqual(model.history.total, 2, "Startup count ignored the new outcome")
                 try expectEqual(
                     model.lookup.selectedEntry?.status, failsSave ? "unsaved" : "completed",
                     "Startup replaced the newer terminal result")

@@ -99,7 +99,8 @@ struct ContentView: View {
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let history = model.history
+        return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("EZ").font(AppStyle.wordmark)
                 Spacer()
@@ -124,11 +125,11 @@ struct ContentView: View {
                 Text("History").font(AppStyle.control)
                 Spacer()
                 if !model.minimumMode {
-                    Text("\(model.historyTotal)").font(AppStyle.caption.monospacedDigit())
+                    Text("\(history.total)").font(AppStyle.caption.monospacedDigit())
                 }
             }.foregroundStyle(AppStyle.secondaryText).padding(.horizontal, 18)
             List(selection: $lookup.selection) {
-                ForEach(model.entries) { entry in
+                ForEach(history.entries) { entry in
                     let status =
                         entry.status == "completed"
                         ? nil : (Presentation.saveState(entry.status) ?? Presentation.status(entry.status))
@@ -155,15 +156,15 @@ struct ContentView: View {
                     .tag(entry.id)
                     .listRowBackground(lookup.selection == entry.id ? DesignTokens.subtle : nil)
                     .onAppear {
-                        if entry.id == model.entries.last?.id { model.loadMoreHistory() }
+                        if entry.id == history.entries.last?.id { model.loadMoreHistory() }
                     }
                     .contextMenu {
                         deleteButton(entry)
                     }
                 }
-                if model.historyHasMore {
-                    Button(model.historyLoading ? "Loading…" : "Load more") { model.loadMoreHistory() }
-                        .disabled(model.historyLoading)
+                if history.hasMore {
+                    Button(history.loading ? "Loading…" : "Load more") { model.loadMoreHistory() }
+                        .disabled(history.loading)
                 }
             }.listStyle(.sidebar)
                 .onDeleteCommand {
@@ -171,14 +172,14 @@ struct ContentView: View {
                     if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
                     // The reader can retain an answer after search hides its row.
                     guard let selected = lookup.selection,
-                        let row = model.entries.first(where: { $0.id == selected })
+                        let row = history.entries.first(where: { $0.id == selected })
                     else { return }
                     requestDeletion(row)
                 }
                 .overlay {
-                    if model.entries.isEmpty && model.historyLoading {
+                    if history.entries.isEmpty && history.loading {
                         ProgressView("Loading history…")
-                    } else if model.entries.isEmpty {
+                    } else if history.entries.isEmpty {
                         VStack(spacing: 8) {
                             Text(model.search.isEmpty ? "No history yet" : "No matching entries")
                                 .font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
@@ -226,7 +227,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder private func answerActions(_ entry: HistoryEntry) -> some View {
-        let allowsDownload = entry.capability == .draw && model.imageData(for: entry) != nil
+        let allowsDownload = entry.capability == .draw && model.history.image.data(for: entry) != nil
         let allowsCopy = entry.capability == .write && !entry.response.isEmpty
         let allowsReuse = lookup.canReuse(entry)
         let allowsDelete = model.canDeleteLookup(entry.recordID)

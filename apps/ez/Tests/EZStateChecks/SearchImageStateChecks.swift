@@ -40,7 +40,7 @@ import SaulTestSupport
                 model.shutdown()
             }
             let saved = try savedMeme(model)
-            model.showHistory([saved])
+            model.history.show([saved])
             model.lookup.selection = saved.id
             let retry = model.lookup.retry(saved.id)
             try await delay.entered.wait()
@@ -125,7 +125,7 @@ import SaulTestSupport
             try await delay.entered.wait()
             let other = HistoryEntry(
                 mode: .ask, query: "Other", model: "", effort: "", requestedServiceTier: nil)
-            model.showHistory([other])
+            model.history.show([other])
             model.lookup.selection = other.id
             delay.release()
             await historySelection?.value
@@ -151,22 +151,23 @@ import SaulTestSupport
                     return Data(run.utf8)
                 })
             defer { model.shutdown() }
-            model.showHistory([selected])
+            model.history.show([selected])
             model.lookup.selection = selected.id
-            await model.waitForSelectedImage()
+            await model.history.image.wait()
             let unrelated = HistoryEntry(
                 mode: .ask, query: "Other", model: "", effort: "", requestedServiceTier: nil)
-            model.showHistory([selected, unrelated])
-            await model.waitForSelectedImage()
+            model.history.show([selected, unrelated])
+            await model.history.image.wait()
             try expectEqual(reads, ["first"], "Unrelated history update reread the image")
             let prior = selected
             selected.sourceRunID = "second"
-            model.showHistory([selected, unrelated])
-            try expect(model.imageData(for: selected) == nil, "New source run exposed old bytes")
-            await model.waitForSelectedImage()
+            model.history.show([selected, unrelated])
+            try expect(model.history.image.data(for: selected) == nil, "New source run exposed old bytes")
+            await model.history.image.wait()
             try expectEqual(reads, ["first", "second"], "Changed source run did not read the new image")
-            try expectEqual(model.imageData(for: selected), Data("second".utf8), "Wrong selected image bytes")
-            try expect(model.imageData(for: prior) == nil, "New bytes matched the old source run")
+            try expectEqual(
+                model.history.image.data(for: selected), Data("second".utf8), "Wrong selected image bytes")
+            try expect(model.history.image.data(for: prior) == nil, "New bytes matched the old source run")
         },
         CheckCase("retry: failed image edits retain their frozen source for Retry without saving it") {
             directory in
@@ -308,18 +309,19 @@ import SaulTestSupport
             defer { model.shutdown() }
             await model.refreshHistory()?.value
             model.lookup.selection = entry.id
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             let loaded = CheckSignal()
-            let observer = model.objectWillChange.filter { !model.imageLoading }.sink { _ in
+            let observer = model.objectWillChange.filter { !model.history.image.isLoading }.sink { _ in
                 Task { await loaded.signal() }
             }
             defer { observer.cancel() }
-            if model.imageLoading { try await loaded.wait() }
+            if model.history.image.isLoading { try await loaded.wait() }
             guard let selected = model.lookup.selectedEntry else {
                 throw CheckFailure("Saved image not selected")
             }
             try expectEqual(
-                model.imageData(for: selected), fixturePNG, "Image reader used the configuration directory")
+                model.history.image.data(for: selected), fixturePNG,
+                "Image reader used the configuration directory")
             try expect(
                 !FileManager.default.fileExists(atPath: local.appendingPathComponent("history.sqlite3").path),
                 "Image reader created a second history store")
@@ -449,7 +451,7 @@ import SaulTestSupport
             guard let reloaded = model.lookup.selectedEntry else {
                 throw CheckFailure("Saved row lost on refresh")
             }
-            try expect(model.imageData(for: reloaded) == nil, "History showed unsaved image bytes")
+            try expect(model.history.image.data(for: reloaded) == nil, "History showed unsaved image bytes")
             try expectEqual(saved.status, "interrupted", "Failed save marked the image complete")
             try expectEqual(
                 try store.inputImage(for: saved)?.data, fixturePNG, "Pending save lost the source")

@@ -11,7 +11,7 @@ extension AppModel {
     var lookupGuidance: LookupSession.ConnectionGuidance? {
         let preset = lookup.currentPreset
         if let issue = lookup.connectionGuidance(for: preset) { return issue }
-        if let key = preset?.connectionKey, let warning = connectionError(key) {
+        if let key = preset?.connectionKey, let warning = session.checks.report(key)?.error {
             return .init(message: warning, section: .connections)
         }
         guard lookup.currentAction != nil else { return nil }
@@ -28,7 +28,7 @@ extension AppModel {
         let historyConnection = lookup.selectedEntry.flatMap { entry in
             configuration.connections.first { $0.key == entry.presetSnapshot?.connectionKey }
         }
-        connectionChecks.focus(preferred ?? historyConnection ?? lookup.currentConnection) { [weak self] in
+        session.checks.focus(preferred ?? historyConnection ?? lookup.currentConnection) { [weak self] in
             self?.initializeStarterPreset()
         }
     }
@@ -39,11 +39,10 @@ extension AppModel {
         guard !quitting, sharedCredentialsConnected,
             configuration.connections.contains(where: { $0.matchesRoute(connection) })
         else { return }
-        await connectionChecks.refresh(connection, intent: intent)
+        await session.checks.refresh(connection, intent: intent)
         if !Task.isCancelled && sharedCredentialsConnected { initializeStarterPreset() }
     }
 
-    func modelsForPreset(_ preset: ModelPreset) -> [ConnectionModel] { session.modelsForPreset(preset) }
     func presetIssue(_ preset: ModelPreset) -> String? { session.presetIssue(preset, in: configuration) }
 }
 
@@ -56,8 +55,9 @@ extension ConnectionSession {
         else {
             return "The preset's connection is unavailable. Update the preset in Settings."
         }
-        guard let catalog = checks.report(connection.key)?.catalog else {
-            return checks.report(connection.key)?.error ?? "Loading models for ‘\(connection.name)’…"
+        let report = checks.report(connection.key)
+        guard let catalog = report?.catalog else {
+            return report?.error ?? "Loading models for ‘\(connection.name)’…"
         }
         if let issue = catalog.issue(model: preset.model, capability: preset.capability) { return issue }
         if connection.kind == .chatGPTPlan,
@@ -81,21 +81,9 @@ extension LookupSession {
         var editPreset = false
     }
 
-    func modelsForPreset(_ preset: ModelPreset) -> [ConnectionModel] {
-        connections.modelsForPreset(preset)
-    }
-
     func presetIssue(_ preset: ModelPreset) -> String? {
         connections.presetIssue(preset, in: configuration)
     }
-
-    private func connectionCatalog(_ key: String) -> ConnectionCatalog? {
-        connections.checks.report(key)?.catalog
-    }
-    private func connectionStatus(_ key: String) -> ConnectionStatus? {
-        connections.checks.report(key)?.status
-    }
-    private func connectionError(_ key: String) -> String? { connections.checks.report(key)?.error }
 
     var currentConnection: ConnectionDefinition? {
         configuration.connections.first { $0.key == currentPreset?.connectionKey }
@@ -118,7 +106,9 @@ extension LookupSession {
         }
         if preset.model.isEmpty { return "Choose a model in Settings → Models." }
         // An unopened connection can load its catalog when selected. Only block on known model evidence.
-        if connectionCatalog(preset.connectionKey)?.isFresh == true { return presetIssue(preset) }
+        if connections.checks.report(preset.connectionKey)?.catalog?.isFresh == true {
+            return presetIssue(preset)
+        }
         return nil
     }
     var connectionIssue: String? {
@@ -150,8 +140,9 @@ extension LookupSession {
         if connection.kind == .chatGPTPlan && connection.accountId == nil {
             return setup("Choose an account for this connection in Settings → Connections.")
         }
-        guard let status = connectionStatus(connection.key) else {
-            if let error = connectionError(connection.key) { return setup(error) }
+        let report = connections.checks.report(connection.key)
+        guard let status = report?.status else {
+            if let error = report?.error { return setup(error) }
             return ConnectionGuidance(
                 message: "Checking ‘\(connection.name)’…", section: nil)
         }

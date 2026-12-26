@@ -354,7 +354,7 @@ import SaulTestSupport
             // The history refresh starts after SQLite commits and before the reply is read back.
             let bookmark = ["id": key, "change": "bookmark"]
             let planBookmark = try await cli.request("library preview", ["edit": bookmark])
-            let revokeWrite = model.objectWillChange.filter { model.historyLoading }.first().sink {
+            let revokeWrite = model.objectWillChange.filter { model.history.loading }.first().sink {
                 if let pair = access.entries.first { access.toggle(pair, .organizeLibrary) }
             }
             _ = try await cli.request(

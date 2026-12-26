@@ -29,7 +29,7 @@ enum SettingsSection: String, CaseIterable {
         didSet {
             lookup.configurationChanged(from: oldValue)
             invalidateLookupEnvironment()
-            connectionChecks.reconcile(configuration.connections)
+            session.checks.reconcile(configuration.connections)
             if configuration.connections != oldValue.connections
                 || lookup.preset(in: oldValue)?.connectionKey != lookup.currentPreset?.connectionKey
             {
@@ -41,22 +41,8 @@ enum SettingsSection: String, CaseIterable {
         didSet { invalidateLookupEnvironment() }
     }
     let session: ConnectionSession
-    var connectionChecks: ConnectionChecks { session.checks }
-    func connectionStatus(_ key: String) -> ConnectionStatus? { connectionChecks.report(key)?.status }
-    func connectionCatalog(_ key: String) -> ConnectionCatalog? { connectionChecks.report(key)?.catalog }
-    func connectionError(_ key: String) -> String? { connectionChecks.report(key)?.error }
-    var checkingConnections: Set<String> { connectionChecks.checkingKeys }
-    var entries: [HistoryRow] { historyCollection.entries }
-    func showHistory(_ entries: [HistoryEntry]) { historyCollection.show(entries) }
-    var historyLoading: Bool { historyCollection.loading }
-    var historyHasMore: Bool { historyCollection.hasMore }
-    var historyTotal: Int { historyCollection.total }
-    var historyDetailLoading: Bool { historyCollection.detailLoading }
-    var historyDetailError: String? { historyCollection.detailError }
+    let history: HistoryCollection
     private var selectedHistoryConnectionKey: String?
-    var imageLoading: Bool { historyCollection.image.isLoading }
-    func imageData(for entry: HistoryEntry) -> Data? { historyCollection.image.data(for: entry) }
-    func waitForSelectedImage() async { await historyCollection.image.wait() }
     @Published var search = "" {
         didSet { if search != oldValue { refreshHistory() } }
     }
@@ -90,12 +76,11 @@ enum SettingsSection: String, CaseIterable {
     let lookup: LookupSession
     let allowsExternalServices: Bool
     let speak: (@MainActor (ModelPreset, String) async throws -> Data)?
-    private let historyCollection: HistoryCollection
     private var lookupObservation: AnyCancellable?
     private var publishingLookupEnvironment = false
     let library: LibraryMaintenance?
     var canMaintainLibrary: Bool {
-        !quitting && !lookup.busy && historyCollection.ready && lock != nil
+        !quitting && !lookup.busy && history.ready && lock != nil
     }
     var ownsSession: Bool { lock != nil }
     private var lock: SessionLock?
@@ -126,12 +111,12 @@ enum SettingsSection: String, CaseIterable {
         self.setMinimumMode = setMinimumMode
         self.directory = directory
         historyURL = HistoryStore.databaseURL(in: historyDirectory)
-        historyCollection = HistoryCollection(
+        history = HistoryCollection(
             read: readHistory, count: countHistory, entry: readHistoryEntry,
             readImage: readOutputImage, delete: deleteHistory)
         let application = LookupApplication()
         lookup = LookupSession(
-            history: historyCollection, connections: session, execution: attemptExecution,
+            history: history, connections: session, execution: attemptExecution,
             readInputImage: readInputImage,
             readSavedEntry: library.map { library in
                 { try await library.reader.get($0)?.value }
@@ -146,7 +131,7 @@ enum SettingsSection: String, CaseIterable {
             guard let self, !publishingLookupEnvironment else { return }
             objectWillChange.send()
         }
-        historyCollection.onChange = { [weak self] in
+        history.onChange = { [weak self] in
             guard let self else { return }
             lookup.objectWillChange.send()
             // Selection can precede hydration. Only change focus when the
@@ -157,12 +142,12 @@ enum SettingsSection: String, CaseIterable {
                 refreshActiveConnection()
             }
         }
-        historyCollection.onMissingSelection = { [weak self] in self?.lookup.selection = nil }
-        session.onChange = { [weak self] in self?.connectionChanged() }
-        connectionChecks.onChange = { [weak self] in self?.connectionChanged() }
+        history.onMissingSelection = { [weak self] in self?.lookup.selection = nil }
+        session.onChange = { [weak self] in self?.lookup.objectWillChange.send() }
+        session.checks.onChange = { [weak self] in self?.lookup.objectWillChange.send() }
         do {
             lock = try SessionLock(directory: directory)
-            historyCollection.prepare(historyPreparation) { [weak self] in self?.storageWarning = $0 }
+            history.prepare(historyPreparation) { [weak self] in self?.storageWarning = $0 }
             do { try session.loadSetup(in: directory) } catch {
                 storageWarning =
                     "Unfinished connection setup could not be read. \(error.localizedDescription)"
@@ -171,7 +156,7 @@ enum SettingsSection: String, CaseIterable {
             do {
                 configuration = try configStore.load() ?? configStore.save(initialConfiguration)
                 configurationLoaded = true
-                connectionChecks.reconcile(configuration.connections)
+                session.checks.reconcile(configuration.connections)
                 lookup.initializeDraft(actionID: configuration.actions.first?.id)
             } catch {
                 configurationError =
@@ -193,10 +178,6 @@ enum SettingsSection: String, CaseIterable {
             configurationError: configurationError, storageWarning: storageWarning,
             settingsVisible: showSettings, hasStorage: lock != nil, quitting: quitting,
             error: error)
-    }
-
-    private func connectionChanged() {
-        lookup.objectWillChange.send()
     }
 
     private func invalidateLookupEnvironment() {
@@ -242,12 +223,11 @@ enum SettingsSection: String, CaseIterable {
     }
     @discardableResult func loadMoreHistory() -> Task<Void, Never>? {
         guard !quitting else { return nil }
-        return historyCollection.more { [weak self] result in
+        return history.more { [weak self] result in
             if case .failure(let error) = result { self?.storageWarning = error.localizedDescription }
         }
     }
-    func waitForHistorySelection() async { await historyCollection.waitForSelection() }
-    func reloadHistorySelection() { historyCollection.select(lookup.selection, force: true) }
+    func reloadHistorySelection() { history.select(lookup.selection, force: true) }
 
     func connect(loadAccounts: Bool = false) async {
         guard !quitting, !lookup.busy, lock != nil else { return }
@@ -309,8 +289,8 @@ enum SettingsSection: String, CaseIterable {
             let index = configuration.presets.firstIndex(where: { $0.id == starterID && $0.model.isEmpty })
         else { return }
         let starter = configuration.presets[index]
-        guard connectionCatalog(starter.connectionKey)?.isFresh == true else { return }
-        let options = modelsForPreset(starter)
+        guard session.checks.report(starter.connectionKey)?.catalog?.isFresh == true else { return }
+        let options = session.modelsForPreset(starter)
         guard let option = options.first(where: { $0.isDefault == true }) ?? options.first else { return }
         var updated = configuration
         updated.presets[index].model = option.id
@@ -427,20 +407,20 @@ enum SettingsSection: String, CaseIterable {
             agents?.close()
             quitting = true
             session.close()
-            historyCollection.cancelRead()
-            historyCollection.image.close()
+            history.cancelRead()
+            history.image.close()
             lookup.beginShutdown()
         }
-        return lookup.busy || historyCollection.settling
+        return lookup.busy || history.settling
     }
 
     func waitForPersistence() async {
         await lookup.waitForPersistence()
-        await historyCollection.waitForSettlement()
+        await history.waitForSettlement()
     }
 
     func isTransientFailure(_ entry: HistoryEntry) -> Bool {
-        historyCollection.isTransientFailure(entry.recordID)
+        history.isTransientFailure(entry.recordID)
     }
 
     func canStopAndDeleteLookup(_ id: HistoryStore.RecordID) -> Bool {
@@ -461,18 +441,18 @@ enum SettingsSection: String, CaseIterable {
     }
 
     func canDeleteLookup(_ id: HistoryStore.RecordID) -> Bool {
-        !quitting && !lookup.busy && historyCollection.ready && lock != nil
-            && historyCollection.deleting == nil && !historyCollection.isTransientFailure(id)
+        !quitting && !lookup.busy && history.ready && lock != nil
+            && history.deleting == nil && !history.isTransientFailure(id)
     }
     @discardableResult func deleteLookup(
         _ id: HistoryStore.RecordID, expectedRevision: Int64? = nil
     ) -> Task<Void, Never>? {
         guard canDeleteLookup(id),
-            let entry = entries.first(where: { $0.recordID == id })
+            let entry = history.entries.first(where: { $0.recordID == id })
                 ?? lookup.selectedEntry.flatMap({ $0.recordID == id ? HistoryRow($0) : nil })
         else { return nil }
         let revision = expectedRevision ?? entry.revision
-        return historyCollection.remove(
+        return history.remove(
             id, settledPending: entry.status == "unsaved", expectedRevision: revision
         ) {
             [weak self] result in
@@ -488,7 +468,7 @@ enum SettingsSection: String, CaseIterable {
 
     @discardableResult func refreshHistory() -> Task<Void, Never>? {
         guard !quitting else { return nil }
-        return historyCollection.refresh(search: search) { [weak self] result in
+        return history.refresh(search: search) { [weak self] result in
             guard let self else { return }
             switch result {
             case .success:
@@ -499,10 +479,8 @@ enum SettingsSection: String, CaseIterable {
         }
     }
 
-    func waitForHistory() async { await historyCollection.waitForPreparation() }
-
     var historyFileForFinder: URL? {
-        guard historyCollection.ready else { return nil }
+        guard history.ready else { return nil }
         var isDirectory = ObjCBool(false)
         return FileManager.default.fileExists(atPath: historyURL.path, isDirectory: &isDirectory)
             && !isDirectory.boolValue ? historyURL : nil

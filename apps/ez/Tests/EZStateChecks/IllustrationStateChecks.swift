@@ -95,13 +95,13 @@ private actor IllustrationKeyFixture {
                 try await model.saveConnection(connection, previous: connection, key: "sk-replacement")
             }
             try expect(
-                model.connectionStatus(connection.key)?.connected == true,
+                model.session.checks.report(connection.key)?.status?.connected == true,
                 "Failed save lost the existing connection")
             try await expectAsyncThrows(EZError.self) {
                 try await model.removeConnectionCredential(connection)
             }
             try expect(
-                model.connectionStatus(connection.key)?.connected == true,
+                model.session.checks.report(connection.key)?.status?.connected == true,
                 "Failed removal disconnected the credential")
             await keys.setFailure(false)
             guard let pending = model.session.pendingSetups.first else {
@@ -110,7 +110,8 @@ private actor IllustrationKeyFixture {
             try await model.resumeConnectionSetup(pending.id, phase: pending.phase, key: "sk-replacement")
             try await model.removeConnectionCredential(connection)
             try expect(
-                model.connectionStatus(connection.key)?.connected == false && model.entries.isEmpty,
+                model.session.checks.report(connection.key)?.status?.connected == false
+                    && model.history.entries.isEmpty,
                 "Connection setup generated work")
         },
         CheckCase("action: runtime GIF format freezes in history and reuse without changing preset defaults")
@@ -197,7 +198,8 @@ private actor IllustrationKeyFixture {
             let entry = model.lookup.selectedEntry!
             try expectEqual(entry.status, "unsaved", "Failed PNG write reported saved")
             try expectEqual(
-                model.imageData(for: entry), fixturePNG, "Current unsaved PNG could not be downloaded")
+                model.history.image.data(for: entry), fixturePNG,
+                "Current unsaved PNG could not be downloaded")
             try expect(
                 entry.error?.contains("Synthetic final save failure") == true, "Image save error hidden")
             let saved = try HistoryStore(directory: directory).load()[0]

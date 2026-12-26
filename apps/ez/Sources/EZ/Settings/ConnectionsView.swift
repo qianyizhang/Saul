@@ -274,11 +274,13 @@ struct ConnectionsView: View {
     private func connectionRow(_ connection: ConnectionDefinition) -> some View {
         let presetCount = model.configuration.presets(using: connection.key).count
         let pending = model.session.pendingSetups.contains { $0.definition.key == connection.key }
-        let status = model.connectionStatus(connection.key)
-        let checking = model.checkingConnections.contains(connection.key)
-        let checkingExplicitly = model.connectionChecks.isCheckingExplicitly(connection.key)
-        let problem = model.connectionError(connection.key)
-        let warning = model.connectionChecks.logoutWarning(for: connection)
+        let checks = model.session.checks
+        let report = checks.report(connection.key)
+        let status = report?.status
+        let checking = checks.checkingKeys.contains(connection.key)
+        let checkingExplicitly = checks.isCheckingExplicitly(connection.key)
+        let problem = report?.error
+        let warning = checks.logoutWarning(for: connection)
         let connected = status?.connected == true
         let canManageCredential = connection.kind != .chatGPTPlan || model.allowsExternalServices
         let canCheck =

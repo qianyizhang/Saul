@@ -1,3 +1,4 @@
+import { sendDbMessage } from '../src/storage/history-client';
 import { requestConnection } from '../src/connections/client';
 import type { ConnectionResult } from '../src/connections/messages';
 import type { DeepDiveMessage, DeepDiveResults } from '../src/deep-dives/model';
@@ -57,4 +58,14 @@ export function checkPortMessages() {
   // @ts-expect-error The speech reply must be a supported audio format.
   const speech: SpeechEvent = { result: { audioBase64: '', mimeType: 'audio/mp3' } };
   return { result, worker, terminal, speech };
+}
+
+export function checkLibraryMessages() {
+  // @ts-expect-error Workspace reads cannot request visible and masked rows together.
+  void sendDbMessage({ type: 'DB_HISTORY_PAGE', payload: { visibility: 'all' } });
+  // @ts-expect-error Purge requires the reviewed revision.
+  void sendDbMessage({ type: 'DB_PURGE_SELECTION', payload: { selectionId: 'one' } });
+  // @ts-expect-error The unread count is numeric.
+  const wrong: Promise<string> = sendDbMessage({ type: 'DB_UNREAD', payload: undefined });
+  return wrong;
 }

@@ -1,19 +1,17 @@
 import { isActiveReading } from '../../shared/model/reading.ts';
-import type {
-  DbRequest,
-  HistoryVisibility,
-  HistoryItem,
-} from '../../shared/protocol/history-types.ts';
+import type { HistoryItem } from '../../shared/protocol/history-types.ts';
 import {
   HISTORY_WORKSPACE_TARGET,
   type HistoryWorkspaceMessage,
   type HistoryWorkspaceReply,
   type WorkspaceDbType,
+  type WorkspaceRequest,
+  type WorkspaceVisibility,
 } from '../contracts/workspace';
 import { request } from '../platform/chrome/messages';
 
 export async function sendDbMessage<K extends WorkspaceDbType>(
-  message: DbRequest<K>,
+  message: WorkspaceRequest<K>,
 ): Promise<HistoryWorkspaceReply<K>> {
   return request({
     target: HISTORY_WORKSPACE_TARGET,
@@ -25,7 +23,7 @@ export const fetchHistory = (
   cursor: string | undefined,
   searchQuery: string,
   bookmarksOnly: boolean,
-  visibility: HistoryVisibility,
+  visibility: WorkspaceVisibility,
 ) =>
   sendDbMessage({
     type: 'DB_HISTORY_PAGE',
@@ -58,7 +56,7 @@ export const LIBRARY_MASK_HELPER_UPDATE =
   'Update Saul and its local storage helper together, then reload Saul in Chrome.';
 
 async function libraryMaskRequest<K extends 'DB_LIBRARY_MASK_SNAPSHOT' | 'DB_MASK_LIBRARY'>(
-  message: DbRequest<K>,
+  message: WorkspaceRequest<K>,
 ): Promise<HistoryWorkspaceReply<K>> {
   try {
     return await sendDbMessage(message);

@@ -24,6 +24,7 @@ import {
   pageUrl,
   reviewedAnnotationSchema,
 } from '../../../shared/protocol/annotations.ts';
+import { historyVisibility } from '../../../shared/protocol/library-history.mts';
 import { validateWorkspace } from '../../contracts/workspace';
 import { ensureOffscreenDocument } from './offscreen';
 import { request } from './messages';
@@ -124,8 +125,9 @@ function validateRunnerDbPayload(type: RunnerDbType, payload: unknown) {
       const { visibility, ...query } = payload;
       if (
         visibility !== undefined &&
-        visibility !== 'masked' &&
-        !(type === 'DB_HISTORY_PAGE' && (visibility === 'visible' || visibility === 'all'))
+        (type === 'DB_HISTORY_PAGE'
+          ? !historyVisibility.safeParse(visibility).success
+          : visibility !== 'masked')
       )
         break;
       validateFeaturePayload(type, query);

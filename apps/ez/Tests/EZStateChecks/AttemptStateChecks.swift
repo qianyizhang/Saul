@@ -128,8 +128,8 @@ import SaulTestSupport
             f.model.lookup.send()
             try await f.terminal.wait()
             let failed = f.model.lookup.selectedEntry!
-            try expectEqual(f.model.entries.count, 0, "Failed result entered the sidebar")
-            try expectEqual(f.model.historyTotal, 0, "Failed result entered the sidebar count")
+            try expectEqual(f.model.history.entries.count, 0, "Failed result entered the sidebar")
+            try expectEqual(f.model.history.total, 0, "Failed result entered the sidebar count")
             try expect(!f.model.canDeleteLookup(failed.recordID), "Transient failure offered shared deletion")
             await f.model.refreshHistory()?.value
             try expectEqual(
@@ -152,7 +152,8 @@ import SaulTestSupport
             try expectEqual(seen?.connectionSnapshot, failed.connectionSnapshot, "Retry changed connection")
             try expectEqual(f.model.lookup.inputValues, draft, "Retry changed the unrelated draft")
             try expectEqual(saved.status, "completed", "Retry did not finish")
-            try expectEqual(f.model.entries.map(\.id), [saved.id], "Retry left the failed row in the sidebar")
+            try expectEqual(
+                f.model.history.entries.map(\.id), [saved.id], "Retry left the failed row in the sidebar")
             try expectEqual(f.control.providerCalls, 2, "Retry sent more than one request")
             f.model.lookup.retry(saved.id)
             try expectEqual(f.control.providerCalls, 2, "Completed answer offered a retry")
@@ -215,7 +216,7 @@ import SaulTestSupport
             try await f.terminal.wait()
             let lookup = f.model.lookup
             guard let parent = lookup.selectedEntry else { throw CheckFailure("Missing saved answer") }
-            let models = f.model.modelsForPreset(f.state.alternate)
+            let models = f.model.session.modelsForPreset(f.state.alternate)
             lookup.followUpTargetID = parent.id
             let limit = String(repeating: "📚", count: 1_000)
             lookup.followUpDrafts[parent.id] = limit
@@ -263,7 +264,8 @@ import SaulTestSupport
             unsaved.status = "unsaved"
             try expectThrows(EZError.self) {
                 _ = try FollowUp(unsaved).prepare(
-                    "Why?", models: f.model.modelsForPreset(f.state.alternate), provider: .chatGPTPlan)
+                    "Why?", models: f.model.session.modelsForPreset(f.state.alternate), provider: .chatGPTPlan
+                )
             }
             try expectThrows(EZError.self) {
                 _ = try FollowUp(first).prepare("Why?", models: [], provider: .chatGPTPlan)
@@ -272,7 +274,8 @@ import SaulTestSupport
             long.query = String(repeating: "x", count: 120_000)
             try expectThrows(EZError.self) {
                 _ = try FollowUp(long).prepare(
-                    "Why?", models: f.model.modelsForPreset(f.state.alternate), provider: .chatGPTPlan)
+                    "Why?", models: f.model.session.modelsForPreset(f.state.alternate), provider: .chatGPTPlan
+                )
             }
             try expectEqual(
                 f.model.lookup.selectedEntry?.response, first.response, "Failure lost original answer")
@@ -321,7 +324,7 @@ import SaulTestSupport
                 f.model.error?.contains("Query not sent") == true, "Lost initial reply did not block Run")
             try expectEqual(f.control.providerCalls, 0, "Unacknowledged initial write reached provider")
             try expectEqual(f.control.appends.count, 1, "Unacknowledged initial write was replayed")
-            try expect(f.model.entries.isEmpty, "Unacknowledged initial result was published")
+            try expect(f.model.history.entries.isEmpty, "Unacknowledged initial result was published")
             try expectEqual(
                 try f.state.history.load().first?.status, "interrupted", "Pending row is unrecoverable")
 
@@ -602,7 +605,8 @@ import SaulTestSupport
             _ = try historySQL(f.state.history.url, "DROP TRIGGER fail_delete")
             await f.model.deleteLookup(.native(id))?.value
             try expect(
-                f.model.entries.isEmpty && f.model.lookup.selection == nil, "Deleted lookup still visible")
+                f.model.history.entries.isEmpty && f.model.lookup.selection == nil,
+                "Deleted lookup still visible")
             try expect(try f.state.history.load().isEmpty, "Deleted lookup remained in storage")
             try expectEqual(f.control.appends.count, 2, "Deletion replayed a history write")
         },
@@ -678,7 +682,7 @@ private struct AttemptContract: Decodable {
                 try expectEqual(f.control.providerCalls, scenario.expected.providerCalls, "Provider count")
                 if scenario.initialSaveFails {
                     try expect(
-                        !f.model.lookup.busy && f.model.entries.isEmpty && saved == nil,
+                        !f.model.lookup.busy && f.model.history.entries.isEmpty && saved == nil,
                         "Failed submission changed attempt state")
                     try expect(
                         f.model.error?.contains("Query not sent") == true, "Missing submission failure")

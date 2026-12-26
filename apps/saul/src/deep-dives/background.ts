@@ -1,3 +1,4 @@
+import { SerialQueue } from '../async';
 import { z } from 'zod';
 import { isRecord } from '../../shared/model/value.mts';
 import { workspaceSender } from '../platform/chrome/sender';
@@ -61,15 +62,9 @@ const active = (item: DeepDive) => ['opening', 'sending'].includes(item.handoff.
 const onChatGPT = (url: string | undefined) => !!url && URL.parse(url)?.origin === CHATGPT_ORIGIN;
 
 export function initDeepDives() {
-  let queue: Promise<unknown> = Promise.resolve();
+  const queue = new SerialQueue();
   const verifying = new Set<string>();
   let launchError = '';
-
-  function serialize<T>(operation: () => Promise<T>): Promise<T> {
-    const result = queue.then(operation);
-    queue = result.catch(() => undefined);
-    return result;
-  }
 
   function handle(effect: Promise<unknown>) {
     void effect.catch(() => console.warn('[Saul] Deep dive history could not be updated.'));
@@ -157,7 +152,7 @@ export function initDeepDives() {
   }
 
   async function inspectTab(tabId: number) {
-    const request = await serialize(async () => {
+    const request = await queue.run(async () => {
       const bindings = await tabs();
       const match = Object.entries(bindings).find(([, binding]) => binding.tabId === tabId);
       const item = match && (await records()).find((record) => record.id === match[0]);
@@ -206,7 +201,7 @@ export function initDeepDives() {
         })
         .catch(() => []);
       result = frames[0]?.result;
-      await serialize(async () => {
+      await queue.run(async () => {
         if ((await tabs())[item.id]?.tabId !== tabId) return;
         const latest = (await records()).find((record) => record.id === item.id);
         if (!latest || latest.handoff.phase === 'sent') return;
@@ -229,7 +224,7 @@ export function initDeepDives() {
   }
 
   async function reconcile() {
-    const observe = await serialize(async () => {
+    const observe = await queue.run(async () => {
       const bindings = await tabs();
       const items = await records();
       const present: number[] = [];
@@ -276,10 +271,12 @@ export function initDeepDives() {
   chrome.contextMenus.onClicked.addListener((info, tab) => {
     if (info.menuItemId !== DEEP_DIVE_MENU || !tab) return;
     handle(
-      serialize(() => start(tab)).catch(async () => {
-        launchError = 'Saul could not save the article. Try Save & deep dive again.';
-        await chrome.tabs.create({ url: chrome.runtime.getURL('library.html#deep-dives') });
-      }),
+      queue
+        .run(() => start(tab))
+        .catch(async () => {
+          launchError = 'Saul could not save the article. Try Save & deep dive again.';
+          await chrome.tabs.create({ url: chrome.runtime.getURL('library.html#deep-dives') });
+        }),
     );
   });
   chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
@@ -288,7 +285,7 @@ export function initDeepDives() {
   });
   chrome.tabs.onRemoved.addListener((tabId) =>
     handle(
-      serialize(async () => {
+      queue.run(async () => {
         const binding = Object.entries(await tabs()).find(([, value]) => value.tabId === tabId);
         if (!binding) return;
         const [id] = binding;
@@ -303,7 +300,7 @@ export function initDeepDives() {
     if (!name.startsWith(DEADLINE)) return;
     const id = name.slice(DEADLINE.length);
     handle(
-      serialize(async () => {
+      queue.run(async () => {
         const item = (await records()).find((record) => record.id === id);
         if (item?.handoff.phase === 'opening') await setHandoff(id, { phase: 'draft' });
         if (item?.handoff.phase === 'sending') await setHandoff(id, { phase: 'uncertain' });
@@ -316,11 +313,13 @@ export function initDeepDives() {
       reply({ success: false, error: 'Extension workspace only.' });
       return false;
     }
-    void serialize(async () => workspace(deepDiveRequest.parse(message.message))).then(
-      (result) => reply({ success: true, result }),
-      (error) =>
-        reply({ success: false, error: error instanceof Error ? error.message : String(error) }),
-    );
+    void queue
+      .run(async () => workspace(deepDiveRequest.parse(message.message)))
+      .then(
+        (result) => reply({ success: true, result }),
+        (error) =>
+          reply({ success: false, error: error instanceof Error ? error.message : String(error) }),
+      );
     return true;
   });
   handle(reconcile());

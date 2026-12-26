@@ -101,7 +101,7 @@ struct QuickLookupView: View {
                         onReview: { controller.showMain() }
                     ) {
                         HStack(spacing: 12) {
-                            if entry.capability == .draw, model.imageData(for: entry) != nil {
+                            if entry.capability == .draw, model.history.image.data(for: entry) != nil {
                                 Button {
                                     model.downloadImage(entry)
                                 } label: {

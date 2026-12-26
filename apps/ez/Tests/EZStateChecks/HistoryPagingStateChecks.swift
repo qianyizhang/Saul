@@ -48,12 +48,13 @@ import SaulTestSupport
             defer { model.shutdown() }
             let lookup = model.lookup
             await model.refreshHistory()?.value
-            try expect(!model.entries.contains { $0.id == parent.id }, "Fixture parent was already paged in")
+            try expect(
+                !model.history.entries.contains { $0.id == parent.id }, "Fixture parent was already paged in")
             model.search = child.query
             await model.refreshHistory()?.value
-            try expectEqual(model.entries.map(\.id), [child.id], "Parent survived the filter")
+            try expectEqual(model.history.entries.map(\.id), [child.id], "Parent survived the filter")
             lookup.selection = child.id
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             lookup.query = "Retained lookup draft"
             lookup.followUpDrafts[child.id] = "Retained follow-up draft"
             await lookup.openPreviousAnswer(for: child)?.value
@@ -65,7 +66,7 @@ import SaulTestSupport
             try expect(
                 !attemptedWork && lookup.runningAttempt == nil, "Previous answer tried to run a request")
             lookup.selection = child.id
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             try store.delete(parent.recordID)
             await lookup.openPreviousAnswer(for: child)?.value
             try expectEqual(
@@ -93,25 +94,28 @@ import SaulTestSupport
             let model = fixtureModel(directory: directory)
             defer { model.shutdown() }
             await model.refreshHistory()?.value
-            try expectEqual(model.entries.count, 100, "History was fully hydrated")
-            try expectEqual(model.historyTotal, 205, "Count only covers loaded rows")
+            try expectEqual(model.history.entries.count, 100, "History was fully hydrated")
+            try expectEqual(model.history.total, 205, "Count only covers loaded rows")
             model.lookup.selection = oldest!.id
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             try expectEqual(
                 model.lookup.selectedEntry?.response, oldest?.response, "Unloaded parent could not be read")
             await model.loadMoreHistory()?.value
-            try expectEqual(model.entries.count, 200, "Second page was not appended")
+            try expectEqual(model.history.entries.count, 200, "Second page was not appended")
             await model.refreshHistory()?.value
             try expectEqual(model.lookup.selection, oldest?.id, "Refresh dropped off-page selection")
             try expectEqual(
                 model.lookup.selectedEntry?.response, oldest?.response, "Refresh discarded selected detail")
             model.search = "unique answer"
             await model.refreshHistory()?.value
-            try expectEqual(model.entries.map(\.id), [oldest!.id], "Search omitted an unloaded answer")
-            try expectEqual(model.historyTotal, 1, "Search count did not cover all matches")
+            try expectEqual(
+                model.history.entries.map(\.id), [oldest!.id], "Search omitted an unloaded answer")
+            try expectEqual(model.history.total, 1, "Search count did not cover all matches")
             model.search = "no match"
             await model.refreshHistory()?.value
-            try expect(model.entries.isEmpty && model.historyTotal == 0, "Empty search kept stale list rows")
+            try expect(
+                model.history.entries.isEmpty && model.history.total == 0, "Empty search kept stale list rows"
+            )
             try expectEqual(model.lookup.selection, oldest?.id, "Search discarded selected history")
         },
         CheckCase("history state: superseded detail cannot replace selection and failures remain recoverable")
@@ -148,9 +152,9 @@ import SaulTestSupport
             model.lookup.selection = a.id
             try await firstStarted.wait()
             model.lookup.selection = b.id
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             try expect(
-                model.historyDetailError != nil && model.lookup.selection == b.id,
+                model.history.detailError != nil && model.lookup.selection == b.id,
                 "Failure lost the selected row")
             first?.resume(returning: a)
             first = nil
@@ -158,11 +162,11 @@ import SaulTestSupport
             try expect(model.lookup.selectedEntry == nil, "Old detail replaced B")
             failB = false
             model.reloadHistorySelection()
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             try expectEqual(
                 model.lookup.selectedEntry?.response, "Answer B",
                 "Detail recovery did not load the exact record")
-            try expect(model.historyDetailError == nil, "Successful detail left a stale error")
+            try expect(model.history.detailError == nil, "Successful detail left a stale error")
         },
         CheckCase("history state: detail cache evicts old answers and reopens them from storage") {
             directory in
@@ -188,10 +192,10 @@ import SaulTestSupport
             await model.refreshHistory()?.value
             for entry in values {
                 model.lookup.selection = entry.id
-                await model.waitForHistorySelection()
+                await model.history.waitForSelection()
             }
             model.lookup.selection = values[0].id
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             try expectEqual(calls[values[0].recordID], 2, "Full answers accumulated without a bound")
             try expectEqual(
                 model.lookup.selectedEntry?.response, values[0].response,
@@ -218,7 +222,7 @@ import SaulTestSupport
                 release?.resume(returning: entry)
                 model.shutdown()
             }
-            model.showHistory([entry])
+            model.history.show([entry])
             model.lookup.selection = entry.id
             let old = model.refreshHistory()
             try await started.wait()
@@ -249,29 +253,29 @@ import SaulTestSupport
             defer { model.shutdown() }
             await model.refreshHistory()?.value
             model.lookup.selection = entry.id
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             fail = true
             model.reloadHistorySelection()
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             try expectEqual(
                 model.lookup.selectedEntry?.response, entry.response,
                 "Refresh failure discarded readable saved detail")
             try expectEqual(
-                model.historyDetailError, "Fixture refresh failure", "Cached detail hid its refresh error")
+                model.history.detailError, "Fixture refresh failure", "Cached detail hid its refresh error")
             fail = false
             model.reloadHistorySelection()
-            await model.waitForHistorySelection()
-            try expect(model.historyDetailError == nil, "Recovered detail kept its error")
+            await model.history.waitForSelection()
+            try expect(model.history.detailError == nil, "Recovered detail kept its error")
             model.search = "no matching rows"
             await model.refreshHistory()?.value
             try expect(
-                model.entries.isEmpty && model.lookup.selectedEntry != nil,
+                model.history.entries.isEmpty && model.lookup.selectedEntry != nil,
                 "Fixture is not an off-page selection")
             await model.deleteLookup(entry.recordID)?.value
             model.lookup.selection = entry.id
-            await model.waitForHistorySelection()
+            await model.history.waitForSelection()
             try expect(model.lookup.selectedEntry == nil, "Deleted off-page detail remained cached")
-            try expect(model.historyDetailError != nil, "Missing detail was not reported")
+            try expect(model.history.detailError != nil, "Missing detail was not reported")
         },
     ]
 }

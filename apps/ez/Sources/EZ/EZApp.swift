@@ -42,7 +42,7 @@ public struct EZApp: App {
         }
         model.refreshHistory()
         connectionTask = Task {
-            await model.waitForHistory()
+            await model.history.waitForPreparation()
             if !Task.isCancelled { await model.connect() }
         }
         NSApp.servicesProvider = selectedTextService

@@ -1,3 +1,4 @@
+import type { LibraryPayloads } from './library-history.mts';
 import type { LibraryToolOperations } from './history-tools.mts';
 import type { ReadingHistoryOperations } from './reading-history.mts';
 import type { AnnotationDbOperations } from './annotation-attempts.ts';
@@ -48,7 +49,7 @@ export interface Passage {
 export type Submission = ReadingHistoryOperations['DB_SUBMIT']['payload'];
 export type RunInput = Submission['input'];
 export type QueuedRun = NonNullable<ReadingHistoryOperations['DB_SUBMIT']['result']['run']>;
-export type HistoryVisibility = 'visible' | 'masked' | 'all';
+export type { HistoryVisibility } from './library-history.mts';
 export interface HistoryItem {
   maskedAt?: number;
   revision?: number;
@@ -68,16 +69,32 @@ export interface HistoryItem {
   unread: boolean;
 }
 
+interface LibraryResults {
+  DB_IMAGE: import('../model/image.ts').GeneratedImage | undefined;
+  DB_PASSAGE: Passage | undefined;
+  DB_RUNS: RunResult[];
+  DB_UNREAD: number;
+  DB_HISTORY_PAGE: { items: HistoryItem[]; cursor?: string };
+  DB_LIBRARY_MASK_SNAPSHOT: string;
+  DB_EXPORT_MARKDOWN: string;
+  DB_DELETE_SELECTION: void;
+  DB_RESTORE_SELECTION: void;
+  DB_PURGE_SELECTION: void;
+  DB_SET_BOOKMARK: void;
+  DB_MASK_LIBRARY: void;
+  DB_VIEW: void;
+}
+type LibraryOperations = {
+  [K in keyof LibraryPayloads]: { payload: LibraryPayloads[K]; result: LibraryResults[K] };
+};
+
 export interface DbOperations
   extends
+    LibraryOperations,
     LibraryToolOperations,
     DigestDbOperations,
     AnnotationDbOperations,
     ReadingHistoryOperations {
-  DB_IMAGE: {
-    payload: { selectionId: string; runId?: string };
-    result: import('../model/image.ts').GeneratedImage | undefined;
-  };
   DB_IMAGE_CHUNK: {
     payload: {
       runId: string;
@@ -94,38 +111,8 @@ export interface DbOperations
   };
   DB_RECOVER: { payload: undefined; result: void };
   DB_PAGE: { payload: { url: string }; result: Passage[] };
-  DB_PASSAGE: { payload: { selectionId: string }; result: Passage | undefined };
   DB_CONTEXT: { payload: { selectionId: string; runId?: string }; result: ResolvedContext };
   DB_INPUT: { payload: { selectionId: string; runId?: string }; result: RunInput | undefined };
-  DB_RUNS: { payload: { selectionId: string }; result: RunResult[] };
-  DB_VIEW: { payload: { selectionId: string; runId: string }; result: void };
-  DB_UNREAD: { payload: undefined; result: number };
-  DB_HISTORY_PAGE: {
-    payload: {
-      limit?: number;
-      cursor?: string;
-      searchQuery?: string;
-      bookmarksOnly?: boolean;
-      visibility?: HistoryVisibility;
-    };
-    result: { items: HistoryItem[]; cursor?: string };
-  };
-  DB_RESTORE_SELECTION: {
-    payload: { selectionId: string; expectedRevision?: number };
-    result: void;
-  };
-  DB_PURGE_SELECTION: { payload: { selectionId: string; expectedRevision: number }; result: void };
-  DB_DELETE_SELECTION: {
-    payload: { selectionId: string; expectedRevision?: number; stopRunId?: string };
-    result: void;
-  };
-  DB_SET_BOOKMARK: {
-    payload: { selectionId: string; bookmarked: boolean; expectedRevision?: number };
-    result: void;
-  };
-  DB_LIBRARY_MASK_SNAPSHOT: { payload: undefined; result: string };
-  DB_MASK_LIBRARY: { payload: { operationId: string; expectedSnapshot: string }; result: void };
-  DB_EXPORT_MARKDOWN: { payload: undefined; result: string };
 }
 export type DbType = keyof DbOperations;
 export type DbRequest<K extends DbType = DbType> = {

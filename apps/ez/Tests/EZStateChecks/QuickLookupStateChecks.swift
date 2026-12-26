@@ -69,7 +69,7 @@ import SaulTestSupport
                 lookup.draftRevision > resetRevision && !lookup.canUndoNewQuery, "Stale draft identity")
             try expectEqual(lookup.currentPreset, f.alternate, "Preset override lost")
             try expectEqual(lookup.query, "An unsent question", "Draft text lost")
-            try expect(!lookup.busy && f.model.entries.isEmpty, "Undo submitted a request")
+            try expect(!lookup.busy && f.model.history.entries.isEmpty, "Undo submitted a request")
             lookup.newQuery()
             lookup.query = "Newer edit"
             lookup.query = ""
@@ -92,7 +92,7 @@ import SaulTestSupport
             try expect(
                 f.model.lookup.selectedActionID == action && f.model.lookup.overridePresetID == nil,
                 "Action reset failed")
-            try expect(f.model.entries.map(\.id) == [entry.id], "History was lost")
+            try expect(f.model.history.entries.map(\.id) == [entry.id], "History was lost")
         },
         stateCase("selection autofill preserves Unicode fills one field and never sends") { f in
             f.model.lookup.chooseAction(f.multi.id)
@@ -101,7 +101,7 @@ import SaulTestSupport
             try expect(
                 f.model.lookup.inputValues == ["fuzzy term": text], "Selection or remaining fields changed")
             try expect(
-                !f.model.lookup.busy && f.model.entries.isEmpty,
+                !f.model.lookup.busy && f.model.history.entries.isEmpty,
                 "Autofill submitted")
             try expect(try f.history.load().isEmpty, "Autofill persisted a request")
         },

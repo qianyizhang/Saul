@@ -364,7 +364,8 @@ import SaulNativeValues
             throw EZError("Choose a compatible preset for this action.")
         }
         if let issue = presetIssue(preset) { throw EZError(issue) }
-        return LookupRoute(preset: preset, connection: connection, models: modelsForPreset(preset))
+        return LookupRoute(
+            preset: preset, connection: connection, models: connections.modelsForPreset(preset))
     }
 
     private func prepareDraftRequest() throws -> LookupRequest {

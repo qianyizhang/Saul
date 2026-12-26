@@ -299,11 +299,11 @@ private struct SurfacePreviewControls: View {
             else { throw EZError("Use --capture DIRECTORY all|notebook|quick-lookup|settings.") }
             let root = URL(fileURLWithPath: arguments[0], isDirectory: true)
             let surface = arguments[1]
-            await model.waitForHistory()
+            await model.history.waitForPreparation()
             if surface != "settings" {
                 for fixture in ["Empty", "Article draft", "Answer", "Two inputs", "Meme blank"] {
                     await loadFixture(fixture)
-                    await model.waitForHistorySelection()
+                    await model.history.waitForSelection()
                     if fixture == "Answer", model.lookup.selectedEntry?.status != "completed" {
                         throw EZError("The saved answer fixture did not load.")
                     }
@@ -356,7 +356,7 @@ private struct SurfacePreviewControls: View {
             }
             if surface == "all" || surface == "notebook" {
                 await loadFixture("Long query")
-                await model.waitForHistorySelection()
+                await model.history.waitForSelection()
                 guard model.lookup.selectedEntry?.status == "completed" else {
                     throw EZError("The long query fixture did not load.")
                 }
@@ -544,7 +544,7 @@ private struct SurfacePreviewControls: View {
                 id: UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")!,
                 name: "Native action", presetID: preset.id, template: "{{text}}")
         }
-        model.showHistory([entry])
+        model.history.show([entry])
         model.lookup.selection = entry.id
         for page in AttemptReaderPage.allCases {
             try await capture(
@@ -677,7 +677,7 @@ private struct SurfacePreviewControls: View {
         if scenario == "No actions" { config.actions = [] }
         do { try model.saveConfiguration(config) } catch { model.error = error.localizedDescription }
         for connection in config.connections {
-            await model.connectionChecks.refresh(connection, intent: .check)
+            await model.session.checks.refresh(connection, intent: .check)
         }
         guard !Task.isCancelled else { return }
         let action: Action?
@@ -695,7 +695,7 @@ private struct SurfacePreviewControls: View {
             action = config.actions.first
         }
         model.lookup.chooseAction(action?.id)
-        model.showHistory([])
+        model.history.show([])
         if scenario.hasPrefix("Meme") {
             model.lookup.query = "Make this a Monday meme. Caption: already?"
             if scenario == "Meme invalid" {
@@ -750,7 +750,8 @@ private struct SurfacePreviewControls: View {
             let preset = model.lookup.currentPreset
         {
             if var entry = try? action.prepare(
-                values: model.lookup.inputValues, preset: preset, models: model.modelsForPreset(preset),
+                values: model.lookup.inputValues, preset: preset,
+                models: model.session.modelsForPreset(preset),
                 provider: .chatGPTPlan)
             {
                 entry.response =
@@ -772,7 +773,7 @@ private struct SurfacePreviewControls: View {
                 }
                 model.lookup.query =
                     scenario == "Retained draft" ? "An unrelated question I have not run yet." : ""
-                model.showHistory([entry])
+                model.history.show([entry])
                 model.lookup.selection = entry.id
             }
         }
@@ -801,7 +802,7 @@ private struct SurfacePreviewControls: View {
                 Changes: Fixed spelling, agreement, capitalization, and punctuation.
                 """
             entry.status = "completed"
-            model.showHistory([entry])
+            model.history.show([entry])
             model.lookup.selection = entry.id
         }
         if scenario == "Blocked" {

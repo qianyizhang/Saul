@@ -93,7 +93,7 @@ import SaulTestSupport
         stateCase("history selection keeps an independent draft until explicit Reuse") { f in
             let answer = try f.savedAnswer()
             try f.history.append(answer)
-            f.model.showHistory([answer])
+            f.model.history.show([answer])
             f.model.lookup.selection = answer.id
             try expect(!f.model.lookup.hasRetainedDraft, "History selection was mistaken for a draft")
 
@@ -196,12 +196,12 @@ import SaulTestSupport
             try expect(
                 model.presetIssue(preset)?.contains("Loading models") == true,
                 "Loading preset was marked ready")
-            try expect(model.modelsForPreset(preset).isEmpty, "Missing catalog synthesized a model")
+            try expect(model.session.modelsForPreset(preset).isEmpty, "Missing catalog synthesized a model")
             await release.signal()
             await refresh.value
             try expect(model.lookupGuidance == nil, "Loaded preset still offered a repair")
             try expectEqual(
-                model.modelsForPreset(preset).map(\.id), ["fixture"], "Ready catalog model changed")
+                model.session.modelsForPreset(preset).map(\.id), ["fixture"], "Ready catalog model changed")
             fixtures.planConnected = false
             await model.refreshConnection(connection, intent: .check)
             try expectEqual(
@@ -212,7 +212,7 @@ import SaulTestSupport
             f.model.lookup.query = "synthetic"
             try expect(!f.model.lookup.canSend, "Offline fixture allowed live request")
             f.model.lookup.send()
-            try expect(!f.model.lookup.busy && f.model.entries.isEmpty, "Offline send started work")
+            try expect(!f.model.lookup.busy && f.model.history.entries.isEmpty, "Offline send started work")
         },
     ]
 }

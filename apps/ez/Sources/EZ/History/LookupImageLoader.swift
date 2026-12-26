@@ -4,7 +4,7 @@ import SaulNativeValues
 
 extension AppModel {
     func downloadImage(_ entry: HistoryEntry) {
-        guard let data = imageData(for: entry) else {
+        guard let data = history.image.data(for: entry) else {
             error = "The saved image is unavailable."
             return
         }

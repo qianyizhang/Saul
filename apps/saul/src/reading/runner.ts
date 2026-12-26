@@ -1,3 +1,4 @@
+import { SerialQueue, startRecovery } from '../async';
 import { isActiveReading } from '../../shared/model/reading.ts';
 import { IMAGE_CHUNK_LENGTH, type GeneratedImage } from '../../shared/model/image.ts';
 import type {
@@ -51,28 +52,19 @@ export class ReadingRunner {
   private attempts = new Map<string, ReadingAttempt>();
   // Only a failure notice can outlive execution. Output is read from SQLite.
   private stranded = new Map<string, WriteFailure>();
-  private controls: Promise<unknown> = Promise.resolve();
-  private recovery?: Promise<void>;
-  private recover(): Promise<void> {
-    this.recovery ??= this.db({ type: 'DB_RECOVER', payload: undefined }).catch((error) => {
-      this.recovery = undefined;
-      throw error;
-    });
-    return this.recovery;
-  }
+  private readonly controls = new SerialQueue();
+  private readonly recovery;
   constructor(
     private db: DbCall,
     private changed: (url: string) => void,
   ) {
-    void this.recover().catch(() => undefined);
+    this.recovery = startRecovery(() => this.db({ type: 'DB_RECOVER', payload: undefined }));
   }
   private control<T>(operation: () => Promise<T>): Promise<T> {
-    const next = this.controls.then(async () => {
-      await this.recover();
+    return this.controls.run(async () => {
+      await this.recovery.ensure();
       return operation();
     });
-    this.controls = next.catch(() => undefined);
-    return next;
   }
   submit(submission: Submission, credential: string) {
     return this.control(async () => {
@@ -354,13 +346,13 @@ export class ReadingRunner {
       'DB_VIEW' | 'DB_SET_BOOKMARK' | 'DB_RESTORE_SELECTION' | 'DB_PURGE_SELECTION'
     >,
   ) {
-    await this.recover();
+    await this.recovery.ensure();
     await this.db(message);
     this.changed('*');
   }
   query<K extends ReadingQuery>(message: DbRequest<K>): Promise<DbOperations[K]['result']>;
   async query(message: DbRequest<ReadingQuery>) {
-    await this.recover();
+    await this.recovery.ensure();
     switch (message.type) {
       case 'DB_HISTORY_PAGE': {
         const page = await this.db(message);

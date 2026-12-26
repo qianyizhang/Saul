@@ -68,8 +68,8 @@ struct AttemptReaderView<Actions: View>: View {
             case .answer:
                 LookupAnswerText(
                     entry: entry, activity: lookup.selectedResponseActivity, compact: compact,
-                    showsQuery: page == nil, imageData: model.imageData(for: entry),
-                    imageLoading: model.imageLoading, comparison: comparison)
+                    showsQuery: page == nil, imageData: model.history.image.data(for: entry),
+                    imageLoading: model.history.image.isLoading, comparison: comparison)
             case .details:
                 LookupDetails(entry: entry)
             case .inspect:
@@ -134,10 +134,10 @@ struct HistoryDetailNotice: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        if model.historyDetailLoading {
+        if model.history.detailLoading {
             ProgressView(
                 model.lookup.selectedEntry == nil ? "Loading saved lookup…" : "Refreshing saved lookup…")
-        } else if let error = model.historyDetailError {
+        } else if let error = model.history.detailError {
             AppNotice(message: error, tone: .danger)
             CommandButton(.retry) { model.reloadHistorySelection() }
         }

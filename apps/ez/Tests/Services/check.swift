@@ -55,7 +55,9 @@ import SaulTestSupport
                     try expect(
                         error == nil && f.model.lookup.query == text && presentations == 1,
                         "Selection did not reach the draft")
-                    try expect(!f.model.lookup.busy && f.model.entries.isEmpty, "Service submitted a request")
+                    try expect(
+                        !f.model.lookup.busy && f.model.history.entries.isEmpty, "Service submitted a request"
+                    )
                     try expect(
                         pasteboard.changeCount == originalChanges
                             && pasteboard.string(forType: .string) == text,

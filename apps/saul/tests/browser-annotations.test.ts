@@ -962,3 +962,29 @@ it('shares the two-invocation limit across separately admitted annotation batche
   expect(maximum).toBe(2);
   expect(releases).toHaveLength(3);
 });
+
+it('observing annotation status waits for startup without retrying failed recovery', async () => {
+  const startup = Promise.withResolvers<never>();
+  let recoveries = 0;
+  const db: DbCall = async (request) => {
+    const message = request as DbRequest;
+    if (message.type === 'DB_ANNOTATION_STATUS') return { kind: 'missing' } as never;
+    if (message.type === 'DB_ANNOTATION_ATTEMPT') {
+      if (message.payload.action === 'recover' && ++recoveries === 1) return startup.promise;
+      return [] as never;
+    }
+    throw new Error('Unexpected operation');
+  };
+  const runner = new AnnotationRunner(db);
+  const status = () => runner.observedStatus({ id: 'one', url });
+  const first = status();
+  startup.reject(new Error('Storage offline'));
+  await expect(first).rejects.toThrow('Storage offline');
+  await expect(status()).resolves.toEqual({ kind: 'missing' });
+  expect(recoveries).toBe(1);
+  await Promise.all([
+    runner.request({ action: 'attempts', annotationId: 'one' }),
+    runner.request({ action: 'attempts', annotationId: 'two' }),
+  ]);
+  expect(recoveries).toBe(2);
+});

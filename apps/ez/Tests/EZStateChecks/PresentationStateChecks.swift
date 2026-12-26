@@ -142,7 +142,7 @@ private struct PresentationFixture: Decodable {
             try expectEqual(lookup.requestIssue, nil, "Legacy input key no longer satisfies validation")
             let entry = try fixture.single.prepare(
                 values: lookup.inputValues, preset: fixture.configuration.presets[0],
-                models: fixture.model.modelsForPreset(fixture.configuration.presets[0]),
+                models: fixture.model.session.modelsForPreset(fixture.configuration.presets[0]),
                 provider: .chatGPTPlan)
             try expectEqual(entry.inputValues, ["text": "petrichor"], "Saved template key changed")
             var edited = fixture.single

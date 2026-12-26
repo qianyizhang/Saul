@@ -32,7 +32,7 @@ struct SettingsView: View {
                     if model.settingsSection == .models && preset.id == configurationEditor.preset?.id {
                         return false
                     }
-                    guard let catalog = model.connectionCatalog(preset.connectionKey),
+                    guard let catalog = model.session.checks.report(preset.connectionKey)?.catalog,
                         catalog.fetchedAt > 0,
                         !preset.model.isEmpty
                     else { return false }

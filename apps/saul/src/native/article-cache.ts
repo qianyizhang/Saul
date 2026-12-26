@@ -1,3 +1,4 @@
+import { SerialQueue } from '../async';
 import { z } from 'zod';
 import { shareInfo } from '../../shared/protocol/articles.mts';
 import type { DigestTextSource } from '../../shared/model/call-batch.ts';
@@ -44,17 +45,15 @@ async function entries() {
 const live = (item: Entry) => item.expiresAt > Date.now();
 
 // Serialize writes only. Reads never refresh an expiry or change eviction order.
-let tail: Promise<void> = Promise.resolve();
+const writes = new SerialQueue();
 function update(change: (items: Entry[]) => Entry[]) {
-  const run = tail.then(async () => {
+  return writes.run(async () => {
     const saved = await entries();
     const next = change(saved.filter(live));
     if (next.length === saved.length && next.every((item, i) => item === saved[i])) return;
     if (next.length) await chrome.storage.session.set({ [CACHE_KEY]: next.slice(-maxEntries) });
     else if (saved.length) await chrome.storage.session.remove(CACHE_KEY);
   });
-  tail = run.catch(() => undefined);
-  return run;
 }
 function info(row: Entry) {
   return shareInfo.parse(row);

@@ -1,3 +1,4 @@
+import { SerialQueue } from '../async';
 import { clearPairingRequest, pairingRequest } from './config-transport';
 import type { PairingRequest } from '../../shared/protocol/storage-protocol.mts';
 import {
@@ -100,12 +101,7 @@ async function settings() {
     stored === undefined ? { profile: crypto.randomUUID(), entries: [] } : stored,
   );
 }
-let writes: Promise<unknown> = Promise.resolve();
-function serialize<T>(op: () => Promise<T>) {
-  const run = writes.then(op);
-  writes = run.catch(() => undefined);
-  return run;
-}
+const writes = new SerialQueue();
 async function inspect() {
   const saved = await settings();
   return Promise.all(
@@ -129,7 +125,7 @@ export async function manage(request: z.infer<typeof action>): Promise<Integrati
 async function edit(input: unknown) {
   const command = action.parse(input);
   if (command.kind === 'list') return inspect();
-  await serialize(async () => {
+  await writes.run(async () => {
     const state = await settings();
     if (command.kind === 'pair') {
       const [version, name, key, ...rest] = command.code.trim().split('.');
@@ -186,7 +182,7 @@ async function active(clientId: string, revision?: string) {
   return { state, entry };
 }
 async function activity(user: Registration, operation: string) {
-  await serialize(async () => {
+  await writes.run(async () => {
     const { state, entry } = await active(user.key, user.revision);
     // The grant check above must succeed. Last activity is informational.
     entry.last = { time: Date.now(), operation };
@@ -254,7 +250,7 @@ export function integrationChannel(
       if (!entry.articles) throw Error('Allow open articles in Saul Settings.');
       const doc = await currentDocument(tabId, url);
       const article = await articleFromTab(tabId, url, doc);
-      return serialize(async () => {
+      return writes.run(async () => {
         await check();
         return saveArticle(entry, article, false);
       });
@@ -429,7 +425,7 @@ async function share(id: string, tab: chrome.tabs.Tab, url: string) {
     if (!entry) throw new Error('Integration disabled.');
     user = entry;
     const article = await articleFromTab(tabId, url, doc);
-    const saved = await serialize(async () => {
+    const saved = await writes.run(async () => {
       await active(user.key, user.revision);
       return saveArticle(user, article, true);
     });

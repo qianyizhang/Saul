@@ -1,3 +1,4 @@
+import { SerialQueue, startRecovery } from '../async';
 import {
   activeAnnotationAttempt,
   type AnnotationAttempt,
@@ -61,8 +62,8 @@ export class AnnotationRunner {
   private jobs = new Map<string, AnnotationJob>();
   // Read-side notices for failed writes; they carry no result to save or replay.
   private failedWrites = new Map<string, { annotationId: string; error: string }>();
-  private controls: Promise<unknown> = Promise.resolve();
-  private recovery?: Promise<unknown>;
+  private readonly controls = new SerialQueue();
+  private readonly recovery;
 
   constructor(
     private db: DbCall,
@@ -70,25 +71,11 @@ export class AnnotationRunner {
     private script: ActionRunHost = actionHost,
     private changed: (url: string) => void = () => undefined,
   ) {
-    void this.recover().catch(() => undefined);
-  }
-
-  private recover() {
-    this.recovery ??= this.store({ action: 'recover' }).catch((error) => {
-      this.recovery = undefined;
-      throw error;
-    });
-    return this.recovery;
+    this.recovery = startRecovery(() => this.store({ action: 'recover' }));
   }
 
   private store(payload: AnnotationDbOperations['DB_ANNOTATION_ATTEMPT']['payload']) {
     return this.db({ type: 'DB_ANNOTATION_ATTEMPT', payload });
-  }
-
-  private control<T>(operation: () => Promise<T>) {
-    const next = this.controls.then(operation);
-    this.controls = next.catch(() => undefined);
-    return next;
   }
 
   operate(request: AnnotationRequest, signal?: AbortSignal) {
@@ -105,8 +92,8 @@ export class AnnotationRunner {
     );
     // A Call's callback cannot wait for the operation that invoked it.
     if (signal) return this.db({ type: 'DB_ANNOTATION', payload: request });
-    return this.control(async () => {
-      await this.recover();
+    return this.controls.run(async () => {
+      await this.recovery.ensure();
       const settle = [...this.jobs.values()]
         .filter((job) => affected.has(job.attempt.annotationId))
         .map((job) => {
@@ -129,8 +116,8 @@ export class AnnotationRunner {
 
   async observedStatus(payload: AnnotationStatusRequest) {
     // Wait for existing admission/startup work without initiating any writes.
-    await this.recovery;
-    await this.controls;
+    await this.recovery.current;
+    await this.controls.settled;
     const value = await this.db({ type: 'DB_ANNOTATION_STATUS', payload });
     if (value.kind === 'missing') return value;
     return { ...value, attempts: value.attempts.map((attempt) => this.visibleAttempt(attempt)) };
@@ -155,10 +142,10 @@ export class AnnotationRunner {
     prepared?: PreparedModel,
   ): Promise<AnnotationRunResult[T['action']]>;
   async request(p: AnnotationRunRequest, prepared?: PreparedModel) {
-    await this.recover();
+    await this.recovery.ensure();
     if (p.action === 'attempts') {
       // Don't classify an input still being admitted as stranded.
-      await this.controls;
+      await this.controls.settled;
       const attempts = await this.store({ ...p, action: 'read' });
       return {
         attempts: attempts.map((a): AnnotationAttempt => {
@@ -168,7 +155,7 @@ export class AnnotationRunner {
       };
     }
     if (p.action === 'stop')
-      return this.control(async () => {
+      return this.controls.run(async () => {
         const job = this.jobs.get(p.id);
         if (!job || job.phase === 'saving' || job.phase === 'settling') return;
         job.controller.abort();
@@ -179,7 +166,7 @@ export class AnnotationRunner {
           this.drain();
         }
       });
-    return this.control(() => this.admit(p, prepared));
+    return this.controls.run(() => this.admit(p, prepared));
   }
 
   private async admit(

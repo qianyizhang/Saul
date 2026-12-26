@@ -12,8 +12,14 @@ struct PresetsSettingsView: View {
 
     private func selectPreset(_ item: ModelPreset) { edits.request(.preset(item), model: model) }
 
+    private func issue(for item: ModelPreset) -> String? {
+        model.lookup.connectionIssue(for: item)
+            ?? model.session.checks.report(item.connectionKey)?.error
+            ?? model.presetIssue(item)
+    }
+
     private var catalogModels: [ConnectionModel] {
-        model.connectionCatalog(preset?.connectionKey ?? "")?.models ?? []
+        model.session.checks.report(preset?.connectionKey ?? "")?.catalog?.models ?? []
     }
 
     var body: some View {
@@ -34,7 +40,7 @@ struct PresetsSettingsView: View {
                 HStack {
                     Button {
                         var draft = ModelPreset(name: "New preset", model: "", effort: "", fast: false)
-                        let options = model.modelsForPreset(draft)
+                        let options = model.session.modelsForPreset(draft)
                         let current = model.lookup.currentPreset.flatMap {
                             $0.connectionKey == draft.connectionKey ? $0.model : nil
                         }
@@ -59,8 +65,7 @@ struct PresetsSettingsView: View {
                             $0.key == item.connectionKey
                         }
                         let issue =
-                            model.lookup.connectionIssue(for: item) ?? model.connectionError(
-                                item.connectionKey) ?? model.presetIssue(item)
+                            issue(for: item)
                         SettingsItemRow(
                             name: item.name,
                             detail: "\(item.model) · \(connection?.name ?? item.connectionKey)"
@@ -191,8 +196,7 @@ struct PresetsSettingsView: View {
                 }
             }
             if let preset,
-                let issue = model.lookup.connectionIssue(for: preset)
-                    ?? model.connectionError(preset.connectionKey) ?? model.presetIssue(preset)
+                let issue = issue(for: preset)
             {
                 AppNotice(message: issue, tone: .warning)
             }

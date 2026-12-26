@@ -1,4 +1,5 @@
-export type HistoryVisibility = 'visible' | 'masked' | 'all';
+import type { HistoryVisibility } from '../../shared/protocol/library-history.mts';
+export type { HistoryVisibility };
 
 export function maskFilter(column: string, visibility: HistoryVisibility): string {
   switch (visibility) {

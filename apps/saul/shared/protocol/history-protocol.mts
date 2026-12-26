@@ -1,3 +1,8 @@
+import {
+  historyVisibility as visibility,
+  librarySnapshot,
+  libraryFilters,
+} from './library-history.mts';
 import { MAX_IMAGE_BASE64_LENGTH, IMAGE_CHUNK_LENGTH } from '../model/image.ts';
 import {
   contextRead,
@@ -29,11 +34,6 @@ import { callSchemas, callWriteSchemas, annotationSchemas } from './history-feat
 
 const id = z.string().min(1);
 const identity = z.uuid();
-const librarySnapshot = z.string().regex(/^[a-f0-9]{64}$/);
-export const libraryMaskPayload = z.strictObject({
-  operationId: identity,
-  expectedSnapshot: librarySnapshot,
-});
 export const LIBRARY_MASK_CONFLICT = 'History changed. Review the Library and confirm again.';
 const integer = z.number().int().nonnegative();
 const text = z.string();
@@ -42,12 +42,6 @@ const mediaType = z.enum(['image/png', 'image/gif']);
 const image = z.strictObject({ data: z.base64().min(4).max(MAX_IMAGE_BASE64_LENGTH), mediaType });
 const selection = { selectionId: id };
 const run = { ...selection, runId: id.optional() };
-const filters = {
-  limit: integer.optional(),
-  searchQuery: text.max(1000).optional(),
-  bookmarksOnly: z.boolean().optional(),
-};
-const visibility = z.enum(['visible', 'masked', 'all']);
 const checkRun = z.object({
   id,
   status: z.enum([
@@ -349,7 +343,7 @@ const OPERATIONS = {
   DB_HISTORY_PAGE: read(
     'list',
     'library.records',
-    z.strictObject({ ...filters, cursor: id.optional() }),
+    z.strictObject({ ...libraryFilters, cursor: id.optional() }),
     z.strictObject({ items: libraryItem.array(), cursor: id.optional() }),
     noTargets,
   ),

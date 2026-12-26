@@ -1,3 +1,4 @@
+import { SerialQueue, startRecovery } from '../../async';
 import type { holdConnection } from '../../connections/credential-hold';
 import type { DbCall } from '../../../shared/protocol/history-types.ts';
 import { type CallSnapshot } from '../../../shared/model/call-output.ts';
@@ -39,26 +40,19 @@ const sourceBusy =
   'A summary is already running for one of these pages. Stop it or wait for it to finish.';
 
 export class CallBatchRunner {
-  private recovery?: Promise<void>;
   private runs = new Map<string, ActiveCallBatch>();
   // A storage outage can leave an active row behind after its task has stopped.
   // Keep only its notice; the durable row remains the only saved result.
   private writeFailures = new Map<string, string>();
-  private controls: Promise<unknown> = Promise.resolve();
+  private readonly controls = new SerialQueue();
+  private readonly recovery;
   constructor(
     private db: DbCall,
     private capture: Capture,
     private executor: CallExecutor = createCallExecutor(),
     private hold?: typeof holdConnection,
   ) {
-    void this.recover().catch(() => undefined);
-  }
-  private recover() {
-    this.recovery ??= this.db({ type: 'DB_DIGEST_RECOVER', payload: undefined }).catch((error) => {
-      this.recovery = undefined;
-      throw error;
-    });
-    return this.recovery;
+    this.recovery = startRecovery(() => this.db({ type: 'DB_DIGEST_RECOVER', payload: undefined }));
   }
   // Serialize control actions; generation itself stays independent of popup lifetime.
   request<T extends DigestRequest>(
@@ -81,21 +75,18 @@ export class CallBatchRunner {
     )
       return this.handle(request, snapshot);
     if (request.action === 'stop')
-      return this.enqueue(async () => {
-        await this.recover();
-        return this.abort(request.id);
-      }).then(async (run) => {
-        // Settling one run must not delay control actions on unrelated sources.
-        if (!run) return this.handle({ action: 'get', id: request.id });
-        await run.task;
-        return structuredClone(run.batch);
-      });
-    return this.enqueue(() => this.handle(request, snapshot, credential));
-  }
-  private enqueue<T>(control: () => Promise<T>): Promise<T> {
-    const action = this.controls.then(control);
-    this.controls = action.catch(() => undefined);
-    return action;
+      return this.controls
+        .run(async () => {
+          await this.recovery.ensure();
+          return this.abort(request.id);
+        })
+        .then(async (run) => {
+          // Settling one run must not delay control actions on unrelated sources.
+          if (!run) return this.handle({ action: 'get', id: request.id });
+          await run.task;
+          return structuredClone(run.batch);
+        });
+    return this.controls.run(() => this.handle(request, snapshot, credential));
   }
   private abort(id: string): ActiveCallBatch | undefined {
     const run = this.runs.get(id);
@@ -112,7 +103,7 @@ export class CallBatchRunner {
     snapshot?: DigestBatch | CallLookup,
     credential = '',
   ): Promise<DigestResult<DigestRequest>> {
-    await this.recover();
+    await this.recovery.ensure();
     if (r.action === 'active') return structuredClone([...this.runs.values()].at(-1)?.batch);
     if (r.action === 'inspect') {
       const batch = await this.db({ type: 'DB_DIGEST_GET', payload: { id: r.id } });

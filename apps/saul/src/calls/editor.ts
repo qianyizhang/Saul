@@ -1,3 +1,4 @@
+import { SerialQueue } from '../async';
 import type { DbCall } from '../../shared/protocol/history-types.ts';
 import type { PreparedModel } from '../configuration/resolver';
 import type { ModelRequest } from '../../shared/model/execution-route.ts';
@@ -22,7 +23,7 @@ export class CallEditor {
   private readonly ready: Promise<void>;
   private draft: CallDraft = {};
   private active?: Build;
-  private lane: Promise<unknown> = Promise.resolve();
+  private readonly commands = new SerialQueue();
   private error?: string;
 
   private db: DbCall;
@@ -102,12 +103,10 @@ export class CallEditor {
   }
 
   private enqueue<T>(control: () => T | Promise<T>): Promise<T> {
-    const next = this.lane.then(async () => {
+    return this.commands.run(async () => {
       await this.ready;
       return control();
     });
-    this.lane = next.catch(() => undefined);
-    return next;
   }
 
   private async snapshot(saved?: SavedCallChoices): Promise<CallEditorState> {

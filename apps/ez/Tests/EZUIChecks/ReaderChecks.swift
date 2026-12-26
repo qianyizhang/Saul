@@ -19,7 +19,7 @@ import SwiftUI
                     requestedServiceTier: nil)
                 entry.response = "Sample answer"
                 entry.status = "completed"
-                model.showHistory([entry])
+                model.history.show([entry])
                 model.lookup.selection = entry.id
 
                 let probe = ReaderProbe()
@@ -82,7 +82,7 @@ import SwiftUI
                 try await rendered(host)
                 try expect(model.canMaintainLibrary, "Fixture cannot maintain its library")
                 model.lookup.selection = entry.id
-                await model.waitForHistory()
+                await model.history.waitForPreparation()
                 try await focus(window)
                 try await Task.sleep(for: .milliseconds(200))
                 // The answer menu moves just the displayed idle record, with no confirmation.
@@ -180,7 +180,7 @@ import SwiftUI
                 for next in [oldest, second] {
                     try await rendered(host)
                     try expectEqual(model.lookup.selection, next.id, "Wrong neighbor after Delete")
-                    await model.waitForHistorySelection()
+                    await model.history.waitForSelection()
                     try expectEqual(
                         model.lookup.selectedEntry?.id, next.id, "Reader did not follow selection")
                     try pressKey(window, code: 51, characters: "\u{7F}", repeating: true)
@@ -192,7 +192,8 @@ import SwiftUI
                 }
                 try await rendered(host)
                 try expect(
-                    model.entries.isEmpty && model.lookup.selection == nil, "Empty list kept a selection")
+                    model.history.entries.isEmpty && model.lookup.selection == nil,
+                    "Empty list kept a selection")
             },
             CheckCase("pronunciation: Quick Lookup wraps the whole answer above Copy") { directory in
                 let model = fixtureModel(directory: directory)
@@ -209,7 +210,7 @@ import SwiftUI
 
                     Try **look up** /lʊk ʌp/ in a dictionary or compare the word **chance** /tʃæns/ with another definition.
                     """
-                model.showHistory([entry])
+                model.history.show([entry])
                 model.lookup.selection = entry.id
                 let controller = QuickLookupController(model: model)
                 defer { controller.shutdown() }
@@ -292,7 +293,7 @@ import SwiftUI
                 try await rendered(host)
                 try expect(window.frame.height > minimum.height + 75, "Reflow lost the user’s frame")
                 entry.response = "Short answer."
-                model.showHistory([entry])
+                model.history.show([entry])
                 model.lookup.selection = entry.id
                 try await rendered(host)
                 try expect(
@@ -301,7 +302,7 @@ import SwiftUI
                     "A short answer did not fit the measured viewport")
                 entry.id = UUID()
                 entry.sourceID = "browser-fixture"
-                model.showHistory([entry])
+                model.history.show([entry])
                 model.lookup.selection = entry.id
                 try await rendered(host)
                 try expect(window.contentMinSize.height < minimum.height, "Hidden follow-up reserved space")

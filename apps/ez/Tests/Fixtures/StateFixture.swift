@@ -35,7 +35,7 @@ import SaulTestSupport
     func snapshot() throws -> HistoryEntry {
         try multi.prepare(
             values: ["fuzzy term": "elicit", "fuzzy context": "draw out"],
-            preset: alternate, models: model.modelsForPreset(alternate), provider: .chatGPTPlan)
+            preset: alternate, models: model.session.modelsForPreset(alternate), provider: .chatGPTPlan)
     }
     func savedAnswer() throws -> HistoryEntry {
         var entry = try snapshot()
@@ -46,7 +46,7 @@ import SaulTestSupport
     func selectLookup() throws -> HistoryEntry {
         let entry = try savedAnswer()
         try history.append(entry)
-        model.showHistory([entry])
+        model.history.show([entry])
         model.lookup.selection = entry.id
         model.lookup.query = "draft to preserve"
         return entry

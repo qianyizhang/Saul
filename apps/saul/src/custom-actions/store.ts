@@ -1,3 +1,4 @@
+import { SerialQueue } from '../async';
 import { scopedCall, ConfigUnavailableError } from '../native/config-transport';
 import { isRecord as record } from '../../shared/model/value.mts';
 import type { ActionChoice } from '../../shared/model/custom-action.ts';
@@ -53,12 +54,7 @@ function choiceRecord(source: CallChoiceSource, value: unknown): SavedCallChoice
 export function createCustomActionStore(): CallEditorStorage & {
   readLibrary(): Promise<ActionChoice[]>;
 } {
-  let pending: Promise<unknown> = Promise.resolve();
-  function choiceOperation<T>(work: () => Promise<T>) {
-    const next = pending.then(work);
-    pending = next.catch(() => undefined);
-    return next;
-  }
+  const choicesQueue = new SerialQueue();
 
   async function saveChoices(source: CallChoiceSource, choices: CallChoices) {
     const value = serializeChoices(choices);
@@ -98,7 +94,7 @@ export function createCustomActionStore(): CallEditorStorage & {
   }
 
   const readChoices = (): Promise<SavedCallChoices> =>
-    choiceOperation(async () => {
+    choicesQueue.run(async () => {
       const data = await chrome.storage.local.get([CHOICES_KEY, UNIFIED_KEY]);
       const local = localRecord(data[CHOICES_KEY]);
       let source: CallChoiceSource;
@@ -141,7 +137,7 @@ export function createCustomActionStore(): CallEditorStorage & {
         ? (saved.choices.library ?? []).filter((choice) => choice.revision.approved === true)
         : [];
     },
-    saveChoices: (source, choices) => choiceOperation(() => saveChoices(source, choices)),
+    saveChoices: (source, choices) => choicesQueue.run(() => saveChoices(source, choices)),
     async readDraft() {
       const data = await chrome.storage.local.get(DRAFT_KEY);
       const draft = data[DRAFT_KEY] ?? {};
