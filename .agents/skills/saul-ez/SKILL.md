@@ -28,12 +28,12 @@ Only the user's request authorizes a change or model submission.
   to launch it. Never access app databases or settings files directly.
 - Reuse the configured SAUL_INTEGRATION and EZ_INTEGRATION or the names
   the user selected. Never switch identities to obtain more access.
-- Start with `saul preflight --both` for a cross-app task. It calls
-  `~/.local/bin/ez preflight` and returns each app’s grants or error code.
-  For a single app, custom EZ location or MCP, use `saul preflight` or
-  `ez preflight` (`saul_preflight`, `ez_preflight`). On older versions
-  use `capabilities` and the permitted reads. An omitted inventory is
-  unknown. An empty sharedActionIds list means no matching binding.
+- Check grants with `saul preflight` and `ez preflight` (`saul_preflight`,
+  `ez_preflight`) for the requested apps. On older versions use `capabilities`
+  and permitted reads. For cross-app tasks, `saul preflight --both` calls
+  `~/.local/bin/ez preflight`. If it reports EZ unavailable, check EZ directly
+  before requesting access. Missing inventory means unknown. An empty
+  `sharedActionIds` list means no matching binding.
 - Inspect draft occupancy, readiness, busy state and open Settings before
   requesting anything. Combine missing access and user decisions in one ask.
 - With several Chrome profiles, select the intended Saul session explicitly.
@@ -48,10 +48,10 @@ Only the user's request authorizes a change or model submission.
   Agent access. Match the code and choose Pair for sharing.
   Only explicitly shared articles are available, for 30 minutes.
 - For EZ use `ez pair codex --request`. Open Settings → Preferences →
-  Agent access → Connect. Match the code and choose Allow draft access for
+  Agent access. Match the code and choose Allow draft access for
   settings and prompt reads, draft preparation and window display.
-  Pair only starts without permissions. With one pairing, Manage opens
-  Permissions. Done returns to the draft unless Settings has unsaved edits.
+  Pair only starts without permissions. Use Add agent for another pairing
+  or Permissions to review grants. Done returns to the draft unless Settings has unsaved edits.
   Check draft readiness before asking the user to close Settings.
 - For either app use Check again to refresh a request. If the installed
   version lacks requests, use `pair codex` and Pair manually with the public

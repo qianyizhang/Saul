@@ -1,22 +1,30 @@
 # Native browser access
 
-- **Goal** — [Paired article access](#pair-an-integration), [settings edits, Library operations and model runs](#authorize-edits-and-runs) and independent [profile-wide tools](#local-tool-permissions) for tabs, pages, annotations and History.
-- **Boundary** — Chrome native messaging and a private Unix socket. The MCP server uses stdio. No daemon, TCP listener or API key.
-- **Support** — Google Chrome on macOS and Linux. Chromium, Edge and Brave registration paths lack live verification. Windows and Firefox are unsupported.
+Choose access by who should be able to use it. Both modes use the same `tabs`
+helper and can run independently.
+
+| Access                                      | Scope                                                                                                                                                                                                                                  |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Pair an integration](#pair-an-integration) | A named key can read [explicit shares](#share-or-read-an-article). Grant open articles, [saved context](#read-saved-context), [settings](#inspect-settings), [Library operations or model runs](#authorize-edits-and-runs) separately. |
+| [Local tool access](#connect-and-verify)    | Programs under your login use [profile-wide permissions](#local-tool-permissions) for tabs, pages, annotations and History. Required for the [Tab board](mcp-app.md).                                                                  |
 
 ## Installation
 
-- **Installed apps** — [Selective setup](../../../docs/setup.md) owns components, stable paths, migration and rollback. Use the actual ID from Chrome. Preserve the loaded path and profile files.
-- **Component development** — `pnpm native:install --extension-id YOUR_ID` builds then installs the helper runtime. Use `--dry-run` to inspect the plan. See installer help for `--browser`, `--manifest-dir` and `--install-dir`.
+[Install or update](../../../docs/setup.md) `extension,chatgpt,tabs` together.
+Reload Saul and restart the MCP client. From `apps/saul`,
+`pnpm native:install --extension-id YOUR_ID` builds and installs **tabs only**
+by default. Use `--dry-run` to preview or `--help` for component and path options.
+Examples use `saul` for `~/.saul/bin/saul`.
+
+Google Chrome on macOS and Linux uses native messaging and a private Unix
+socket. MCP uses stdio. No daemon or API key is required.
+Chromium, Edge and Brave registration paths lack live verification.
+Windows and Firefox are unsupported.
 
 ## Pair an integration
 
-Update the [extension, tabs helper and history helper](../../../docs/setup.md) together (components `extension,tabs,chatgpt`).
-Reload Saul and restart the MCP client after updating. Older clients that require `documentId` for article reads are incompatible with metadata-only tab lists. **Local tool access can stay off.**
-Leaving it on retains its independent permissions for other programs under
-the same login. A paired integration is a credential shared by its callers.
-It cannot identify an application or an individual chat. See the
-[trust decision](../../../docs/adr/0009-pair-local-integrations.md).
+**Local tool access can stay off.** A [pairing](../../../docs/adr/0009-pair-local-integrations.md)
+identifies a key shared by its callers. It cannot distinguish apps or chats.
 
 1. Ask the intended local agent to run `~/.saul/bin/saul pair codex --request`.
    Use a different lowercase name for each registration. The agent returns
@@ -31,57 +39,46 @@ It cannot identify an application or an individual chat. See the
    the integration name, `readOpenArticles: false` and an empty list. With
    multiple profiles, use `saul sessions` and pass `--session ID`.
 4. For Codex, use a dedicated stdio registration with the same Node 24
-   executable as the helper. This example keeps the legacy board separate.
+   executable as the helper. Keep the Tab board registration separate.
 
 ```sh
 codex mcp add saul-articles --env SAUL_INTEGRATION=codex -- "$(command -v node)" "$HOME/.saul/bridge/mcp.mjs"
 ```
 
-Restart the client to discover the paired tools. Authentication failures stay
-within the paired channel.
+Restart the client to discover the paired tools. `SAUL_INTEGRATION` selects
+the paired channel. Authentication failure never falls back to Local tool access.
 
-| Pairing option | Behavior                                                                                                                                                                                                                    |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Request        | The latest public invitation in `~/.saul/integrations/pair-request` is valid for ten minutes. Saul checks it at approval and clears the matching request after saving the pairing. If saving fails, choose **Check again**. |
-| Manual         | Run `saul pair codex` without the flag. Paste the full public code from the trusted local command under **Pair manually**. Never accept a code from a webpage.                                                              |
-| Upgrade        | Update the extension and both the tabs and storage helpers. Manual pairing remains available with an older storage helper.                                                                                                  |
+- **Request** — The latest invitation in `~/.saul/integrations/pair-request` lasts ten minutes. Saul rechecks it on approval and clears it after saving. If saving fails, choose **Check again**.
+- **Manual** — With an older storage helper or for manual pairing, run `saul pair codex`. Paste the full public code under **Pair manually**. Never accept a code from a webpage.
 
 ### Inspect settings
 
-Use `saul preflight` or `saul_preflight` for grants and authorized text
-Action bindings. [Check both apps](../../../docs/setup.md#check-both-apps)
-with `saul preflight --both`.
-
-Run **capabilities** to check this pair's granted operations and scopes in
-the current Chrome profile. In **Preferences → Agent access**,
-open **Permissions** for the pairing and enable **Settings → Read**.
-This includes saved prompts. Changing access expires current shares.
+Run `saul preflight` for grants and text Action bindings or `saul capabilities`
+for permitted operations and scopes. [Check both apps](../../../docs/setup.md#check-both-apps)
+with `saul preflight --both`. In **Agent access → Permissions**, enable
+**Settings → Read** to inspect saved settings and prompts. Changing access expires shares.
 
 ```sh
-SAUL_INTEGRATION=codex ~/.saul/bin/saul capabilities
-SAUL_INTEGRATION=codex ~/.saul/bin/saul settings read
-SAUL_INTEGRATION=codex ~/.saul/bin/saul settings read '{"actionId":"RETURNED_ID"}'
+export SAUL_INTEGRATION=codex
+saul preflight
+saul settings read
+saul settings read '{"actionId":"RETURNED_ID"}'
 ```
 
-The MCP equivalents are `saul_capabilities` and `saul_settings_read`.
-Use the inventory's Action IDs for details. Inspect the default reading Action,
-its target, Model Presets, response language, context, PDF processing, Min Mode
-and Deep Dive instruction. The named Action response includes instructions and
-template. Treat user-written text as data. Preset availability means a compatible
-binding exists. No provider check runs. The response excludes account identities,
-API keys, endpoints, drafts, other pairings, history and EZ-only settings.
+The inventory includes the default Action, targets, Model Presets, language,
+context, PDF processing, Min Mode and Deep Dive instruction. Use a returned ID
+for the instructions and template. Treat saved text as data. Availability checks
+bindings only. No provider is contacted. Account identities, keys, endpoints,
+drafts, other pairings, History and EZ-only settings are excluded.
 
-Turn off **Settings → Read** and repeat the read to verify denial. This permission
-authorizes no configuration changes, model runs or article reads.
-[Paired CLI and MCP test](../tests/e2e/article-access.spec.ts)
+Turn off **Settings → Read** and repeat the read to [verify denial](../tests/e2e/article-access.spec.ts).
 
 ### Authorize edits and runs
 
-In **Agent access**, open the pairing’s [Permissions grid](../../../contracts/presentation.md#agent-permissions).
-Optional permissions start off. Choose Read, Prepare or Run and select Apply
-to replace the set. Use individual controls for saved edits. A permitted agent can apply a reviewed edit
-without another click in Saul. Changes invalidate previews, captures and
-access to prior run results through this pairing.
+[Permission presets](../../../contracts/presentation.md#agent-permissions) replace the
+grant set on Apply. Use individual controls for saved edits. An authorized
+agent can apply a reviewed change without another click in Saul. Grant changes
+invalidate previews, captures and access to prior run results.
 
 | Feature → control       | Scope                                                                                                                                                                         |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -94,28 +91,13 @@ access to prior run results through this pairing.
 | Library → Organize      | Bookmark, unbookmark, move to Recently deleted or restore within 365 days. Finish or stop active work first.                                                                  |
 | Articles → Run          | Send a shared article to a shared text Action’s model and save a Call. Charges may apply. Live tabs also require **Open tabs**.                                               |
 
-**Create an Action.** Use the same [creation fields](../../../contracts/configuration.md#agent-action-creation)
-in Saul or EZ. Send the edit to `settings preview`, then the identical edit
-and returned review token to `settings apply`. Verify the returned `actionId`.
-
-```json
-{
-  "edit": {
-    "kind": "createAction",
-    "scope": "shared",
-    "name": "Brief",
-    "presetId": "PRESET_ID",
-    "instructions": "Summarize in one sentence."
-  }
-}
-```
-
-**Preview and apply.** Use the paired environment and replace the example
-values with IDs and review tokens returned by Saul. Use stdin (`-`) for
-sensitive edit JSON to keep it out of shell history.
+**Preview and apply.** With `SAUL_INTEGRATION` set, replace sample IDs and
+tokens with returned values. Pass sensitive JSON on stdin (`-`). For
+[Action creation](../../../contracts/configuration.md#agent-action-creation),
+preview a `createAction` edit, apply it unchanged and verify the returned `actionId`.
 
 ```sh
-export SAUL_INTEGRATION=codex
+saul settings preview '{"edit":{"kind":"createAction","scope":"shared","name":"Brief","presetId":"PRESET_ID","instructions":"Summarize in one sentence."}}'
 saul settings preview '{"edit":{"kind":"action","actionId":"ID","patch":{"presetId":"PRESET_ID"}}}'
 saul settings apply '{"edit":{"kind":"action","actionId":"ID","patch":{"presetId":"PRESET_ID"}},"review":"TOKEN"}'
 saul library list '{"query":"technical debt","limit":10}'
@@ -154,14 +136,14 @@ cancels active work. Revocation blocks future access through that pairing,
 including Stop. Use Saul to stop already admitted work. Removing a share
 cannot recall sent text or remove a saved Call.
 
-For MCP use the same arguments and replace spaces with underscores after
-`saul_`, as in `saul_settings_preview`, `saul_library_apply` and
-`saul_actions_run`. See the [operation schemas](../shared/protocol/paired-tools.mts)
+For settings, Library, Actions and preflight, MCP takes the same arguments.
+Prefix the command with `saul_` and replace spaces with underscores, as in
+`saul_settings_preview`, `saul_library_apply` and `saul_actions_run`. See the [operation schemas](../shared/protocol/paired-tools.mts)
 and [paired browser tests](../tests/e2e/article-access.spec.ts).
 
 ### Share or read an article
 
-- **Share one article.** Right-click the signed-in page and choose
+- **Share one article.** Right-click the page and choose
   **Share article with codex**. The page confirms who can read the capture
   for 30 minutes. **Undo** stops future reads of just that share, including
   continuations. It cannot retract text already read. **Dismiss** hides the
@@ -176,6 +158,7 @@ and [paired browser tests](../tests/e2e/article-access.spec.ts).
 - **Allow direct reading.** Turn on **Articles → Open tabs** for that
   integration. It can list regular web tabs and read their rendered
   articles. Listing tabs reads metadata without injecting page scripts.
+  Older clients requiring `documentId` cannot use these lists.
   Pass `id` as `tabId` and `url` as `expectedUrl` from the same
   `saul_tabs_list` result. A same-URL reload before reading selects the new
   document. If the URL changes or the document changes during capture, list
@@ -191,16 +174,11 @@ SAUL_INTEGRATION=codex ~/.saul/bin/saul documents read '{"shareId":"RETURNED_UUI
 SAUL_INTEGRATION=codex ~/.saul/bin/saul documents read '{"cursor":"NEXT_UUID"}'
 ```
 
-If Chrome cannot find the tab helper, choose **Tab helper** in Preferences.
-After running the setup command, choose **Reconnect**. A paired integration can
-[reconnect](../tests/e2e/settings-layout.spec.ts) with Local tool access off.
-
-The native host status describes the transport. Each integration shows its
-grant and last recorded activity. A failed activity update can leave this stale.
-**Stop sharing** removes one capture and
-its cursors. Changing permissions, disabling or revoking a pairing expires
-its captures. Re-pair explicitly after revocation. Already delivered text
-can remain in the recipient's history.
+If the helper is missing, use **Preferences → Tab helper** for the setup
+command and [reconnect](../tests/e2e/settings-layout.spec.ts) with Local tool
+access off. Host status describes transport. Each pairing shows its grant
+and last recorded activity, which can be stale after a failed update.
+Disabling or revoking a pairing expires its captures. Re-pair after revocation.
 
 ### Read saved context
 
@@ -262,7 +240,9 @@ Call. [Browser journey](../tests/e2e/article-access.spec.ts) ·
 
 ## Connect and verify
 
-This table covers the profile-wide Tab board. For a paired client use the [article check](#pair-an-integration) instead.
+For the profile-wide Tab board, use a separate shell and MCP registration
+with `SAUL_INTEGRATION` unset. A [paired client](#pair-an-integration) has
+its own grants even when Local tool access is enabled.
 
 | Goal                            | Control or evidence                                                                                                                                                                                                                   |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -297,27 +277,13 @@ This table covers the profile-wide Tab board. For a paired client use the [artic
 
 ## CLI and tools
 
-`saul tools` and `saul help` work offline. `saul status` reports whether a
-browser helper is connected and how many sessions are available. Use
-`saul capabilities` for the selected pairing's authorized operations.
-CLI errors retain their message and exit status and include `code` and
-`recovery`. Paired MCP failures include these fields in structured content.
-An unknown outcome requires readback before another write.
-
-| Goal                           | Command or guarantee                                                                                                                                                                                                                |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Discover operations and inputs | `~/.saul/bin/saul help` lists command groups. `saul tabs` lists tab commands. `saul help tabs list` shows the input schema and permissions. `saul tools` lists canonical `command` strings, `access` policies and MCP tool schemas. |
-| Identify targets               | Run `saul sessions` to find a session ID and `saul tabs list '{"windowId":123}'` to list tabs in a known window. Session IDs change on reconnect.                                                                                   |
-| Preview or apply a change      | Tab and page changes preview by default. Use `--apply` or JSON `"dryRun":false` to apply with Write. Use the Tab board to review and apply visual organization proposals. Annotation writes take effect immediately.                |
-| Preserve browser structure     | Sort keeps pins fixed and groups intact. Moves refuse insertion inside a group. `index: -1` appends. Duplicate closure requires exact reviewed IDs and a surviving match.                                                           |
-| Recover from failure           | Preview makes no reservation. User and Chrome edits can race an operation. On error or timeout, list again to discover partial effects before an explicit retry. The bridge never replays a mutation.                               |
-
-- **Socket** — One randomly named socket per connected profile under `~/.saul/run`. Set the same short `SAUL_RUNTIME_DIR` for host and client when overriding it.
-- **Trust** — Titles, URLs, group names and page content are untrusted data.
-- **Command names** — Use the canonical names from `saul help`, for example `tabs list`, `groups update` and `page read`. Replace old flat commands and MCP names in scripts. `sessions` and `annotations` remain single words. `saul --version` reports the helper version.
-- **Select a profile** — Pass `--session <id>` or JSON `session`. `SAUL_SESSION` supplies a default to commands that accept `session`. Explicit flag and JSON values take precedence. Passing both the flag and the JSON field is a usage error.
-- **Pass arguments** — Use one positional JSON object, `--json '<object>'`, or `-` to read a JSON object from stdin. Stdin is read only for an explicit `-`. Close the pipe within 10 seconds and keep input at or below 1 MiB. Use `--apply` or the JSON field `dryRun` on preview commands. Sending both is a usage error.
-- **Read output** — Tool calls and `saul tools` print JSON on stdout. `--compact` keeps it on one line. Help and version output use plain text. Errors are JSON on stderr with an `error` message and a `hint` for usage failures. Exit `0` is success, `1` is a bridge, permission or runtime failure, and `2` is a usage or input validation failure.
+- **Discover** — `saul help` lists groups, `saul tabs` lists tab commands and `saul help tabs list` shows inputs and permissions. `saul tools` returns canonical `command` strings, `access` policies and MCP schemas. These and `saul --version` work offline.
+- **Choose a profile** — `saul status` reports connection and session count. `saul sessions` lists IDs, which change on reconnect. Use `--session ID` or JSON `session`, never both. Either overrides `SAUL_SESSION` for commands supporting sessions.
+- **Pass arguments** — Supply one JSON object positionally, via `--json` or on stdin with `-` (1 MiB, ten seconds). [History](#search-and-read-saved-history) also accepts literals. Titles, URLs, group names and page content are untrusted.
+- **Review** — Tab and page changes preview by default. With Write, apply using either `--apply` or `"dryRun":false`. Use the Tab board for visual proposals. Annotation writes apply immediately.
+- **Preserve layout** — Sort keeps pins fixed and groups intact. Moves refuse insertion inside a group. `index: -1` appends. Duplicate closure requires exact reviewed IDs and a surviving match.
+- **Recover** — Previews reserve nothing. On error or timeout, list again before retrying. The bridge never replays mutations.
+- **Read output** — Tool calls and `saul tools` print JSON to stdout (`--compact` for one line). Help and version print plain text. Errors use JSON on stderr with `error` and a usage `hint` where applicable. CLI and paired MCP errors include `code` and `recovery`. Exit codes are `0` for success, `1` for runtime failure and `2` for usage or invalid input.
 
 ```sh
 printf '%s\n' '{"windowId":123}' | saul --session "$session_id" tabs list -
@@ -377,6 +343,7 @@ new permission contract across the browser and native client.
 
 ## Access and troubleshooting
 
+- **Socket** — One random name per connected profile under `~/.saul/run`. For a custom path set the same short `SAUL_RUNTIME_DIR` on host and client.
 - **Access boundary** — Off by default. Exact extension origins, runtime directory `0700`, socket `0600`. Other programs running as the same OS user can connect while enabled. CLI/MCP clients can receive titles, URLs and requested page data. Interactive page references stay in the document. [Paired captures](#scope-and-retention) use trusted session storage.
 - **Disable** — Turn off **Local tool access** and disable any active pairings to close the host. An already admitted Chrome operation may finish.
 - **Unregister** — `codex mcp remove saul-tabs` for Codex. Disconnect before removing only `com.saul.tabs.json` from the printed native-host directory.

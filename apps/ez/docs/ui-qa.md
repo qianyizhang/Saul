@@ -84,7 +84,7 @@ revocation warning stays on that row after its status refresh.
 
 Use Draw / Draw result / Draw GIF / Draw waiting / Draw error. Run, inspect PNG and animated GIF output in both
 surfaces, Download/Cancel and Stop; late output must not replace another run.
-Connections owns credentials; Presets owns model/image options; Actions owns type,
+Connections owns credentials, Models owns model/image options and Actions owns type,
 template and default preset.
 
 Research / Research result / Research waiting / Research error cover search status,

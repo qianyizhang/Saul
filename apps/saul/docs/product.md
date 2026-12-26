@@ -1,9 +1,8 @@
 # Product behavior
 
-- [Saul terms and surfaces](../../../GLOSSARY.md#saul)
-- [Calls and summaries](calls.md) covers page capture, the reader, PDFs and retry.
-- [Browser annotations](annotations.md) covers capture, replies, evidence and retention.
-- Saul targets Google Chrome MV3. See [native bridge support](native-messaging.md) and [testing](testing.md) for platform coverage and evidence limits.
+Saul is a Chrome MV3 extension. See [Calls and summaries](calls.md) for pages
+and PDFs, [annotations](annotations.md) for saved evidence and replies, and
+[agent access](native-messaging.md) for sharing and platform support.
 
 ## Reading
 
@@ -72,30 +71,48 @@ ChatGPT tab and send manually. If delivery is unconfirmed, check that tab before
 sending again. Saul keeps the saved article and any confirmed chat link in the
 Chrome profile. Removing the saved entry in Saul leaves the chat in ChatGPT.
 
-| Goal                      | Outcome                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Find saved work           | Popup opens to History. The workspace offers wider reading with the same views. Search selected text, readable answers, notes, titles and URLs. Bookmark, paginate, reopen sources or inspect past attempts.                                                                                                                                                                    |
-| Export or delete          | **Export Library** downloads visible Library history as Markdown, including retained attempts and incomplete labels. It ignores the current search and bookmark filter. **Recently deleted** offers Restore and Delete permanently. **Move all…** in Recently deleted confirms a reversible move of visible Library records across both apps. Stop active work before deletion. |
-| Use Min Mode              | Main navigation and common commands use icons. Settings destinations, rows and disclosures keep short labels. Hover or focus icon-only controls to see names. Escape dismisses a visible hint. More/Details exposes uncommon operations. [Shared design](../../../DESIGN.md#min-mode)                                                                                           |
-| Change presentation       | Preferences save independently of configuration drafts and update open surfaces, including the summary panel. The board keeps its own mode. Current key assignments appear in Settings → Preferences → Shortcuts. [Keyboard reference](../../../design/keyboard.md#saul)                                                                                                        |
-| Preserve or reuse history | [Shared history](../../../contracts/history.md) requires the helper even with API providers and survives browser profile removal. Reuse is disclosed. **Run again** captures a new request. **Regenerate** uses the frozen request.                                                                                                                                             |
+- **Find saved work** — The popup opens to History. Search selected text, answers, notes, titles and URLs. Bookmark, paginate or reopen the source.
+- **Export Library** — Download visible Library history as Markdown, including retained attempts and incomplete labels. Export ignores the search and bookmark filter.
+- **Recently deleted** — Restore or delete permanently. **Move all…** confirms a reversible move of visible Library records across both apps. Stop active work before deletion.
+- **Reuse** — [Shared History](../../../contracts/history.md) requires the storage helper even for API providers and survives profile removal. Saul identifies reused results. **Run again** captures a new request. **Regenerate** uses the frozen request.
 
 ## Settings and models
 
-| Goal                            | Outcome                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Configure an action             | New text Actions are shared with EZ when a shared Write Model Preset is available. Use **Add local** for Saul only. **Copy to Shared** leaves the original untouched. [Shared Actions](../../../contracts/actions-and-attempts.md#action-preparation) use instructions for language and exclude page context by default. Select a row to change its preset, set it as the default or edit its instructions. Explain, Lookup and Nudge are editable starters.                                                  |
-| Edit settings                   | **Actions** opens first. **Selection** shows the default and each preset binding. **Page** holds the page action, summary preset, PDF processing and **Customize scripts**. Models marks the default action’s preset. Preferences includes Access and the version and build. Toggles and selections save immediately. Editors use Save and Cancel. Resolve pending edits before confirming action or preset removal. Scripts require explicit review and **Save and select**.                                 |
-| Resolve stale or uncertain save | **Review latest** compares original, saved and local values. Show local edits. Choose **Mine / Latest** for same-field conflicts and keep non-conflicting edits. **Apply to draft** updates only the draft. Save checks the fresh revision. Cancel keeps the draft. An already delivered write needs no second save. After a conflict or lost reply, Discard reloads the saved state. A failed read keeps the draft. [Transaction contract](../../../contracts/configuration.md#unified-configuration-scopes) |
-| Prepare text                    | `{{text}}` is required. Other allowed fields are `{{context}}`, `{{page title}}`, `{{page url}}`, `{{heading}}` and `{{paragraph}}`. Response language and context changes affect new requests. [Preparation guarantees](../../../contracts/actions-and-attempts.md#action-preparation)                                                                                                                                                                                                                       |
-| Bind a model                    | Model Presets bind connection, capability and options. Inspection leaves account and defaults intact. [Shared preset contract](../../../contracts/configuration.md#connections-and-presets), [ChatGPT plan](chatgpt-plan.md)                                                                                                                                                                                                                                                                                  |
-| Use a local API profile         | In Models, **Connection** selects the route and **API profile** selects its local profile. In Connections, **Library connection** picks the shared definition and **Endpoint profile** picks the browser endpoint and credential. Changing the endpoint origin clears the profile’s key. Move or delete a definition under **Manage library connection**.                                                                                                                                                     |
-| Repair unavailable settings     | Actions marks missing or incompatible presets with **Choose preset**. Open a preset marked **Needs a model** in Models to repair it. Missing profiles stay unavailable. Invalid or obsolete settings show the field and offer explicit backup-and-reset. Unsupported records stay intact until explicit reset. Save and connection/generation tests use the current draft.                                                                                                                                    |
-| Retry a saved attempt           | Frozen choices remain bound. Changed credential owner or endpoint preserves output and asks for a new preset and attempt. [Retry rules](../../../contracts/actions-and-attempts.md#execution)                                                                                                                                                                                                                                                                                                                 |
-| Unsupported provider            | Back up and reset invalid settings. Choose a ChatGPT plan or API connection before starting new work.                                                                                                                                                                                                                                                                                                                                                                                                         |
+**Actions** opens first. Toggles and selections save immediately. Editors use
+**Save** and **Cancel**. Resolve pending edits before removing an Action or preset.
 
-[Shared presets](../../../contracts/configuration.md#connections-and-presets) and
-[Speak preview](chatgpt-plan.md#speech-preview) cover capability rules.
+| Section             | What to change                                                                                                                                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Actions → Selection | Choose the default Action and its Model Preset. Open a row to edit instructions. Explain, Lookup and Nudge are editable starters.                                                                                                                                        |
+| Actions → Page      | Choose a page Action, summary preset and PDF processing. [Customize Scripts](custom-actions.md) requires review and **Save and select**.                                                                                                                                 |
+| Models              | Bind a [Model Preset](../../../contracts/configuration.md#connections-and-presets) to a connection, capability and options. The default Action’s preset is marked. Inspecting it leaves the account and defaults intact. [Speak preview](chatgpt-plan.md#speech-preview) |
+| Connections         | Set up a [ChatGPT plan](chatgpt-plan.md) or API connection. Use the row menu to rename, move presets or delete an unused connection.                                                                                                                                     |
+| Preferences         | Manage Access, [shortcuts](../../../design/keyboard.md#saul) and [Min Mode](../../../DESIGN.md#min-mode). Check version and build here. Changes update open surfaces independently of configuration drafts. The board keeps its own mode.                                |
+
+### Text Actions
+
+With a shared Write preset, new text Actions are shared with EZ. Use **Add local**
+for Saul only. **Copy to Shared** keeps the original. [Shared Actions](../../../contracts/actions-and-attempts.md#action-preparation)
+accept only `{{text}}` as a template field. Instructions set the response language.
+Extra selection context starts off.
+
+Local templates require `{{text}}` and also accept `{{context}}`, `{{page title}}`,
+`{{page url}}`, `{{heading}}` and `{{paragraph}}`. Language and context changes
+affect new requests.
+
+### Browser API profiles
+
+Manage endpoints and keys under **Connections → Browser API profiles**.
+Changing the endpoint origin clears the profile’s key. Use the endpoint
+profile selector beside a library connection to associate a profile.
+In **Models**, select the route under **Connection** and its local **API profile**.
+
+### Recovery
+
+- **Conflicting or uncertain save** — [Review latest](../src/settings/ui/SettingsRecovery.tsx) compares the original, local and saved values. Choose **Mine** or **Latest** for each conflict. **Apply** updates the draft only, keeping non-conflicting changes. **Cancel review** keeps the original draft. Save checks the new revision. Skip a second save if the edits already match. After a conflict or lost reply, Discard reloads saved state. A failed read keeps the draft. [Transaction rules](../../../contracts/configuration.md#unified-configuration-scopes)
+- **Missing binding** — Use **Choose preset** in Actions or open **Needs a model** in Models. Missing profiles stay unavailable. Save and connection or generation tests use the current draft.
+- **Invalid or obsolete settings** — Review the reported field. Records stay intact until explicit backup and reset. Choose a supported connection before new work.
+- **Retry** — A changed credential owner or endpoint preserves saved output and requires a new preset and attempt. [Frozen choices](../../../contracts/actions-and-attempts.md#execution)
 
 ## Window and Tab board
 

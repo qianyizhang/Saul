@@ -39,7 +39,7 @@ returned to the Library. [Preview journey](ui-qa.md#recently-deleted)
 ### Installed baseline — 2026-11-04
 
 - **Credentials** — Shared owner installed in both apps. Live model discovery passed across two changed signed builds. Both clients retired old credentials. API-key continuity used synthetic Keychain items. No live inference, image or speech request.
-- **Signing** — Personal Team certificate expires 2027-11-04. Developer ID and notarization were outside scope. Certificate, Team ID, ACL, OS or installation changes need renewed acceptance. Retain recovery bundles and previous pin until normal use is confirmed. Review by 2026-12-04.
+- **Signing** — Personal Team certificate expires 2027-11-04. Developer ID and notarization were outside scope. Certificate, Team ID, ACL, OS or installation changes need renewed acceptance. Retain recovery bundles and previous pin until normal use is confirmed. The original review target was 2026-12-04.
 - **History** — Imported 74 EZ entries (three images), 16 Saul passages, 18 attempts and 17 summary batches. Integrity and foreign-key checks passed. Retired stores were removed after import. No provider request.
 
 ### Lookup choosers and reader — 2026-11-16

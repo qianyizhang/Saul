@@ -1,67 +1,33 @@
 # Use an agent with EZ
 
-Ask your agent to connect to EZ. In **Settings → Preferences → Agent access**,
-choose **Connect…**. Match the name and short code with the agent's request
-and choose **Allow draft access**. EZ returns to the current lookup. If other Settings
-edits are unsaved, finish them first. Reuse this pairing for later tasks.
+1. Ask the agent to run `ez pair codex --request` using the [installed CLI](../../../docs/setup.md#ez-agent-access-and-skill). Substitute the intended pairing name for `codex`.
+2. Open **Settings → Preferences → Agent access**. Match the name and short code. Use **Add agent** for another pairing or **Check again** to refresh. The invitation under `~/.ez` expires after ten minutes. For manual pairing, enter the public code from `ez pair codex` under **Pair manually**.
+3. Choose **Allow draft access** to read settings and prompts, read and prepare drafts and show either window. This returns to the lookup when Settings has no unsaved edits. Runs, saved changes and Library access stay off. **Pair only** starts without grants.
+4. Verify with `EZ_INTEGRATION=codex ez preflight`. Programs using the same private key under `~/.ez` share the grants. Protect that key.
 
-**Allow draft access** lets the integration read saved settings and prompts, inspect
-and prepare the live draft and show either window. It cannot submit, edit
-saved settings or read the Library. **Pair only** starts with no content or
-write grants. Open [Manage… → Permissions](../../../contracts/presentation.md#agent-permissions)
-to review a pairing. With one agent, permissions open automatically.
-**Done** closes both panels when Settings has no unsaved edits.
+Open **Agent access → Permissions** ([grant rules](../../../contracts/presentation.md#agent-permissions))
+to change access. With one pairing and no invitation, Permissions opens automatically.
+**Done** returns to the lookup if Settings has no unsaved edits.
 
-**Current draft → Read** unlocks **Prepare** and **Run** separately. Run can
-incur model charges and saves to Library. **EZ windows → Show** is independent.
-In **Settings**, **Create local** and **Edit local** apply to EZ text Actions.
-In **Shared Actions**, **Create** and **Edit** also affect Saul. Enable only
-the operation you need. **Library → Read** covers both apps on this Mac.
-Changing permissions invalidates previews and run handles. A running request
-can still be stopped in EZ. Quitting closes access and follows the normal
-[attempt shutdown](architecture.md) path.
+- **Current draft → Read** unlocks **Prepare** and **Run** separately. Run can incur charges and saves to Library. **EZ windows → Show** is independent.
+- **Settings → Create local / Edit local** affect EZ text Actions. **Shared Actions → Create / Edit** also affect Saul. **Library → Read** covers both apps on this Mac.
+- Changing permissions invalidates previews and run handles. Stop active work in EZ. Quitting closes access and follows [attempt shutdown](architecture.md).
 
 ## Command discovery
 
-The [installer](../../../docs/setup.md#ez-agent-access-and-skill) exposes
-`ez`. CLI and MCP use the same per-user registration. No Chrome or Node
-process is required.
-
-```sh
-ez tools
-ez help draft prepare
-ez pair codex --request
-export EZ_INTEGRATION=codex
-ez status
-ez preflight
-ez capabilities
-ez draft read
-```
-
-The request stores one public invitation under `~/.ez`. EZ checks it when you
-open Connect or click Check again. It expires after ten minutes. Manual
-pairing uses the public code printed by `ez pair codex`. Keep the private key
-in that directory private. Programs that can use the key share permissions.
-Register `ez mcp` as a stdio server with the same environment if desired.
-Use names such as `ez_draft_read` and `ez_settings_preview`.
-
-Use `ez preflight` or `ez_preflight` for permitted Action metadata and draft
-readiness. [Check both apps](../../../docs/setup.md#check-both-apps) in one command.
-[Read, Prepare and Run](../../../contracts/presentation.md#agent-permissions) replace this pairing’s permissions only on Apply.
-
-Tools and help work offline. Each entry from `ez tools` matches `ez help COMMAND`.
-The `command` field is the CLI spelling. The remaining schema matches the MCP
-tool, including its name, description, arguments and read-only hint. Status checks the listener. Capabilities lists
-the operations actually authorized for this key. When no socket is available,
-check the app, registration and local sandbox access. A disabled listener and
-a closed app both return `app_not_running`. No command launches the app.
+| Goal | Command |
+| --- | --- |
+| Inspect schemas offline | `ez tools` or `ez help draft prepare`. The catalog adds CLI spelling (`command`) to each MCP schema. |
+| Check the listener | `ez status`. A closed app and a disabled listener both return `app_not_running`. Check local socket access too. No command launches EZ. |
+| Inspect a pairing | Set `EZ_INTEGRATION` to the pairing name. Use `ez capabilities` for operations or `ez preflight` for grants, permitted Action metadata and draft readiness. [Check both apps](../../../docs/setup.md#check-both-apps) |
+| Use MCP | Register `ez mcp` over stdio with the same environment and key. Use `ez_preflight`, `ez_draft_read` or `ez_settings_preview`. Chrome and Node are unnecessary. |
 
 ## Draft state
 
 With draft read access, `preflight` returns `lookupView` and an optional
-`blocker` alongside the existing `draft` flags. It omits input values and
+`blocker` alongside the `draft` flags. It omits input values and
 prompts. `draft read`, `draft prepare` and `actions preview` return those
-fields with the actual draft. A blocked draft includes a human-readable `reason`.
+fields with the actual draft. For a blocked draft, `draft read` also returns a human-readable `reason`.
 
 - `compose` shows the new lookup. `read` shows the selected answer. `editDraft`
   shows retained inputs while preserving the answer. `window show` opens Quick
@@ -77,9 +43,6 @@ fields with the actual draft. A blocked draft includes a human-readable `reason`
 - `ready` evaluates the retained draft independently of the visible answer,
   grants and prior submission. Check `submitted` and review the exact values
   before an authorized Run. A view change alone leaves the revision intact.
-
-[CLI and MCP checks](../Tests/EZStateChecks/AgentChecks.swift) exercise discovery,
-permissions and review tokens against disposable data.
 
 ## Prepare and verify
 
@@ -97,11 +60,12 @@ permissions and review tokens against disposable data.
 
 ## Changes and model requests
 
-Settings and Library changes follow the [paired preview and apply workflow](../../saul/docs/native-messaging.md#authorize-edits-and-runs).
+Use `ez settings preview` or `ez library preview` before changing saved data.
 Inspect the scope and changes. Apply the same edit with the returned review
-token. EZ [creates and edits text Actions](../../../contracts/configuration.md#agent-action-creation)
+token using `ez settings apply` or `ez library apply`. EZ
+[creates and edits text Actions](../../../contracts/configuration.md#agent-action-creation)
 with existing Model Presets. Use `createAction` with explicit scope and verify
-the returned `actionId` with `settings read`. It preserves the app's own preferences and credential controls.
+the returned `actionId` with `settings read`. Preferences and credential controls stay in EZ.
 Library listing supports query, ID, bookmark and Recently deleted filters.
 Use returned cursors with the same filters. Reading returns the visible
 lookup text. Bookmark, unbookmark, delete and restore are per record.

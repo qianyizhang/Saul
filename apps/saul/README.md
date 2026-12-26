@@ -11,12 +11,12 @@
 
 ## Install
 
-| Outcome                                                    | Owner                                             |
-| ---------------------------------------------------------- | ------------------------------------------------- |
-| Chrome extension and required history/configuration helper | [Selective setup](../../docs/setup.md)            |
-| ChatGPT plan connection                                    | [Plan setup](docs/chatgpt-plan.md#setup)          |
-| Optional tab access, page tools or Codex connection        | [Native browser access](docs/native-messaging.md) |
-| Optional custom Calls                                      | [Custom Calls](docs/custom-actions.md)            |
+| Outcome                                                    | Owner                                               |
+| ---------------------------------------------------------- | --------------------------------------------------- |
+| Chrome extension and required history/configuration helper | [Install Saul](../../docs/setup.md#saul-for-chrome) |
+| ChatGPT plan connection                                    | [Plan setup](docs/chatgpt-plan.md#setup)            |
+| Optional agent access, page tools or Tab board             | [Native browser access](docs/native-messaging.md)   |
+| Optional custom Calls                                      | [Custom Calls](docs/custom-actions.md)              |
 
 ## Develop
 

@@ -6,13 +6,12 @@ and persistence; [design](design.md) owns presentation.
 | Surface                | Responsibility                                                                                                                |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | **Quick Lookup panel** | Compact Action/Preset and input selection, Run/Stop, reading, Copy/Download and Details. Open the main window for management. |
-| **Main window**        | Lookups plus history search, reuse, export, deletion and Settings. Own feature growth, configuration and connections.         |
+| **Main window**        | Lookups plus history search, reuse, export, deletion and Settings, including connections.         |
 
 ## Shared workspace
 
-[Agent access](agent-access.md) in Preferences shows the current listener
-state. Open Connect or Manage for pairing and individual permissions. The
-agent uses the same lookup session and can show a draft without running it.
+[Agent access](agent-access.md) in Preferences shows the listener state and opens
+pairing and permissions. Agents can show the shared draft without running it.
 
 - Both surfaces share inputs, image, action, preset override, selected answer,
   history, account, per-answer follow-up draft and one active request. Handoff

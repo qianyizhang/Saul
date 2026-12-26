@@ -9,7 +9,8 @@
 
 ## Run
 
-- **Install and recover** — [Setup](../../docs/setup.md) and [local signing](docs/releasing.md#local-signing-and-installation).
+- **Install and recover** — [Install EZ](../../docs/setup.md#ez-for-macos) or [update in place](../../docs/setup.md#existing-installations-and-repository-migration).
+- **Connect an agent** — [Pair EZ and check permissions](docs/agent-access.md).
 - **Run a lookup** — `⌘ Return`. [Selectors and shortcuts](docs/surfaces.md#selectors-and-shortcuts)
 - **Distribution** — Local personal project. Public release requires a license and [distribution checks](docs/releasing.md#distribution).
 
@@ -29,31 +30,22 @@ local history, private prompts and request bodies. Keep error codes and OpenAI
 request IDs. Establish a private reporting channel before
 [external distribution](docs/releasing.md#distribution).
 
-## Development
-
-| Goal                                       | Owner                                                          |
-| ------------------------------------------ | -------------------------------------------------------------- |
-| Build and check native code | [Development setup](#development-setup-and-gates), [Makefile](Makefile) |
-| Verify offline, installed or live behavior | [Tests](Tests/README.md), [verification](docs/verification.md) |
-| Review native UI                           | [Native design and previews](docs/design.md)                   |
-| Understand request and storage boundaries  | [Architecture](docs/architecture.md)                           |
-
 ## Development setup and gates
 
-Run these commands from `apps/ez`. Core checks need Swift 6.3 and Apple
+Run [Makefile](Makefile) targets from `apps/ez`. Core checks need Swift 6.3 and Apple
 Command Line Tools. The app and previews need Xcode with SwiftUI compiler plug-ins.
 
 - Use `make test-core` for core behavior. Run `make tools` for initial setup
   and after `make clean`. After Swift changes run `make format` and `make check`.
-- From the repository root, install uv and run `bash scripts/install-hooks.sh`.
-  Use `bash scripts/pre-commit.sh run --all-files` for the worktree and add
+- See [workspace setup](../../README.md#develop) for Git hooks. From the root,
+  `bash scripts/pre-commit.sh run --all-files` checks the worktree. Add
   `--hook-stage pre-push` for the native push gate. Commit hooks inspect staged files.
 - Check [tool versions and release hashes](scripts/bootstrap-tools.sh),
   [hook pins](../../scripts/pre-commit.sh) and [CI toolchains](../../.github/workflows/native.yml)
   when changing dependencies. Review licenses and shipped code. Keep hooks outside EZ.app.
 - Follow [EZ working rules](AGENTS.md) and [release checks](docs/releasing.md).
-  Use synthetic fixtures and verify packaging, focus, cancellation, consent
-  and recovery where affected.
+  Use [offline tests](Tests/README.md) and [native previews](docs/design.md#offline-preview)
+  before [installed or live verification](docs/verification.md).
 
 ## Candidates
 

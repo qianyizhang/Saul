@@ -8,16 +8,12 @@
 
 ## Documentation ownership
 
-| Decision or question                | Owner                                                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Shared guarantees and fixtures      | [Contracts](../contracts/README.md)                                                              |
-| Shipped behavior                    | [Saul product](../apps/saul/docs/product.md), [EZ surfaces](../apps/ez/docs/surfaces.md)         |
-| Terms and presentation              | [Glossary](../GLOSSARY.md), [design](../DESIGN.md)                                               |
-| Installation, upgrades and recovery | [Setup](setup.md)                                                                                |
-| Checks and diagnosis                | [Saul testing](../apps/saul/docs/testing.md), [EZ verification](../apps/ez/docs/verification.md) |
-| Historical evidence                 | [Artifact policy](artifacts.md#historical-references)                                            |
-| Implementation and tool pins        | Code, schemas, scripts and configuration                                                         |
-| Durable trade-offs                  | [ADR rule](../AGENTS.md#architecture-decisions)                                                  |
+The [workspace guide](../README.md#find-the-right-guide) routes setup, checks,
+shared contracts, terminology and review. For shipped behavior see
+[Saul product](../apps/saul/docs/product.md) and [EZ surfaces](../apps/ez/docs/surfaces.md).
+Code, schemas and configuration own implementation and tool pins. Keep
+[historical evidence](artifacts.md#historical-references) and
+[durable decisions](../AGENTS.md#architecture-decisions) separate from current behavior.
 
 ## Lifecycle ownership
 
@@ -44,11 +40,12 @@
 
 ## Optional shared capabilities
 
-[Paired integrations](../apps/saul/docs/native-messaging.md#pair-an-integration)
-can read temporary articles through Saul under [ADR 0009](adr/0009-pair-local-integrations.md).
-[Settings inspection](../apps/saul/docs/native-messaging.md#inspect-settings), [edits, Library access and model runs](../apps/saul/docs/native-messaging.md#authorize-edits-and-runs) have separate per-integration grants.
-[Local tool permissions](../apps/saul/docs/native-messaging.md#local-tool-permissions)
-remain independent and profile-wide. See [saved Reading Context](../apps/saul/docs/native-messaging.md#read-saved-context) and [independent EZ access](../apps/ez/docs/agent-access.md).
+[Saul](../apps/saul/docs/native-messaging.md#pair-an-integration) and
+[EZ](../apps/ez/docs/agent-access.md) authenticate pairings independently.
+[Per-integration grants](../contracts/presentation.md#agent-permissions) follow
+[ADR 0009](adr/0009-pair-local-integrations.md). Saul’s [Local tool permissions](../apps/saul/docs/native-messaging.md#local-tool-permissions)
+remain profile-wide.
+
 Save Document remains deferred until retention, deletion and reference ownership
 are defined. Delegation to another agent requires a separate design.
 
@@ -64,10 +61,6 @@ are defined. Delegation to another agent requires a separate design.
 - **Binding, migration and model choices** — [Configuration](../contracts/configuration.md#connections-and-presets).
 - **Catalogs and identity** — [Credential contract](../contracts/credentials.md#connection-identity-and-catalogs).
 - **Setup, active runs and recovery** — [Shared admission rules](../contracts/credentials.md#shared-connection-setup-and-execution) and [coordination decision](adr/0008-coordinate-shared-connection-work.md).
-- **Module ownership across apps** — [Saul architecture](../apps/saul/docs/architecture.md) and [EZ architecture](../apps/ez/docs/architecture.md).
-
-### Provider, connection and protocol
-
 - **Terms and saved names** — [Glossary](../GLOSSARY.md), [connection upgrades](../contracts/configuration.md#connection-data-upgrades).
 
 ## TypeScript maintenance

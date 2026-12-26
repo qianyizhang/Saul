@@ -1,97 +1,86 @@
 # Selective setup
 
-For shared Actions update EZ, the Saul extension and its storage helper together. Reload the extension and reopen EZ. An older writer can delete a referenced Model Preset. If a target is unavailable, choose a replacement explicitly in Actions.
-
-- **Both apps** — `make install` copies the unpacked Saul extension to its load path and installs EZ. Select one with `make install APP=saul` or `make install APP=ez`. Use `DRY_RUN=1` to print the plan.
-- **Saul storage helper** — After loading the extension in Chrome, use the actual extension ID. `make install APP=saul EXTENSION_ID=YOUR_ID UPDATE=1 EXTENSION_DIR="$HOME/.saul/extension"` updates that extension and installs its required helper. Use your actual loaded directory if it differs. `APP=all` also installs EZ.
-- **Existing copies** — Quit EZ before installing it. For Saul, pass `UPDATE=1` with the existing `EXTENSION_DIR` and reload Saul in Chrome after installation. See the [identity and recovery rules](#existing-installations-and-repository-migration).
-- **Coordinator** — Run `node scripts/setup.mts --help` from the repository root. No arguments opens the interactive selector in a terminal.
-- **Preview or prepare** — `--dry-run` shows the plan. `--prepare` builds without installing. `--skip-build` uses prepared browser artifacts.
-- **Partial failure** — Completed components may remain installed. Check them with `--verify` before retrying.
-
-| Component   | Outcome                                                                               | Requires                                                                                               |
-| ----------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `extension` | Saul Chrome UI                                                                        | Chrome, Node 24 and pinned pnpm to build, `chatgpt` helper to use shared storage                       |
-| `chatgpt`   | History, configuration and presets for all browser providers                          | Actual extension ID, Node 24 and native host registration                                              |
-| `tabs`      | Paired article access, Local tool access and native Chrome window names               | Actual extension ID and Node 24. Codex only for MCP registration                                       |
-| `actions`   | Optional [custom Calls](../apps/saul/docs/custom-actions.md)                          | Actual extension ID, Node 24 and a saved model preset                                                  |
-| `skill`     | Install or update the independent [saul-ez skill](../.agents/skills/saul-ez/SKILL.md) | Node 24 for setup only                                                                                 |
-| `ez`        | Native EZ and its signed credential owner                                             | macOS 14+, Swift 6.3+ and [Apple signing](../apps/ez/docs/releasing.md#local-signing-and-installation) |
-
-- **ChatGPT plan** — [Signed macOS owner](#shared-saul-credentials-on-macos) in addition to the storage helper.
-- **API routes** — Browser-owned connections keep local keys. Compatible endpoints work without ChatGPT sign-in. See [provider choices](../apps/saul/docs/product.md#settings-and-models).
-- **Native-only setup** — EZ builds and installs through Make and Apple tools without Node. [Toolchain](../apps/ez/README.md#development-setup-and-gates)
-
-## EZ agent access and skill
-
-EZ installation includes the signed `Contents/MacOS/ez-cli` executable and
-creates `~/.local/bin/ez`. Add that directory to PATH if needed. Set
-`EZ_BIN_DIR` to use another directory. A conflicting command blocks replacement.
-Verify with `ez tools` offline and `ez status` after [pairing](../apps/ez/docs/agent-access.md).
-An agent can run `ez pair codex --request` to prepare the connection for you.
-Choose **Connect…** in EZ Preferences, match the code and choose **Allow draft access**.
-This leaves model runs and saved edits off.
-
-### Check both apps
-
-Set `SAUL_INTEGRATION` and `EZ_INTEGRATION` to their respective pairing names.
-Run `~/.saul/bin/saul preflight --both`. Use `--session ID` for a specific
-Chrome profile. Each app reports grants or an error code independently.
-With Settings Read, inspect text Actions and preset bindings. With draft Read,
-EZ reports readiness, occupancy, submission, activity and open Settings.
-No prompts, draft contents, article text or provider requests are involved.
-
-`sharedActionIds` lists shared text Actions with matching IDs and available
-preset bindings in both inventories. An empty list means no match. An absent
-list means an inventory was unavailable. Verify the actual model at run preview.
-Only the Saul CLI uses the combined option, calling the installed
-`~/.local/bin/ez preflight`. For custom installations or MCP, use each app's
-`preflight` independently. [Permission presets](../contracts/presentation.md#agent-permissions)
-
-For production acceptance, exercise a real pairing with denied access, explicit
-grants and revocation. Check article reading and the same shared text Action
-on the same input in both apps. Use reversible edits, verify the saved result
-and restore the original choices. Record installed and live outcomes separately.
-
-### Install the skill
-
-The optional skill installs independently. Rerun the first command to update.
-
-```sh
-node scripts/setup.mts --components skill
-node scripts/setup.mts --components skill --verify
-node scripts/setup.mts --components skill --remove-skill
-```
-
-The installer follows the user skills root at `~/.agents/skills` and manages
-only a real `saul-ez` directory with its own checksum. It refuses to replace
-a symlink, an unrecognized copy, modified content or additional files. Removing
-the skill leaves both apps, pairings and other skills alone. Restart the agent
-client to refresh discovery. No skill install grants app access.
+Run commands from the repository root. For an existing copy, [update in place](#existing-installations-and-repository-migration).
 
 ## First installation
 
-Run these commands from the repository root.
+For both apps, install [Saul](#saul-for-chrome) before [EZ](#ez-for-macos) so
+the signed owner can find Chrome’s extension ID. Plain `make install` still
+requires [signing setup](../apps/ez/docs/releasing.md#local-signing-and-installation)
+and leaves steps 2–4 below to you.
 
 ### Saul for Chrome
 
-1. **Build and copy the extension.** Run `node scripts/setup.mts --components extension`.
-2. **Load it in Chrome.** Open `chrome://extensions`, enable **Developer mode**, then use **Load unpacked** with the directory printed by setup. Copy Saul’s extension ID from Chrome.
-3. **Install the required history and settings helper.** Run `node scripts/setup.mts --components chatgpt --extension-id YOUR_ID` with that ID, even if you use an API key instead of a ChatGPT plan.
-4. **Check the install.** Run the extension and `chatgpt` checks under [Verify and remove](#verify-and-remove). Open Saul’s **History** in Chrome and confirm that it loads without a storage error. An empty history is valid on first install.
+1. Use Node 24 and [pinned pnpm](../package.json). Run `make install APP=saul`.
+2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the printed directory (default `~/.saul/extension`). Copy the 32-letter ID.
+3. Install the `chatgpt` storage helper for History, settings and presets. Every provider needs it, including [browser API profiles](../apps/saul/docs/product.md#browser-api-profiles). Substitute the actual ID and include optional helpers as needed, for example `--components chatgpt,tabs`.
 
-Include `tabs` in step 3 for either access mode. For agent-initiated pairing,
-update the extension, tabs and storage helpers together. Ask the agent to
-run `saul pair codex --request`, then match the code in **Preferences →
-Agent access** and select **Pair for sharing**. For [saved context](../apps/saul/docs/native-messaging.md#read-saved-context), update `extension,tabs,chatgpt` together. For articles, [pair an integration and register its dedicated MCP server](../apps/saul/docs/native-messaging.md#pair-an-integration). Use `--codex` only to create a new `saul-tabs` registration for the [profile-wide Tab board](../apps/saul/docs/native-messaging.md#connect-and-verify). To use a ChatGPT plan, follow [plan setup](../apps/saul/docs/chatgpt-plan.md#setup).
+   ```sh
+   node scripts/setup.mts --components chatgpt --extension-id YOUR_ID
+   ```
+
+4. [Verify the extension and helper](#verify-and-remove), then open **History**. It should load without a storage error, even when empty.
+
+| Optional capability                                                                                                                                                                      | What to install                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ChatGPT plan                                                                                                                                                                             | [Signed macOS credential owner](#shared-saul-credentials-on-macos)          |
+| [Paired agents](../apps/saul/docs/native-messaging.md#pair-an-integration), [profile-wide tools](../apps/saul/docs/native-messaging.md#connect-and-verify) or native Chrome window names | `tabs`. Add `--codex` only for a new profile-wide `saul-tabs` registration. |
+| [Custom Calls](../apps/saul/docs/custom-actions.md)                                                                                                                                      | `actions` and a saved Model Preset                                          |
 
 ### EZ for macOS
 
-1. **Set up signing.** Follow [local signing](../apps/ez/docs/releasing.md#local-signing-and-installation) to pin your Apple Development identity.
-2. **Install EZ.** Quit any running copy. Run `make -C apps/ez install` to install EZ and its signed credential owner without Node. If you already use Node, `node scripts/setup.mts --components ez` runs the same install.
-3. **Check the install.** Verify the installed signature with `codesign --verify --strict "$HOME/Applications/EZ.app"`, then open that copy and confirm the main window opens. For an exact payload comparison, see [Verify and remove](#verify-and-remove). Check account access and live inference separately in [EZ verification](../apps/ez/docs/verification.md#native-and-live-acceptance).
+1. On macOS 14+ with the [Swift toolchain](../apps/ez/README.md#development-setup-and-gates), [pin an Apple Development identity](../apps/ez/docs/releasing.md#local-signing-and-installation).
+2. Quit EZ. Run `make install APP=ez` to install EZ and the signed owner without Node.
+3. Run `codesign --verify --strict "$HOME/Applications/EZ.app"` and open that copy. Confirm the main window opens. [Verify installed files](#verify-and-remove) and [check agent access](#ez-agent-access-and-skill) separately.
+
+### Shared Saul credentials on macOS
+
+The [signed owner](../contracts/credentials.md#retirement-and-removal) works with either app.
+[EZ installation](#ez-for-macos) registers it for Chrome when `SAUL_EXTENSION_ID`
+or the existing `com.saul.chatgpt` manifest supplies the ID. The setup flag
+`--extension-id` configures Node helpers only. If the owner lacks the ID
+(for example, EZ was installed first), or you only use Saul,
+[set up signing](../apps/ez/docs/releasing.md#local-signing-and-installation)
+and install the owner with the actual ID.
+
+```sh
+SAUL_EXTENSION_ID=YOUR_ID make -C apps/ez credentials-install
+```
+
+Reload Saul and follow [plan setup](../apps/saul/docs/chatgpt-plan.md#setup).
+Shared registrations and pauses persist. For standalone-only registrations,
+sign in again and choose the account explicitly. Legacy files stay untouched.
+
+### Preview or prepare
+
+Run `node scripts/setup.mts` for the interactive selector or add `--help`.
+Use `--dry-run` (`DRY_RUN=1` with Make) to print the plan without checks or writes.
+`--prepare` builds without installing. `--skip-build` reuses prepared browser artifacts.
 
 ## Existing installations and repository migration
+
+Stop shared runs, finish pending setup and check [compatibility](#supported-installations)
+before writing. Quit EZ. Update both installed apps, the signed owner and
+the storage helper together for [shared connection guarantees](../contracts/credentials.md#shared-connection-setup-and-execution).
+Older writers can ignore reservations or delete a referenced Model Preset.
+Choose a replacement explicitly in Actions if a target is unavailable.
+
+For both apps, use the actual load directory and ID. Add `,tabs` for
+[agent access](../apps/saul/docs/native-messaging.md#pair-an-integration)
+and `,actions` for custom Calls. Supply the same ID to both installers.
+
+```sh
+SAUL_EXTENSION_ID=YOUR_ID node scripts/setup.mts --components extension,chatgpt,ez \
+  --extension-id YOUR_ID --extension-dir "$HOME/.saul/extension" --update-extension
+```
+
+For Saul alone, omit `,ez` and update the [signed owner](#shared-saul-credentials-on-macos)
+if used. The shortcut for just the extension and storage helper is
+`make install APP=saul EXTENSION_ID=YOUR_ID UPDATE=1 EXTENSION_DIR="$HOME/.saul/extension"`.
+For EZ alone, run `make install APP=ez`.
+
+Reload Saul, refresh affected pages, restart connected MCP clients and reopen EZ.
+If setup fails partway, [verify](#verify-and-remove) completed components before retrying.
 
 Offline checks pin repo-owned [EZ bundle](../apps/ez/scripts/check-install.sh),
 [credential bundle and host](../apps/ez/scripts/check-credential-install.sh),
@@ -122,10 +111,9 @@ installation, finish migration with the earlier installer and its instructions
 at `c8f3c24:docs/setup.md` before updating. Resolve any interrupted legacy
 migration with that version first. Use `--components chatgpt` for the storage helper.
 
-Before updating both apps and their helpers, finish pending setup and check
-the [settings cutoff](../contracts/configuration.md#connection-data-upgrades).
-The current build cannot convert older data. Keep a private backup before
-using a previous build for conversion.
+Check the [settings cutoff](../contracts/configuration.md#connection-data-upgrades)
+and [History schema](#shared-history-upgrade). Keep a private backup before
+converting older data with a previous build.
 
 ### Failed preparation and explicit recovery
 
@@ -155,14 +143,10 @@ pnpm --dir apps/saul native:install --install-dir "$HOME/.saul" --restore-genera
 
 ## Verify and remove
 
-| Goal                            | Outcome                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Publish a delivered app version | Saul uses [package.json](../apps/saul/package.json). EZ uses [Info.plist](../apps/ez/Resources/Info.plist), with separate numeric `CFBundleVersion`. Use numeric MAJOR.MINOR.PATCH. Bump patch for fixes, minor for compatible features and major for breaking changes. Bump each affected app independently of protocol and schema versions. |
-| Identify an exact build         | App-owned input lists include dirty and untracked source. Extend them for new inputs. [Saul inputs](../apps/saul/build-inputs.json), [EZ inputs](../apps/ez/build-inputs.json), [Version · Build display](../DESIGN.md#settings)                                                                                                              |
-| Verify extension or EZ payload  | Build from current inputs first. `--verify` checks missing, changed and extra files and checks EZ’s signature separately. Pass `--extension-dir` for an established different load path. Read-only checks accept Saul’s direct WXT output.                                                                                                    |
-| Verify installed helpers        | `--verify` compares the generation inventory, hashes and registrations against a current `build:native` receipt. Flat installations are unsupported.                                                                                                                                                                                          |
-| Remove an app or profile        | Shared history and credentials remain. Use explicit history deletion or account sign-out.                                                                                                                                                                                                                                                     |
-| Unregister the history helper   | Disconnect the extension. Remove only `com.saul.chatgpt.json` from the printed native-host directory. Preserve legacy credential files and [managed generations](../apps/saul/docs/native-messaging.md#access-and-troubleshooting).                                                                                                           |
+Build from current inputs first. `--verify` checks missing, changed and extra
+files and verifies EZ’s signature. For a different load path, pass
+`--extension-dir`. Read-only checks accept direct WXT output. Helper checks
+compare inventory, hashes and registrations against a current `build:native` receipt.
 
 ```sh
 node scripts/setup.mts --components extension --verify
@@ -170,14 +154,64 @@ node scripts/setup.mts --components chatgpt --extension-id YOUR_ID --verify
 node scripts/setup.mts --components ez --verify
 ```
 
-- **Built** — A current prepared artifact exists. This does not check the copy on disk at the install path.
-- **Installed** — The commands above compare the installed payload with the current prepared build. Include `tabs` or `actions` in the helper check only if you installed them. The checks do not inspect running app versions.
-- **Connected** — Check the path you intend to use: [paired access](../apps/saul/docs/native-messaging.md#pair-an-integration), [Local tool access](../apps/saul/docs/native-messaging.md#connect-and-verify) or [plan account and model access](../apps/saul/docs/chatgpt-plan.md#setup). These checks do not run inference.
-- **Live request completed** — For Saul, use the [live summary check](../apps/saul/docs/testing.md#explicit-live-summary-check). For EZ, use [native and live acceptance](../apps/ez/docs/verification.md#native-and-live-acceptance). These checks use a live provider and can consume plan allowance or incur API charges.
+Include `tabs` or `actions` in the helper check only if installed. These checks
+compare files on disk. They cannot identify running versions or confirm the
+separate credential owner registration.
 
-## Shared Saul credentials on macOS
+- **Connection** — Verify [paired access](../apps/saul/docs/native-messaging.md#pair-an-integration), [Local tool access](../apps/saul/docs/native-messaging.md#connect-and-verify) or [plan access](../apps/saul/docs/chatgpt-plan.md#setup) without inference.
+- **Live request** — [Saul summary](../apps/saul/docs/testing.md#explicit-live-summary-check) and [EZ live acceptance](../apps/ez/docs/verification.md#native-and-live-acceptance) can consume plan allowance or incur charges.
+- **Removal** — Removing an app or profile leaves shared history and credentials. Delete history or sign out explicitly. To unregister storage, disconnect the extension and remove only `com.saul.chatgpt.json` from the printed host directory. Preserve legacy credentials and [managed generations](../apps/saul/docs/native-messaging.md#access-and-troubleshooting).
 
-- **Installation and update order** — Stop active shared runs and finish or review pending setup. Follow the [coordinated upgrade requirements](../contracts/credentials.md#shared-connection-setup-and-execution) and [Apple signing setup](../apps/ez/docs/releasing.md#local-signing-and-installation). Reload the extension and relaunch EZ.
-- **Binding** — Chrome uses **Settings → Connections → Connect to Saul** with its existing extension ID. EZ uses the same owner. Either UI can run alone.
-- **Migration** — Shared registrations and pauses stay available. Old credential records remain untouched. For a standalone-only registration, sign in through Connections and choose the account explicitly.
-- **Ownership** — [Credential compatibility and retry](../contracts/credentials.md#retirement-and-removal).
+### Version and build identity
+
+Use numeric MAJOR.MINOR.PATCH in [Saul](../apps/saul/package.json) and
+[EZ](../apps/ez/Resources/Info.plist), with a separate numeric `CFBundleVersion`
+for EZ. Bump each affected app independently of protocols and schemas. Use
+patch for fixes, minor for compatible features and major for breaking changes.
+[Build identity](../DESIGN.md#settings) includes dirty and untracked files in
+[Saul](../apps/saul/build-inputs.json) and [EZ](../apps/ez/build-inputs.json)
+input lists. Extend them for new inputs.
+
+## EZ agent access and skill
+
+EZ installation includes the signed `Contents/MacOS/ez-cli` executable and
+creates `~/.local/bin/ez`. Add that directory to PATH if needed. Set
+`EZ_BIN_DIR` to use another directory. A conflicting command blocks replacement.
+Check `ez tools` offline, then [pair and verify access](../apps/ez/docs/agent-access.md).
+
+### Check both apps
+
+Set `SAUL_INTEGRATION` and `EZ_INTEGRATION` to the respective pairing names.
+`~/.saul/bin/saul preflight --both` calls `~/.local/bin/ez preflight`. Add
+`--session ID` to select a Chrome profile. For custom EZ paths or MCP, run
+[Saul](../apps/saul/docs/native-messaging.md#inspect-settings) and
+[EZ](../apps/ez/docs/agent-access.md#command-discovery) preflight separately.
+
+Each result reports grants or an error code. Settings Read exposes text Action
+bindings. Draft Read adds [EZ draft flags, view and blocker](../apps/ez/docs/agent-access.md#draft-state).
+Preflight excludes prompts, draft contents and article text and makes no provider request.
+
+`sharedActionIds` requires matching shared Action IDs and the same available
+preset ID in both inventories. An empty list means no match. An absent list
+means an inventory was unavailable. Verify the actual model at run preview.
+
+For production acceptance, exercise a real pairing with denied access, explicit
+grants and revocation. Check article reading and the same shared text Action
+on the same input in both apps. Use reversible edits, verify the saved result
+and restore the original choices. Record installed and live outcomes separately.
+
+### Install the skill
+
+The optional [saul-ez skill](../.agents/skills/saul-ez/SKILL.md) needs Node 24 for setup only. Rerun the first command to update. Use the last command only for removal.
+
+```sh
+node scripts/setup.mts --components skill
+node scripts/setup.mts --components skill --verify
+node scripts/setup.mts --components skill --remove-skill
+```
+
+The installer follows the user skills root at `~/.agents/skills` and manages
+only a real `saul-ez` directory with its own checksum. It refuses to replace
+a symlink, an unrecognized copy, modified content or additional files. Removing
+the skill leaves both apps, pairings and other skills alone. Restart the agent
+client to refresh discovery. No skill install grants app access.
