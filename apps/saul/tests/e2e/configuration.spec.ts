@@ -1,4 +1,4 @@
-import { openActionModal, openPresetModal, settingsSection } from './driver.ts';
+import { openActionModal, openPresetModal, openSettings, settingsSection } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer } from './support.ts';
 import { getFirstHistory, getHistory, openFirstPageExplanation, sendDb } from './driver.ts';
@@ -154,7 +154,7 @@ test('named presets and recipes save, choose their models, and create a new atte
   const { popup, context } = await sandbox.launch();
   const initialRequests = fixtureServer.requests.length;
   await configureFixtureProvider(popup, fixtureServer.origin);
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openPresetModal(popup, /^Current\b/);
   const dialog = popup.getByRole('dialog');
   await expect(dialog.getByLabel('Preset name', { exact: true })).toHaveValue('Current');
@@ -264,7 +264,7 @@ test('failed different-recipe attempts keep shown-answer metadata; Retry and fol
     await selectRecipe(article, 'recipe-explain');
     await expect.poll(async () => (await getHistory(popup))[0]?.latest.status).toBe('completed');
     const saved = await getFirstHistory(popup);
-    await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(popup);
     await openPresetModal(popup, /^Current\b/);
     const dialog = popup.getByRole('dialog');
     await dialog.getByLabel('Model name', { exact: true }).fill('model-b');
@@ -329,8 +329,7 @@ test('missing recipe context or connection blocks submission without using anoth
   const { popup, context } = await sandbox.launch();
   const initialRequests = fixtureServer.requests.length;
   await configureFixtureProvider(popup, fixtureServer.origin);
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Actions');
+  await openSettings(popup, 'Actions');
   await popup.getByLabel('Include with selected text', { exact: true }).click();
   await popup.getByLabel('Section heading', { exact: true }).uncheck();
   await openActionModal(popup, 'Nudge');

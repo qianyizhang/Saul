@@ -7,6 +7,8 @@ import {
   validateCredentialRequest,
 } from '../shared/protocol/credentials-contract.mts';
 import {
+  connectionCapabilities,
+  validConnectionEndpoint,
   validateConnections,
   validateConnectionChanges,
 } from '../shared/protocol/shared-presets-contract.mts';
@@ -137,4 +139,50 @@ it('keeps custom endpoint definitions secret-free and resolves their own credent
       ],
     ),
   ).toThrow('cannot change');
+});
+
+it('keeps managed endpoints canonical and limits HTTP to exact loopback hosts', () => {
+  for (const host of ['localhost', '127.0.0.1', '[::1]']) {
+    expect(validConnectionEndpoint('http://' + host + ':11434/v1')).toBe(true);
+  }
+  for (const url of [
+    'http://localhost.example/v1',
+    'http://127.0.0.2/v1',
+    'https://api.openai.com/v1/',
+    'https://user@api.openai.com/v1',
+  ]) {
+    expect(validConnectionEndpoint(url)).toBe(false);
+  }
+});
+
+it('grants Draw and Speak only to the official managed API base', () => {
+  const api = { key: 'api', name: 'API', kind: 'openai-api' } as const;
+  expect(connectionCapabilities(api)).toEqual(['write', 'draw', 'speak']);
+  expect(connectionCapabilities({ ...api, kind: 'chatgpt-plan' })).toEqual(['write']);
+  expect(
+    connectionCapabilities({ ...api, baseUrl: 'https://api.openai.com/v1/chat/completions' }),
+  ).toEqual(['write']);
+});
+
+it('checks the same key boundaries on managed definitions and credential requests', () => {
+  for (const [key, valid] of [
+    ['a', true],
+    ['a' + '0-'.repeat(31) + 'z', true],
+    ['', false],
+    ['0bad', false],
+    ['bad_key', false],
+    ['a'.repeat(65), false],
+  ] as const) {
+    const definition = () => validateConnections([{ key, name: 'API', kind: 'openai-api' }]);
+    const request = () =>
+      validateCredentialRequest({
+        action: 'connection-key-status',
+        connectionKey: key,
+        endpoint: 'https://api.openai.com/v1',
+      });
+    for (const check of [definition, request]) {
+      if (valid) expect(check).not.toThrow();
+      else expect(check).toThrow();
+    }
+  }
 });

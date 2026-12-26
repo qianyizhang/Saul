@@ -1,8 +1,9 @@
+import { isOpenAIChatEndpoint } from '../../shared/model/connection.ts';
 import { sharedWrite, sharedActionLimit } from '../../shared/model/action.ts';
 import { inspectPreset } from '../configuration/inspect';
 import { validateConnections } from '../../shared/protocol/shared-presets-contract.mts';
-import { officialOpenAI } from '../../shared/protocol/credentials-contract.mts';
 import {
+  usesSharedLibrary,
   connectionLimit,
   presetLimit,
   DEFAULT_IMAGE_OPTIONS,
@@ -141,7 +142,7 @@ function writePreset(draft: SettingsDraft) {
 }
 
 export function isSharedPreset(preset: ModelPreset, sharedRevision?: number) {
-  return sharedRevision !== undefined && (preset.provider === 'chatgpt-plan' || !!preset.shared);
+  return sharedRevision !== undefined && usesSharedLibrary(preset);
 }
 
 function removalIssue(draft: SettingsDraft) {
@@ -281,7 +282,7 @@ export function editSettingsDraft(draft: SettingsDraft, edit: SettingsEdit): Set
       const profile = settings.profiles?.find((p) => p.id === edit.id);
       if (!profile) throw new Error('Choose an existing connection.');
       const config = { ...profile.config, ...edit.patch };
-      if (!officialOpenAI(config.baseUrl)) delete config.credentialOwner;
+      if (!isOpenAIChatEndpoint(config.baseUrl)) delete config.credentialOwner;
       if (origin(config.baseUrl) !== origin(profile.config.baseUrl)) {
         config.apiKey = '';
         delete config.credentialOwner;

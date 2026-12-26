@@ -8,7 +8,7 @@ import {
   sharedCall,
   commitSharedConfiguration,
 } from '../native/config-transport';
-import type { ModelPreset } from '../../shared/model/presets.ts';
+import { usesSharedLibrary, type ModelPreset } from '../../shared/model/presets.ts';
 import type { Configuration } from './definition';
 import type {
   SharedPreset,
@@ -27,7 +27,7 @@ async function sharedID(id: string): Promise<string> {
 async function withSharedIDs(settings: Configuration): Promise<Configuration> {
   const configuration = configurationFor(settings);
   const mapping = new Map<string, string>();
-  for (const p of configuration.presets.filter((p) => p.provider === 'chatgpt-plan' || p.shared))
+  for (const p of configuration.presets.filter(usesSharedLibrary))
     mapping.set(p.id, await sharedID(p.id));
   return {
     ...settings,
@@ -53,9 +53,7 @@ const portable = (p: ModelPreset): SharedPreset => ({
   ...(p.speechOptions ? { speechOptions: p.speechOptions } : {}),
 });
 const definitions = (settings: Configuration) =>
-  configurationFor(settings)
-    .presets.filter((p) => p.provider === 'chatgpt-plan' || p.shared)
-    .map(portable);
+  configurationFor(settings).presets.filter(usesSharedLibrary).map(portable);
 
 function project(settings: Configuration, library: SharedPresets): Configuration {
   const configuration = configurationFor(settings);
@@ -84,7 +82,7 @@ function project(settings: Configuration, library: SharedPresets): Configuration
         ...(library.actions ?? []).map(asRecipe),
       ],
       presets: [
-        ...configuration.presets.filter((p) => p.provider !== 'chatgpt-plan' && !p.shared),
+        ...configuration.presets.filter((p) => !usesSharedLibrary(p)),
         ...library.presets.map((p): ModelPreset => ({
           ...p,
           id: p.id.toLowerCase(),

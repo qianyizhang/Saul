@@ -1,3 +1,4 @@
+import { validConnectionKey } from '../model/connection.ts';
 import { validVisionImages } from './vision.mts';
 import { isRecord } from '../model/value.mts';
 export interface PlanAccount {
@@ -109,7 +110,7 @@ export function validatePlanRequest(v: unknown): asserts v is PlanRequest {
     v.action === 'generate' &&
     (!text(v.model, 256) ||
       (v.connectionKey !== undefined &&
-        (!text(v.connectionKey, 64) || !/^[a-z][a-z0-9-]{0,63}$/.test(v.connectionKey))) ||
+        (!text(v.connectionKey, 64) || !validConnectionKey(v.connectionKey))) ||
       typeof v.systemPrompt !== 'string' ||
       v.systemPrompt.length > 100000 ||
       !text(v.userPrompt, 200000) ||

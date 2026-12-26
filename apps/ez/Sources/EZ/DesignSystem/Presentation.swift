@@ -7,7 +7,7 @@ enum PresentationTone: String {
 
 extension ConnectionDefinition {
     var providerDisplayName: String {
-        if kind == .openAIAPI && endpoint != "https://api.openai.com/v1" { return "Custom endpoint" }
+        if kind == .openAIAPI && endpoint != Self.openAIEndpoint { return "Custom endpoint" }
         return kind.name
     }
 }

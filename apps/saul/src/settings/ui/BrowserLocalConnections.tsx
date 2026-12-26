@@ -1,13 +1,11 @@
-import type { SettingsOperations } from '../draft';
+import { OPENAI_API_BASE, isOpenAIChatEndpoint } from '../../../shared/model/connection.ts';
 import { ConnectionForm } from './ConnectionForm';
 import { ControlIcon } from '../../ui/ControlIcon';
-import { SettingsDialog } from '../../ui/SettingsDialog';
 import { useEffect, useRef, useState } from 'react';
 import type { Configuration } from '../../configuration/definition';
 import { localProfile, selectLocalProfile } from '../../configuration/connections';
 import type { DraftInspectionSettings } from '../draft-storage';
 import type { SettingsEdit } from '../draft';
-import { officialOpenAI } from '../../../shared/protocol/credentials-contract.mts';
 import {
   ConnectionName,
   ConnectionMenu,
@@ -16,13 +14,11 @@ import {
   ConnectionManagement,
   type ConnectionManagementAction,
 } from './ConnectionManagement';
-import { SettingsModalFooter, type SaveState } from './SettingsFeedback';
-import { SettingsRecovery } from './SettingsRecovery';
-import type { RecoveryChoice, SettingsReview } from '../recovery';
+import { SettingsEditorDialog, type DialogEditor } from './SettingsFeedback';
 import { presetsUsingConnection, type ConnectionChange } from '../connection-management';
 
 export function BrowserLocalConnections({
-  actions,
+  editor,
   settings,
   initialProfileId,
   allConnections,
@@ -31,14 +27,6 @@ export function BrowserLocalConnections({
   modal,
   openProfileModal,
   openConnectionModal,
-  closeModal,
-  onSave,
-  draft,
-  error,
-  chromeError,
-  review,
-  applyReview,
-  cancelReview,
   edit,
   commitEdit,
   disabled,
@@ -48,7 +36,7 @@ export function BrowserLocalConnections({
   visible,
   showHelper,
 }: {
-  actions: SettingsOperations;
+  editor: DialogEditor;
   settings: DraftInspectionSettings;
   initialProfileId?: string;
   allConnections?: () => void;
@@ -59,14 +47,6 @@ export function BrowserLocalConnections({
     | { kind: 'library-connection'; key: string };
   openProfileModal: (mode: 'edit' | 'add', id?: string) => void;
   openConnectionModal: (key: string) => void;
-  closeModal: (after?: () => void) => void;
-  onSave: () => Promise<void>;
-  draft: SaveState;
-  error: string;
-  chromeError?: string;
-  review?: Pick<SettingsReview, 'changes'>;
-  applyReview: (choices: Record<string, RecoveryChoice | undefined>) => void;
-  cancelReview: () => void;
   edit: (edit: SettingsEdit) => void;
   commitEdit: (edit: SettingsEdit | SettingsEdit[]) => Promise<boolean>;
   disabled: boolean;
@@ -76,6 +56,8 @@ export function BrowserLocalConnections({
   visible: boolean;
   showHelper: () => void;
 }) {
+  const { actions, draft, close: closeModal } = editor;
+
   const connections = allConnections ? [] : settings.connections;
   const [management, setManagement] = useState<{
     key: string;
@@ -105,7 +87,9 @@ export function BrowserLocalConnections({
       : undefined;
   const editingProfile =
     visible && modal?.kind === 'profile' ? localProfile(settings, modal.id) : undefined;
-  const officialEndpoint = editingProfile ? officialOpenAI(editingProfile.config.baseUrl) : false;
+  const officialEndpoint = editingProfile
+    ? isOpenAIChatEndpoint(editingProfile.config.baseUrl)
+    : false;
   const sharedKeyUnavailable = settings.sharedCredentials === 'disconnected' && officialEndpoint;
   const editProfile = (patch: Partial<Configuration['openaiCompatible']>) => {
     if (editingProfile) edit({ type: 'connection', id: editingProfile.id, patch });
@@ -258,158 +242,108 @@ export function BrowserLocalConnections({
       )}
 
       {editingConnection && (
-        <SettingsDialog
+        <SettingsEditorDialog
           title={`Edit ${editingConnection.name}`}
-          busy={draft.saving}
-          onClose={() => closeModal()}
-          footer={
-            !review ? (
-              <SettingsModalFooter
-                draft={draft}
-                error={error}
-                chromeError={chromeError}
-                onCancel={() => closeModal()}
-                onSave={() => void onSave()}
-              />
-            ) : undefined
-          }
+          editor={editor}
+          disabled={disabled}
         >
-          {review ? (
-            <SettingsRecovery
-              review={review}
-              error={error}
-              apply={applyReview}
-              cancel={cancelReview}
-            />
-          ) : (
-            <fieldset className="stack settings-fields" disabled={disabled || draft.saving}>
-              <ConnectionName
-                local
-                value={editingConnection.name}
-                onChange={(name) =>
-                  edit({ type: 'connection-name', key: editingConnection.key, name })
-                }
-              />
-              <dl className="saul-metadata">
-                <div>
-                  <dt>Capabilities</dt>
-                  <dd>
-                    <CapabilityLabels connection={editingConnection} />
-                  </dd>
-                </div>
-              </dl>
-            </fieldset>
-          )}
-        </SettingsDialog>
+          <ConnectionName
+            local
+            value={editingConnection.name}
+            onChange={(name) => edit({ type: 'connection-name', key: editingConnection.key, name })}
+          />
+          <dl className="saul-metadata">
+            <div>
+              <dt>Capabilities</dt>
+              <dd>
+                <CapabilityLabels connection={editingConnection} />
+              </dd>
+            </div>
+          </dl>
+        </SettingsEditorDialog>
       )}
 
       {visible && modal?.kind === 'profile' && editingProfile && (
-        <SettingsDialog
+        <SettingsEditorDialog
           title={
             modal.mode === 'add'
               ? 'New endpoint profile'
               : `Edit ${editingProfile.name || 'endpoint profile'}`
           }
-          busy={draft.saving}
-          onClose={() => closeModal()}
-          footer={
-            !review ? (
-              <SettingsModalFooter
-                draft={draft}
-                error={error}
-                chromeError={chromeError}
-                onCancel={() => closeModal()}
-                onSave={() => void onSave()}
-              />
-            ) : undefined
-          }
+          editor={editor}
+          disabled={disabled}
         >
-          {review ? (
-            <SettingsRecovery
-              review={review}
-              error={error}
-              apply={applyReview}
-              cancel={cancelReview}
-            />
+          <ConnectionForm
+            key={`${modal.id}:${editingProfile.id}`}
+            nameLabel="Endpoint profile name"
+            name={{
+              value: editingProfile.name,
+              change: (name) =>
+                edit({ type: 'connection', id: editingProfile.id, patch: {}, name }),
+            }}
+            endpoint={{
+              value: editingProfile.config.baseUrl,
+              placeholder: OPENAI_API_BASE,
+              change: (baseUrl) => editProfile({ baseUrl }),
+            }}
+            apiKey={
+              sharedKeyUnavailable
+                ? undefined
+                : {
+                    value: editingProfile.config.apiKey,
+                    placeholder:
+                      editingProfile.config.credentialOwner === 'saul'
+                        ? 'Replacement shared API key'
+                        : 'Optional for local models',
+                    change: (apiKey) => editProfile({ apiKey }),
+                  }
+            }
+            showKeyOption
+          />
+          {sharedKeyUnavailable ? (
+            <div className="row">
+              <p className="small">
+                This connection uses the shared API key. Connect the Saul helper to manage it.
+              </p>
+              <button type="button" className="btn" onClick={() => closeModal(() => showHelper())}>
+                Credential helper
+              </button>
+            </div>
           ) : (
-            <fieldset className="stack settings-fields" disabled={disabled || draft.saving}>
-              <ConnectionForm
-                key={`${modal.id}:${editingProfile.id}`}
-                nameLabel="Endpoint profile name"
-                name={{
-                  value: editingProfile.name,
-                  change: (name) =>
-                    edit({ type: 'connection', id: editingProfile.id, patch: {}, name }),
-                }}
-                endpoint={{
-                  value: editingProfile.config.baseUrl,
-                  placeholder: 'https://api.openai.com/v1',
-                  change: (baseUrl) => editProfile({ baseUrl }),
-                }}
-                apiKey={
-                  sharedKeyUnavailable
-                    ? undefined
-                    : {
-                        value: editingProfile.config.apiKey,
-                        placeholder:
-                          editingProfile.config.credentialOwner === 'saul'
-                            ? 'Replacement shared API key'
-                            : 'Optional for local models',
-                        change: (apiKey) => editProfile({ apiKey }),
-                      }
-                }
-                showKeyOption
-              />
-              {sharedKeyUnavailable ? (
-                <div className="row">
-                  <p className="small">
-                    This connection uses the shared API key. Connect the Saul helper to manage it.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => closeModal(() => showHelper())}
-                  >
-                    Credential helper
-                  </button>
-                </div>
-              ) : (
-                <p className="small muted">
-                  {editingProfile.config.credentialOwner === 'saul'
-                    ? 'The Saul helper stores this API key in the Keychain for Saul and EZ.'
-                    : 'This API key is stored in this Chrome profile.'}
-                </p>
-              )}
-              <p className="small muted">
-                Requests use this endpoint’s billing, separate from a ChatGPT plan.
-              </p>
-              <details>
-                <summary>Endpoint templates</summary>
-                <div className="row settings-disclosure">
-                  {[
-                    ['OpenAI', 'https://api.openai.com/v1'],
-                    ['DeepSeek', 'https://api.deepseek.com/v1'],
-                    ['Ollama', 'http://localhost:11434/v1'],
-                    ['OpenRouter', 'https://openrouter.ai/api/v1'],
-                  ].map(([name, baseUrl]) => (
-                    <button
-                      type="button"
-                      className="btn"
-                      key={name}
-                      onClick={() => editProfile({ baseUrl })}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-              </details>
-              <p className="small muted standard-only">
-                Changing endpoint origin clears this connection’s key. Save does not send a test
-                request.
-              </p>
-            </fieldset>
+            <p className="small muted">
+              {editingProfile.config.credentialOwner === 'saul'
+                ? 'The Saul helper stores this API key in the Keychain for Saul and EZ.'
+                : 'This API key is stored in this Chrome profile.'}
+            </p>
           )}
-        </SettingsDialog>
+          <p className="small muted">
+            Requests use this endpoint’s billing, separate from a ChatGPT plan.
+          </p>
+          <details>
+            <summary>Endpoint templates</summary>
+            <div className="row settings-disclosure">
+              {[
+                ['OpenAI', OPENAI_API_BASE],
+                ['DeepSeek', 'https://api.deepseek.com/v1'],
+                ['Ollama', 'http://localhost:11434/v1'],
+                ['OpenRouter', 'https://openrouter.ai/api/v1'],
+              ].map(([name, baseUrl]) => (
+                <button
+                  type="button"
+                  className="btn"
+                  key={name}
+                  onClick={() => editProfile({ baseUrl })}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </details>
+          <p className="small muted standard-only">
+            Changing endpoint origin clears this connection’s key. Save does not send a test
+            request.
+          </p>
+        </SettingsEditorDialog>
       )}
     </section>
   );

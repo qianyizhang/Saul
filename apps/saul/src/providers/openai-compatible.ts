@@ -1,3 +1,4 @@
+import { isOpenAIChatEndpoint } from '../../shared/model/connection.ts';
 import { eventData } from '../../shared/protocol/sse.mts';
 import { isRecord } from '../../shared/model/value.mts';
 import { IncompleteGeneration, type ModelEvent } from '../../shared/model/model-events.ts';
@@ -21,12 +22,7 @@ export async function* streamOpenAICompatible(
   signal?: AbortSignal,
 ): AsyncGenerator<ModelEvent, void, unknown> {
   if (config.credentialOwner === 'saul') {
-    if (
-      !config.connectionKey &&
-      !['https://api.openai.com/v1', 'https://api.openai.com/v1/chat/completions'].includes(
-        config.baseUrl.replace(/\/+$/, ''),
-      )
-    )
+    if (!config.connectionKey && !isOpenAIChatEndpoint(config.baseUrl))
       throw new Error('The shared OpenAI credential cannot be used with a different endpoint.');
     for await (const event of credentialEvents(
       {

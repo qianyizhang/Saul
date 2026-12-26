@@ -1,6 +1,6 @@
 import { installCredentialPort } from './credential-port.ts';
 import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
-import { openPresetModal, settingsSection } from './driver.ts';
+import { openPresetModal, openSettings, settingsSection } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import {
   explainSelection,
@@ -184,7 +184,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
     },
   );
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openPresetModal(popup, /^Current\b/);
   const dialog = popup.getByRole('dialog');
   await dialog.getByLabel('Connection', { exact: true }).selectOption('gpt-plan');
@@ -198,7 +198,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openPresetModal(popup, /^Current\b/);
   await expect(dialog.getByLabel('Connection', { exact: true })).toHaveValue('gpt-plan');
   await expect(dialog.getByLabel('ChatGPT model', { exact: true })).toHaveValue(
@@ -368,8 +368,7 @@ test('missing signed credential helper preserves local settings and offers recov
       async () => (await chrome.storage.local.get('saul_user_settings')).saul_user_settings,
     );
   const before = await saved();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Connections');
+  await openSettings(popup, 'Connections');
   await popup.getByRole('button', { name: 'Connect to Saul', exact: true }).click();
   await expect(
     popup.getByRole('alert').filter({ hasText: 'Chrome couldn’t find Saul’s credential helper' }),

@@ -1,3 +1,4 @@
+import { OPENAI_API_BASE } from '../../../shared/model/connection.ts';
 import { ControlLabel } from '../../ui/ControlLabel';
 import type { SettingsOperations } from '../draft';
 import { ConnectionForm } from './ConnectionForm';
@@ -137,7 +138,7 @@ function ConnectionRow({
     connection.kind === 'chatgpt-plan'
       ? (status?.identity ?? logout?.account.label) ||
         (connection.accountId ? 'Loading account…' : 'No account selected')
-      : `${connection.baseUrl ?? 'https://api.openai.com/v1'}${status?.keySuffix ? ` · sk-***${status.keySuffix}` : ''}`;
+      : `${connection.baseUrl ?? OPENAI_API_BASE}${status?.keySuffix ? ` · sk-***${status.keySuffix}` : ''}`;
   return (
     <article ref={row} tabIndex={-1} className="connection-row" aria-label={connection.name}>
       <div className="row between">

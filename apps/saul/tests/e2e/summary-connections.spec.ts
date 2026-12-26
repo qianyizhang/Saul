@@ -2,7 +2,7 @@ import { sample } from '../helpers/shared-action.ts';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures.ts';
 import { summaryPanelDriver } from './summary-panel-driver.ts';
-import { settingsSection, summaryMore } from './driver.ts';
+import { openSettings, settingsSection, summaryMore } from './driver.ts';
 import { openDigestReader } from './digest-fixture.ts';
 import {
   installSharedSummary,
@@ -216,8 +216,7 @@ test('reopening the same native panel restores pending setup after a preset beco
     await expect.poll(panelCount).toBe(0);
     await panel.detach();
 
-    await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Actions');
+    await openSettings(popup, 'Actions');
     const model = popup.getByLabel('Default Model Preset', { exact: true });
     await model.selectOption(home.id);
     await expect(model).toHaveValue(home.id);
@@ -260,8 +259,7 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
 }) => {
   const { worker, context, popup } = await sandbox.launch();
   await installSharedSummary(worker, connections, [home, work], true);
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Actions');
+  await openSettings(popup, 'Actions');
   await expect(popup.getByLabel('Page action', { exact: true })).toHaveValue('');
   await expect(popup.getByLabel('Summary connection', { exact: true })).toHaveCount(0);
   const model = popup.getByLabel('Default Model Preset', { exact: true });

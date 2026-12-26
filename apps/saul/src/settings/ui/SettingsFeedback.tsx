@@ -1,3 +1,5 @@
+import { SettingsDialog } from '../../ui/SettingsDialog';
+import { SettingsRecovery } from './SettingsRecovery';
 import { ControlLabel } from '../../ui/ControlLabel';
 import type { ReactNode, Ref } from 'react';
 import { ControlIcon } from '../../ui/ControlIcon';
@@ -6,8 +8,9 @@ import type { useProviderTest } from './useProviderTest';
 import type { SettingsSection } from './settings-sections';
 import { SettingsError } from './SettingsError';
 
-export type SaveState = Pick<
-  ReturnType<typeof useSettingsEditor>,
+type Editor = ReturnType<typeof useSettingsEditor>;
+type SaveState = Pick<
+  Editor,
   'dirty' | 'saved' | 'saving' | 'blocked' | 'recoveryNotice' | 'save' | 'reviewLatest' | 'reload'
 >;
 export type ProviderTestState = Pick<
@@ -76,7 +79,7 @@ function feedback(
   return { busy, testing, notices, review };
 }
 
-export function SettingsModalFooter({
+function SettingsModalFooter({
   left,
   onCancel,
   onSave,
@@ -110,6 +113,67 @@ export function SettingsModalFooter({
         </div>
       </div>
     </div>
+  );
+}
+
+export type DialogEditor = Pick<
+  Editor,
+  'actions' | 'review' | 'applyReview' | 'cancelReview' | 'chromeError'
+> & {
+  draft: SaveState;
+  error: string;
+  close: (after?: () => void) => void;
+  save: () => Promise<void>;
+};
+
+export function SettingsEditorDialog({
+  title,
+  editor,
+  providerTest,
+  speechBusy,
+  disabled,
+  left,
+  children,
+}: {
+  title: string;
+  editor: DialogEditor;
+  providerTest?: ProviderTestState;
+  speechBusy?: boolean;
+  disabled?: boolean;
+  left?: ReactNode;
+  children: ReactNode;
+}) {
+  const { draft, error, chromeError, review, applyReview, cancelReview } = editor;
+  const busy = draft.saving || !!providerTest?.testing;
+  const close = () => editor.close();
+  return (
+    <SettingsDialog
+      title={title}
+      busy={busy}
+      onClose={close}
+      footer={
+        !review && (
+          <SettingsModalFooter
+            draft={draft}
+            providerTest={providerTest}
+            error={error}
+            chromeError={chromeError}
+            speechBusy={speechBusy}
+            left={left}
+            onCancel={close}
+            onSave={() => void editor.save()}
+          />
+        )
+      }
+    >
+      {review ? (
+        <SettingsRecovery review={review} error={error} apply={applyReview} cancel={cancelReview} />
+      ) : (
+        <fieldset className="stack settings-fields" disabled={busy || disabled}>
+          {children}
+        </fieldset>
+      )}
+    </SettingsDialog>
   );
 }
 

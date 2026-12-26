@@ -103,11 +103,15 @@ export async function openFirstPageExplanation(page: Page): Promise<void> {
     .click();
 }
 
-/** Navigate through the same settings sections as a user, preserving the mounted draft. */
-export async function settingsSection(
-  page: Page,
-  section: 'Models' | 'Actions' | 'Preferences' | 'Connections',
-): Promise<void> {
+type SettingsSection = 'Models' | 'Actions' | 'Preferences' | 'Connections';
+
+export async function openSettings(page: Page, section?: SettingsSection): Promise<void> {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  if (section) await settingsSection(page, section);
+}
+
+/** Switch sections without leaving Settings or discarding the mounted draft. */
+export async function settingsSection(page: Page, section: SettingsSection): Promise<void> {
   await page
     .getByRole('navigation', { name: 'Settings sections' })
     .getByRole('button', { name: section, exact: true })

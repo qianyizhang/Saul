@@ -143,26 +143,30 @@ it('uses the frozen managed API connection for discovery and generation, and blo
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('sends a historical top-level-only signed OpenAI request without a new connection or catalog lookup', async () => {
-  const { requests, fetch } = transport();
-  const value = settings();
-  value.profiles![0]!.config.credentialOwner = 'saul';
-  const { choices } = preparePreset(value, preset);
-  const original: ModelRequest = { ...choices, credentialOwner: 'saul', ...prompts };
-  delete original.remote.credentialOwner;
-  const retry = prepareFrozenPreset(value, original);
-  await generate(retry.input, retry.credential);
-  expect(requests).toMatchObject([{ action: 'api-chat', model: preset.model, ...prompts }]);
-  expect(requests[0]).not.toHaveProperty('connectionKey');
-  expect(fetch).not.toHaveBeenCalled();
-  await expect(
-    streamModel(
-      { ...original, remote: { ...original.remote, baseUrl: 'https://wrong.test/v1' } },
-      '',
-    ).next(),
-  ).rejects.toThrow('saved connection');
-  expect(requests).toHaveLength(1);
-});
+it.each(['https://api.openai.com/v1', 'https://api.openai.com/v1/chat/completions/'])(
+  'retries a historical top-level-only signed request at %s without a new connection or catalog lookup',
+  async (baseUrl) => {
+    const { requests, fetch } = transport();
+    const value = settings();
+    value.profiles![0]!.config.credentialOwner = 'saul';
+    value.profiles![0]!.config.baseUrl = baseUrl;
+    const { choices } = preparePreset(value, preset);
+    const original: ModelRequest = { ...choices, credentialOwner: 'saul', ...prompts };
+    delete original.remote.credentialOwner;
+    const retry = prepareFrozenPreset(value, original);
+    await generate(retry.input, retry.credential);
+    expect(requests).toMatchObject([{ action: 'api-chat', model: preset.model, ...prompts }]);
+    expect(requests[0]).not.toHaveProperty('connectionKey');
+    expect(fetch).not.toHaveBeenCalled();
+    await expect(
+      streamModel(
+        { ...original, remote: { ...original.remote, baseUrl: 'https://wrong.test/v1' } },
+        '',
+      ).next(),
+    ).rejects.toThrow('saved connection');
+    expect(requests).toHaveLength(1);
+  },
+);
 
 it('keeps a browser-owned retry on the same frozen endpoint, model and profile', async () => {
   const { connect, fetch } = transport();

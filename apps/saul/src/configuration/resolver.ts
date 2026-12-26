@@ -1,3 +1,9 @@
+import {
+  OPENAI_API_BASE,
+  isOpenAIBase,
+  isOpenAIChatEndpoint,
+  isLoopbackHost,
+} from '../../shared/model/connection.ts';
 import type { ModelPreset } from '../../shared/model/presets.ts';
 import { configurationFor, type Configuration } from './definition';
 import {
@@ -7,7 +13,6 @@ import {
   validateEndpoint,
   type FrozenModel,
 } from '../../shared/model/execution-route.ts';
-import { officialOpenAI } from '../../shared/protocol/credentials-contract.mts';
 import { inspectPreset, type PresetInspection } from './inspect';
 import { activeConnections } from './connections';
 
@@ -48,9 +53,6 @@ function validateSelection(
     throw new Error('Enter a model name available from this provider.');
   return endpoint;
 }
-function loopback(endpoint: URL) {
-  return ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
-}
 
 function resolveSelection(
   settings: Configuration,
@@ -64,9 +66,9 @@ function resolveSelection(
     const capability = preset.capability === 'draw' ? 'Draw' : 'Speak';
     if (preset.provider !== 'openai-compatible' || connection?.kind !== 'openai-api')
       throw new Error(`${capability} requires an OpenAI API connection. Open Connections.`);
-    if (selected.remote.baseUrl.replace(/\/+$/, '') !== 'https://api.openai.com/v1')
+    if (!isOpenAIBase(selected.remote.baseUrl))
       throw new Error(
-        `${capability} requires a connection to https://api.openai.com/v1. Choose it in Connections.`,
+        `${capability} requires a connection to ${OPENAI_API_BASE}. Choose it in Connections.`,
       );
     if (
       preset.capability === 'speak' &&
@@ -151,14 +153,14 @@ function credentialForChoices(settings: Configuration, input: FrozenModel): stri
   if (route.binding.kind === 'connection') {
     const key = route.binding.key;
     const connection = activeConnections(settings).find((item) => item.key === key);
-    const bound = connection?.baseUrl ?? 'https://api.openai.com/v1';
+    const bound = connection?.baseUrl ?? OPENAI_API_BASE;
     if (
       connection?.kind !== 'openai-api' ||
       (route.endpoint !== bound &&
         !(
           key === 'openai-api' &&
-          bound === 'https://api.openai.com/v1' &&
-          officialOpenAI(route.endpoint)
+          bound === OPENAI_API_BASE &&
+          isOpenAIChatEndpoint(route.endpoint)
         ))
     )
       throw new Error(SELECT_NEW_PRESET);
@@ -175,7 +177,7 @@ function credentialForChoices(settings: Configuration, input: FrozenModel): stri
   if (route.owner === 'saul') return '';
   if (!selected.profileId || selected.profileId !== route.binding.id)
     throw new Error(SELECT_NEW_PRESET);
-  if (!selected.remote.apiKey && !loopback(endpoint))
+  if (!selected.remote.apiKey && !isLoopbackHost(endpoint.hostname))
     throw new MissingApiKeyError(selected.profileId);
   return selected.remote.apiKey;
 }

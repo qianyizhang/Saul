@@ -1,6 +1,6 @@
+import { validConnectionKey } from '../../shared/model/connection.ts';
 import { isRecord } from '../../shared/model/value.mts';
 import {
-  validConnectionKey,
   validConnectionToken,
   validSetupFence,
 } from '../../shared/protocol/connection-coordination.mts';

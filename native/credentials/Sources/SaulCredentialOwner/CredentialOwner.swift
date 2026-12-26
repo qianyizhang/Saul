@@ -328,7 +328,7 @@ import SaulNativeValues
       case .api:
         let connection = try await apiAdmission(
           connectionKey: request.connectionKey, model: request.model, capability: .write)
-        if connection.endpoint != "https://api.openai.com/v1" {
+        if connection.endpoint != ConnectionDefinition.openAIEndpoint {
           try await streamCompatible(request, connection: connection)
         } else {
           try await streamResponses(

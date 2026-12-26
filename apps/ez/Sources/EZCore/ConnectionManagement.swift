@@ -12,7 +12,7 @@ extension ConnectionDefinition {
         let route =
             kind == .chatGPTPlan
             ? "ChatGPT plan"
-            : endpoint == "https://api.openai.com/v1" ? "OpenAI API" : endpoint
+            : isOfficialOpenAI ? "OpenAI API" : endpoint
         return name == route ? name : "\(name) · \(route)"
     }
 

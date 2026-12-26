@@ -339,7 +339,7 @@ public struct Configuration: Codable, Equatable {
             try action.validateInputs()
         }
         for preset in presets {
-            guard preset.connectionKey.range(of: "^[a-z][a-z0-9-]{0,63}$", options: .regularExpression) != nil
+            guard ConnectionDefinition.validKey(preset.connectionKey)
             else { throw EZError("Invalid preset connection key.") }
             if let image = preset.imageOptions { try image.validate() }
             if let speech = preset.speechOptions { try speech.validate() }

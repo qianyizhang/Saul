@@ -1,4 +1,4 @@
-import { apiConnections, openPresetModal, readingMore, settingsSection } from './driver.ts';
+import { apiConnections, openPresetModal, openSettings, readingMore } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer } from './support.ts';
 import { seedPersistedHistory } from './database-harness.ts';
@@ -65,7 +65,7 @@ test('provider profiles preserve their own credentials and clear keys across ori
   fixtureServer,
 }) => {
   const { popup } = await sandbox.launch();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await apiConnections(popup);
   const dialog = popup.getByRole('dialog');
   await dialog.getByLabel('Endpoint profile name', { exact: true }).fill('Local test');
@@ -83,7 +83,7 @@ test('provider profiles preserve their own credentials and clear keys across ori
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await apiConnections(popup, 'Local test');
   await expect(dialog.getByPlaceholder('Optional for local models')).toHaveValue('fixture-key-one');
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -159,8 +159,7 @@ test('unreadable settings show an error instead of an editable default profile',
       throw new Error('Storage unavailable');
     };
   });
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
+  await openSettings(popup, 'Models');
   await expect(popup.getByRole('alert')).toContainText('Could not read saved settings');
   await expect(popup.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
   await expect(popup.getByRole('button', { name: 'Back up and reset settings' })).toHaveCount(0);
@@ -175,8 +174,7 @@ test('malformed settings expose their field error and require explicit backup be
     async (settings) => chrome.storage.local.set({ saul_user_settings: settings }),
     invalid,
   );
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
+  await openSettings(popup, 'Models');
   await expect(popup.getByRole('alert')).toContainText(
     'Saved provider temperature must be a finite number',
   );
@@ -278,8 +276,7 @@ test('workspace navigation protects drafts and offers only available connections
   sandbox,
 }) => {
   const { popup } = await sandbox.launch();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
+  await openSettings(popup, 'Models');
   await expect(popup.getByRole('link', { name: 'Open full workspace' })).toHaveAttribute(
     'href',
     /library\.html#settings$/,
@@ -314,7 +311,7 @@ test('save locks the draft; provider tests lock provider fields and remain cance
   try {
     const { popup, worker } = await sandbox.launch();
     await configureFixtureProvider(popup, server.origin);
-    await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(popup);
     await openPresetModal(popup, /^Current\b/);
     const dialog = popup.getByRole('dialog');
     await dialog.getByLabel('Model options and tests', { exact: true }).click();

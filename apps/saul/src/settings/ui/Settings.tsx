@@ -64,7 +64,7 @@ export function Settings({
     wasReviewing.current = !!draft.review;
   }, [draft.review, draft.blocked, modal]);
   const providerTest = useProviderTest();
-  const { testing, notice } = providerTest;
+  const { testing } = providerTest;
   const [presetSearch, setPresetSearch] = useState('');
   const [connectionTarget, setConnectionTarget] = useState<{
     key: string;
@@ -223,11 +223,17 @@ export function Settings({
     reviewLatest: draft.reviewLatest,
     reload: draft.reload,
   };
-  const providerTestState = {
-    testing,
-    notice,
-    stop: providerTest.stop,
-    clear: providerTest.clear,
+
+  const editor = {
+    draft: saveState,
+    actions: draft.actions,
+    error,
+    chromeError: draft.chromeError,
+    review: draft.review,
+    applyReview: draft.applyReview,
+    cancelReview: draft.cancelReview,
+    close: closeModal,
+    save: saveModal,
   };
   if (!loaded)
     return error ? (
@@ -295,7 +301,7 @@ export function Settings({
             ))}
           {settings.sharedCredentials !== 'saul' || linkedProfile ? (
             <BrowserLocalConnections
-              actions={draft.actions}
+              editor={editor}
               settings={settings}
               initialProfileId={linkedProfile?.id}
               target={connectionTarget}
@@ -312,14 +318,6 @@ export function Settings({
               }
               openProfileModal={openProfileModal}
               openConnectionModal={openConnectionModal}
-              closeModal={closeModal}
-              onSave={saveModal}
-              draft={saveState}
-              error={error}
-              chromeError={draft.chromeError}
-              review={draft.review}
-              applyReview={draft.applyReview}
-              cancelReview={draft.cancelReview}
               edit={draft.edit}
               commitEdit={draft.commitEdit}
               disabled={locked}
@@ -358,7 +356,7 @@ export function Settings({
             />
           </section>
           <PresetSettings
-            actions={draft.actions}
+            editor={editor}
             presets={configuration.presets}
             defaultPresetId={defaultPreset?.id}
             selectedPresetId={draft.selectedPresetId}
@@ -372,8 +370,6 @@ export function Settings({
             visible={section === 'models'}
             modalMode={modal?.kind === 'preset' ? modal.mode : undefined}
             openModal={openPresetModal}
-            closeModal={closeModal}
-            onSave={saveModal}
             onRemove={() =>
               selectedPreset &&
               confirmRemoval(
@@ -382,18 +378,11 @@ export function Settings({
                 isSharedPreset(selectedPreset, settings.sharedPresetRevision),
               )
             }
-            draft={saveState}
-            providerTest={providerTestState}
-            error={error}
-            chromeError={draft.chromeError}
-            review={draft.review}
-            applyReview={draft.applyReview}
-            cancelReview={draft.cancelReview}
+            providerTest={providerTest}
             locked={locked}
             speechBusy={speechBusy}
             edit={draft.edit}
             search={{ value: presetSearch, change: setPresetSearch }}
-            clearTest={providerTest.clear}
             test={test}
             onSpeechBusy={setSpeechBusy}
             openConnections={(connectionKey) => {
@@ -402,24 +391,16 @@ export function Settings({
             }}
           />
           <ActionsSection
-            actions={draft.actions}
+            editor={editor}
             visible={section === 'reading'}
             configuration={configuration}
             recipeId={draft.selectedRecipeId}
             initialActionId={initialActionId}
             modalMode={modal?.kind === 'action' ? modal.mode : undefined}
             openModal={openActionModal}
-            closeModal={() => closeModal()}
-            onSave={saveModal}
             onRemove={(recipe) =>
               confirmRemoval('remove-recipe', recipe.name, !!recipe.sharedTarget)
             }
-            draft={saveState}
-            error={error}
-            chromeError={draft.chromeError}
-            review={draft.review}
-            applyReview={draft.applyReview}
-            cancelReview={draft.cancelReview}
             responseLanguage={settings.responseLanguage}
             contextPolicy={settings.contextPolicy}
             onEdit={draft.edit}
@@ -511,7 +492,7 @@ export function Settings({
         {!modal && (
           <SettingsFeedback
             draft={saveState}
-            providerTest={providerTestState}
+            providerTest={providerTest}
             error={error}
             chromeError={draft.chromeError}
             speechBusy={speechBusy}

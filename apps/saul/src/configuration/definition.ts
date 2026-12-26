@@ -1,3 +1,4 @@
+import { OPENAI_API_BASE } from '../../shared/model/connection.ts';
 import { activeConnections } from './connections.ts';
 import { EXPLAIN_RECIPE_ID } from '../../shared/model/action-ids.ts';
 import {
@@ -348,7 +349,7 @@ const DEFAULT_CONNECTION_SETTINGS: Configuration = {
   connections: structuredClone([...DEFAULT_CONNECTIONS]),
   activeProvider: 'openai-compatible',
   openaiCompatible: {
-    baseUrl: 'https://api.openai.com/v1',
+    baseUrl: OPENAI_API_BASE,
     apiKey: '',
     model: '',
     temperature: 0.3,

@@ -1,4 +1,4 @@
-import { configureFixtureProvider, settingsSection, summaryMore } from './driver.ts';
+import { configureFixtureProvider, openSettings, settingsSection, summaryMore } from './driver.ts';
 import { test, expect } from './fixtures';
 import { installDigestProvider, openDigestReader } from './digest-fixture';
 import { actionHelperFixture } from './action-helper-fixture';
@@ -17,8 +17,7 @@ test('unsubmitted Call fields survive navigation and reload without a model call
   const initialRequests = fixtureServer.requests.length;
   const { popup } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Actions');
+  await openSettings(popup, 'Actions');
   await popup.getByRole('button', { name: 'Customize Scripts', exact: true }).click();
   await popup.getByLabel('Call request', { exact: true }).fill('Keep this unsent request 中文.');
   await popup.getByLabel('Local module and recovery', { exact: true }).click();
@@ -29,8 +28,7 @@ test('unsubmitted Call fields survive navigation and reload without a model call
     .last()
     .click();
   await popup.getByRole('button', { name: 'History', exact: true }).click();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Actions');
+  await openSettings(popup, 'Actions');
   await popup.getByRole('button', { name: 'Customize Scripts', exact: true }).click();
   await expect(popup.getByLabel('Call request', { exact: true })).toHaveValue(
     'Keep this unsent request 中文.',
@@ -111,8 +109,7 @@ test('call status recovers before and during a build, preserving the draft', asy
         return original(input);
       }) as typeof chrome.runtime.sendMessage;
     });
-    await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Actions');
+    await openSettings(popup, 'Actions');
     const initial = popup.getByRole('alert').filter({ hasText: 'initial fixture status' });
     await expect(initial).toBeVisible();
     await expect(initial).toHaveCount(0);
@@ -185,8 +182,7 @@ test('The reader uses the saved shared selection when Chrome cannot mirror the c
         source: 'export default () => "# Shared choice in use";',
       }),
     });
-    await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Actions');
+    await openSettings(popup, 'Actions');
     await popup.getByLabel('Customize Scripts', { exact: true }).click();
     await popup.getByRole('button', { name: 'Save and select' }).click();
     await expect(popup.getByLabel('Page action').locator('option:checked')).toHaveText(
@@ -235,8 +231,7 @@ test('creates and explicitly loads a real local action, renders safely, isolates
     let { worker, context, popup } = await sandbox.launch();
     await helper.install(worker);
     await configureFixtureProvider(popup, fixtureServer.origin);
-    await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Actions');
+    await openSettings(popup, 'Actions');
     const summaryModel = popup.getByLabel('Default Model Preset', { exact: true });
     await summaryModel.selectOption('preset-current');
     await expect

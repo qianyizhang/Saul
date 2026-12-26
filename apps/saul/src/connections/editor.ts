@@ -1,3 +1,4 @@
+import { OPENAI_API_BASE } from '../../shared/model/connection.ts';
 import { writeClipboard } from '../../browser/clipboard';
 import {
   validConnectionEndpoint,
@@ -23,7 +24,6 @@ import { nextName } from '../settings/draft';
 import type { ConnectionChange } from '../settings/connection-management';
 
 type Logout = PlanResults['logout'];
-const officialEndpoint = 'https://api.openai.com/v1';
 type SetupFields = {
   kind: 'plan' | 'api' | 'custom';
   name: string;
@@ -200,14 +200,14 @@ export function createConnectionEditor(options: ConnectionEditorOptions) {
       fields: {
         kind:
           connection?.kind === 'openai-api'
-            ? connection.baseUrl && connection.baseUrl !== officialEndpoint
+            ? connection.baseUrl && connection.baseUrl !== OPENAI_API_BASE
               ? 'custom'
               : 'api'
             : 'plan',
         name: connection?.name ?? '',
         accountId: connection?.accountId ?? '',
         key: '',
-        endpoint: connection?.baseUrl ?? officialEndpoint,
+        endpoint: connection?.baseUrl ?? OPENAI_API_BASE,
       },
     });
     if (draft?.fields.kind === 'plan') void refreshAccounts();
@@ -283,7 +283,7 @@ export function createConnectionEditor(options: ConnectionEditorOptions) {
         };
       } else {
         const url =
-          fields.kind === 'api' ? officialEndpoint : fields.endpoint.trim().replace(/\/+$/, '');
+          fields.kind === 'api' ? OPENAI_API_BASE : fields.endpoint.trim().replace(/\/+$/, '');
         if (!validConnectionEndpoint(url))
           throw new Error(
             'Use HTTPS, or HTTP on localhost, without credentials or query parameters.',
@@ -527,7 +527,7 @@ export function createConnectionEditor(options: ConnectionEditorOptions) {
           await credentialCall({
             action: 'connection-key-remove',
             connectionKey: connection.key,
-            endpoint: connection.baseUrl ?? officialEndpoint,
+            endpoint: connection.baseUrl ?? OPENAI_API_BASE,
           });
       });
       if (active) {

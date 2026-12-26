@@ -11,7 +11,10 @@ public struct ConnectionDefinition: Codable, Equatable, Identifiable, Sendable {
   public let kind: GenerationProviderID
   public var accountId: String?
   public var baseUrl: String?
-  public var endpoint: String { baseUrl ?? "https://api.openai.com/v1" }
+
+  public static let openAIEndpoint = "https://api.openai.com/v1"
+  public var endpoint: String { baseUrl ?? Self.openAIEndpoint }
+  public var isOfficialOpenAI: Bool { kind == .openAIAPI && endpoint == Self.openAIEndpoint }
   public var id: String { key }
 
   /// A name change does not redirect generation; account or endpoint changes do.
@@ -20,8 +23,7 @@ public struct ConnectionDefinition: Codable, Equatable, Identifiable, Sendable {
       && endpoint == other.endpoint
   }
   public var capabilities: [ActionCapability] {
-    kind == .chatGPTPlan || endpoint != "https://api.openai.com/v1"
-      ? [.write] : [.write, .draw, .speak]
+    isOfficialOpenAI ? [.write, .draw, .speak] : [.write]
   }
   public init(
     key: String, name: String, kind: GenerationProviderID, accountId: String? = nil,
@@ -53,7 +55,7 @@ public struct ConnectionDefinition: Codable, Equatable, Identifiable, Sendable {
       Set(values.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }).count
         == values.count,
       values.allSatisfy({
-        $0.key.range(of: "^[a-z][a-z0-9-]{0,63}$", options: .regularExpression) != nil
+        Self.validKey($0.key)
           && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
           && $0.name.utf16.count <= 80
           && ($0.accountId == nil
@@ -66,6 +68,13 @@ public struct ConnectionDefinition: Codable, Equatable, Identifiable, Sendable {
         "Connections need unique keys and names. Keys use lowercase letters, digits and hyphens.")
     }
   }
+
+  public static func validKey(_ key: String) -> Bool {
+    key.range(of: "^[a-z][a-z0-9-]{0,63}$", options: .regularExpression) != nil
+  }
+  public static func isLoopbackHost(_ host: String?) -> Bool {
+    ["localhost", "127.0.0.1", "[::1]", "::1"].contains(host ?? "")
+  }
   public static func validEndpoint(_ value: String) -> Bool {
     guard value.utf8.count <= 2048, let url = URL(string: value), let host = url.host,
       !host.isEmpty,
@@ -75,7 +84,7 @@ public struct ConnectionDefinition: Codable, Equatable, Identifiable, Sendable {
       !value.hasSuffix("/")
     else { return false }
     return url.scheme == "https"
-      || (url.scheme == "http" && ["localhost", "127.0.0.1", "[::1]", "::1"].contains(host))
+      || (url.scheme == "http" && isLoopbackHost(host))
   }
 }
 

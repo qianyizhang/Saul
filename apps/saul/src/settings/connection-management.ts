@@ -1,8 +1,9 @@
+import { OPENAI_API_BASE } from '../../shared/model/connection.ts';
 import {
   connectionCapabilities,
   type ConnectionDefinition,
 } from '../../shared/protocol/shared-presets-contract.mts';
-import type { ModelPreset } from '../../shared/model/presets.ts';
+import { usesSharedLibrary, type ModelPreset } from '../../shared/model/presets.ts';
 import { configurationFor, type Configuration } from '../configuration/definition';
 import type { SettingsValues } from './draft-storage';
 
@@ -25,8 +26,7 @@ export const presetCountLabel = (count: number) => `${count} ${count === 1 ? 'pr
 export function compatibleDestination(preset: ModelPreset, connection: ConnectionDefinition) {
   return (
     connectionCapabilities(connection).includes(preset.capability ?? 'write') &&
-    (connection.kind !== 'chatgpt-plan' ||
-      (!!connection.accountId && (preset.shared || preset.provider === 'chatgpt-plan')))
+    (connection.kind !== 'chatgpt-plan' || (!!connection.accountId && usesSharedLibrary(preset)))
   );
 }
 
@@ -34,7 +34,7 @@ export function connectionManagementLabel(connection: ConnectionDefinition) {
   const route =
     connection.kind === 'chatgpt-plan'
       ? 'ChatGPT plan'
-      : connection.baseUrl && connection.baseUrl !== 'https://api.openai.com/v1'
+      : connection.baseUrl && connection.baseUrl !== OPENAI_API_BASE
         ? connection.baseUrl
         : 'OpenAI API';
   return connection.name === route ? route : `${connection.name} · ${route}`;
@@ -84,7 +84,7 @@ export function changeConnection(
               ...preset,
               connectionKey: destination.key,
               provider: plan ? 'chatgpt-plan' : 'openai-compatible',
-              shared: preset.shared || preset.provider === 'chatgpt-plan',
+              shared: usesSharedLibrary(preset),
               profileId: plan ? undefined : (destination.localProfileId ?? destination.key),
             }
           : preset,

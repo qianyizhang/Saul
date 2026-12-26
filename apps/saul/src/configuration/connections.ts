@@ -1,3 +1,4 @@
+import { OPENAI_API_BASE, isOpenAIBase } from '../../shared/model/connection.ts';
 import type { ModelPreset } from '../../shared/model/presets.ts';
 import type { ConnectionDefinition } from '../../shared/protocol/shared-presets-contract.mts';
 import type { APIProfile, Configuration } from './definition';
@@ -72,9 +73,9 @@ export function selectLocalProfile(
 ): string | undefined {
   if (connection.kind !== 'openai-api') return;
   const active = localProfile(settings, settings.activeProfileId || 'default');
-  const official = 'https://api.openai.com/v1';
   const canAdopt =
-    (connection.baseUrl ?? official) === official &&
-    active?.config.baseUrl.replace(/\/+$/, '') === official;
+    (connection.baseUrl ?? OPENAI_API_BASE) === OPENAI_API_BASE &&
+    active &&
+    isOpenAIBase(active.config.baseUrl);
   return connection.localProfileId ?? (canAdopt ? active.id : undefined);
 }

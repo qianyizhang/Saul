@@ -1,4 +1,4 @@
-import { openActionModal } from './driver.ts';
+import { openActionModal, openSettings } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer, taggedAnswer } from './support.ts';
 import {
@@ -51,7 +51,7 @@ test('inspection matches the submitted request, retains literal output, and surv
   await expect(capturedText.locator('pre')).toHaveText('Gradient descent');
   await expect(capturedText.getByRole('button', { name: 'Copy Selected text' })).toBeVisible();
 
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openActionModal(popup, 'Explain');
   const actionDialog = popup.getByRole('dialog');
   await actionDialog.getByLabel('System instructions', { exact: true }).click();

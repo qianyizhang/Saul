@@ -1,4 +1,4 @@
-import { configureFixtureProvider, settingsSection, summaryMore } from './driver.ts';
+import { configureFixtureProvider, openSettings, settingsSection, summaryMore } from './driver.ts';
 import type { Page, Worker } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 import { installDigestProvider, openDigestReader } from './digest-fixture.ts';
@@ -34,8 +34,7 @@ async function requests(worker: Worker) {
   );
 }
 async function choosePdfProcessing(settings: Page, mode: 'local' | 'attachment') {
-  await settings.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(settings, 'Actions');
+  await openSettings(settings, 'Actions');
   await settings.getByLabel('PDF processing', { exact: true }).selectOption(mode);
   await expect(settings.getByLabel('PDF processing', { exact: true })).toHaveValue(mode);
 }
@@ -129,8 +128,7 @@ test('PDF processing saves through Settings; changing it preserves old results a
     await reviewShot(popup, `pdf-settings-${colorScheme}.png`);
   }
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Actions');
+  await openSettings(popup, 'Actions');
   await expect(popup.getByLabel('PDF processing', { exact: true })).toHaveValue('local');
   const reused = await openDigestReader(context, popup, worker, source.url());
   await expect(reused.getByRole('complementary', { name: 'Saved summary reused' })).toContainText(
@@ -192,8 +190,7 @@ test('a saved API preset needs local PDF parsing and receives the extracted text
       );
     });
   });
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Actions');
+  await openSettings(popup, 'Actions');
   const preset = popup.getByLabel('Default Model Preset', { exact: true });
   await preset.selectOption('preset-current');
   await expect(preset).toHaveValue('preset-current');

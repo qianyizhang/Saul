@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Recipe, ModelPreset } from './presets.ts';
+import { usesSharedLibrary, type Recipe, type ModelPreset } from './presets.ts';
 export const TEMPLATE_FIELDS = [
   'text',
   'context',
@@ -99,7 +99,7 @@ export function asSharedAction(r: Recipe): SharedAction {
   });
 }
 export const sharedWrite = (p: ModelPreset) =>
-  (p.provider === 'chatgpt-plan' || p.shared === true) && (p.capability ?? 'write') === 'write';
+  usesSharedLibrary(p) && (p.capability ?? 'write') === 'write';
 export function prepareText(action: SharedAction, text: string) {
   if (action.target.kind !== 'model') throw new Error('Agent execution is unavailable.');
   if (!text.trim()) throw new Error('Enter text to run this Action.');

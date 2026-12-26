@@ -1,4 +1,4 @@
-import { officialOpenAI } from '../../shared/protocol/credentials-contract.mts';
+import { isOpenAIChatEndpoint, isLoopbackHost } from '../../shared/model/connection.ts';
 import type { ConnectionCatalog } from '../../shared/protocol/connections-contract.mts';
 
 // Family policy describes the app's supported protocols, not a provider allowlist.
@@ -6,7 +6,7 @@ function modelCapabilities(
   endpoint: string,
   id: string,
 ): ConnectionCatalog['models'][number]['capabilities'] {
-  if (!officialOpenAI(endpoint)) return ['write'];
+  if (!isOpenAIChatEndpoint(endpoint)) return ['write'];
   if (id.startsWith('gpt-image-')) return ['draw'];
   if (id.startsWith('gpt-realtime')) return ['speak'];
   if (id.startsWith('gpt-') || /^o[0-9]/.test(id)) return ['write'];
@@ -17,7 +17,7 @@ export async function readLocalCatalog(
   { baseUrl, apiKey }: { baseUrl: string; apiKey?: string },
   signal: AbortSignal,
 ) {
-  if (!apiKey && !['localhost', '127.0.0.1', '[::1]'].includes(new URL(baseUrl).hostname))
+  if (!apiKey && !isLoopbackHost(new URL(baseUrl).hostname))
     throw new Error('Save an API key before loading this connection’s models.');
   const response = await fetch(
     `${baseUrl.replace(/\/+$/, '').replace(/\/chat\/completions$/, '')}/models`,

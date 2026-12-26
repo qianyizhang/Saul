@@ -1,3 +1,4 @@
+import { OPENAI_API_BASE, isLoopbackHost } from '../../shared/model/connection.ts';
 import { validConnectionStatus } from '../../shared/protocol/connections-contract.mts';
 import { isRecord } from '../../shared/model/value.mts';
 import {
@@ -298,8 +299,8 @@ export class ConnectionSetupCoordinator {
         base.phase === 'settings',
       );
       if (base.phase === 'credential' && base.definition.kind === 'openai-api' && !key) {
-        const host = URL.parse(base.definition.baseUrl ?? 'https://api.openai.com/v1')?.hostname;
-        if (!host || !['localhost', '127.0.0.1', '[::1]'].includes(host))
+        const host = URL.parse(base.definition.baseUrl ?? OPENAI_API_BASE)?.hostname;
+        if (!host || !isLoopbackHost(host))
           throw new Error('Enter the API key to submit the credential change again.');
       }
       if (connections === latest.settings.connections) {
@@ -338,14 +339,14 @@ export class ConnectionSetupCoordinator {
             const status = await credential({
               action: 'connection-key-save',
               connectionKey: c.key,
-              endpoint: c.baseUrl ?? 'https://api.openai.com/v1',
+              endpoint: c.baseUrl ?? OPENAI_API_BASE,
               key,
               setupToken: token,
             });
             if (
               !validConnectionStatus(status.connection) ||
               !status.connection.connected ||
-              status.connection.endpoint !== (c.baseUrl ?? 'https://api.openai.com/v1')
+              status.connection.endpoint !== (c.baseUrl ?? OPENAI_API_BASE)
             )
               throw new Error('The helper did not confirm the key for this endpoint.');
           } else if (attempt.confirmedName && c.accountId) {
@@ -393,7 +394,7 @@ export class ConnectionSetupCoordinator {
         );
       return;
     }
-    const endpoint = definition.baseUrl ?? 'https://api.openai.com/v1';
+    const endpoint = definition.baseUrl ?? OPENAI_API_BASE;
     const reply = await credential({
       action: 'connection-key-status',
       connectionKey: definition.key,

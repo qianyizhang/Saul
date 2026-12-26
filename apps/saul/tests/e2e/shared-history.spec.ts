@@ -1,4 +1,4 @@
-import { settingsSection } from './driver.ts';
+import { openSettings } from './driver.ts';
 import { test, expect } from '@playwright/test';
 import { createSandbox } from './support';
 import { runDatabaseFixture } from './database-harness';
@@ -65,8 +65,7 @@ test('History Read gates both tools on every call and can be revoked', async ({}
     const search = () => call('saul_history_search', { query: 'Shared native' });
     const read = () => call('saul_history_read', { id });
     expect((await read()).error).toContain('Local tool access');
-    await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Preferences');
+    await openSettings(popup, 'Preferences');
     const master = popup.getByRole('checkbox', { name: 'Local tool access', exact: true });
     const history = popup.getByRole('checkbox', { name: /History Read/ });
     await expect(history).toBeHidden();

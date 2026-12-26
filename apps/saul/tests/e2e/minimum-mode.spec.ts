@@ -1,4 +1,4 @@
-import { apiConnections } from './driver.ts';
+import { apiConnections, openSettings } from './driver.ts';
 import { settingsSection } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer } from './support.ts';
@@ -85,8 +85,7 @@ test('Min Mode defaults on, updates open surfaces, and persists independently of
 
   ({ popup, context } = await sandbox.launch());
   await expect(popup.locator('main')).toHaveAttribute('data-minimum', 'false');
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Preferences');
+  await openSettings(popup, 'Preferences');
   await expect(popup.getByRole('checkbox', { name: 'Min Mode', exact: false })).not.toBeChecked();
   const restoredArticle = await context.newPage();
   await restoredArticle.goto(fixtureServer.origin + '/article');
@@ -105,8 +104,7 @@ test('appearance failure is visible and an unreadable provider record does not b
   await popup.evaluate(() =>
     chrome.storage.local.set({ saul_user_settings: { activeProvider: 'unknown' } }),
   );
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
+  await openSettings(popup, 'Models');
   await expect(popup.getByRole('alert')).toContainText('Saved provider is not supported');
   await settingsSection(popup, 'Preferences');
   const toggle = popup.getByRole('checkbox', { name: 'Min Mode', exact: false });
@@ -135,8 +133,7 @@ test('a failed appearance save preserves a newer preference from another surface
   sandbox,
 }) => {
   const { popup, context } = await sandbox.launch();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
+  await openSettings(popup, 'Models');
   const other = await context.newPage();
   await other.goto(popup.url().replace('popup.html', 'library.html'));
   await popup.evaluate(() => {

@@ -14,7 +14,7 @@ extension SharedAuthStorage {
   }
   func apiConnection(_ id: String) throws -> APIConnection {
     if id == "openai-api" {
-      return APIConnection(endpoint: "https://api.openai.com/v1", key: try apiKey())
+      return APIConnection(endpoint: ConnectionDefinition.openAIEndpoint, key: try apiKey())
     }
     guard let record = try connectionRecords()[id] else {
       throw CredentialStorageError("Set up this connection in Settings → Connections.")
@@ -55,7 +55,7 @@ extension SharedAuthStorage {
       throw CredentialStorageError(
         "Use HTTPS, or HTTP on localhost, without credentials or query parameters.")
     }
-    if id == "openai-api", endpoint != "https://api.openai.com/v1" {
+    if id == "openai-api", endpoint != ConnectionDefinition.openAIEndpoint {
       throw CredentialStorageError("The built-in OpenAI connection has a fixed endpoint.")
     }
   }
@@ -75,7 +75,7 @@ extension SharedAuthStorage {
     if let key {
       guard key.utf8.count <= 512, key.utf8.allSatisfy({ $0 > 32 && $0 < 127 }),
         !key.isEmpty
-          || ["localhost", "127.0.0.1", "::1", "[::1]"].contains(URL(string: endpoint)?.host ?? "")
+          || ConnectionDefinition.isLoopbackHost(URL(string: endpoint)?.host)
       else {
         throw CredentialStorageError("Enter a key without spaces. Local endpoints may omit it.")
       }

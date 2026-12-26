@@ -209,7 +209,7 @@ extension CredentialOwner {
       } else {
         record = try storage.apiConnection("openai-api")
       }
-      if capability != .write, record.endpoint != "https://api.openai.com/v1" {
+      if capability != .write, record.endpoint != ConnectionDefinition.openAIEndpoint {
         throw CredentialStorageError("This capability requires an official OpenAI connection.")
       }
       return record
@@ -246,7 +246,7 @@ extension CredentialOwner {
         }
         // Protocol-family support is distinct from catalog membership; no model-ID allowlist.
         let capabilities: [ActionCapability]
-        if endpoint != "https://api.openai.com/v1" {
+        if endpoint != ConnectionDefinition.openAIEndpoint {
           capabilities = [.write]
         } else if id.hasPrefix("gpt-image-") {
           capabilities = [.draw]

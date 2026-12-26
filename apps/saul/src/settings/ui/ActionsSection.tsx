@@ -3,55 +3,40 @@ import { ControlIcon } from '../../ui/ControlIcon';
 import { ActionSettings } from './ActionSettings';
 import { FormField } from '../../ui/FormField';
 import { type ReadingConfiguration, type Configuration } from '../../configuration/definition';
-import type { SettingsEdit, SettingsPreferences, SettingsOperations } from '../draft';
-import type { SaveState } from './SettingsFeedback';
-import type { RecoveryChoice, SettingsReview } from '../recovery';
+import type { SettingsEdit, SettingsPreferences } from '../draft';
+import { type DialogEditor } from './SettingsFeedback';
 
 export function ActionsSection({
-  actions,
+  editor,
   visible,
   configuration,
   recipeId,
   initialActionId,
   modalMode,
   openModal,
-  closeModal,
-  onSave,
   onRemove,
-  draft,
-  error,
-  chromeError,
-  review,
-  applyReview,
-  cancelReview,
   responseLanguage,
   contextPolicy,
   onEdit,
   onCommitEdit,
   update,
 }: {
-  actions: SettingsOperations;
+  editor: DialogEditor;
   visible: boolean;
   configuration: ReadingConfiguration;
   recipeId: string;
   initialActionId?: string;
   modalMode?: 'edit' | 'add';
   openModal: (mode: 'edit' | 'add', id?: string, addMode?: 'local') => void;
-  closeModal: () => void;
-  onSave: () => Promise<void>;
   onRemove: (recipe: ReadingConfiguration['recipes'][number]) => void;
-  draft: SaveState;
-  error: string;
-  chromeError?: string;
-  review?: Pick<SettingsReview, 'changes'>;
-  applyReview: (choices: Record<string, RecoveryChoice | undefined>) => void;
-  cancelReview: () => void;
   responseLanguage: Configuration['responseLanguage'];
   contextPolicy: Configuration['contextPolicy'];
   onEdit: (edit: SettingsEdit) => void;
   onCommitEdit: (edit: SettingsEdit | SettingsEdit[]) => Promise<boolean>;
   update: (patch: Partial<Pick<SettingsPreferences, 'responseLanguage' | 'contextPolicy'>>) => void;
 }) {
+  const { actions, draft } = editor;
+
   const add = actions['add-recipe'];
   const responseLanguageField = (
     <FormField
@@ -90,21 +75,13 @@ export function ActionsSection({
       </div>
       <div className="stack">
         <ActionSettings
-          actions={actions}
+          editor={editor}
           configuration={configuration}
           recipeId={recipeId}
           initialActionId={visible ? initialActionId : undefined}
           modalMode={visible ? modalMode : undefined}
           openModal={openModal}
-          closeModal={closeModal}
-          onSave={onSave}
           onRemove={onRemove}
-          draft={draft}
-          error={error}
-          chromeError={chromeError}
-          review={review}
-          applyReview={applyReview}
-          cancelReview={cancelReview}
           onEdit={onEdit}
           onCommitEdit={onCommitEdit}
         />

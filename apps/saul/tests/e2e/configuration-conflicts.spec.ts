@@ -1,4 +1,4 @@
-import { openActionModal, openPresetModal, settingsSection } from './driver.ts';
+import { openActionModal, openPresetModal, openSettings, settingsSection } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
 import type { Configuration } from '../../src/configuration/definition';
@@ -46,7 +46,7 @@ test('bound plan inspection and preset edits preserve the saved account binding'
     { id: 'bound-B', label: 'Bound account', signedIn: true, planEnabled: true },
   ]);
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openPresetModal(popup, /^Bound plan preset\b/);
   const dialog = popup.getByRole('dialog');
   const model = dialog.getByLabel('ChatGPT model', { exact: true });
@@ -131,8 +131,7 @@ test('preset inspection stays clean through an unrelated save and stale-save rev
     source,
   );
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
+  await openSettings(popup, 'Models');
   await popup.getByLabel('Find a preset', { exact: true }).fill('Other');
   await openPresetModal(popup, /^Other preset\b/);
   const dialog = popup.getByRole('dialog');
@@ -237,7 +236,7 @@ test('removing an action confirms its identity and cannot save a pending draft',
   sandbox,
 }) => {
   const { popup } = await sandbox.launch();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openActionModal(popup, 'Lookup');
   const editor = popup.getByRole('dialog', { name: 'Edit Lookup', exact: true });
   const remove = editor.getByRole('button', { name: 'Remove action', exact: true });
@@ -269,7 +268,7 @@ test('an uncertain commit reply keeps the draft and never sends the commit again
   sandbox,
 }) => {
   const { popup } = await sandbox.launch();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openActionModal(popup, 'Explain');
   const dialog = popup.getByRole('dialog');
   await dialog.getByLabel('Action name', { exact: true }).fill('Saved but acknowledgement lost');
@@ -399,7 +398,7 @@ test('an appearance change in another surface does not conflict with a settings 
   sandbox,
 }) => {
   const { popup, context } = await sandbox.launch();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openActionModal(popup, 'Explain');
   const dialog = popup.getByRole('dialog');
   await dialog.getByLabel('Action name', { exact: true }).fill('Personal recipe');

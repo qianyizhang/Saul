@@ -1,4 +1,4 @@
-import { openPresetModal, settingsSection } from './driver.ts';
+import { openPresetModal, openSettings, settingsSection } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer, taggedAnswer } from './support.ts';
 import type { Configuration } from '../../src/configuration/definition';
@@ -81,8 +81,7 @@ test('compact workspace supports reading, tab controls and reachable settings @s
     .getByRole('checkbox', { name: 'Select Calculus reading fixture', exact: true })
     .check();
   await expect(popup.getByRole('button', { name: 'Group', exact: true })).toBeEnabled();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
+  await openSettings(popup, 'Models');
   const prefs = popup.getByRole('button', { name: 'Preferences', exact: true });
   await prefs.focus();
   await expect(prefs).toBeFocused();
@@ -96,8 +95,7 @@ test('compact workspace supports reading, tab controls and reachable settings @s
       .filter({ hasText: 'node scripts/setup.mts --components tabs --extension-id' }),
   ).toBeVisible();
   await popup.locator('summary.preference-row').filter({ hasText: 'Helper setup' }).click();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
+  await openSettings(popup, 'Models');
   await expect(popup.getByRole('list', { name: 'Model presets', exact: true })).toBeVisible();
   await reviewShot(popup, '05-settings.png');
   await openPresetModal(popup, /^Current\b/);

@@ -1,5 +1,6 @@
 import Foundation
 import SaulCredentialClient
+import SaulNativeValues
 
 package enum ConnectionRoute: String, Sendable {
   case models, responses
@@ -74,7 +75,7 @@ package struct ConnectionHTTP: Sendable {
   }
   package static func request(
     route: ConnectionRoute, body: Data?, credential: String,
-    endpoint: String = "https://api.openai.com/v1"
+    endpoint: String = ConnectionDefinition.openAIEndpoint
   ) throws
     -> URLRequest
   {
@@ -83,8 +84,8 @@ package struct ConnectionHTTP: Sendable {
       base.query == nil, base.fragment == nil,
       base.scheme == "https"
         || (base.scheme == "http"
-          && ["localhost", "127.0.0.1", "::1", "[::1]"].contains(base.host ?? "")),
-      !credential.isEmpty || ["localhost", "127.0.0.1", "::1", "[::1]"].contains(base.host ?? ""),
+          && ConnectionDefinition.isLoopbackHost(host)),
+      !credential.isEmpty || ConnectionDefinition.isLoopbackHost(host),
       credential.utf8.count <= 32_000,
       credential.utf8.allSatisfy({ $0 > 32 && $0 < 127 })
     else { throw CredentialStorageError("The selected Saul credential is invalid. Connect again.") }
@@ -100,7 +101,7 @@ package struct ConnectionHTTP: Sendable {
   }
   package func json(
     route: ConnectionRoute, body: Data? = nil, credential: String,
-    endpoint: String = "https://api.openai.com/v1"
+    endpoint: String = ConnectionDefinition.openAIEndpoint
   ) async throws
     -> [String: Any]
   {
@@ -128,7 +129,7 @@ package struct ConnectionHTTP: Sendable {
   }
   package func stream(
     route: ConnectionRoute, body: Data, credential: String,
-    endpoint: String = "https://api.openai.com/v1",
+    endpoint: String = ConnectionDefinition.openAIEndpoint,
     onEvent: @MainActor @Sendable (Data, Double) async throws -> Bool
   ) async throws {
     let request = try Self.request(

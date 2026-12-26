@@ -1,7 +1,12 @@
 import { captureClipboard } from './clipboard.ts';
 import { installCredentialPort } from './credential-port.ts';
 import { test, expect } from './fixtures.ts';
-import { configureFixtureProvider, openPresetModal, settingsSection } from './driver.ts';
+import {
+  configureFixtureProvider,
+  openPresetModal,
+  openSettings,
+  settingsSection,
+} from './driver.ts';
 import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
 import type { Configuration } from '../../src/configuration/definition';
 import type { SharedPresets } from '../../shared/protocol/shared-presets-contract.mts';
@@ -320,8 +325,7 @@ test('the toolbar opens recovery in a persistent Connections tab before sign-in'
   await popup.reload();
   // Chrome's action host is ephemeral. The harness loads the same document in a tab.
   await popup.evaluate(() => document.documentElement.classList.add('toolbar-popup'));
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Connections');
+  await openSettings(popup, 'Connections');
   const link = popup.getByRole('link', { name: 'Open Connections in a tab' });
   await expect(link).toBeVisible();
   const opened = context.waitForEvent('page');
@@ -356,8 +360,7 @@ test('a foreign setup names its origin and requires explicit inactive release', 
     return reservation;
   });
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Connections');
+  await openSettings(popup, 'Connections');
   await expect(popup.getByText('Active in EZ · OpenAI API', { exact: true })).toBeVisible();
   const check = popup.getByRole('button', { name: 'Check again' });
   const release = popup.getByRole('button', { name: 'Release setup', exact: true });
@@ -397,8 +400,7 @@ test('a foreign setup names its origin and requires explicit inactive release', 
   ]);
   // Re-entering the Connections surface refreshes the displayed reservation.
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Connections');
+  await openSettings(popup, 'Connections');
   await expect(check).toBeVisible();
   const renewed = await worker.evaluate(() => {
     const current = (globalThis as FixtureGlobal).connectionFixture.reservations[0]!;
@@ -429,8 +431,7 @@ test('a credential acknowledgement can finish setup after its initiating Setting
   await popup.reload();
   const observer = await context.newPage();
   await observer.goto(popup.url());
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Connections');
+  await openSettings(popup, 'Connections');
   await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   await popup.getByRole('combobox', { name: 'Type', exact: true }).selectOption('api');
   await popup
@@ -457,8 +458,7 @@ test('a credential acknowledgement can finish setup after its initiating Setting
       ),
     )
     .toBe(true);
-  await observer.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(observer, 'Connections');
+  await openSettings(observer, 'Connections');
   await expect(observer.getByRole('article', { name: 'Acknowledged while closed' })).toBeVisible();
 });
 
@@ -658,8 +658,7 @@ test('Plan setup recovery enables the original account through explicit consent 
   await configureConnections(worker);
   await pendingPlan(worker, 'connection-recover-plan', 'Recovered plan', 'Saul AABBCCDDEEFF');
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Connections');
+  await openSettings(popup, 'Connections');
   const requestEffects = () =>
     worker.evaluate(() =>
       (globalThis as FixtureGlobal).connectionFixture.requests.filter(
@@ -721,8 +720,7 @@ for (const end of ['cancel sign-in', 'close the Settings window'] as const) {
     });
     await pendingPlan(worker, 'pending-plan', 'Pending plan');
     await popup.reload();
-    await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Connections');
+    await openSettings(popup, 'Connections');
     if (end === 'cancel sign-in') {
       const api = popup.getByRole('article', { name: 'OpenAI API', exact: true });
       await api.getByLabel('More for OpenAI API').click();
@@ -779,8 +777,7 @@ test('discarding a receipt in another window retires the submitted form when not
   const other = await context.newPage();
   await other.goto(popup.url());
   for (const surface of [popup, other]) {
-    await surface.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(surface, 'Connections');
+    await openSettings(surface, 'Connections');
   }
   await popup.evaluate(() => {
     const send = chrome.runtime.sendMessage.bind(chrome.runtime) as (
@@ -840,8 +837,7 @@ test('Plan recovery cannot authorize an account bound elsewhere after the recove
   await configureConnections(worker);
   await pendingPlan(worker, 'connection-old-plan', 'Old plan setup');
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Connections');
+  await openSettings(popup, 'Connections');
   const enable = popup.getByRole('button', { name: 'Enable plan', exact: true });
   await expect(enable).toBeVisible();
   await worker.evaluate(() => {
@@ -873,8 +869,7 @@ test('registering a new app copies the name and requires explicit confirmation t
   await popup.reload();
   await popup.setViewportSize({ width: 390, height: 850 });
   await popup.emulateMedia({ colorScheme: 'dark' });
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Connections');
+  await openSettings(popup, 'Connections');
   await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   const register = popup.getByRole('button', { name: 'Register app', exact: true });
   await register.click();
@@ -975,8 +970,7 @@ test('connection management renames, selectively moves presets, and deletes an u
   await popup.reload();
   await popup.setViewportSize({ width: 390, height: 820 });
   await popup.emulateMedia({ colorScheme: 'dark' });
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Connections');
+  await openSettings(popup, 'Connections');
   const source = popup.getByRole('article', { name: 'ChatGPT plan', exact: true });
   const destination = popup.getByRole('article', { name: 'Studio API', exact: true });
   const destinationMenu = destination.getByLabel('More for Studio API');
@@ -1062,8 +1056,7 @@ test('standalone Saul can delete an unused connection definition', async ({ sand
     });
   });
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Connections');
+  await openSettings(popup, 'Connections');
   const list = popup.getByRole('list', { name: 'Library connections', exact: true });
   const empty = list.getByRole('button', { name: /^ChatGPT plan\b/ });
   await expect(empty).toBeVisible();
@@ -1104,7 +1097,7 @@ test('a managed preset links to its connection, where Check replaces a passive r
   await popup.reload();
   await popup.setViewportSize({ width: 390, height: 850 });
   await popup.emulateMedia({ colorScheme: 'dark' });
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openPresetModal(popup, /^Writing\b/);
   const preset = popup.getByRole('dialog', { name: 'Edit Writing' });
   await popup.evaluate(() => {
@@ -1213,8 +1206,7 @@ test('signed-out status and the revocation warning survive the follow-up status 
   });
   await popup.reload();
   await popup.setViewportSize({ width: 640, height: 760 });
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Connections');
+  await openSettings(popup, 'Connections');
   const plan = popup.getByRole('article', { name: 'ChatGPT plan', exact: true });
   const revokeWarning = plan.getByText(/Remote revocation was not confirmed/);
   const signOut = plan.getByRole('button', { name: 'Sign out', exact: true });
@@ -1261,7 +1253,7 @@ test('standalone endpoint Check stays separate from generation', async ({
   const requestsBeforeCheck = fixtureServer.requests.length;
   const { popup } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openPresetModal(popup, /^Current\b/);
   const dialog = popup.getByRole('dialog', { name: 'Edit Current' });
   await dialog.getByLabel('Model options and tests', { exact: true }).click();

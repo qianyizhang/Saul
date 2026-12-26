@@ -1,6 +1,6 @@
 import { installCredentialPort } from './credential-port.ts';
 import { test, expect } from './fixtures.ts';
-import { openPresetModal, settingsSection } from './driver.ts';
+import { openPresetModal, openSettings, settingsSection } from './driver.ts';
 import type {
   CredentialRequest,
   CredentialEvent,
@@ -65,8 +65,7 @@ test('credential disconnects show recovery and disclose Chrome’s error', async
     await popup.setViewportSize({ width: enabled ? 380 : 640, height: 760 });
     await popup.emulateMedia({ colorScheme: enabled ? 'dark' : 'light' });
     await popup.reload();
-    await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settingsSection(popup, 'Connections');
+    await openSettings(popup, 'Connections');
     const connect = popup.getByRole('button', { name: 'Connect to Saul', exact: true });
     if (!enabled) await connect.click();
     const scope = enabled ? popup.getByRole('article', { name: 'OpenAI API', exact: true }) : popup;
@@ -181,7 +180,7 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
     });
   }, DEFAULT_CONFIGURATION);
   await popup.reload();
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openPresetModal(popup, /^Inspect custom\b/);
   await popup.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await settingsSection(popup, 'Connections');

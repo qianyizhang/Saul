@@ -1,7 +1,9 @@
 import { sample } from './helpers/shared-action';
-import { asRecipe } from '../shared/model/action.ts';
+import { portableSettings } from '../src/configuration/scoped';
+import { asRecipe, sharedWrite } from '../shared/model/action.ts';
 import { expect, it } from 'vitest';
 import {
+  isSharedPreset,
   createSettingsDraft,
   editSettingsDraft,
   settingsForSave,
@@ -371,4 +373,24 @@ it('shares one name scope across target kinds and allows 32 local plus 32 shared
   expect(() => validateConfiguration(config, true)).not.toThrow();
   agent.name = '  SHARED 0  ';
   expect(() => validateConfiguration(config, true)).toThrow(/unique/);
+});
+
+it('separates library membership, write eligibility and revision-backed editing', () => {
+  const settings = savedChoices();
+  const presets = configurationFor(settings).presets;
+  const local = presets.find((p) => p.id === 'other')!;
+  const plan = presets.find((p) => p.id === 'plan-b')!;
+  const speech = presets.find((p) => p.id === 'speech')!;
+  speech.shared = true;
+  const shared = { ...local, id: 'shared', shared: true };
+  presets.push(shared);
+  expect([local, plan, speech, shared].map(sharedWrite)).toEqual([false, true, false, true]);
+  for (const p of [plan, speech, shared]) {
+    expect(isSharedPreset(p, undefined)).toBe(false);
+    expect(isSharedPreset(p, 0)).toBe(true);
+  }
+  expect(isSharedPreset(local, 0)).toBe(false);
+  expect(portableSettings(settings).configuration).toMatchObject({
+    presets: presets.filter((p) => p !== shared && p !== plan && p !== speech),
+  });
 });

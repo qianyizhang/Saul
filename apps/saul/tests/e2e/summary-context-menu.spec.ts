@@ -1,4 +1,4 @@
-import { settingsSection } from './driver.ts';
+import { openSettings } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { installDigestProvider, openDigestReader } from './digest-fixture.ts';
 
@@ -70,8 +70,7 @@ test('full reader links remain compatible and keep single-page reading clear @sm
   ).toHaveCount(1);
   await reader.goto(savedUrl);
   await expect(reader.getByRole('status')).toHaveText('Saved');
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Preferences');
+  await openSettings(popup, 'Preferences');
   const shortcuts = popup.locator('details.shortcuts');
   await shortcuts.locator('summary').click();
   const command = await popup.evaluate(async () =>

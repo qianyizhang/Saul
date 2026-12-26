@@ -23,7 +23,7 @@ import SaulNativeValues
             throw EZError("Speak previews run in Settings → Presets.")
         case .write:
             if entry.usesWebSearch,
-                connection.kind != .openAIAPI || connection.endpoint != "https://api.openai.com/v1"
+                !connection.isOfficialOpenAI
             {
                 throw EZError("Web search requires an official OpenAI API connection.")
             }

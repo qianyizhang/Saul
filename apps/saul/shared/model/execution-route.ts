@@ -1,5 +1,5 @@
+import { isOpenAIBase, isOpenAIChatEndpoint, validConnectionKey } from './connection.ts';
 import { configurationNameLimit } from './presets.ts';
-import { officialOpenAI } from '../protocol/credentials-contract.mts';
 import {
   validActionCapability,
   validConnectionEndpoint,
@@ -99,8 +99,7 @@ export function validateEndpoint(baseUrl: string): URL {
 }
 
 function connectionKey(key: unknown): string {
-  if (typeof key !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(key))
-    throw invalid('connection key');
+  if (!validConnectionKey(key)) throw invalid('connection key');
   return key;
 }
 function planChoices(value: Record<string, unknown>): PlanChoices {
@@ -208,7 +207,7 @@ export function executionModel(value: unknown): ExecutionModel {
   if (typeof temperature !== 'number' || !Number.isFinite(temperature))
     throw invalid('temperature');
   validateAPIPresetOptions(preset?.effort, preset?.fast);
-  if (capability !== 'write' && baseUrl.replace(/\/+$/, '') !== 'https://api.openai.com/v1')
+  if (capability !== 'write' && !isOpenAIBase(baseUrl))
     throw new Error(
       `${capability === 'draw' ? 'Draw' : 'Speak'} requires the official OpenAI API connection.`,
     );
@@ -226,10 +225,13 @@ export function executionModel(value: unknown): ExecutionModel {
     throw invalid('conflicting credential owners');
   if (credentialOwner === 'saul' || nestedOwner === 'saul') {
     if (!key) {
-      if (!officialOpenAI(baseUrl)) throw new Error(SELECT_NEW_PRESET);
+      if (!isOpenAIChatEndpoint(baseUrl)) throw new Error(SELECT_NEW_PRESET);
       return { ...api, owner: 'saul', binding: { kind: 'legacy-official' } };
     }
-    if (!validConnectionEndpoint(baseUrl) && !(key === 'openai-api' && officialOpenAI(baseUrl)))
+    if (
+      !validConnectionEndpoint(baseUrl) &&
+      !(key === 'openai-api' && isOpenAIChatEndpoint(baseUrl))
+    )
       throw invalid('managed API endpoint');
     return { ...api, owner: 'saul', binding: { kind: 'connection', key } };
   }

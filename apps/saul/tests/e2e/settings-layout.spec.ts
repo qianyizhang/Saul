@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { openActionModal, openPresetModal, settingsSection } from './driver.ts';
+import { openActionModal, openPresetModal, openSettings, settingsSection } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider } from './support.ts';
 
@@ -42,8 +42,7 @@ test('permission effects follow access levels in both modes and helper setup rep
     }) as typeof chrome.runtime.connectNative;
   });
   await configureFixtureProvider(popup, fixtureServer.origin);
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Preferences');
+  await openSettings(popup, 'Preferences');
   const toggle = popup.getByRole('checkbox', { name: 'Min Mode', exact: true });
   const master = popup.getByRole('checkbox', { name: 'Local tool access', exact: true });
   const organize = popup.getByRole('checkbox', { name: 'Organize tabs and windows', exact: true });

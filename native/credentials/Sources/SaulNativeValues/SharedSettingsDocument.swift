@@ -79,7 +79,7 @@ public enum SharedSettingsDocument {
     }
     for preset in presets {
       guard
-        preset.connectionKey.range(of: "^[a-z][a-z0-9-]{0,63}$", options: .regularExpression) != nil
+        ConnectionDefinition.validKey(preset.connectionKey)
       else { throw NativeValueError("Invalid connection key in shared presets.") }
       if let options = preset.imageOptions { try options.validate() }
       if let options = preset.speechOptions { try options.validate() }

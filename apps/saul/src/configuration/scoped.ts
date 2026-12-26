@@ -1,3 +1,4 @@
+import { usesSharedLibrary } from '../../shared/model/presets.ts';
 import type { ScopedConfig } from '../../shared/protocol/shared-presets-contract.mts';
 import type { Configuration } from './definition';
 import { localProfile } from './connections';
@@ -28,9 +29,7 @@ export function portableSettings(settings: Configuration): Record<string, unknow
     }
   }
   if (value.configuration)
-    value.configuration.presets = value.configuration.presets.filter(
-      (p) => p.provider !== 'chatgpt-plan' && !p.shared,
-    );
+    value.configuration.presets = value.configuration.presets.filter((p) => !usesSharedLibrary(p));
   return value as unknown as Record<string, unknown>;
 }
 export function restoreSettings(local: Configuration, config: ScopedConfig): Configuration {
@@ -53,9 +52,7 @@ export function restoreSettings(local: Configuration, config: ScopedConfig): Con
   value.chatgptPlan = local.chatgptPlan;
   value.sharedCredentials = local.sharedCredentials;
   value.configuration!.presets.push(
-    ...(local.configuration?.presets || []).filter(
-      (p) => p.provider === 'chatgpt-plan' || p.shared,
-    ),
+    ...(local.configuration?.presets || []).filter(usesSharedLibrary),
   );
   const configValue = config.value.configuration as { sharedDefaultId?: unknown } | undefined;
   const sharedId = configValue?.sharedDefaultId;

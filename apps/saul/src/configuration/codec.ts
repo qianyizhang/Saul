@@ -1,3 +1,4 @@
+import { validConnectionKey } from '../../shared/model/connection.ts';
 import { validateConnections } from '../../shared/protocol/shared-presets-contract.mts';
 import type { Configuration } from './definition';
 import { normalizeConfiguration, DEFAULT_CONFIGURATION } from './definition';
@@ -111,8 +112,7 @@ export function decodeConfiguration(value: unknown): Configuration {
     const bindings = record(stored.connectionProfiles, 'Connection profiles');
     if (
       Object.entries(bindings).some(
-        ([key, id]) =>
-          !/^[a-z][a-z0-9-]{0,63}$/.test(key) || typeof id !== 'string' || !id || id.length > 128,
+        ([key, id]) => !validConnectionKey(key) || typeof id !== 'string' || !id || id.length > 128,
       )
     )
       throw new Error('Invalid local connection profile.');

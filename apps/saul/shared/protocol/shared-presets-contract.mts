@@ -1,3 +1,9 @@
+import {
+  OPENAI_API_BASE,
+  isLoopbackHost,
+  validConnectionKey,
+  connectionKeyPattern,
+} from '../model/connection.ts';
 import { configurationNameLimit, connectionLimit, presetLimit } from '../model/presets.ts';
 import { z } from 'zod';
 import { isRecord } from '../model/value.mts';
@@ -63,7 +69,7 @@ export interface SharedPreset {
 }
 const connectionDefinition = z
   .strictObject({
-    key: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/),
+    key: z.string().regex(connectionKeyPattern),
     kind: z.enum(['chatgpt-plan', 'openai-api']),
     // These limits count UTF-16 units in both runtimes.
     name: z.string().refine((name) => !!name.trim() && name.length <= configurationNameLimit),
@@ -91,7 +97,7 @@ export const DEFAULT_CONNECTIONS: readonly ConnectionDefinition[] = [
 ];
 export function connectionCapabilities(connection: ConnectionDefinition): ActionCapability[] {
   return connection.kind === 'chatgpt-plan' ||
-    (connection.baseUrl && connection.baseUrl !== 'https://api.openai.com/v1')
+    (connection.baseUrl && connection.baseUrl !== OPENAI_API_BASE)
     ? ['write']
     : ['write', 'draw', 'speak'];
 }
@@ -104,8 +110,7 @@ export function validConnectionEndpoint(value: unknown): value is string {
       !url.password &&
       !url.search &&
       !url.hash &&
-      (url.protocol === 'https:' ||
-        (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) &&
+      (url.protocol === 'https:' || (url.protocol === 'http:' && isLoopbackHost(url.hostname))) &&
       value === url.href.replace(/\/+$/, '')
     );
   } catch {
@@ -123,8 +128,7 @@ export function validateConnectionChanges(
       replacement.kind !== connection.kind ||
       (connection.accountId !== undefined && replacement.accountId !== connection.accountId) ||
       (connection.kind === 'openai-api' &&
-        (replacement.baseUrl ?? 'https://api.openai.com/v1') !==
-          (connection.baseUrl ?? 'https://api.openai.com/v1'))
+        (replacement.baseUrl ?? OPENAI_API_BASE) !== (connection.baseUrl ?? OPENAI_API_BASE))
     )
       throw new Error(
         'A connection cannot change its account or endpoint. Add another connection.',
@@ -175,9 +179,7 @@ export function validateSharedPresets(value: unknown): asserts value is SharedPr
         typeof p.effort === 'string' &&
         p.effort.length <= 64 &&
         typeof p.fast === 'boolean' &&
-        (p.connectionKey === undefined ||
-          (typeof p.connectionKey === 'string' &&
-            /^[a-z][a-z0-9-]{0,63}$/.test(p.connectionKey))) &&
+        (p.connectionKey === undefined || validConnectionKey(p.connectionKey)) &&
         (p.capability === undefined || validActionCapability(p.capability)) &&
         (p.imageOptions === undefined || validImageOptions(p.imageOptions)) &&
         (p.speechOptions === undefined || validSpeechOptions(p.speechOptions)),

@@ -1,5 +1,4 @@
 import { ControlLabel } from '../../ui/ControlLabel';
-import { SettingsDialog } from '../../ui/SettingsDialog';
 import { configurationNameLimit } from '../../../shared/model/presets.ts';
 import { useRef } from 'react';
 import { ControlIcon } from '../../ui/ControlIcon';
@@ -8,11 +7,13 @@ import { catalogIssue } from '../../../shared/protocol/connections-contract.mts'
 import type { ModelPreset } from '../../../shared/model/presets.ts';
 import type { PresetInspection } from '../../configuration/inspect';
 import type { Configuration } from '../../configuration/definition';
-import type { SettingsOperations, SettingsEdit } from '../draft';
+import type { SettingsEdit } from '../draft';
 import { useConnectionCatalog } from './useConnectionCatalog';
-import { SettingsModalFooter, type ProviderTestState, type SaveState } from './SettingsFeedback';
-import { SettingsRecovery } from './SettingsRecovery';
-import type { RecoveryChoice, SettingsReview } from '../recovery';
+import {
+  SettingsEditorDialog,
+  type DialogEditor,
+  type ProviderTestState,
+} from './SettingsFeedback';
 import {
   DrawPresetFields,
   SpeakPresetFields,
@@ -52,7 +53,7 @@ function presetSummary(
 }
 
 export function PresetSettings({
-  actions,
+  editor,
   presets,
   defaultPresetId,
   selectedPresetId,
@@ -62,26 +63,17 @@ export function PresetSettings({
   visible,
   modalMode,
   openModal,
-  closeModal,
-  onSave,
   onRemove,
-  draft,
   providerTest,
-  error,
-  chromeError,
-  review,
-  applyReview,
-  cancelReview,
   locked,
   speechBusy,
   edit,
   search,
-  clearTest,
   test,
   onSpeechBusy,
   openConnections,
 }: {
-  actions: SettingsOperations;
+  editor: DialogEditor;
   presets: ModelPreset[];
   defaultPresetId?: string;
   selectedPresetId: string;
@@ -91,25 +83,18 @@ export function PresetSettings({
   visible: boolean;
   modalMode?: 'edit' | 'add';
   openModal: (mode: 'edit' | 'add', id?: string) => void;
-  closeModal: (after?: () => void) => void;
-  onSave: () => Promise<void>;
   onRemove: () => void;
-  draft: SaveState;
   providerTest: ProviderTestState;
-  error: string;
-  chromeError?: string;
-  review?: Pick<SettingsReview, 'changes'>;
-  applyReview: (choices: Record<string, RecoveryChoice | undefined>) => void;
-  cancelReview: () => void;
   locked: boolean;
   speechBusy: boolean;
   edit: (edit: PresetEdit) => void;
   search: { value: string; change: (value: string) => void };
-  clearTest: () => void;
   test: (mode: 'endpoint' | 'generation') => void;
   onSpeechBusy: (busy: boolean) => void;
   openConnections: (connectionKey?: string) => void;
 }) {
+  const { actions, draft, close: closeModal } = editor;
+
   const add = actions['add-preset'];
   const remove = actions['remove-preset'];
   const { value: presetSearch, change: setPresetSearch } = search;
@@ -152,7 +137,7 @@ export function PresetSettings({
   const currentConnection = selectedConnection;
   const editPreset = (change: Extract<SettingsEdit, { type: 'preset' }>) => {
     edit(change);
-    clearTest();
+    providerTest.clear();
   };
   const filtered = presets.filter((p) =>
     p.name.toLocaleLowerCase().includes(presetSearch.toLocaleLowerCase()),
@@ -196,7 +181,7 @@ export function PresetSettings({
                   aria-current={p.id === selectedPresetId && modalOpen ? 'true' : undefined}
                   disabled={locked}
                   onClick={() => {
-                    clearTest();
+                    providerTest.clear();
                     openModal('edit', p.id);
                   }}
                 >
@@ -225,221 +210,187 @@ export function PresetSettings({
         {!filtered.length && <p role="status">No matching presets.</p>}
       </div>
       {modalOpen && selectedPreset && (
-        <SettingsDialog
+        <SettingsEditorDialog
           title={modalMode === 'add' ? 'New preset' : `Edit ${selectedPreset.name || 'preset'}`}
-          busy={draft.saving || providerTest.testing}
-          onClose={() => closeModal()}
-          footer={
-            !review ? (
-              <SettingsModalFooter
-                draft={draft}
-                providerTest={providerTest}
-                error={error}
-                chromeError={chromeError}
-                speechBusy={speechBusy}
-                left={
-                  modalMode === 'edit' && (
-                    <button
-                      type="button"
-                      className="btn danger"
-                      aria-label="Remove preset"
-                      disabled={
-                        locked || draft.saving || draft.dirty || draft.blocked || !remove.enabled
-                      }
-                      title={draft.dirty ? 'Save or cancel your changes first.' : remove.reason}
-                      onClick={onRemove}
-                    >
-                      Remove
-                    </button>
-                  )
-                }
-                onCancel={() => closeModal()}
-                onSave={() => void onSave()}
-              />
-            ) : undefined
+          editor={editor}
+          providerTest={providerTest}
+          speechBusy={speechBusy}
+          left={
+            modalMode === 'edit' && (
+              <button
+                type="button"
+                className="btn danger"
+                aria-label="Remove preset"
+                disabled={locked || draft.saving || draft.dirty || draft.blocked || !remove.enabled}
+                title={draft.dirty ? 'Save or cancel your changes first.' : remove.reason}
+                onClick={onRemove}
+              >
+                Remove
+              </button>
+            )
           }
         >
-          {review ? (
-            <SettingsRecovery
-              review={review}
-              error={error}
-              apply={applyReview}
-              cancel={cancelReview}
+          <label className="field">
+            Name
+            <input
+              aria-label="Preset name"
+              maxLength={configurationNameLimit}
+              value={selectedPreset.name}
+              disabled={locked}
+              onChange={(e) => edit({ type: 'preset-name', name: e.target.value })}
             />
-          ) : (
-            <fieldset
-              className="stack settings-fields"
-              disabled={providerTest.testing || draft.saving}
+          </label>
+          <label className="field">
+            Connection
+            <select
+              aria-label="Connection"
+              disabled={locked}
+              value={
+                selectedPreset.connectionKey ||
+                (selectedPreset.provider === 'chatgpt-plan' ? 'gpt-plan' : selectedPreset.provider)
+              }
+              onChange={(e) => {
+                if (presetConnections.some((p) => p.key === e.target.value))
+                  edit({ type: 'preset-connection', key: e.target.value });
+                else
+                  edit({
+                    type: 'preset-local-provider',
+                    provider: 'openai-compatible',
+                  });
+              }}
             >
-              <label className="field">
-                Name
-                <input
-                  aria-label="Preset name"
-                  maxLength={configurationNameLimit}
-                  value={selectedPreset.name}
-                  disabled={locked}
-                  onChange={(e) => edit({ type: 'preset-name', name: e.target.value })}
-                />
-              </label>
-              <label className="field">
-                Connection
-                <select
-                  aria-label="Connection"
-                  disabled={locked}
-                  value={
-                    selectedPreset.connectionKey ||
-                    (selectedPreset.provider === 'chatgpt-plan'
-                      ? 'gpt-plan'
-                      : selectedPreset.provider)
-                  }
-                  onChange={(e) => {
-                    if (presetConnections.some((p) => p.key === e.target.value))
-                      edit({ type: 'preset-connection', key: e.target.value });
-                    else
-                      edit({
-                        type: 'preset-local-provider',
-                        provider: 'openai-compatible',
-                      });
-                  }}
-                >
-                  {presetConnections.map((p) => (
-                    <option key={p.key} value={p.key}>
-                      {p.name}
-                    </option>
-                  ))}
-                  <option value="openai-compatible">API connection</option>
-                  {selectedPreset.connectionKey && !currentConnection && (
-                    <option value={selectedPreset.connectionKey} disabled>
-                      {selectedPreset.connectionKey} · unavailable
-                    </option>
-                  )}
-                </select>
-              </label>
-              {selectedModelIssue && (
-                <div className="notice error row between">
-                  <span role="alert">{selectedModelIssue}</span>
-                  {(blankModel || removedModel) && hasModelPicker && (
-                    <button
-                      className="btn"
-                      type="button"
-                      disabled={locked}
-                      onClick={() => modelField.current?.focus()}
-                    >
-                      Choose model
-                    </button>
-                  )}
-                </div>
+              {presetConnections.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.name}
+                </option>
+              ))}
+              <option value="openai-compatible">API connection</option>
+              {selectedPreset.connectionKey && !currentConnection && (
+                <option value={selectedPreset.connectionKey} disabled>
+                  {selectedPreset.connectionKey} · unavailable
+                </option>
               )}
-              {connectionCatalog.catalog?.error && connectionCatalog.catalog.fetchedAt > 0 && (
-                <p className="notice" role="status">
-                  {connectionCatalog.catalog.error} Last known models are shown.
-                </p>
-              )}
-              <label className="field">
-                Capability
-                <select
-                  aria-label="Capability"
-                  value={selectedPreset.capability ?? 'write'}
-                  disabled={locked}
-                  onChange={(e) =>
-                    editPreset({
-                      type: 'preset',
-                      patch: {
-                        capability: e.target.value as 'write' | 'draw' | 'speak',
-                        model:
-                          connectionCatalog.catalog?.models.find((m) =>
-                            m.capabilities.includes(e.target.value as 'write' | 'draw' | 'speak'),
-                          )?.id ?? '',
-                      },
-                    })
-                  }
-                >
-                  <option value="write">Write</option>
-                  <option
-                    value="draw"
-                    disabled={
-                      !currentConnection ||
-                      !connectionCapabilities(currentConnection).includes('draw')
-                    }
-                  >
-                    Draw
-                    {!currentConnection ||
-                    !connectionCapabilities(currentConnection).includes('draw')
-                      ? ' · requires an image-capable connection'
-                      : ''}
-                  </option>
-                  <option
-                    value="speak"
-                    disabled={
-                      !currentConnection ||
-                      !connectionCapabilities(currentConnection).includes('speak')
-                    }
-                  >
-                    Speak
-                    {!currentConnection ||
-                    !connectionCapabilities(currentConnection).includes('speak')
-                      ? ' · requires OpenAI API'
-                      : ''}
-                  </option>
-                </select>
-              </label>
-              {selectedPreset.capability === 'draw' ? (
-                <DrawPresetFields
-                  selectedPreset={selectedPreset}
-                  modelOptions={modelOptions}
-                  editPreset={editPreset}
-                  modelField={attachModelField}
-                  locked={locked}
-                  loading={connectionCatalog.loading}
-                />
-              ) : selectedPreset.capability === 'speak' ? (
-                <SpeakPresetFields
-                  selectedPreset={selectedPreset}
-                  modelOptions={modelOptions}
-                  editPreset={editPreset}
-                  modelField={attachModelField}
-                  locked={locked}
-                  visible={modalOpen}
-                  saved={!draft.dirty}
-                  previewDisabled={providerTest.testing || !!selectedModelIssue}
-                  onBusyChange={onSpeechBusy}
-                />
-              ) : selectedPreset.provider === 'chatgpt-plan' &&
-                settings.sharedCredentials === 'saul' ? (
-                <ManagedPlanPresetFields
-                  selectedPreset={selectedPreset}
-                  modelOptions={modelOptions}
-                  editPreset={editPreset}
-                  modelField={attachModelField}
-                />
-              ) : selectedPreset.provider === 'chatgpt-plan' ? (
-                <p className="notice">Connect to Saul in Connections to use ChatGPT.</p>
-              ) : (
-                <ApiPresetFields
-                  selectedPreset={selectedPreset}
-                  modelOptions={modelOptions}
-                  editPreset={editPreset}
-                  modelField={attachModelField}
-                  profiles={settings.profiles}
-                  selectProfile={(id) => edit({ type: 'preset-profile', id })}
-                  fallbackTemperature={remote.temperature}
-                  testing={providerTest.testing}
-                  checkEndpoint={managedCheck ? undefined : () => test('endpoint')}
-                  testGeneration={() => test('generation')}
-                />
-              )}
-              <div className="row">
+            </select>
+          </label>
+          {selectedModelIssue && (
+            <div className="notice error row between">
+              <span role="alert">{selectedModelIssue}</span>
+              {(blankModel || removedModel) && hasModelPicker && (
                 <button
+                  className="btn"
                   type="button"
-                  className="btn quiet"
-                  onClick={() => closeModal(() => openConnections(currentConnection?.key))}
+                  disabled={locked}
+                  onClick={() => modelField.current?.focus()}
                 >
-                  <ControlLabel symbol="connections" labeled />
+                  Choose model
                 </button>
-              </div>
-            </fieldset>
+              )}
+            </div>
           )}
-        </SettingsDialog>
+          {connectionCatalog.catalog?.error && connectionCatalog.catalog.fetchedAt > 0 && (
+            <p className="notice" role="status">
+              {connectionCatalog.catalog.error} Last known models are shown.
+            </p>
+          )}
+          <label className="field">
+            Capability
+            <select
+              aria-label="Capability"
+              value={selectedPreset.capability ?? 'write'}
+              disabled={locked}
+              onChange={(e) =>
+                editPreset({
+                  type: 'preset',
+                  patch: {
+                    capability: e.target.value as 'write' | 'draw' | 'speak',
+                    model:
+                      connectionCatalog.catalog?.models.find((m) =>
+                        m.capabilities.includes(e.target.value as 'write' | 'draw' | 'speak'),
+                      )?.id ?? '',
+                  },
+                })
+              }
+            >
+              <option value="write">Write</option>
+              <option
+                value="draw"
+                disabled={
+                  !currentConnection || !connectionCapabilities(currentConnection).includes('draw')
+                }
+              >
+                Draw
+                {!currentConnection || !connectionCapabilities(currentConnection).includes('draw')
+                  ? ' · requires an image-capable connection'
+                  : ''}
+              </option>
+              <option
+                value="speak"
+                disabled={
+                  !currentConnection || !connectionCapabilities(currentConnection).includes('speak')
+                }
+              >
+                Speak
+                {!currentConnection || !connectionCapabilities(currentConnection).includes('speak')
+                  ? ' · requires OpenAI API'
+                  : ''}
+              </option>
+            </select>
+          </label>
+          {selectedPreset.capability === 'draw' ? (
+            <DrawPresetFields
+              selectedPreset={selectedPreset}
+              modelOptions={modelOptions}
+              editPreset={editPreset}
+              modelField={attachModelField}
+              locked={locked}
+              loading={connectionCatalog.loading}
+            />
+          ) : selectedPreset.capability === 'speak' ? (
+            <SpeakPresetFields
+              selectedPreset={selectedPreset}
+              modelOptions={modelOptions}
+              editPreset={editPreset}
+              modelField={attachModelField}
+              locked={locked}
+              visible={modalOpen}
+              saved={!draft.dirty}
+              previewDisabled={providerTest.testing || !!selectedModelIssue}
+              onBusyChange={onSpeechBusy}
+            />
+          ) : selectedPreset.provider === 'chatgpt-plan' &&
+            settings.sharedCredentials === 'saul' ? (
+            <ManagedPlanPresetFields
+              selectedPreset={selectedPreset}
+              modelOptions={modelOptions}
+              editPreset={editPreset}
+              modelField={attachModelField}
+            />
+          ) : selectedPreset.provider === 'chatgpt-plan' ? (
+            <p className="notice">Connect to Saul in Connections to use ChatGPT.</p>
+          ) : (
+            <ApiPresetFields
+              selectedPreset={selectedPreset}
+              modelOptions={modelOptions}
+              editPreset={editPreset}
+              modelField={attachModelField}
+              profiles={settings.profiles}
+              selectProfile={(id) => edit({ type: 'preset-profile', id })}
+              fallbackTemperature={remote.temperature}
+              testing={providerTest.testing}
+              checkEndpoint={managedCheck ? undefined : () => test('endpoint')}
+              testGeneration={() => test('generation')}
+            />
+          )}
+          <div className="row">
+            <button
+              type="button"
+              className="btn quiet"
+              onClick={() => closeModal(() => openConnections(currentConnection?.key))}
+            >
+              <ControlLabel symbol="connections" labeled />
+            </button>
+          </div>
+        </SettingsEditorDialog>
       )}
     </section>
   );

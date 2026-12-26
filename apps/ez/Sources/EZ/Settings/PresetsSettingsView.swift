@@ -181,9 +181,8 @@ struct PresetsSettingsView: View {
                             },
                         selection: presetBinding(\.effort))
                     let officialAPI =
-                        model.configuration.connections.first { $0.key == preset?.connectionKey }.map {
-                            $0.kind == .openAIAPI && $0.endpoint == "https://api.openai.com/v1"
-                        } ?? false
+                        model.configuration.connections.first { $0.key == preset?.connectionKey }?
+                        .isOfficialOpenAI ?? false
                     let supportsFast = selected?.fastTier != nil || officialAPI
                     SelectorPicker(
                         "Speed",

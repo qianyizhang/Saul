@@ -1,4 +1,10 @@
-import { apiConnections, getHistory, openPresetModal, settingsSection } from './driver.ts';
+import {
+  apiConnections,
+  getHistory,
+  openPresetModal,
+  openSettings,
+  settingsSection,
+} from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
 
@@ -66,7 +72,7 @@ test('Speak preview uses its saved API preset, stops on navigation and retains n
     globalThis.WebSocket = Socket as unknown as typeof WebSocket;
   }, settings);
   await popup.setViewportSize({ width: 390, height: 850 });
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(popup);
   await openPresetModal(popup, /^Voice preview\b/);
   const dialog = popup.getByRole('dialog');
   const widget = dialog.getByRole('region', { name: 'Speech preview' });
@@ -161,8 +167,7 @@ test('creates a Speak preset through its editor and keeps API setup in Connectio
     await chrome.storage.local.set({ saul_user_settings: settings });
   }, DEFAULT_CONFIGURATION);
   await popup.setViewportSize({ width: 390, height: 850 });
-  await popup.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(popup, 'Models');
+  await openSettings(popup, 'Models');
   await popup.getByRole('button', { name: 'Add preset', exact: true }).click();
   const dialog = popup.getByRole('dialog');
   await dialog.getByLabel('Preset name', { exact: true }).fill('Narration');

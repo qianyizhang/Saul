@@ -28,11 +28,11 @@ import SaulNativeValues
         init(target: ConnectionDefinition?, kind: Kind) {
             self.target = target
             name = target?.name ?? ""
-            endpoint = target?.endpoint ?? "https://api.openai.com/v1"
+            endpoint = target?.endpoint ?? ConnectionDefinition.openAIEndpoint
             accountID = target?.accountId ?? ""
             self.kind =
                 target?.kind == .openAIAPI
-                ? (endpoint == "https://api.openai.com/v1" ? .openAIAPI : .customEndpoint)
+                ? (endpoint == ConnectionDefinition.openAIEndpoint ? .openAIAPI : .customEndpoint)
                 : kind
         }
 
@@ -50,7 +50,7 @@ import SaulNativeValues
             return ConnectionDefinition(
                 key: key, name: target?.name ?? name, kind: .openAIAPI,
                 baseUrl: kind == .openAIAPI
-                    ? "https://api.openai.com/v1"
+                    ? ConnectionDefinition.openAIEndpoint
                     : endpoint.trimmingCharacters(in: CharacterSet(charactersIn: "/")))
         }
     }
@@ -68,7 +68,7 @@ import SaulNativeValues
         if isSigningIn || !key.isEmpty || !recoveryKey.isEmpty { return true }
         guard let draft else { return false }
         return draft.name != (draft.target?.name ?? "")
-            || draft.endpoint != (draft.target?.endpoint ?? "https://api.openai.com/v1")
+            || draft.endpoint != (draft.target?.endpoint ?? ConnectionDefinition.openAIEndpoint)
             || draft.accountID != (draft.target?.accountId ?? "")
             || draft.registration != nil
     }

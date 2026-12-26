@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures.ts';
-import { openActionModal, openPresetModal, settingsSection } from './driver.ts';
+import { openActionModal, openPresetModal, openSettings, settingsSection } from './driver.ts';
 import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
 import type { SharedPresets } from '../../shared/protocol/shared-presets-contract.mts';
 
@@ -108,7 +108,7 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
   }, connections);
   const page = await context.newPage();
   await page.goto(popup.url().replace('popup.html', 'library.html'));
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await openPresetModal(page, /^Illustration\b/);
   const presetDialog = page.getByRole('dialog');
   await expect(presetDialog.getByLabel('Image model', { exact: true })).toHaveValue(

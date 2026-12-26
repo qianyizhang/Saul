@@ -1,8 +1,8 @@
+import { validConnectionKey } from '../model/connection.ts';
 import { z } from 'zod';
 import { MAX_IMAGE_BASE64_LENGTH } from '../model/image.ts';
 import {
   validConnectionGeneration,
-  validConnectionKey,
   validConnectionReservation,
   validConnectionToken,
   type ConnectionReservation,
@@ -35,11 +35,6 @@ import {
 export const CREDENTIALS_VERSION = 2;
 export const CREDENTIALS_HOST = 'com.saul.credentials';
 export const CREDENTIALS_PORT = 'saul-credentials';
-export function officialOpenAI(baseUrl: string): boolean {
-  return ['https://api.openai.com/v1', 'https://api.openai.com/v1/chat/completions'].includes(
-    baseUrl.replace(/\/+$/, ''),
-  );
-}
 const catalogIntent = z.enum(['display', 'refresh', 'check']);
 const connectionKey = z.string().refine(validConnectionKey);
 const endpoint = z.string().refine(validConnectionEndpoint);

@@ -1,3 +1,4 @@
+import { validConnectionKey } from '../model/connection.ts';
 import { isRecord } from '../model/value.mts';
 
 export type SetupFence = { connectionKey: string; token: string };
@@ -8,8 +9,6 @@ export type ConnectionReservation = SetupFence & {
   operationId: string;
 };
 
-export const validConnectionKey = (value: unknown): value is string =>
-  typeof value === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value);
 export const validConnectionToken = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 export const validConnectionGeneration = (value: unknown): value is string =>

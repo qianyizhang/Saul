@@ -33,6 +33,11 @@ export interface ModelPreset {
   shared?: boolean;
 }
 
+/** Library membership is independent of whether the shared revision has loaded. */
+export function usesSharedLibrary(preset: ModelPreset): boolean {
+  return preset.provider === 'chatgpt-plan' || preset.shared === true;
+}
+
 export interface Recipe {
   sharedTarget?: 'model' | 'agent';
   includeContext?: boolean;
