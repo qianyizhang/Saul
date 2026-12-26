@@ -1,7 +1,7 @@
 import { settingsSection } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
-import { installDigestProvider } from './digest-fixture.ts';
+import { installDigestProvider, openDigestReader } from './digest-fixture.ts';
 
 test('full reader links remain compatible and keep single-page reading clear @smoke @capture-summaries', async ({
   sandbox,
@@ -20,18 +20,7 @@ test('full reader links remain compatible and keep single-page reading clear @sm
     async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)!,
     source.url(),
   );
-  const readerPromise = context.waitForEvent('page');
-  await popup.evaluate(
-    (tabId) =>
-      chrome.runtime.sendMessage({
-        type: 'WORKSPACE_TABS',
-        action: 'command',
-        method: 'saul_summary_open',
-        args: { tabIds: [tabId] },
-      }),
-    sourceTab.id!,
-  );
-  const reader = await readerPromise;
+  const reader = await openDigestReader(context, popup, worker, source.url());
   await expect(
     reader.getByRole('heading', { name: 'How gradient descent finds a minimum' }),
   ).toBeVisible();
@@ -125,22 +114,7 @@ test('single-page setup with no usable Write presets keeps the source and Preset
   });
   const source = await context.newPage();
   await source.goto(fixtureServer.origin + '/article');
-  const tabId = await worker.evaluate(
-    async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)!.id!,
-    source.url(),
-  );
-  const readerPromise = context.waitForEvent('page');
-  await popup.evaluate(
-    (tabId) =>
-      chrome.runtime.sendMessage({
-        type: 'WORKSPACE_TABS',
-        action: 'command',
-        method: 'saul_summary_open',
-        args: { tabIds: [tabId] },
-      }),
-    tabId,
-  );
-  const reader = await readerPromise;
+  const reader = await openDigestReader(context, popup, worker, source.url());
   const setup = reader.getByRole('region', { name: 'Call setup' });
   await expect(setup.getByRole('status')).toContainText('Write');
   await expect(setup.getByRole('link', { name: 'Open presets' })).toBeVisible();

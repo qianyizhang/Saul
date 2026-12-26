@@ -2,7 +2,7 @@ import { apiConnections } from './driver.ts';
 import { settingsSection } from './driver.ts';
 import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
-import { configureFixtureProvider, createFixtureServer, taggedAnswer } from './support.ts';
+import { configureFixtureProvider, createFixtureServer } from './support.ts';
 import {
   explainSelection,
   getFirstHistory,
@@ -93,7 +93,6 @@ test('Min Mode defaults on, updates open surfaces, and persists independently of
   await restoredArticle.goto(fixtureServer.origin + '/article');
   await openFirstPageExplanation(restoredArticle);
   await expect(restoredArticle.getByRole('button', { name: 'Simpler', exact: true })).toBeVisible();
-  await settingsSection(popup, 'Preferences');
   await popup.getByRole('checkbox', { name: 'Min Mode', exact: false }).check();
   await expect(restoredArticle.getByRole('button', { name: 'Simpler', exact: true })).toHaveCount(
     0,
@@ -131,28 +130,6 @@ test('appearance failure is visible and an unreadable provider record does not b
   expect(
     (await popup.evaluate(() => chrome.storage.local.get('saul_minimum_mode'))).saul_minimum_mode,
   ).toBe(false);
-});
-
-test('Escape closes a concept note, then the reading card', async ({ sandbox }) => {
-  const server = await createFixtureServer(taggedAnswer);
-  try {
-    const { popup, context } = await sandbox.launch();
-    await configureFixtureProvider(popup, server.origin);
-    const article = await context.newPage();
-    await article.goto(server.origin + '/article');
-    await explainSelection(article);
-    const card = article.getByRole('region', { name: 'Saul explanation' });
-    const concept = card.getByRole('button', { name: 'gradient', exact: true });
-    await concept.focus();
-    await expect(article.getByRole('tooltip')).toBeVisible();
-    await concept.press('Escape');
-    await expect(article.getByRole('tooltip')).toHaveCount(0);
-    await expect(card).toBeVisible();
-    await concept.press('Escape');
-    await expect(card).toHaveCount(0);
-  } finally {
-    await server.close();
-  }
 });
 
 test('a failed appearance save preserves a newer preference from another surface', async ({

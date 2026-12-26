@@ -62,7 +62,9 @@ test('View source opens a new tab, restores below-fold location and opens the sa
   const { context, popup } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   const page = await context.newPage();
-  await page.goto(fixtureServer.origin + '/long');
+  const initialRequests = fixtureServer.requests.length;
+  const url = fixtureServer.origin + '/long';
+  await page.goto(url);
   await expect(page.locator('saul-root')).toBeAttached();
   await page.locator('#concept').scrollIntoViewIfNeeded();
   await page.locator('#concept').click({ clickCount: 3 });
@@ -74,34 +76,12 @@ test('View source opens a new tab, restores below-fold location and opens the sa
   const opening = context.waitForEvent('page');
   await popup.getByTitle('View source and explanation').click();
   const source = await opening;
+  await expect(source).toHaveURL(url);
   await expect(card(source)).toBeVisible();
   await expect.poll(() => source.evaluate(() => scrollY)).toBeGreaterThan(1500);
   await expect(source.locator('#concept')).toBeInViewport();
+  expect(fixtureServer.requests).toHaveLength(initialRequests + 1);
 });
-test('native highlights leave source layout and markup unchanged', async ({
-  sandbox,
-  fixtureServer,
-}) => {
-  const { context, popup } = await sandbox.launch();
-  await configureFixtureProvider(popup, fixtureServer.origin);
-  const page = await context.newPage();
-  await page.goto(fixtureServer.origin + '/article');
-  await expect(page.locator('saul-root')).toBeAttached();
-  const before = await page.locator('#concept').boundingBox();
-  const html = await page.locator('#concept').innerHTML();
-  await page.locator('#concept').click({ clickCount: 3 });
-  await expect(page.getByRole('button', { name: 'Explain & open', exact: true })).toBeVisible();
-  await page.keyboard.press('Alt+Shift+KeyE');
-  await expect(page.getByText('Explanation ready', { exact: true })).toBeVisible();
-  expect(await page.locator('#concept').boundingBox()).toEqual(before);
-  expect(await page.locator('#concept').innerHTML()).toEqual(html);
-  await page.addStyleTag({
-    content: 'html{color-scheme:dark;background:#181818;color:#eee}body{zoom:1.2}',
-  });
-  await page.locator('#concept').click({ position: { x: 30, y: 15 } });
-  await expect(card(page)).toBeVisible();
-});
-
 test('replaced text reattaches while unrelated content keeps mutating', async ({
   sandbox,
   fixtureServer,

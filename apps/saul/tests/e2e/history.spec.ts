@@ -84,11 +84,12 @@ test('History moves shared records recoverably and preserves previous masks thro
     /\bprimary\b/,
   );
   await expect(popup.getByRole('button', { name: move })).toHaveClass(/\bquiet\b/);
-  await popup.screenshot({ path: info.outputPath('recently-deleted.png') });
+  if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('recently-deleted.png') });
   await popup.setViewportSize({ width: 360, height: 650 });
   await popup.emulateMedia({ colorScheme: 'dark' });
   await expect.poll(() => popup.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-  await popup.screenshot({ path: info.outputPath('recently-deleted-dark-narrow.png') });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('recently-deleted-dark-narrow.png') });
   const restore = deleted.getByRole('button', { name: 'Restore', exact: true });
   await restore.focus();
   await expect(restore).toBeFocused();
@@ -180,7 +181,8 @@ test('History moves shared records recoverably and preserves previous masks thro
   await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
   const width = popup.viewportSize()!.width;
   await expect.poll(() => popup.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-  await popup.screenshot({ path: info.outputPath('recently-deleted-bulk-confirmation.png') });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('recently-deleted-bulk-confirmation.png') });
   await popup.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(moveButton).toBeFocused();
@@ -191,9 +193,10 @@ test('History moves shared records recoverably and preserves previous masks thro
   await moveButton.press('Enter');
   await expect(dialog).toBeVisible();
   await expect.poll(() => popup.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-  await popup.screenshot({
-    path: info.outputPath('recently-deleted-bulk-confirmation-dark-narrow.png'),
-  });
+  if (reviewScreenshots)
+    await popup.screenshot({
+      path: info.outputPath('recently-deleted-bulk-confirmation-dark-narrow.png'),
+    });
   await dialog.getByRole('button', { name: 'Move all', exact: true }).click();
   await expect(popup.getByText('Library history moved to Recently deleted.')).toBeVisible();
   await popup.getByRole('textbox', { name: 'Search recently deleted' }).fill('');

@@ -38,7 +38,8 @@ test('a saved attempt with a changed credential owner shows a preset-selection h
   await expect(article.getByRole('alert')).toContainText('Select a new preset in Settings');
   expect(fixtureServer.requests).toHaveLength(calls);
   expect((await getFirstHistory(popup)).latest.id).toBe(saved.latest.id);
-  await article.screenshot({ path: info.outputPath('changed-route-hint.png') });
+  if (reviewScreenshots)
+    await article.screenshot({ path: info.outputPath('changed-route-hint.png') });
 });
 
 async function selectRecipe(

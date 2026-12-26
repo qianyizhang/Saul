@@ -31,6 +31,16 @@ it('reconnects with the same operation identity and stops after three connection
   await expect(result).resolves.toEqual([]);
   expect(mocked.call).toHaveBeenCalledTimes(3);
   expect(mocked.call.mock.calls.every(([value]) => value.request === original)).toBe(true);
+
+  // Success on the third attempt alone cannot prove the retry limit.
+  mocked.call.mockClear();
+  for (let attempt = 1; attempt <= 3; attempt++)
+    mocked.call.mockRejectedValueOnce(new StorageDisconnected(`lost ${attempt}`));
+  await Promise.all([
+    expect(historyCall(original)).rejects.toThrow('lost 3'),
+    vi.runAllTimersAsync(),
+  ]);
+  expect(mocked.call).toHaveBeenCalledTimes(3);
 });
 it('never repeats uncertain destructive changes or an ordinary storage failure', async () => {
   for (const command of [

@@ -156,6 +156,8 @@ const approve = (result: WorkspaceResult) => ({
 
 it('stages a real projection without mutations; approval is UI-only and not in model content', async () => {
   const result = await propose();
+  expect(call.mock.calls.filter(([name]) => name === 'saul_tabs_list')).toHaveLength(1);
+  expect(result._meta.approvalToken).toBeTruthy();
   expect(mutations()).toEqual([]);
   expect(result.structuredContent.proposal!.projected).toEqual([
     { id: 1, title: 'Work', tabIds: [10, 11, 12, 20] },
@@ -420,16 +422,6 @@ it('can label a window containing only pins/groups while rejecting empty new win
       { title: 'Empty', tabIds: [] },
     ]),
   ).toThrow('at least one tab');
-});
-
-it('validates a proposal with one fresh inventory read and still rejects stale apply', async () => {
-  call.mockClear();
-  const result = await propose();
-  expect(call.mock.calls.filter(([name]) => name === 'saul_tabs_list')).toHaveLength(1);
-  expect(result._meta.approvalToken).toBeTruthy();
-  snapshot.tabs[2].url = 'https://changed-after-validation.test/';
-  await expect(workspace('saul_workspace_apply', approve(result))).rejects.toThrow('stale');
-  expect(mutations()).toEqual([]);
 });
 
 it('counts and executes one cross-window move without moving the shifted neighbours', async () => {

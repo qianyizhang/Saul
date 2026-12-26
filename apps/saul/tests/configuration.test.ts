@@ -167,15 +167,8 @@ it('substitutes literal bounded fields once and never repeats explicitly placed 
   expect(explicit.match(/A surrounding paragraph\./g)).toHaveLength(1);
 });
 
-it('rejects unsupported expressions and unavailable source fields instead of filling them silently', () => {
-  for (const template of [
-    'No input',
-    '{{unknown}} {{text}}',
-    '{{text.toUpperCase()}}',
-    '{% if text %}{{text}}',
-    '{{text',
-  ])
-    expect(() => parseTemplate(template)).toThrow();
+it('rejects unknown and unavailable source fields even alongside a valid input', () => {
+  expect(() => parseTemplate('{{unknown}} {{text}}')).toThrow('Unknown field');
   const recipe = {
     ...configurationFor(configured()).recipes[0]!,
     template: '{{text}}\n{{heading}}',

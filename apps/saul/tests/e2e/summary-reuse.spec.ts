@@ -25,23 +25,8 @@ test('summary reuse compares input without inference; inspection searches large 
       '\nİ [Literal.+] END-OF-CAPTURE';
     (document.querySelector('article') || document.body).append(block);
   });
-  const tabId = await worker.evaluate(
-    async (url) => (await chrome.tabs.query({})).find((tab) => tab.url === url)!.id!,
-    source.url(),
-  );
   async function openReader() {
-    const opened = context.waitForEvent('page');
-    await popup.evaluate(
-      (tabId) =>
-        chrome.runtime.sendMessage({
-          type: 'WORKSPACE_TABS',
-          action: 'command',
-          method: 'saul_summary_open',
-          args: { tabIds: [tabId] },
-        }),
-      tabId,
-    );
-    const reader = await opened;
+    const reader = await openDigestReader(context, popup, worker, source.url());
     await expect(reader.getByRole('status')).toHaveText('Saved');
     return reader;
   }

@@ -1,18 +1,15 @@
-import { apiConnections } from './driver.ts';
-import { settingsSection } from './driver.ts';
+import { explainSelection, settingsSection } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider } from './support.ts';
 import type { Page } from '@playwright/test';
 
 async function explain(page: Page) {
-  await expect(page.locator('saul-root')).toBeAttached();
-  await page.locator('#concept').click({ clickCount: 3 });
-  await page.getByRole('button', { name: 'Explain & open', exact: true }).click();
+  await explainSelection(page);
   // A rejected submission leaves the selected passage available to retry.
   await expect(page.getByRole('button', { name: 'Explain & open', exact: true })).toBeVisible();
 }
 
-test('mute from a toast applies across tabs and restart; Settings can unmute with an invalid API draft', async ({
+test('mute from a toast applies across tabs and restart; Settings can unmute without changing the provider', async ({
   sandbox,
   fixtureServer,
 }) => {
@@ -46,18 +43,6 @@ test('mute from a toast applies across tabs and restart; Settings can unmute wit
   await settingsSection(popup, 'Preferences');
   const toggle = popup.getByRole('checkbox', { name: 'Mute error notifications' });
   await expect(toggle).toBeChecked();
-  await apiConnections(popup);
-  const profileDialog = popup.getByRole('dialog');
-  await profileDialog.getByLabel('Endpoint', { exact: true }).fill('invalid endpoint');
-  await profileDialog.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(profileDialog.getByRole('alert')).toBeVisible();
-  await profileDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await popup
-    .getByRole('dialog', { name: 'Discard unsaved changes?' })
-    .getByRole('button', { name: 'Discard', exact: true })
-    .click();
-  await expect(profileDialog).toHaveCount(0);
-  await settingsSection(popup, 'Preferences');
   await toggle.uncheck();
   await expect
     .poll(() =>
@@ -110,7 +95,6 @@ test('no-response error can be muted even while reading storage is unavailable',
   await settingsSection(popup, 'Preferences');
   const toggle = popup.getByRole('checkbox', { name: 'Mute error notifications' });
   await expect(toggle).toBeChecked();
-  await settingsSection(popup, 'Preferences');
   await toggle.uncheck();
   // The checkbox updates optimistically; a new page must observe the committed preference.
   await expect

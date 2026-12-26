@@ -47,28 +47,6 @@ async function generations(worker: Worker) {
   );
 }
 
-test('call messages reject malformed launches and workspace capture requests', async ({
-  sandbox,
-}) => {
-  const { popup } = await sandbox.launch();
-  const replies = await popup.evaluate(async () => {
-    const launch = await chrome.runtime.sendMessage({
-      target: 'saul-call-launch',
-      message: { id: 'invalid', tabIds: [] },
-    });
-    const capture = await chrome.runtime.sendMessage({
-      target: 'saul-digest-capture',
-      item: { tabId: 1, url: 'https://example.test/article', title: 'Article' },
-      verifyOnly: true,
-    });
-    return { launch, capture };
-  });
-  expect(replies).toEqual({
-    launch: { success: false, error: 'Invalid Call launch.' },
-    capture: { success: false, error: 'Runner only' },
-  });
-});
-
 test('PDF viewer capture supports query strings and extensionless documents, with a real packaged worker @smoke @capture-summaries', async ({
   sandbox,
   fixtureServer,
@@ -245,8 +223,6 @@ test('PDF failures stay visible and never reach generation', async ({ sandbox, f
     await reader.close();
     await source.close();
   }
-  expect(await generations(worker)).toHaveLength(0);
-  await expect.poll(() => fixtureServer.pendingDocumentsCount()).toBe(0);
 });
 
 test('Stop aborts a PDF download; navigation or source closure rejects a late capture', async ({

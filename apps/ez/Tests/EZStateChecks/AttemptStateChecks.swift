@@ -310,16 +310,6 @@ import SaulTestSupport
             try expect(f.model.error?.contains("changed") == true, "Changed route was not explained")
             try expectEqual(f.control.appends.count, 2, "Changed account was accepted")
         },
-        attemptCase("initial save failure prevents credential and provider work") { f in
-            f.control.failedWrites = [1]
-            try expect(f.model.lookup.canSend, "Controlled execution should be available")
-            f.model.lookup.send()
-            try expectEqual(f.control.providerCalls, 0, "Provider started before initial save")
-            try await f.terminal.wait()
-            try expect(
-                !f.model.lookup.busy && f.model.entries.isEmpty, "Failed submission changed attempt state")
-            try expect(f.model.error?.contains("Query not sent") == true, "Missing submission failure")
-        },
         attemptCase("unacknowledged initial and terminal commits never replay or report saved success") { f in
             f.control.beforeAppend = { entry in
                 try f.state.history.append(entry)
@@ -415,6 +405,8 @@ import SaulTestSupport
             try await held.started.wait()
             held.progress(try response("Keep partial", completed: false))
             try expect(f.model.shutdown(), "Quit skipped its interruption save")
+            try await f.terminal.wait()
+            try expectEqual(f.model.lookup.selectedEntry?.status, "interrupted", "Shutdown recorded a Stop")
             await f.model.waitForPersistence()
             held.progress(try response("Late answer"))
             held.finish(.success(try response("Late answer")))
@@ -471,20 +463,6 @@ import SaulTestSupport
             let saved = try f.state.history.load().first
             try expectEqual(saved?.status, "cancelled", "Stop was not saved")
             try expect(saved?.isRetryable == true, "Stopped request could no longer be retried")
-        },
-        attemptCase("application shutdown interrupts rather than recording explicit Stop") { f in
-            let held = HeldResponse()
-            defer { held.finish(.failure(CancellationError())) }
-            f.control.generate = { _, update in try await held.stream(update: update) }
-            f.model.lookup.send()
-            try await held.started.wait()
-            held.progress(try response("Retain this", completed: false))
-            f.model.shutdown()
-            try await f.terminal.wait()
-            try expectEqual(f.model.lookup.selectedEntry?.status, "interrupted", "Shutdown recorded a Stop")
-            let saved = try f.state.history.load().first
-            try expectEqual(saved?.status, "interrupted", "Shutdown cause did not persist")
-            try expectEqual(saved?.response, "Retain this", "Shutdown lost partial output")
         },
         attemptCase("failed terminal save reports unsaved and a new Run saves a separate attempt") { f in
             f.control.failedWrites = [2]
@@ -598,10 +576,9 @@ import SaulTestSupport
             let masked = try f.state.history.get(id, visibility: .masked)
             try expectEqual(masked?.value.status, "cancelled", "Mask arrived before cancellation")
         },
-        attemptCase("stream ending without completion is not a successful answer") { f in
+        attemptCase("EOF without a progress callback retains the returned partial answer") { f in
             f.control.generate = { _, _ in
-                let partial = try response("Only partial", completed: false)
-                return partial
+                try response("Only partial", completed: false)
             }
             f.model.lookup.send()
             try await f.terminal.wait()
@@ -686,6 +663,7 @@ private struct AttemptContract: Decodable {
                     if scenario.providerOutcome == .interrupted { throw CancellationError() }
                     return result
                 }
+                try expect(f.model.lookup.canSend, "Controlled execution should be available")
                 f.model.lookup.send()
                 if !scenario.initialSaveFails, scenario.providerOutcome == .cancel {
                     try await held.started.wait()
@@ -698,9 +676,16 @@ private struct AttemptContract: Decodable {
                 let entry = f.model.lookup.selectedEntry
                 let saved = try f.state.history.load().first
                 try expectEqual(f.control.providerCalls, scenario.expected.providerCalls, "Provider count")
+                if scenario.initialSaveFails {
+                    try expect(
+                        !f.model.lookup.busy && f.model.entries.isEmpty && saved == nil,
+                        "Failed submission changed attempt state")
+                    try expect(
+                        f.model.error?.contains("Query not sent") == true, "Missing submission failure")
+                }
                 if scenario.expected.output != .optional {
                     try expectEqual(
-                        !(entry?.response ?? "").isEmpty, scenario.expected.output == .present,
+                        entry?.response ?? "", scenario.expected.output == .present ? scenario.text : "",
                         "Visible output")
                 }
                 try expectEqual(

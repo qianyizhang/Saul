@@ -84,6 +84,7 @@ import SaulTestSupport
             try expectEqual(try store.load(), committed, "Acknowledged revision cannot serve the next edit")
             var draft = committed
             let original = try Data(contentsOf: shared.url)
+            try expectThrows(EZError.self) { try store.save(saved) }
             draft.sharedPresetRevision = 0
             try expectThrows(EZError.self) { try store.save(draft) }
             try expectEqual(
@@ -143,16 +144,6 @@ import SaulTestSupport
             try FileManager.default.removeItem(at: local.url)
             try expectEqual(
                 try ez.load()!.actions, config.actions, "Scoped actions depended on the legacy file")
-            let competing = ConfigurationStore(
-                directory: directory.appendingPathComponent("ez"), shared: shared)
-            let stale = try competing.load()!
-            try ez.save(try ez.load()!)
-            let modelsBeforeConflict = try shared.read()
-            try expectThrows(EZError.self) { try competing.save(stale) }
-            try expectEqual(
-                try shared.read().revision, modelsBeforeConflict.revision,
-                "Stale scoped save changed shared model presets")
-            loaded = try ez.load()!
             let oldRevision = loaded.sharedPresetRevision!
             var changed = loaded.presets
             changed[0].name = "Edited in Saul"

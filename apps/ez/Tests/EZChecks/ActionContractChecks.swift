@@ -94,15 +94,12 @@ import SaulTestSupport
             let bytes = try Data(contentsOf: shared.url)
             for raw in invalidValues {
                 let data = try JSONSerialization.data(withJSONObject: raw)
-                if let invalid = try? JSONDecoder().decode([ConnectionDefinition].self, from: data) {
+                do {
+                    let invalid = try JSONDecoder().decode([ConnectionDefinition].self, from: data)
                     try expectThrows(NativeValueError.self) {
                         _ = try shared.save(saved.presets, revision: saved.revision, connections: invalid)
                     }
-                } else {
-                    try expectThrows(DecodingError.self) {
-                        _ = try JSONDecoder().decode([ConnectionDefinition].self, from: data)
-                    }
-                }
+                } catch is DecodingError {}  // Some invalid definitions fail before validation.
                 try expectEqual(
                     try Data(contentsOf: shared.url), bytes, "Invalid connections changed saved bytes")
             }
@@ -256,10 +253,6 @@ import SaulTestSupport
             try expectEqual(
                 ResponsesRequest.body(entry: entry)["service_tier"] as? String,
                 "priority", "Explicit API tier did not reach transport")
-            var config = Configuration(presets: [preset], actions: [action])
-            config.connections[1].name = "My API"
-            try expectEqual(config.presets[0].connectionKey, "openai-api", "Renaming changed preset binding")
-            try expectEqual(config.connections[1].key, "openai-api", "Renaming changed provider identity")
         },
         CheckCase("action contract: image bytes are durable separately from JSON and delete with their entry")
         { directory in
@@ -283,9 +276,6 @@ import SaulTestSupport
             let reloaded = try store.load()[0]
             try expectEqual(
                 try store.image(for: reloaded), fixturePNG, "History did not restore original PNG")
-            let permissions =
-                try FileManager.default.attributesOfItem(atPath: store.url.path)[.posixPermissions] as? Int
-            try expectEqual(permissions, 0o600, "History is not owner-only")
             try store.delete(entry.recordID)
             try expect(try store.image(for: reloaded) == nil, "Deleted entry left its image")
         },

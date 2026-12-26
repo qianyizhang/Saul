@@ -126,7 +126,8 @@ test('Write setup retains the choice on save failure and opens the broken preset
   expect(await generations(worker)).toEqual([]);
   await expect(choice).toHaveValue(work.id);
   await reader.setViewportSize({ width: 390, height: 850 });
-  await reader.screenshot({ path: info.outputPath('summary-choice-save-error.png') });
+  if (reviewScreenshots)
+    await reader.screenshot({ path: info.outputPath('summary-choice-save-error.png') });
   await worker.evaluate(() => {
     (
       globalThis as unknown as { summaryConnectionFixture: Fixture }
@@ -154,7 +155,8 @@ test('Write setup retains the choice on save failure and opens the broken preset
   expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
     true,
   );
-  await reader.screenshot({ path: info.outputPath('summary-choice-unavailable-dark.png') });
+  if (reviewScreenshots)
+    await reader.screenshot({ path: info.outputPath('summary-choice-unavailable-dark.png') });
   await worker.evaluate(() => chrome.storage.local.set({ saul_minimum_mode: false }));
   await expect(reader.locator('main')).toHaveAttribute('data-minimum', 'false');
   await expect(reader.getByRole('link', { name: 'Edit preset' })).toBeVisible();

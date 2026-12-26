@@ -1,3 +1,4 @@
+import { reviewScreenshots } from './artifacts.ts';
 import { installCredentialPort } from './credential-port.ts';
 import { test, expect } from './fixtures.ts';
 import { openPresetModal, settingsSection } from './driver.ts';
@@ -77,9 +78,10 @@ test('credential disconnects show recovery and disclose Chrome’s error', async
     await summary.focus();
     await summary.press('Enter');
     await expect(details.getByText(failure, { exact: true })).toBeVisible();
-    await alert
-      .locator('..')
-      .screenshot({ path: info.outputPath(enabled ? 'missing-helper.png' : 'exited-helper.png') });
+    if (reviewScreenshots)
+      await alert.locator('..').screenshot({
+        path: info.outputPath(enabled ? 'missing-helper.png' : 'exited-helper.png'),
+      });
     await summary.press('Enter');
     await expect(details.getByText(failure, { exact: true })).toBeHidden();
   }
@@ -240,7 +242,8 @@ test('shared credential opt-in preserves saved keys, verifies the owner and disc
   await expect(popup.getByLabel('Connection name')).toHaveCount(0);
   await expect(api.getByRole('button', { name: 'Set up', exact: true })).toBeVisible();
   await expect(api.getByRole('status')).toHaveText('Not set up');
-  await popup.screenshot({ path: info.outputPath('shared-credentials.png') });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('shared-credentials.png') });
   await settingsSection(popup, 'Connections');
   await popup.getByRole('button', { name: 'Disconnect helper', exact: true }).click();
   await expect(popup.getByRole('button', { name: 'Connect to Saul', exact: true })).toBeVisible();

@@ -39,7 +39,7 @@ test('pointer opens once; closing before completion stays closed and keyboard re
     await server.close();
   }
 });
-test('quiet queue, underline view, refresh and persistent unread explanations', async ({
+test('quiet queue preserves source layout, opens highlights under zoom and persists read state', async ({
   sandbox,
   fixtureServer,
 }) => {
@@ -47,14 +47,20 @@ test('quiet queue, underline view, refresh and persistent unread explanations', 
   await configureFixtureProvider(browser.popup, fixtureServer.origin);
   let page = await browser.context.newPage();
   await page.goto(fixtureServer.origin + '/article');
-  const original = await page.locator('#concept').boundingBox();
+  const concept = page.locator('#concept');
+  const original = await concept.boundingBox();
+  const html = await concept.innerHTML();
   await queueSelection(page);
   await expect(page.getByRole('region', { name: 'Saul explanation' })).toHaveCount(0);
   await expect.poll(async () => (await history(browser.popup))[0]?.latest.status).toBe('completed');
   await expect(page.getByText('Explanation ready', { exact: true })).toBeVisible();
   expect((await getFirstHistory(browser.popup)).unread).toBe(true);
-  expect(await page.locator('#concept').boundingBox()).toEqual(original);
-  await page.locator('#concept').click({ position: { x: 30, y: 15 } });
+  expect(await concept.boundingBox()).toEqual(original);
+  expect(await concept.innerHTML()).toBe(html);
+  await page.addStyleTag({
+    content: 'html{color-scheme:dark;background:#181818;color:#eee}body{zoom:1.2}',
+  });
+  await concept.click({ position: { x: 30, y: 15 } });
   await expect(page.getByRole('region', { name: 'Saul explanation' })).toBeVisible();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await expect.poll(async () => (await history(browser.popup))[0]?.unread).toBe(false);
@@ -67,28 +73,6 @@ test('quiet queue, underline view, refresh and persistent unread explanations', 
   await view(page);
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 });
-test('reopening a closed source from History delivers its saved explanation after startup', async ({
-  sandbox,
-  fixtureServer,
-}) => {
-  const { context, popup } = await sandbox.launch();
-  const initialRequests = fixtureServer.requests.length;
-  await configureFixtureProvider(popup, fixtureServer.origin);
-  const source = await context.newPage();
-  await source.goto(fixtureServer.origin + '/article');
-  await explain(source);
-  await expect(source.getByText('Saved', { exact: true })).toBeVisible();
-  await source.close();
-
-  await popup.getByRole('button', { name: 'History', exact: true }).click();
-  const opened = context.waitForEvent('page');
-  await popup.getByTitle('View source and explanation').click();
-  const page = await opened;
-  await expect(page).toHaveURL(fixtureServer.origin + '/article');
-  await expect(page.getByRole('region', { name: 'Saul explanation' })).toBeVisible();
-  expect(fixtureServer.requests).toHaveLength(initialRequests + 1);
-});
-
 test('dismiss, refresh and closing the source do not cancel; actual runner loss requires explicit retry', async ({
   sandbox,
 }) => {

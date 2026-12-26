@@ -7,13 +7,15 @@ import SaulTestSupport
 
 @MainActor func historyChecks() -> [CheckCase] {
     [
-        CheckCase("history: shared snapshots, Unicode and permissions") { directory in
+        CheckCase("history: pending recovery, shared snapshots, Unicode and permissions") { directory in
             let first = try HistoryStore(directory: directory)
             var entry = HistoryEntry(
                 mode: .dictionary, query: "你好\n\"serendipity\"", model: "m", effort: "low",
                 requestedServiceTier: "priority")
             entry.createdAt = Date(timeIntervalSince1970: 42)
             try first.append(entry)
+            try expectEqual(
+                try first.load().first?.status, "interrupted", "Abandoned request should be interrupted")
             entry.response = "A happy discovery.\n偶然的好运"
             entry.status = "completed"
             entry.metrics = ResponseMetrics(
@@ -53,20 +55,13 @@ import SaulTestSupport
             try store.delete(entry.recordID)
             try expect(try store.load().isEmpty, "Deleting browser image kept its history")
         },
-        CheckCase("history: abandoned pending snapshots remain interrupted") { directory in
-            let store = try HistoryStore(directory: directory)
-            try store.append(
-                HistoryEntry(mode: .ask, query: "hello", model: "m", effort: "", requestedServiceTier: nil))
-            try expectEqual(
-                try store.load().first?.status, "interrupted",
-                "Abandoned request should be interrupted")
-        },
         CheckCase("history: invalid paths fail without creating another store") { directory in
             let path = directory.appendingPathComponent("history.sqlite3")
             try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
             try expectThrows(EZError.self) { _ = try HistoryStore(directory: directory) }
         },
-        CheckCase("history: lookup deletion is durable and accepts new entries") { directory in
+        CheckCase("history: deleting a missing record is safe and a masked entry requires explicit restore") {
+            directory in
             let store = try HistoryStore(directory: directory)
             let entry = HistoryEntry(
                 mode: .ask, query: "only entry", model: "m", effort: "", requestedServiceTier: nil)
@@ -181,7 +176,7 @@ import SaulTestSupport
             try await expectAsyncThrows(EZError.self) { _ = try await history.load() }
             try expectEqual(try historySQL(path, "PRAGMA user_version"), "3", "A read upgraded the database")
         },
-        CheckCase("history: bounded list searches all 4,000 records without loading their answers") {
+        CheckCase("history: answer search counts all 4,000 matches and returns a bounded first page") {
             directory in
             let store = try HistoryStore(directory: directory)
             var example = HistoryEntry(
@@ -198,19 +193,10 @@ import SaulTestSupport
                     '$.createdAt',strftime('%Y-%m-%dT%H:%M:%SZ',n,'unixepoch'))
                 FROM records CROSS JOIN ez_entry
                 """)
-            let clock = ContinuousClock()
-            let start = clock.now
             let page = try await HistoryReader(directory: directory).page(search: "synthetic text")
-            print(
-                "  Fixture: 4,000 rows searched; 100 list rows projected in \(start.duration(to: clock.now))."
-            )
-            try expectEqual(page.rows.count, 100, "List decoded the complete collection")
+            try expectEqual(page.rows.count, 100, "Search returned the wrong page size")
             try expectEqual(page.total, 4_000, "Search omitted answers outside the loaded page")
             try expect(page.next != nil, "Large collection has no next page")
-            let visibleCharacters = page.rows.reduce(0) { $0 + $1.displayQuery.utf8.count }
-            print(
-                "  List title bytes: \(visibleCharacters); stored answer bytes omitted: \(example.response.utf8.count * 4_000)."
-            )
         },
         CheckCase("history: one EZ process owns native runtime coordination") { directory in
             let lock = try SessionLock(directory: directory)

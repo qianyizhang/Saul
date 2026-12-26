@@ -9,6 +9,15 @@ test('workspace routes reject malformed requests and keep offscreen storage priv
   const { popup } = await sandbox.launch();
   const replies = await popup.evaluate(async () =>
     Promise.all([
+      chrome.runtime.sendMessage({
+        target: 'saul-call-launch',
+        message: { id: 'invalid', tabIds: [] },
+      }),
+      chrome.runtime.sendMessage({
+        target: 'saul-digest-capture',
+        item: { tabId: 1, url: 'https://example.test/article', title: 'Article' },
+        verifyOnly: true,
+      }),
       chrome.runtime.sendMessage({ target: 'saul-connection', message: { action: 'release' } }),
       chrome.runtime.sendMessage({
         target: 'saul-deep-dives',
@@ -21,6 +30,8 @@ test('workspace routes reject malformed requests and keep offscreen storage priv
     ]),
   );
   expect(replies).toMatchObject([
+    { success: false, error: 'Invalid Call launch.' },
+    { success: false, error: 'Runner only' },
     { success: false, error: 'Invalid connection setup request.' },
     { success: false, error: expect.stringContaining('expected') },
     { success: false, error: 'Runner only' },

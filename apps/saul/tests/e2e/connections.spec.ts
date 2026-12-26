@@ -1,3 +1,4 @@
+import { reviewScreenshots } from './artifacts.ts';
 import { captureClipboard } from './clipboard.ts';
 import { installCredentialPort } from './credential-port.ts';
 import { test, expect } from './fixtures.ts';
@@ -365,7 +366,8 @@ test('a foreign setup names its origin and requires explicit inactive release', 
   });
   await check.click();
   await expect(release).toBeVisible();
-  await popup.screenshot({ path: info.outputPath('inactive-ez-reservation.png') });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('inactive-ez-reservation.png') });
   const releaseRequests = () =>
     worker.evaluate(() =>
       (globalThis as FixtureGlobal).connectionFixture.requests.filter(
@@ -483,7 +485,7 @@ test('managed connections preserve setup after failure and report removed models
   await expect(
     popup.getByRole('article', { name: 'OpenAI API', exact: true }).getByText(/sk-\*\*\*7K2m/),
   ).toBeVisible();
-  await popup.screenshot({ path: info.outputPath('connections-light.png') });
+  if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('connections-light.png') });
   await plan.getByLabel('More for ChatGPT plan').click();
   await plan.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(popup.getByRole('combobox', { name: 'Saved account' })).toHaveCount(0);
@@ -514,7 +516,7 @@ test('managed connections preserve setup after failure and report removed models
       ),
     )
     .toEqual({ action: 'login', accountId: 'fixture-spare', consent: true });
-  await popup.screenshot({ path: info.outputPath('reuse-account.png') });
+  if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('reuse-account.png') });
   await popup.getByRole('button', { name: 'Cancel', exact: true }).click();
   const confirmDiscard = popup.getByRole('dialog', { name: 'Discard unsaved changes?' });
   await confirmDiscard.getByRole('button', { name: 'Cancel' }).click();
@@ -553,11 +555,13 @@ test('managed connections preserve setup after failure and report removed models
       .getByRole('region', { name: 'Connections' })
       .getByRole('button', { name: 'Save connection', exact: true }),
   ).toHaveCount(0);
-  await popup.screenshot({ path: info.outputPath('connection-recovery.png') });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('connection-recovery.png') });
   await popup.setViewportSize({ width: 390, height: 850 });
   await popup.emulateMedia({ colorScheme: 'dark' });
   expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await popup.screenshot({ path: info.outputPath('connection-recovery-dark-narrow.png') });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('connection-recovery-dark-narrow.png') });
   await popup.setViewportSize({ width: 640, height: 760 });
   await popup.emulateMedia({ colorScheme: 'light' });
   const beforeRecovery = await worker.evaluate(async () => {
@@ -596,7 +600,8 @@ test('managed connections preserve setup after failure and report removed models
   await expect(local.getByText(/localhost:11434/)).toBeVisible();
   await popup.setViewportSize({ width: 390, height: 850 });
   await popup.emulateMedia({ colorScheme: 'dark' });
-  await popup.screenshot({ path: info.outputPath('connections-dark-narrow.png') });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('connections-dark-narrow.png') });
   expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await openPresetModal(popup, /^Writing\b/);
   const savedAfterConnection = await worker.evaluate(
@@ -627,7 +632,7 @@ test('managed connections preserve setup after failure and report removed models
   await chooseModel.focus();
   await chooseModel.press('Enter');
   await expect(popup.getByLabel('Model name', { exact: true })).toBeFocused();
-  await popup.screenshot({ path: info.outputPath('model-removed.png') });
+  if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('model-removed.png') });
   const saved = await worker.evaluate(
     () =>
       (
@@ -923,10 +928,11 @@ test('registering a new app copies the name and requires explicit confirmation t
   const clipboard = await captureClipboard(popup);
   await expect(popup.getByRole('button', { name: 'Save connection', exact: true })).toHaveCount(0);
   expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await popup.screenshot({
-    path: info.outputPath('register-with-chatgpt-dark.png'),
-    fullPage: true,
-  });
+  if (reviewScreenshots)
+    await popup.screenshot({
+      path: info.outputPath('register-with-chatgpt-dark.png'),
+      fullPage: true,
+    });
   await popup.getByRole('button', { name: 'Copy & open ChatGPT', exact: true }).click();
   const finishSetup = popup.getByRole('heading', { name: 'Finish ChatGPT setup' });
   await expect(finishSetup).toBeVisible();
@@ -937,10 +943,11 @@ test('registering a new app copies the name and requires explicit confirmation t
   expect(await clipboard()).toBe(suggestion);
   const confirmed = popup.getByRole('checkbox', { name: 'I used ' + suggestion + ' in ChatGPT' });
   await expect(confirmed).not.toBeChecked();
-  await popup.screenshot({
-    path: info.outputPath('finish-chatgpt-setup-dark.png'),
-    fullPage: true,
-  });
+  if (reviewScreenshots)
+    await popup.screenshot({
+      path: info.outputPath('finish-chatgpt-setup-dark.png'),
+      fullPage: true,
+    });
   await confirmed.check();
   await popup.getByLabel('Connection name', { exact: true }).fill('Current plan');
   await popup.getByRole('button', { name: 'Save connection', exact: true }).click();
@@ -962,7 +969,8 @@ test('registering a new app copies the name and requires explicit confirmation t
   ]);
   await popup.setViewportSize({ width: 640, height: 760 });
   await popup.emulateMedia({ colorScheme: 'light' });
-  await popup.screenshot({ path: info.outputPath('saved-app-name-light.png'), fullPage: true });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('saved-app-name-light.png'), fullPage: true });
 
   await popup.getByRole('button', { name: 'Add connection', exact: true }).click();
   await register.click();
@@ -1052,7 +1060,8 @@ test('connection management renames, selectively moves presets, and deletes an u
   const move = await openManagement('Old plan', 'Move presets');
   await move.getByLabel('Move to').selectOption('studio-api');
   await move.getByRole('checkbox', { name: 'Notes' }).uncheck();
-  await popup.screenshot({ path: info.outputPath('move-presets-dark.png'), fullPage: true });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('move-presets-dark.png'), fullPage: true });
   expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await move.getByRole('button', { name: 'Move presets' }).click();
   await expect(move).toHaveCount(0);
@@ -1077,7 +1086,8 @@ test('connection management renames, selectively moves presets, and deletes an u
 
   await expect(oldPlan.getByText('0 presets', { exact: true })).toBeVisible();
   await expect(destination.getByText('2 presets', { exact: true })).toBeVisible();
-  await popup.screenshot({ path: info.outputPath('preset-counts-dark.png'), fullPage: true });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('preset-counts-dark.png'), fullPage: true });
   deletion = await openManagement('Old plan', 'Delete connection');
   await deletion.getByRole('button', { name: 'Delete connection' }).click();
   await expect(popup.getByRole('article', { name: 'Old plan', exact: true })).toHaveCount(0);
@@ -1168,7 +1178,8 @@ test('a managed preset links to its connection, where Check replaces a passive r
   await expect(preset.getByRole('button', { name: 'Test generation', exact: true })).toBeEnabled();
   const openConnections = preset.getByRole('button', { name: 'Connections', exact: true });
   await openConnections.scrollIntoViewIfNeeded();
-  await popup.screenshot({ path: info.outputPath('managed-preset-dark-narrow.png') });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('managed-preset-dark-narrow.png') });
 
   await worker.evaluate(() => {
     (globalThis as FixtureGlobal).connectionFixture.holdDisplays = true;
@@ -1293,7 +1304,8 @@ test('signed-out status and the revocation warning survive the follow-up status 
   await expect(signOutStatus).toBeVisible();
   await expect(revokeWarning).toBeVisible();
   await expect(plan.getByRole('button', { name: 'Set up', exact: true })).toBeEnabled();
-  await popup.screenshot({ path: info.outputPath('connection-signed-out.png') });
+  if (reviewScreenshots)
+    await popup.screenshot({ path: info.outputPath('connection-signed-out.png') });
 });
 
 test('standalone endpoint Check stays separate from generation', async ({

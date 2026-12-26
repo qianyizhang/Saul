@@ -178,13 +178,6 @@ for (const scenario of attemptContract.cases) {
     }
   });
 }
-it('never starts a provider when durable submission fails', async () => {
-  const db = store();
-  db.failSubmit();
-  const runner = new ReadingRunner(db.call, () => {});
-  await expect(runner.submit(submission('first'), 'secret')).rejects.toThrow('Storage unavailable');
-  expect(mocks.remote).not.toHaveBeenCalled();
-});
 it('persists a stranded storage failure before allowing explicit retry', async () => {
   const db = store();
   db.failFinish(2);

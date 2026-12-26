@@ -21,26 +21,7 @@ async function expectBelowSelection(page: Page, floating: Locator) {
     .toBeLessThan(2);
 }
 
-test('Explain appears immediately without movement animations', async ({
-  sandbox,
-  fixtureServer,
-}) => {
-  const { context } = await sandbox.launch();
-  const article = await context.newPage();
-  await article.goto(fixtureServer.origin + '/article');
-  await expect(article.locator('saul-root')).toBeAttached();
-  await article.locator('#concept').click({ clickCount: 3 });
-  const trigger = article.getByRole('button', { name: 'Explain & open', exact: true });
-  await expect(trigger).toBeVisible();
-  const motion = await trigger.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { transition: style.transitionDuration, animation: style.animationName };
-  });
-  expect(motion).toEqual({ transition: '0s', animation: 'none' });
-  await expectBelowSelection(article, trigger);
-});
-
-test('Explain stays next to the selection on a long positioned page while scrolling', async ({
+test('Explain appears without animation and stays next to the selection while scrolling', async ({
   sandbox,
   fixtureServer,
 }) => {
@@ -56,6 +37,11 @@ test('Explain stays next to the selection on a long positioned page while scroll
   await article.locator('#concept').click({ clickCount: 3 });
   const trigger = article.getByRole('button', { name: 'Explain & open', exact: true });
   await expect(trigger).toBeVisible();
+  const motion = await trigger.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { transition: style.transitionDuration, animation: style.animationName };
+  });
+  expect(motion).toEqual({ transition: '0s', animation: 'none' });
   await expectBelowSelection(article, trigger);
   const beforeScroll = await selectionBox(article);
   await article.mouse.wheel(0, 120);

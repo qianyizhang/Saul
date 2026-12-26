@@ -268,7 +268,10 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
     }
     await term.press('Escape');
     await expect(article.getByRole('tooltip')).toHaveCount(0);
-    await article.getByRole('button', { name: 'Close explanation' }).click();
+    const card = article.getByRole('region', { name: 'Saul explanation' });
+    await expect(card).toBeVisible();
+    await term.press('Escape');
+    await expect(card).toHaveCount(0);
     await article.getByRole('button', { name: 'Page explanations', exact: true }).click();
     const dock = article.getByRole('region', { name: 'Page explanations' });
     await expect(dock).toBeVisible();

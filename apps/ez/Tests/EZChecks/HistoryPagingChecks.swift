@@ -10,7 +10,6 @@ import SaulTestSupport
         CheckCase("history pages: bounded rows preserve Unicode search, ties and lazy exact detail") {
             directory in
             let store = try HistoryStore(directory: directory)
-            var originals: [HistoryEntry] = []
             for index in 0..<205 {
                 var entry = HistoryEntry(
                     mode: .ask, query: "Row \(index)", model: "fixture", effort: "", requestedServiceTier: nil
@@ -22,7 +21,6 @@ import SaulTestSupport
                 entry.status = "completed"
                 if index == 0 { entry.response += " CAFÉ 中文 Straße" }
                 try store.append(entry)
-                originals.append(entry)
             }
             let expected = try store.load()
             let reader = HistoryReader(directory: directory)
