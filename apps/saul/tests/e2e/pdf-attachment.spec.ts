@@ -1,5 +1,4 @@
 import { configureFixtureProvider, settingsSection, summaryMore } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import type { Page, Worker } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 import { installDigestProvider, openDigestReader } from './digest-fixture.ts';
@@ -42,9 +41,10 @@ async function choosePdfProcessing(settings: Page, mode: 'local' | 'attachment')
 }
 
 test('default PDF URL attachments never download bytes, do not claim text equality, and expose exact input', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, worker, popup } = await sandbox.launch();
   await installDigestProvider(worker);
   for (const path of ['/attached.pdf?token=public-test#page=2', '/download-pdf?id=49']) {
@@ -98,21 +98,20 @@ test('default PDF URL attachments never download bytes, do not claim text equali
       expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
-      if (reviewScreenshots)
-        await reader.screenshot({
-          path: info.outputPath(
-            `attachment-${path.startsWith('/attached') ? 'pdf' : 'extensionless'}-${colorScheme}.png`,
-          ),
-          fullPage: true,
-        });
+      await reviewShot(
+        reader,
+        `attachment-${path.startsWith('/attached') ? 'pdf' : 'extensionless'}-${colorScheme}.png`,
+        { fullPage: true },
+      );
     }
   }
 });
 
 test('PDF processing saves through Settings; changing it preserves old results and Run again uses local text', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, worker, popup } = await sandbox.launch();
   await installDigestProvider(worker);
   fixtureServer.setDocument('/choice.pdf', { body: pdfFixture([evidence]) });
@@ -127,8 +126,7 @@ test('PDF processing saves through Settings; changing it preserves old results a
     await popup.setViewportSize({ width: 420, height: 850 });
     await settingsSection(popup, 'Actions');
     await popup.getByLabel('PDF processing', { exact: true }).scrollIntoViewIfNeeded();
-    if (reviewScreenshots)
-      await popup.screenshot({ path: info.outputPath(`pdf-settings-${colorScheme}.png`) });
+    await reviewShot(popup, `pdf-settings-${colorScheme}.png`);
   }
   await popup.reload();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();

@@ -246,6 +246,23 @@ export default ts.config(
     files: ['native/window-names.jxa.ts'],
     rules: { '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^run$' }] },
   },
+  {
+    files: ['tests/e2e/**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: [
+            "ExpressionStatement > AwaitExpression > CallExpression[callee.property.name='screenshot']",
+            "ExpressionStatement > CallExpression[callee.property.name='screenshot']",
+            "CallExpression[callee.property.name='screenshot']:has(> ObjectExpression > Property[key.name='path'])",
+          ].join(', '),
+          message:
+            'Use the reviewShot fixture for named captures. Keep functional screenshots in memory for assertions.',
+        },
+      ],
+    },
+  },
   // Playwright inspects fixture names from the destructured first argument.
   { files: ['tests/e2e/**/*.ts'], rules: { 'no-empty-pattern': 'off' } },
 );

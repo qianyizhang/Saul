@@ -1,5 +1,4 @@
 import { configureFixtureProvider, settingsSection, summaryMore } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures';
 import { installDigestProvider, openDigestReader } from './digest-fixture';
 import { actionHelperFixture } from './action-helper-fixture';
@@ -207,9 +206,10 @@ test('The reader uses the saved shared selection when Chrome cannot mirror the c
 });
 
 test('creates and explicitly loads a real local action, renders safely, isolates revision reuse and persists across restart', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const helper = await actionHelperFixture(fixtureServer);
   let module = candidate;
   const calls: Record<string, unknown>[] = [];
@@ -321,18 +321,10 @@ test('creates and explicitly loads a real local action, renders safely, isolates
         expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
-        if (reviewScreenshots)
-          await popup.screenshot({
-            path: info.outputPath(`action-builder-${width}-${colorScheme}.png`),
-            fullPage: true,
-          });
+        await reviewShot(popup, `action-builder-${width}-${colorScheme}.png`, { fullPage: true });
         await changed.setViewportSize({ width, height: 800 });
         await changed.emulateMedia({ colorScheme });
-        if (reviewScreenshots)
-          await changed.screenshot({
-            path: info.outputPath(`action-answer-${width}-${colorScheme}.png`),
-            fullPage: true,
-          });
+        await reviewShot(changed, `action-answer-${width}-${colorScheme}.png`, { fullPage: true });
       }
     const savedUrl = changed.url();
     helper.kill();

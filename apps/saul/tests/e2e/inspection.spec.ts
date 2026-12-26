@@ -1,5 +1,4 @@
 import { openActionModal } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer, taggedAnswer } from './support.ts';
 import {
@@ -10,9 +9,10 @@ import {
 } from './driver.ts';
 
 test('inspection matches the submitted request, retains literal output, and survives settings changes and restart @capture-workspace', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const launched = await sandbox.launch();
   let popup = launched.popup;
   const context = launched.context;
@@ -128,16 +128,16 @@ test('inspection matches the submitted request, retains literal output, and surv
       expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
-      if (reviewScreenshots)
-        await popup.screenshot({ path: info.outputPath(`inspection-${width}-${colorScheme}.png`) });
+      await reviewShot(popup, `inspection-${width}-${colorScheme}.png`);
     }
   }
   expect(fixtureServer.requests.length).toBe(initial + 1);
 });
 
 test('interrupted inspection preserves literal markup and identifies incomplete output', async ({
+  reviewShot,
   sandbox,
-}, info) => {
+}) => {
   const server = await createFixtureServer(taggedAnswer, { ending: 'eof' });
   try {
     const { popup, context } = await sandbox.launch();
@@ -155,8 +155,7 @@ test('interrupted inspection preserves literal markup and identifies incomplete 
     expect(await response.locator('pre').textContent()).toBe(taggedAnswer);
     await expect(response.locator('term')).toHaveCount(0);
     await response.scrollIntoViewIfNeeded();
-    if (reviewScreenshots)
-      await article.screenshot({ path: info.outputPath('interrupted-inspection.png') });
+    await reviewShot(article, 'interrupted-inspection.png');
     expect(server.requests).toHaveLength(1);
   } finally {
     await server.close();

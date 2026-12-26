@@ -1,5 +1,4 @@
 import { openActionModal, openPresetModal, settingsSection } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
 import type { Configuration } from '../../src/configuration/definition';
@@ -7,8 +6,9 @@ import { installDigestProvider } from './digest-fixture';
 import type { SharedPresets } from '../../shared/protocol/shared-presets-contract.mts';
 
 test('bound plan inspection and preset edits preserve the saved account binding', async ({
+  reviewShot,
   sandbox,
-}, info) => {
+}) => {
   const { popup, worker } = await sandbox.launch();
   await worker.evaluate(async (defaults) => {
     const library: SharedPresets = {
@@ -72,8 +72,7 @@ test('bound plan inspection and preset edits preserve the saved account binding'
     .filter({ hasText: /^Options$/ })
     .click();
   await dialog.getByRole('combobox', { name: /^Effort/ }).selectOption('high');
-  if (reviewScreenshots)
-    await popup.screenshot({ path: info.outputPath('bound-plan-inspection.png') });
+  await reviewShot(popup, 'bound-plan-inspection.png');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const library = await savedLibrary();
@@ -180,8 +179,9 @@ test('preset inspection stays clean through an unrelated save and stale-save rev
 });
 
 test('two Settings surfaces retain a stale draft until deliberate discard', async ({
+  reviewShot,
   sandbox,
-}, info) => {
+}) => {
   const { popup, context } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   const other = await context.newPage();
@@ -214,10 +214,7 @@ test('two Settings surfaces retain a stale draft until deliberate discard', asyn
       expect(await other.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
-      if (reviewScreenshots)
-        await other.screenshot({
-          path: info.outputPath(`conflict-minimum-${width}-${colorScheme}.png`),
-        });
+      await reviewShot(other, `conflict-minimum-${width}-${colorScheme}.png`);
     }
   }
   await otherDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -323,8 +320,9 @@ test('an uncertain commit reply keeps the draft and never sends the commit again
 });
 
 test('review latest keeps edits through read failure and cancel, resolves fields, then saves explicitly', async ({
+  reviewShot,
   sandbox,
-}, info) => {
+}) => {
   const { popup, context } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   const other = await context.newPage();
@@ -381,11 +379,7 @@ test('review latest keeps edits through read failure and cancel, resolves fields
     expect(await other.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    if (reviewScreenshots)
-      await other.screenshot({
-        path: info.outputPath(`review-edits-${width}.png`),
-        fullPage: true,
-      });
+    await reviewShot(other, `review-edits-${width}.png`, { fullPage: true });
   }
   await otherDialog.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(otherDialog.getByLabel('Action name', { exact: true })).toHaveValue('My reading');

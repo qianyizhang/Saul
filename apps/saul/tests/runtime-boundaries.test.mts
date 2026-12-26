@@ -133,3 +133,20 @@ it.each([
   const [result] = await lint.lintText(source, { filePath });
   expect(result.messages).toEqual([]);
 });
+
+it('routes review screenshots through the fixture and allows image assertions', async () => {
+  const [result] = await lint.lintText(
+    [
+      "await page.screenshot({path: info.outputPath('review.png')});",
+      'await locator.screenshot(options);',
+      "await reviewShot(page, 'review.png');",
+      "const bytes = await page.screenshot({animations: 'disabled'});",
+      'expect(bytes.length).toBeGreaterThan(0);',
+    ].join('\n'),
+    { filePath: 'tests/e2e/capture.spec.ts' },
+  );
+  expect(result!.messages.map(({ line, ruleId }) => [line, ruleId])).toEqual([
+    [1, 'no-restricted-syntax'],
+    [2, 'no-restricted-syntax'],
+  ]);
+});

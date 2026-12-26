@@ -1,6 +1,5 @@
 import { apiConnections } from './driver.ts';
 import { settingsSection } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer } from './support.ts';
 import {
@@ -262,8 +261,9 @@ test('shared shortcuts explain only source selection, dismiss without cancelling
 });
 
 test('Min Mode stays usable at narrow touch widths with visible errors and essential actions', async ({
+  reviewShot,
   sandbox,
-}, info) => {
+}) => {
   const server = await createFixtureServer('A partially delivered explanation.', { ending: 'eof' });
   try {
     const { popup, context } = await sandbox.launch();
@@ -337,11 +337,9 @@ test('Min Mode stays usable at narrow touch widths with visible errors and essen
           }
           // A full-page screenshot can restore the viewport and reset touch.
           // Measure the emulated layout first, then capture that same layout.
-          if (reviewScreenshots)
-            await page.screenshot({
-              path: info.outputPath(`${name}-${width}-${colorScheme}.png`),
-              fullPage: name === 'history',
-            });
+          await reviewShot(page, `${name}-${width}-${colorScheme}.png`, {
+            fullPage: name === 'history',
+          });
         }
       }
     }

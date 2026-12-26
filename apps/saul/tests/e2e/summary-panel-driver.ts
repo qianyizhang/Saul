@@ -1,6 +1,5 @@
 import { expect, type BrowserContext } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
-import { reviewScreenshots } from './artifacts.ts';
 
 // Chrome exposes native side panels as "other" CDP targets, not Playwright Pages.
 // Attach within the existing sandbox; no second browser or launch configuration.
@@ -99,8 +98,7 @@ export async function summaryPanelDriver(context: BrowserContext) {
         control.click();
       }, name);
     },
-    async screenshot(path: string) {
-      if (!reviewScreenshots) return;
+    async screenshot({ path }: { path: string }) {
       const { data } = await send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
       const bounds = await evaluate(() => ({
         viewport: { width: innerWidth, height: innerHeight },

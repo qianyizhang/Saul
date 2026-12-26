@@ -1,5 +1,4 @@
 import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
-import { reviewScreenshots } from './artifacts.ts';
 import { readFile } from 'node:fs/promises';
 import type { Page, Worker } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
@@ -48,9 +47,10 @@ async function generations(worker: Worker) {
 }
 
 test('PDF viewer capture supports query strings and extensionless documents, with a real packaged worker @smoke @capture-summaries', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const bytes = pdfFixture([evidence.repeat(4), evidence.repeat(3)]);
   fixtureServer.setDocument('/paper.pdf', { body: bytes });
   fixtureServer.setDocument('/download', { body: bytes });
@@ -77,8 +77,7 @@ test('PDF viewer capture supports query strings and extensionless documents, wit
     await expect(
       reader.getByRole('region', { name: 'Captured page text', exact: true }).locator('pre'),
     ).toContainText('[Page 2]');
-    if (reviewScreenshots)
-      await reader.screenshot({ path: info.outputPath('pdf-summary.png'), fullPage: true });
+    await reviewShot(reader, 'pdf-summary.png', { fullPage: true });
     const existing = await generations(worker);
     fixtureServer.setDocument(path.startsWith('/paper') ? '/paper.pdf' : '/download', {
       body: pdfFixture([evidence.repeat(2) + 'New evidence changes the document.']),
@@ -330,61 +329,64 @@ test('the capture deadline aborts a stalled PDF response without generation', as
   expect(await generations(worker)).toHaveLength(0);
 });
 
-test('the Herzlinger example yields real PDF text and honest coverage', async ({
-  sandbox,
-  fixtureServer,
-}, info) => {
-  const liveUrl = process.env.SAUL_PDF_EXAMPLE_URL;
-  test.skip(
-    !process.env.SAUL_PDF_EXAMPLE && !liveUrl,
-    'Set SAUL_PDF_EXAMPLE to downloaded example bytes, or SAUL_PDF_EXAMPLE_URL for the live public PDF.',
-  );
-  if (!liveUrl)
-    fixtureServer.setDocument('/herzlinger.pdf', {
-      body: await readFile(process.env.SAUL_PDF_EXAMPLE!),
+// The supplied PDF example has its own opt-in and promises evidence even outside UI Review.
+const exampleTest = test.extend({ reviewScreenshots: true });
+exampleTest(
+  'the Herzlinger example yields real PDF text and honest coverage',
+  async ({ reviewShot, sandbox, fixtureServer }, info) => {
+    const liveUrl = process.env.SAUL_PDF_EXAMPLE_URL;
+    test.skip(
+      !process.env.SAUL_PDF_EXAMPLE && !liveUrl,
+      'Set SAUL_PDF_EXAMPLE to downloaded example bytes, or SAUL_PDF_EXAMPLE_URL for the live public PDF.',
+    );
+    if (!liveUrl)
+      fixtureServer.setDocument('/herzlinger.pdf', {
+        body: await readFile(process.env.SAUL_PDF_EXAMPLE!),
+      });
+    const { context, popup, worker } = await launchLocalPdf(sandbox);
+    await installDigestProvider(worker);
+    const source = await context.newPage();
+    await source.goto(liveUrl || fixtureServer.origin + '/herzlinger.pdf?utm_source=chatgpt.com');
+    const reader = await openReader(context, popup, worker, source.url());
+    await expect(reader.getByRole('status')).toHaveText('Saved', { timeout: 35_000 });
+    const saved = (await inspect(reader)).saved!;
+    if (saved.kind === 'pdf-url') throw new Error('Expected captured local text');
+    expect(saved.text).toContain('Innovating in Health Care');
+    expect(saved.text).toContain('business models');
+    expect(saved.coverage).toContain('of 49');
+    expect(saved.text.length).toBeLessThanOrEqual(120_000);
+    const request = (await generations(worker))[0]!;
+    expect(request.action === 'generate' && JSON.parse(request.userPrompt).text).toBe(saved.text);
+    await reviewShot(reader, 'herzlinger-summary.png', { fullPage: true });
+    await reader.locator('details > summary').filter({ hasText: 'Source coverage' }).click();
+    await reader.getByRole('button', { name: 'Inspect', exact: true }).click();
+    await reader.getByText('Captured source', { exact: true }).click();
+    await expect(
+      reader.getByRole('region', { name: 'Captured page text', exact: true }).locator('pre'),
+    ).toContainText('Innovating in Health Care');
+    await reader.setViewportSize({ width: 420, height: 860 });
+    await reader.emulateMedia({ colorScheme: 'dark' });
+    expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await reviewShot(reader, 'herzlinger-inspection-dark.png', { fullPage: true });
+    const batch: DigestBatch = await reader.evaluate(
+      async (id) =>
+        (
+          await chrome.runtime.sendMessage({
+            target: 'saul-digest',
+            message: { action: 'get', id },
+          })
+        ).result,
+      summaryId(reader),
+    );
+    await info.attach('example-coverage', {
+      body: JSON.stringify({
+        status: batch.items[0]!.status,
+        coverage: saved.coverage,
+        characters: saved.text.length,
+      }),
+      contentType: 'application/json',
     });
-  const { context, popup, worker } = await launchLocalPdf(sandbox);
-  await installDigestProvider(worker);
-  const source = await context.newPage();
-  await source.goto(liveUrl || fixtureServer.origin + '/herzlinger.pdf?utm_source=chatgpt.com');
-  const reader = await openReader(context, popup, worker, source.url());
-  await expect(reader.getByRole('status')).toHaveText('Saved', { timeout: 35_000 });
-  const saved = (await inspect(reader)).saved!;
-  if (saved.kind === 'pdf-url') throw new Error('Expected captured local text');
-  expect(saved.text).toContain('Innovating in Health Care');
-  expect(saved.text).toContain('business models');
-  expect(saved.coverage).toContain('of 49');
-  expect(saved.text.length).toBeLessThanOrEqual(120_000);
-  const request = (await generations(worker))[0]!;
-  expect(request.action === 'generate' && JSON.parse(request.userPrompt).text).toBe(saved.text);
-  await reader.screenshot({ path: info.outputPath('herzlinger-summary.png'), fullPage: true });
-  await reader.locator('details > summary').filter({ hasText: 'Source coverage' }).click();
-  await reader.getByRole('button', { name: 'Inspect', exact: true }).click();
-  await reader.getByText('Captured source', { exact: true }).click();
-  await expect(
-    reader.getByRole('region', { name: 'Captured page text', exact: true }).locator('pre'),
-  ).toContainText('Innovating in Health Care');
-  await reader.setViewportSize({ width: 420, height: 860 });
-  await reader.emulateMedia({ colorScheme: 'dark' });
-  expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-    true,
-  );
-  await reader.screenshot({
-    path: info.outputPath('herzlinger-inspection-dark.png'),
-    fullPage: true,
-  });
-  const batch: DigestBatch = await reader.evaluate(
-    async (id) =>
-      (await chrome.runtime.sendMessage({ target: 'saul-digest', message: { action: 'get', id } }))
-        .result,
-    summaryId(reader),
-  );
-  await info.attach('example-coverage', {
-    body: JSON.stringify({
-      status: batch.items[0]!.status,
-      coverage: saved.coverage,
-      characters: saved.text.length,
-    }),
-    contentType: 'application/json',
-  });
-});
+  },
+);

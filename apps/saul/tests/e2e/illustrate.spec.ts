@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures.ts';
 import { getFirstHistory, getHistory, openFirstPageExplanation, sendDb } from './driver.ts';
 import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
-import { reviewScreenshots } from './artifacts.ts';
 
 const gif = readFileSync(new URL('../../../../contracts/fixtures/animation.gif', import.meta.url));
 test('Illustrate chooses GIF at runtime, saves exact bytes, previews and downloads after restart @capture-reading', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   let browser = await sandbox.launch();
   const settings = structuredClone(DEFAULT_CONFIGURATION);
   settings.configuration!.presets.forEach((p) => {
@@ -92,15 +92,13 @@ test('Illustrate chooses GIF at runtime, saves exact bytes, previews and downloa
   const download = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download GIF', exact: true }).click();
   expect((await download).suggestedFilename()).toMatch(/\.gif$/);
-  if (reviewScreenshots)
-    await page.screenshot({ path: info.outputPath('illustrate-gif-light.png') });
+  await reviewShot(page, 'illustrate-gif-light.png');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.reload();
   await openFirstPageExplanation(page);
   await expect(page.getByRole('button', { name: 'Play animation', exact: true })).toBeVisible();
-  if (reviewScreenshots)
-    await page.screenshot({ path: info.outputPath('illustrate-gif-narrow-dark.png') });
+  await reviewShot(page, 'illustrate-gif-narrow-dark.png');
   const requests = await browser.worker.evaluate(
     () => (globalThis as unknown as { illustrationRequests: unknown[] }).illustrationRequests,
   );

@@ -1,9 +1,13 @@
 .DEFAULT_GOAL := help
 .PHONY: help install ss check-web check-native
 
+# In a combined run, check-native already verifies all web and Swift design outputs.
+# Standalone web runs (including Linux) still require the portable design checks.
+shared_check := $(if $(filter check-native,$(MAKECMDGOALS)),check:shared:code,check:shared)
+
 # pnpm closes make's jobserver descriptors. Keep nested make invocations serial.
 check-web:
-	MAKEFLAGS= pnpm check:shared && MAKEFLAGS= pnpm check:saul
+	MAKEFLAGS= pnpm $(shared_check) && MAKEFLAGS= pnpm check:saul
 
 check-native:
 	MAKEFLAGS= pnpm check:ez

@@ -1,7 +1,6 @@
 import type { ToolName, ToolArgs } from '../../shared/protocol/protocol.mts';
 import { validateToolResult } from '../../shared/protocol/results.mts';
 import { expect } from './fixtures.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import type { FrameLocator, Page } from '@playwright/test';
 import { execFile, execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -70,23 +69,29 @@ export async function matchWorkspaceWindow(host: Page) {
   }
 }
 
-export async function captureWorkspace(host: Page, ui: FrameLocator, path: string) {
-  if (!reviewScreenshots) return;
-  // Expand the fixture frame for an uncropped capture; do not alter app styles or controls.
-  const height = await ui.locator('body').evaluate(() => {
-    window.scrollTo(0, 0);
-    return document.documentElement.scrollHeight;
-  });
-  const frame = host.locator('iframe');
-  await frame.evaluate((node, height) => {
-    node.style.height = `${height}px`;
-  }, height);
-  await ui.locator('body').evaluate(() => window.scrollTo(0, 0));
-  await host.evaluate(() => window.scrollTo(0, 0));
-  await host.screenshot({ path, fullPage: true });
-  await frame.evaluate((node) => {
-    node.style.height = '900px';
-  });
+export function workspaceCapture(host: Page, ui: FrameLocator) {
+  return {
+    async screenshot({ path }: { path: string }) {
+      // Expand the fixture frame for an uncropped capture; do not alter app styles or controls.
+      const height = await ui.locator('body').evaluate(() => {
+        window.scrollTo(0, 0);
+        return document.documentElement.scrollHeight;
+      });
+      const frame = host.locator('iframe');
+      await frame.evaluate((node, height) => {
+        node.style.height = `${height}px`;
+      }, height);
+      await ui.locator('body').evaluate(() => window.scrollTo(0, 0));
+      await host.evaluate(() => window.scrollTo(0, 0));
+      try {
+        await host.screenshot({ path, fullPage: true });
+      } finally {
+        await frame.evaluate((node) => {
+          node.style.height = '900px';
+        });
+      }
+    },
+  };
 }
 
 export async function workspaceInputGeometry(host: Page, ui: FrameLocator) {

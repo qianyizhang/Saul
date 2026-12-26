@@ -1,7 +1,6 @@
 import { installCredentialPort } from './credential-port.ts';
 import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
 import { openPresetModal, settingsSection } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import {
   explainSelection,
@@ -18,9 +17,10 @@ import {
 } from '../../shared/protocol/shared-presets-contract.mts';
 
 test('ChatGPT provider settings route signed-owner reading streams, preserve partial failures, and stop', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, testInfo) => {
+}) => {
   const { worker, context, popup: initialPopup } = await sandbox.launch();
   const popup = initialPopup;
   const initialApiRequests = fixtureServer.requests.length;
@@ -230,7 +230,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
   await expect(card.getByRole('status')).toHaveText('Waiting for answer…');
   await send({ type: 'activity', phase: 'thinking' });
   await expect(card.getByRole('status')).toHaveText('Thinking…');
-  if (reviewScreenshots) await card.screenshot({ path: testInfo.outputPath('thinking-light.png') });
+  await reviewShot(card, 'thinking-light.png');
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   await page.setViewportSize({ width: 390, height: 720 });
   await expect
@@ -240,8 +240,7 @@ test('ChatGPT provider settings route signed-owner reading streams, preserve par
         .evaluate((el) => getComputedStyle(el, '::after').animationName),
     )
     .toBe('none');
-  if (reviewScreenshots)
-    await card.screenshot({ path: testInfo.outputPath('thinking-dark-reduced-motion.png') });
+  await reviewShot(card, 'thinking-dark-reduced-motion.png');
   await send({ type: 'delta', text: 'A' });
   await expect(card.locator('.saul-reading')).toHaveText('A');
   await send({ type: 'delta', text: ' plan-backed explanation.' });

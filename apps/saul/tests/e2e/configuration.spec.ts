@@ -1,5 +1,4 @@
 import { openActionModal, openPresetModal, settingsSection } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer } from './support.ts';
 import { getFirstHistory, getHistory, openFirstPageExplanation, sendDb } from './driver.ts';
@@ -12,9 +11,10 @@ import {
 import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
 
 test('a saved attempt with a changed credential owner shows a preset-selection hint without sending', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { popup, context } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   const article = await context.newPage();
@@ -38,8 +38,7 @@ test('a saved attempt with a changed credential owner shows a preset-selection h
   await expect(article.getByRole('alert')).toContainText('Select a new preset in Settings');
   expect(fixtureServer.requests).toHaveLength(calls);
   expect((await getFirstHistory(popup)).latest.id).toBe(saved.latest.id);
-  if (reviewScreenshots)
-    await article.screenshot({ path: info.outputPath('changed-route-hint.png') });
+  await reviewShot(article, 'changed-route-hint.png');
 });
 
 async function selectRecipe(
@@ -60,9 +59,10 @@ function sentRequest(server: Awaited<ReturnType<typeof createFixtureServer>>, in
 }
 
 test('a missing default preset is repairable from the selected text and does not send until run', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { popup, worker, context } = await sandbox.launch();
   const initialRequests = fixtureServer.requests.length;
   await configureFixtureProvider(popup, fixtureServer.origin);
@@ -111,8 +111,7 @@ test('a missing default preset is repairable from the selected text and does not
   await choices.selectOption('recipe-explain');
   await expect(article.getByRole('button', { name: 'Explain & open', exact: true })).toBeVisible();
   await choices.selectOption('recipe-lookup');
-  if (reviewScreenshots)
-    await article.screenshot({ path: info.outputPath('lookup-needs-preset.png') });
+  await reviewShot(article, 'lookup-needs-preset.png');
 
   const opened = context.waitForEvent('page');
   await article.getByRole('button', { name: 'Choose preset', exact: true }).click();
@@ -129,7 +128,7 @@ test('a missing default preset is repairable from the selected text and does not
   await expect(
     settings.getByRole('combobox', { name: 'Default Model Preset for Nudge', exact: true }),
   ).toHaveValue('');
-  if (reviewScreenshots) await settings.screenshot({ path: info.outputPath('lookup-repair.png') });
+  await reviewShot(settings, 'lookup-repair.png');
   await preset.selectOption('preset-current');
   await expect(preset).toHaveValue('preset-current');
   await settings.getByRole('button', { name: 'Selection', exact: true }).click();
@@ -148,9 +147,10 @@ test('a missing default preset is repairable from the selected text and does not
 });
 
 test('named presets and recipes save, choose their models, and create a new attempt on the same source', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { popup, context } = await sandbox.launch();
   const initialRequests = fixtureServer.requests.length;
   await configureFixtureProvider(popup, fixtureServer.origin);
@@ -229,14 +229,12 @@ test('named presets and recipes save, choose their models, and create a new atte
       expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
-      if (reviewScreenshots)
-        await popup.screenshot({ path: info.outputPath(`recipes-${width}-${scheme}.png`) });
+      await reviewShot(popup, `recipes-${width}-${scheme}.png`);
       await settingsSection(popup, 'Models');
       await popup
         .getByRole('list', { name: 'Model presets', exact: true })
         .scrollIntoViewIfNeeded();
-      if (reviewScreenshots)
-        await popup.screenshot({ path: info.outputPath(`presets-${width}-${scheme}.png`) });
+      await reviewShot(popup, `presets-${width}-${scheme}.png`);
       await article.setViewportSize({ width, height: 700 });
       await article.emulateMedia({ colorScheme: scheme });
       const cdp = await context.newCDPSession(article);
@@ -248,8 +246,7 @@ test('named presets and recipes save, choose their models, and create a new atte
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
-      if (reviewScreenshots)
-        await article.screenshot({ path: info.outputPath(`recipe-picker-${width}-${scheme}.png`) });
+      await reviewShot(article, `recipe-picker-${width}-${scheme}.png`);
       await article.keyboard.press('Escape');
     }
   }

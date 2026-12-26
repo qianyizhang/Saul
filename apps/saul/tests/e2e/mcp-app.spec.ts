@@ -1,4 +1,3 @@
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { revision } from '../../native/workspace.mts';
 import type { TabSnapshot } from '../../shared/protocol/protocol.mts';
@@ -7,16 +6,17 @@ test.use({ browserToolsFixtures: true });
 
 import {
   openWorkspace,
-  captureWorkspace,
+  workspaceCapture,
   matchWorkspaceWindow,
   observeWorkspaceInput,
   workspaceInputGeometry,
 } from './workspace-fixture.ts';
 
 test('the board composer retains a newer draft while chat delivery is pending @capture-tab-board', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { ui, host, messages } = await openWorkspace(sandbox, fixtureServer);
   await host.evaluate(() => {
     const record = window.recordMessage;
@@ -39,12 +39,12 @@ test('the board composer retains a newer draft while chat delivery is pending @c
   await draft.fill('Next message, written while the first one is being delivered');
   await attach.check();
   await expect(ui.locator('#send-status')).toHaveText('Sending the previous request to this chat…');
-  await captureWorkspace(host, ui, info.outputPath('composer-pending.png'));
+  await reviewShot(workspaceCapture(host, ui), 'composer-pending.png');
   await host.evaluate(() => document.dispatchEvent(new Event('release-message')));
   await expect(ui.locator('#send-status')).toHaveText(
     'The previous request is awaiting delivery confirmation in this chat.',
   );
-  await captureWorkspace(host, ui, info.outputPath('composer-previous-request.png'));
+  await reviewShot(workspaceCapture(host, ui), 'composer-previous-request.png');
   await expect(draft).toHaveValue('Next message, written while the first one is being delivered');
   await expect(draft).toBeVisible();
   await expect(attach).toBeChecked();
@@ -52,9 +52,10 @@ test('the board composer retains a newer draft while chat delivery is pending @c
 });
 
 test('the board composer retains the draft and attachment after rejected chat delivery @capture-tab-board', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { ui, host, messages } = await openWorkspace(sandbox, fixtureServer);
   await host.evaluate(() => {
     const record = window.recordMessage;
@@ -78,7 +79,7 @@ test('the board composer retains the draft and attachment after rejected chat de
   await host.setViewportSize({ width: 390, height: 850 });
   await host.evaluate(() => window.fixtureHost.theme('dark'));
   expect(await ui.locator('body').evaluate((body) => body.scrollWidth <= innerWidth)).toBe(true);
-  await captureWorkspace(host, ui, info.outputPath('composer-error-narrow-dark.png'));
+  await reviewShot(workspaceCapture(host, ui), 'composer-error-narrow-dark.png');
   await ui.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(ui.locator('#send-status')).toHaveText(
     'Delivery to this chat is awaiting confirmation.',
@@ -126,9 +127,10 @@ test('the delivered board works in an opaque CSP frame and tears down without re
 });
 
 test('macOS native Chrome names import initially and apply through the reviewed board', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   test.skip(
     process.platform !== 'darwin' || !process.env.HEADED,
     'Native AppleScript acceptance requires headed macOS Chrome',
@@ -203,13 +205,14 @@ test('macOS native Chrome names import initially and apply through the reviewed 
   await expect(
     ui.getByRole('heading', { name: 'Changed outside Saul', exact: true }),
   ).toBeVisible();
-  await captureWorkspace(host, ui, info.outputPath('native-name-import-apply.png'));
+  await reviewShot(workspaceCapture(host, ui), 'native-name-import-apply.png');
 });
 
 test('MCP App renders real tabs, sends a Codex request and applies only after its review button @smoke @capture-tab-board', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { ui, host, call, workspace, session, messages, article, reader } = await openWorkspace(
     sandbox,
     fixtureServer,
@@ -279,14 +282,14 @@ test('MCP App renders real tabs, sends a Codex request and applies only after it
   await ui.getByRole('textbox', { name: 'Window label', exact: true }).press('Enter');
   await expect(ui.getByRole('heading', { name: 'Reading library', exact: true })).toBeVisible();
   expect(revision((await call('saul_tabs_list')) as TabSnapshot)).toBe(revision(before));
-  await captureWorkspace(host, ui, info.outputPath('workspace-preview.png'));
+  await reviewShot(workspaceCapture(host, ui), 'workspace-preview.png');
   await ui.getByRole('button', { name: 'Apply proposal', exact: true }).click();
   await expect(ui.locator('.proposal-summary')).toContainText('Applied');
   await expect(ui.getByRole('heading', { name: 'Reading library', exact: true })).toBeVisible();
   await ui.getByRole('button', { name: 'Refresh tabs', exact: true }).click();
   await expect(ui.getByRole('heading', { name: 'Reading library', exact: true })).toBeVisible();
   await expect(ui.getByRole('button', { name: 'Apply proposal', exact: true })).toHaveCount(0);
-  await captureWorkspace(host, ui, info.outputPath('workspace-applied.png'));
+  await reviewShot(workspaceCapture(host, ui), 'workspace-applied.png');
   const after = (await call('saul_tabs_list')) as TabSnapshot;
   expect(after.tabs.map((t) => t.id).sort()).toEqual(before.tabs.map((t) => t.id).sort());
   const moved = after.tabs.filter((t) => chosen.includes(t.id));
@@ -300,6 +303,7 @@ test('MCP App renders real tabs, sends a Codex request and applies only after it
 });
 
 test('shared window labels load initially and duplicate removals stay editable until Apply @capture-tab-board', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
 }, info) => {
@@ -366,7 +370,7 @@ test('shared window labels load initially and duplicate removals stay editable u
   await expect(ui.getByRole('button', { name: 'Apply proposal', exact: true })).toBeEnabled();
   await expect(ui.locator('#proposal')).toContainText('1 duplicate will close');
   expect(revision((await call('saul_tabs_list')) as TabSnapshot)).toBe(revision(before));
-  await captureWorkspace(host, ui, info.outputPath('duplicate-review.png'));
+  await reviewShot(workspaceCapture(host, ui), 'duplicate-review.png');
   await host.setViewportSize({ width: 390, height: 850 });
   expect(await ui.locator('body').evaluate((body) => body.scrollWidth <= innerWidth)).toBe(true);
   const infoButton = (await ui.locator('#app-info button').boundingBox())!;
@@ -375,12 +379,12 @@ test('shared window labels load initially and duplicate removals stay editable u
   expect(
     Math.abs(infoButton.y + infoButton.height / 2 - (refreshButton.y + refreshButton.height / 2)),
   ).toBeLessThan(2);
-  await captureWorkspace(host, ui, info.outputPath('duplicate-mobile.png'));
+  await reviewShot(workspaceCapture(host, ui), 'duplicate-mobile.png');
   await host.setViewportSize({ width: 1100, height: 900 });
   // Real pointer input must not depend on capture-only viewport side effects.
   await matchWorkspaceWindow(host);
   await host.evaluate(() => window.fixtureHost.theme('dark'));
-  await captureWorkspace(host, ui, info.outputPath('duplicate-dark.png'));
+  await reviewShot(workspaceCapture(host, ui), 'duplicate-dark.png');
   const inputEvents = await observeWorkspaceInput(ui);
   const applyCalls = workspaceCalls.filter((name) => name === 'saul_workspace_apply').length;
   await ui.getByRole('button', { name: 'Apply proposal', exact: true }).click();
@@ -408,9 +412,10 @@ test('shared window labels load initially and duplicate removals stay editable u
 });
 
 test('drag feedback follows the pointer, scrolls while held and commits manual moves directly', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { ui, host, popup, call, article, reader } = await openWorkspace(
     sandbox,
     fixtureServer,
@@ -455,8 +460,7 @@ test('drag feedback follows the pointer, scrolls while held and commits manual m
   await expect
     .poll(() => sourceCard.locator('.tabs').evaluate((list) => list.scrollTop))
     .toBeGreaterThan(scroll + 30);
-  if (reviewScreenshots)
-    await host.screenshot({ path: info.outputPath('smooth-drag-held.png'), fullPage: true });
+  await reviewShot(host, 'smooth-drag-held.png', { fullPage: true });
   await host.keyboard.press('Escape');
   await host.mouse.up();
   await expect(ui.locator('.drag-ghost')).toHaveCount(0);
@@ -479,7 +483,7 @@ test('drag feedback follows the pointer, scrolls while held and commits manual m
     .evaluateAll((nodes) => nodes.map((node) => Number((node as HTMLElement).dataset.tabId)));
   expect(finalIds.slice(-2)).toEqual([articleId, readerId]);
   expect(revision((await call('saul_tabs_list')) as TabSnapshot)).not.toBe(revision(before));
-  await captureWorkspace(host, ui, info.outputPath('smooth-drag-preview.png'));
+  await reviewShot(workspaceCapture(host, ui), 'smooth-drag-preview.png');
 });
 
 test('window rename preserves IME composition before saving or cancelling', async ({
@@ -512,9 +516,10 @@ test('window rename preserves IME composition before saving or cancelling', asyn
 });
 
 test('compact board keeps tab controls discoverable and cancels rename and move with Escape @capture-tab-board', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { ui, host, popup, call, article } = await openWorkspace(sandbox, fixtureServer);
   await host.setViewportSize({ width: 1100, height: 900 });
   // Exercise real frame scrolling instead of clicks below the native input area.
@@ -596,23 +601,24 @@ test('compact board keeps tab controls discoverable and cancels rename and move 
   await ui.getByLabel('View options', { exact: true }).click();
   await minimumMode.check();
   await ui.getByLabel('View options', { exact: true }).click();
-  await captureWorkspace(host, ui, info.outputPath('board-light.png'));
+  await reviewShot(workspaceCapture(host, ui), 'board-light.png');
   await host.evaluate(() => window.fixtureHost.theme('dark'));
   await expect(ui.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await captureWorkspace(host, ui, info.outputPath('board-dark.png'));
+  await reviewShot(workspaceCapture(host, ui), 'board-dark.png');
   await ui.locator('#composer > summary').focus();
   await ui.locator('#composer > summary').press('Enter');
   await expect(ui.getByRole('textbox', { name: 'How would you like' })).toBeVisible();
   await ui.locator('#composer > summary').press('Enter');
   await host.setViewportSize({ width: 390, height: 850 });
   expect(await ui.locator('body').evaluate((body) => body.scrollWidth <= innerWidth)).toBe(true);
-  await captureWorkspace(host, ui, info.outputPath('board-mobile.png'));
+  await reviewShot(workspaceCapture(host, ui), 'board-mobile.png');
 });
 
 test('multi-tab preview, folded selection and nearby Undo describe the same move @smoke @capture-tab-board', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { ui, host, popup, call, article, reader } = await openWorkspace(sandbox, fixtureServer);
   await host.setViewportSize({ width: 1100, height: 850 });
   const destination = await popup.evaluate(
@@ -638,7 +644,7 @@ test('multi-tab preview, folded selection and nearby Undo describe the same move
   await host.mouse.move(to.x + 25, to.y + 12, { steps: 10 });
   await expect(ui.locator('.drag-ghost .tab-title')).toHaveText('2 tabs');
   await expect(ui.locator('.drag-destination')).toHaveText('Window 2 · at the end');
-  if (reviewScreenshots) await host.screenshot({ path: info.outputPath('selected-drag.png') });
+  await reviewShot(host, 'selected-drag.png');
   await host.mouse.up();
   await expect(target.locator('.tabs')).toBeHidden();
   await expect(target.locator('.window-head')).toContainText('2 of 3 selected');
@@ -650,7 +656,7 @@ test('multi-tab preview, folded selection and nearby Undo describe the same move
   const notice = (await result.boundingBox())!;
   const button = (await undo.boundingBox())!;
   expect(Math.abs(button.x - notice.x - notice.width)).toBeLessThanOrEqual(16);
-  if (reviewScreenshots) await host.screenshot({ path: info.outputPath('folded-selection.png') });
+  await reviewShot(host, 'folded-selection.png');
   await undo.click();
   await expect(rows[0]!).toBeVisible();
   await expect(target.locator('.window-head')).not.toContainText('selected');
@@ -658,9 +664,10 @@ test('multi-tab preview, folded selection and nearby Undo describe the same move
 });
 
 test('window cards fold, reorder locally and accept direct drops while folded @capture-tab-board', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { ui, host, popup, call, article, messages } = await openWorkspace(sandbox, fixtureServer);
   await host.setViewportSize({ width: 1100, height: 900 });
   const destinationId = await popup.evaluate(
@@ -722,15 +729,14 @@ test('window cards fold, reorder locally and accept direct drops while folded @c
       }),
     )
     .toBe(true);
-  if (reviewScreenshots)
-    await frame.screenshot({ path: info.outputPath('board-menu-resized.png') });
+  await reviewShot(frame, 'board-menu-resized.png');
   await frame.evaluate((el, original) => {
     Object.assign(el.style, original);
   }, originalFrame);
   await host.keyboard.press('Escape');
   await expect(target.locator('.window-head')).toBeFocused();
   expect(messages).toHaveLength(0);
-  await captureWorkspace(host, ui, info.outputPath('direct-board.png'));
+  await reviewShot(workspaceCapture(host, ui), 'direct-board.png');
   await ui.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(source.locator('[data-tab-id="' + tab.id + '"]')).toBeVisible();
   expect(revision((await call('saul_tabs_list')) as TabSnapshot)).toBe(revision(before));

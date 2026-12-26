@@ -34,6 +34,6 @@
 | Build an app                                         | `pnpm build:saul` or `pnpm build:ez`                                                       |
 | Regenerate shared design outputs on macOS            | `pnpm design:generate`                                                                     |
 
-- `pnpm check` runs the shared and Saul checks alongside the independent EZ gate.
+- `pnpm check` runs web and native checks in parallel. The native gate checks design once for both apps.
   For lower peak load, use `make check-web check-native` to run them in sequence.
 - Gate membership and tool pins. [Workspace scripts](package.json), [hooks](.pre-commit-config.yaml), [EZ tool setup](apps/ez/README.md#development-setup-and-gates)

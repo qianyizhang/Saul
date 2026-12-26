@@ -1,4 +1,4 @@
-import { test as base } from '@playwright/test';
+import { test as base, type PageScreenshotOptions } from '@playwright/test';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -8,16 +8,29 @@ import {
   type FixtureServer,
 } from './support.ts';
 
+type ReviewOptions = Pick<PageScreenshotOptions, 'animations' | 'fullPage'>;
+type ReviewTarget = { screenshot(options: ReviewOptions & { path: string }): Promise<unknown> };
+type ReviewShot = (target: ReviewTarget, name: string, options?: ReviewOptions) => Promise<void>;
+
 export { expect } from '@playwright/test';
 export const test = base.extend<
   {
     sandbox: ExtensionSandbox;
+    reviewScreenshots: boolean;
+    reviewShot: ReviewShot;
     browserToolsFixtures: boolean;
     databaseFixtures: boolean;
     blockChatGPTNetwork: boolean;
   },
   { fixtureServer: FixtureServer }
 >({
+  // Gate the capture itself, including any viewport changes or CDP work in a target.
+  reviewScreenshots: [process.env.SAUL_CAPTURE_REVIEW === '1', { option: true }],
+  reviewShot: async ({ reviewScreenshots }, use, info) => {
+    await use(async (target, name, options) => {
+      if (reviewScreenshots) await target.screenshot({ ...options, path: info.outputPath(name) });
+    });
+  },
   browserToolsFixtures: [false, { option: true }],
   databaseFixtures: [false, { option: true }],
   blockChatGPTNetwork: [false, { option: true }],

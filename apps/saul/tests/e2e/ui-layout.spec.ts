@@ -1,5 +1,4 @@
 import { openPresetModal, settingsSection } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, createFixtureServer, taggedAnswer } from './support.ts';
 import type { Configuration } from '../../src/configuration/definition';
@@ -7,9 +6,11 @@ import type { Locator } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 test('compact workspace supports reading, tab controls and reachable settings @smoke @capture-popup @capture-workspace @capture-reading', async ({
+  reviewShot,
+  reviewScreenshots,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { popup, context } = await sandbox.launch();
   await popup.emulateMedia({ colorScheme: 'light' });
   await popup.setViewportSize({ width: 440, height: 600 });
@@ -20,7 +21,7 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   await expect(popup.getByText(/Select text on a page, then choose Explain/)).toBeVisible();
   const exportLibrary = popup.getByRole('button', { name: 'Export Library to Markdown' });
   await expect(exportLibrary).toHaveCount(0);
-  if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('01-reading.png') });
+  await reviewShot(popup, '01-reading.png');
   await configureFixtureProvider(popup, fixtureServer.origin);
   const article = await context.newPage();
   await article.goto(fixtureServer.origin + '/article');
@@ -31,7 +32,7 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   await expect(
     article.getByRole('region', { name: 'Saul explanation' }).getByRole('status'),
   ).toHaveText('Saved');
-  if (reviewScreenshots) await article.screenshot({ path: info.outputPath('02-explanation.png') });
+  await reviewShot(article, '02-explanation.png');
   await popup.getByRole('button', { name: 'History', exact: true }).click();
   await expect(popup.locator('.history-title')).toHaveCount(1);
   await expect(exportLibrary).toHaveText('Export Library');
@@ -42,8 +43,7 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   await expect(exportLibrary).toBeHidden();
   await expect(popup.getByRole('navigation', { name: 'Main navigation' })).toBeHidden();
   await expect(popup.getByRole('button', { name: 'Back to Passages' })).toBeFocused();
-  if (reviewScreenshots)
-    await popup.screenshot({ path: info.outputPath('03-history.png'), fullPage: true });
+  await reviewShot(popup, '03-history.png', { fullPage: true });
   await popup.getByRole('button', { name: 'Back to Passages' }).click();
   const search = popup.getByRole('textbox', { name: 'Search history' });
   for (const colorScheme of ['dark', 'light'] as const) {
@@ -76,8 +76,7 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   await expect(popup.locator('.tab-row').first()).toBeVisible();
   await expect(popup.getByLabel('Local tool access')).toBeHidden();
   await expect(popup.getByRole('button', { name: 'Group', exact: true })).toHaveCount(0);
-  if (reviewScreenshots)
-    await popup.screenshot({ path: info.outputPath('04-tabs.png'), fullPage: true });
+  await reviewShot(popup, '04-tabs.png', { fullPage: true });
   await popup
     .getByRole('checkbox', { name: 'Select Calculus reading fixture', exact: true })
     .check();
@@ -100,7 +99,7 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(popup, 'Models');
   await expect(popup.getByRole('list', { name: 'Model presets', exact: true })).toBeVisible();
-  if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('05-settings.png') });
+  await reviewShot(popup, '05-settings.png');
   await openPresetModal(popup, /^Current\b/);
   const dialog = popup.getByRole('dialog');
   await expect(dialog.getByLabel('Connection', { exact: true })).toBeVisible();
@@ -136,7 +135,7 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   }
   await popup.goto(popup.url().replace('popup.html', 'library.html'));
   await expect(popup.locator('.history-title')).toHaveCount(1);
-  if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('06-full-workspace.png') });
+  await reviewShot(popup, '06-full-workspace.png');
   await popup.locator('.history-title').click();
   await expect(popup.getByRole('region', { name: 'Answer', exact: true })).toBeVisible();
   await expect(popup.getByRole('textbox', { name: 'Search history' })).toBeVisible();
@@ -144,13 +143,8 @@ test('compact workspace supports reading, tab controls and reachable settings @s
   for (const colorScheme of ['light', 'dark'] as const) {
     await popup.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await article.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-    if (reviewScreenshots)
-      await popup.screenshot({
-        path: info.outputPath(`07-library-${colorScheme}.png`),
-        fullPage: true,
-      });
-    if (reviewScreenshots)
-      await article.screenshot({ path: info.outputPath(`08-overlay-${colorScheme}.png`) });
+    await reviewShot(popup, `07-library-${colorScheme}.png`, { fullPage: true });
+    await reviewShot(article, `08-overlay-${colorScheme}.png`);
     // Readability uses actual painted colors in both isolated extension contexts.
     for (const [page, content, surface] of [
       [popup, '.history-title', '.history-entry'],
@@ -221,6 +215,7 @@ function textContrast(target: Locator, pseudo: '::placeholder' | null = null) {
 }
 
 test('shared appearance supports concept notes, page lists, errors and reduced-motion streaming @capture-reading', async ({
+  reviewShot,
   sandbox,
 }, info) => {
   const server = await createFixtureServer(taggedAnswer, { gated: true });
@@ -241,8 +236,7 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
         .first()
         .evaluate((el) => getComputedStyle(el).animationName),
     ).toBe('none');
-    if (reviewScreenshots)
-      await article.screenshot({ path: info.outputPath('09-streaming-reduced-motion.png') });
+    await reviewShot(article, '09-streaming-reduced-motion.png');
     server.releaseAll();
     await expect(
       article.getByRole('region', { name: 'Saul explanation' }).getByRole('status'),
@@ -263,8 +257,7 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
     );
     for (const colorScheme of ['light', 'dark'] as const) {
       await article.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-      if (reviewScreenshots)
-        await article.screenshot({ path: info.outputPath(`10-concept-note-${colorScheme}.png`) });
+      await reviewShot(article, `10-concept-note-${colorScheme}.png`);
     }
     await term.press('Escape');
     await expect(article.getByRole('tooltip')).toHaveCount(0);
@@ -281,8 +274,7 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
       measured[`Dock status, ${scheme}`] = await textContrast(
         dock.getByText('Saved', { exact: true }),
       );
-      if (reviewScreenshots)
-        await article.screenshot({ path: info.outputPath(`11-page-list-${scheme}.png`) });
+      await reviewShot(article, `11-page-list-${scheme}.png`);
     }
     await article.getByRole('button', { name: 'Page explanations', exact: true }).click();
     server.setEnding('eof');
@@ -298,8 +290,7 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
     await expect(
       article.getByRole('button', { name: 'Retry explanation', exact: true }),
     ).toBeVisible();
-    if (reviewScreenshots)
-      await article.screenshot({ path: info.outputPath('13-incomplete-card-dark.png') });
+    await reviewShot(article, '13-incomplete-card-dark.png');
     await article.getByRole('button', { name: 'Close explanation' }).click();
     // A missing remote key rejects at submission, before any network request.
     await configureFixtureProvider(popup, 'https://api.openai.com');
@@ -323,8 +314,7 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
       await article.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       measured[`Missing-key repair, ${scheme}`] = await textContrast(repair);
       measured[`Mute, ${scheme}`] = await textContrast(mute);
-      if (reviewScreenshots)
-        await article.screenshot({ path: info.outputPath(`12-error-notification-${scheme}.png`) });
+      await reviewShot(article, `12-error-notification-${scheme}.png`);
     }
     await info.attach('overlay-text-contrast.json', {
       body: JSON.stringify(measured, null, 2),
@@ -355,9 +345,10 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
 });
 
 test('answer metadata stays aligned and readable in cards and history at compact and wide widths', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const initialRequests = fixtureServer.requests.length;
   const { popup, context } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
@@ -416,10 +407,7 @@ test('answer metadata stays aligned and readable in cards and history at compact
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
-        if (reviewScreenshots)
-          await page.screenshot({
-            path: info.outputPath(`metadata-${name}-${width}-${colorScheme}.png`),
-          });
+        await reviewShot(page, `metadata-${name}-${width}-${colorScheme}.png`);
       }
     }
   }

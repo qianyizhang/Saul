@@ -1,5 +1,4 @@
 import { test, expect } from './fixtures.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { configureFixtureProvider, createFixtureServer } from './support.ts';
 import { explainSelection } from './driver.ts';
 import { runDatabaseFixture, seedPersistedHistory } from './database-harness.ts';
@@ -45,9 +44,11 @@ test('Back preserves the filtered popup page, scroll and keyboard position', asy
 });
 
 test('History moves shared records recoverably and preserves previous masks through restart @capture-popup', async ({
+  reviewShot,
+  reviewScreenshots,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const browser = await sandbox.launch();
   const { context, popup } = browser;
   await configureFixtureProvider(popup, fixtureServer.origin);
@@ -84,12 +85,11 @@ test('History moves shared records recoverably and preserves previous masks thro
     /\bprimary\b/,
   );
   await expect(popup.getByRole('button', { name: move })).toHaveClass(/\bquiet\b/);
-  if (reviewScreenshots) await popup.screenshot({ path: info.outputPath('recently-deleted.png') });
+  await reviewShot(popup, 'recently-deleted.png');
   await popup.setViewportSize({ width: 360, height: 650 });
   await popup.emulateMedia({ colorScheme: 'dark' });
   await expect.poll(() => popup.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-  if (reviewScreenshots)
-    await popup.screenshot({ path: info.outputPath('recently-deleted-dark-narrow.png') });
+  await reviewShot(popup, 'recently-deleted-dark-narrow.png');
   const restore = deleted.getByRole('button', { name: 'Restore', exact: true });
   await restore.focus();
   await expect(restore).toBeFocused();
@@ -181,8 +181,7 @@ test('History moves shared records recoverably and preserves previous masks thro
   await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
   const width = popup.viewportSize()!.width;
   await expect.poll(() => popup.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-  if (reviewScreenshots)
-    await popup.screenshot({ path: info.outputPath('recently-deleted-bulk-confirmation.png') });
+  await reviewShot(popup, 'recently-deleted-bulk-confirmation.png');
   await popup.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(moveButton).toBeFocused();
@@ -193,10 +192,7 @@ test('History moves shared records recoverably and preserves previous masks thro
   await moveButton.press('Enter');
   await expect(dialog).toBeVisible();
   await expect.poll(() => popup.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-  if (reviewScreenshots)
-    await popup.screenshot({
-      path: info.outputPath('recently-deleted-bulk-confirmation-dark-narrow.png'),
-    });
+  await reviewShot(popup, 'recently-deleted-bulk-confirmation-dark-narrow.png');
   await dialog.getByRole('button', { name: 'Move all', exact: true }).click();
   await expect(popup.getByText('Library history moved to Recently deleted.')).toBeVisible();
   await popup.getByRole('textbox', { name: 'Search recently deleted' }).fill('');
@@ -256,9 +252,10 @@ test('History moves shared records recoverably and preserves previous masks thro
       await restarted.popup.emulateMedia({ colorScheme });
       for (const tab of ['Answer', 'Details', 'Inspect']) {
         await restarted.popup.getByRole('button', { name: tab, exact: true }).click();
-        await restarted.popup.screenshot({
-          path: info.outputPath(`cross-app-reader-${tab.toLowerCase()}-${colorScheme}.png`),
-        });
+        await reviewShot(
+          restarted.popup,
+          `cross-app-reader-${tab.toLowerCase()}-${colorScheme}.png`,
+        );
       }
     }
   }

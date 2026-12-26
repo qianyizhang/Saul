@@ -22,7 +22,6 @@ import {
   getFirstHistory,
   getHistory,
 } from './driver';
-import { reviewScreenshots } from './artifacts';
 import type { ToolResults } from '../../shared/protocol/protocol.mts';
 
 test.use({ browserToolsFixtures: true });
@@ -139,9 +138,11 @@ async function clients(worker: Worker) {
 }
 
 test('paired CLI and MCP read an immutable article, isolate shares and stop on revoke @capture-reading @capture-workspace', async ({
+  reviewShot,
+  reviewScreenshots,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   test.setTimeout(90000);
   const { worker, popup, context } = await sandbox.launch();
   const { home, env, cli, read, shares, callMcp, link: initial } = await clients(worker);
@@ -274,9 +275,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
         await expect
           .poll(() => panel.evaluate((node) => node.scrollWidth <= node.clientWidth))
           .toBeTruthy();
-        await panel.screenshot({
-          path: info.outputPath('integrations-pair-' + colorScheme + '.png'),
-        });
+        await reviewShot(panel, 'integrations-pair-' + colorScheme + '.png');
       }
       await popup.emulateMedia({ colorScheme: 'light' });
     }
@@ -495,8 +494,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await expect
       .poll(() => notice())
       .toMatchObject({ fits: true, text: expect.stringContaining('Available for 30 minutes') });
-    if (reviewScreenshots)
-      await article.screenshot({ path: info.outputPath('article-share-success-light.png') });
+    await reviewShot(article, 'article-share-success-light.png');
     const later = (await shares('alpha')).find((s) => s.shareId !== share!.shareId)!;
     await notice(true);
     await expect(read('alpha', { shareId: later.shareId })).resolves.toMatchObject({
@@ -506,8 +504,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     await expect
       .poll(() => notice())
       .toMatchObject({ text: expect.stringContaining('Sharing stopped') });
-    if (reviewScreenshots)
-      await article.screenshot({ path: info.outputPath('article-share-undo-light.png') });
+    await reviewShot(article, 'article-share-undo-light.png');
     await expect(read('alpha', { shareId: later.shareId })).rejects.toThrow(/expired/);
     expect(await shares('alpha')).toEqual([share]);
     await article.emulateMedia({ colorScheme: 'dark' });
@@ -524,8 +521,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
         role: 'alert',
         text: expect.stringContaining('Couldn’t share'),
       });
-    if (reviewScreenshots)
-      await article.screenshot({ path: info.outputPath('article-share-failure-narrow-dark.png') });
+    await reviewShot(article, 'article-share-failure-narrow-dark.png');
     expect(await shares('alpha')).toEqual([share]);
     await article.keyboard.press('Tab');
     await article.keyboard.press('Enter');
@@ -611,9 +607,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     if (reviewScreenshots) {
       for (const colorScheme of ['light', 'dark'] as const) {
         await popup.emulateMedia({ colorScheme });
-        await panel.screenshot({
-          path: info.outputPath('integrations-context-narrow-' + colorScheme + '.png'),
-        });
+        await reviewShot(panel, 'integrations-context-narrow-' + colorScheme + '.png');
       }
     }
     await panel.getByRole('button', { name: 'Stop sharing' }).click();
@@ -697,9 +691,11 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
 });
 
 test('paired settings edits and authorized model calls use reviewed settings and immutable text @capture-workspace', async ({
+  reviewShot,
+  reviewScreenshots,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   test.setTimeout(90000);
   const { worker, popup, context } = await sandbox.launch();
   await installSharedSummary(worker, connections, [preset, work]);
@@ -748,7 +744,7 @@ test('paired settings edits and authorized model calls use reviewed settings and
     await chooser.selectOption('Run');
     expect((await callMcp('saul_preflight', {})).grants.runActions).toBe(false);
     await expect(panel.getByText(/Replaces permissions/)).toContainText('Charges may apply');
-    if (reviewScreenshots) await panel.screenshot({ path: info.outputPath('preset-review.png') });
+    await reviewShot(panel, 'preset-review.png');
     await applyPreset.click();
     await expect(panel.getByLabel('Run Actions', { exact: true })).toBeChecked();
     const check = JSON.parse(await cli('alpha', 'preflight', '--both'));
@@ -939,15 +935,13 @@ test('paired settings edits and authorized model calls use reviewed settings and
     if (reviewScreenshots) {
       await popup.bringToFront();
       await panel.getByText('Permissions', { exact: true }).click();
-      await panel.screenshot({ path: info.outputPath('integrations-agent-simple-light.png') });
+      await reviewShot(panel, 'integrations-agent-simple-light.png');
       await panel.getByText('Permissions', { exact: true }).click();
       for (const colorScheme of ['light', 'dark'] as const) {
         await popup.setViewportSize({ width: colorScheme === 'light' ? 390 : 1024, height: 850 });
         await popup.emulateMedia({ colorScheme });
         await expect.poll(() => panel.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBeTruthy();
-        await panel.screenshot({
-          path: info.outputPath('integrations-permissions-' + colorScheme + '.png'),
-        });
+        await reviewShot(panel, 'integrations-permissions-' + colorScheme + '.png');
       }
     }
     const preview = await callMcp('saul_actions_preview', input);

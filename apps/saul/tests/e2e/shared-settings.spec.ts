@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures.ts';
 import { openActionModal, openPresetModal, settingsSection } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import type { StorageHelperRequest } from '../../shared/protocol/storage-protocol.mts';
 import type { SharedPresets } from '../../shared/protocol/shared-presets-contract.mts';
 
 // Replace only the OS message transport. Production Settings, its write owner,
 // scoped projection and typed library validation stay in the actual extension.
 test('shared provider edits keep stable preset bindings and preserve Draw through unrelated saves @capture-workspace', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { popup, worker, context } = await sandbox.launch();
   const connections = JSON.parse(
     readFileSync(
@@ -159,11 +159,7 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
-      if (reviewScreenshots)
-        await page.screenshot({
-          path: info.outputPath(`connections-${width}-${colorScheme}.png`),
-          animations: 'disabled',
-        });
+      await reviewShot(page, `connections-${width}-${colorScheme}.png`, { animations: 'disabled' });
     }
   await settingsSection(page, 'Actions');
   await page.getByRole('button', { name: 'Add action', exact: true }).click();
@@ -187,11 +183,9 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
-      if (reviewScreenshots)
-        await page.screenshot({
-          path: info.outputPath(`settings-shared-action-${width}-${colorScheme}.png`),
-          animations: 'disabled',
-        });
+      await reviewShot(page, `settings-shared-action-${width}-${colorScheme}.png`, {
+        animations: 'disabled',
+      });
     }
   await page.reload();
   await openActionModal(page, 'Find claims');
@@ -203,8 +197,7 @@ test('shared provider edits keep stable preset bindings and preserve Draw throug
   const runWith = article.getByRole('combobox', { name: 'Run with' });
   await expect(runWith.locator('option:checked')).toHaveText('Shared model');
   await runWith.selectOption({ label: 'Alternate' });
-  if (reviewScreenshots)
-    await article.screenshot({ path: info.outputPath('shared-selection.png') });
+  await reviewShot(article, 'shared-selection.png');
   await article.close();
   await settingsSection(page, 'Actions');
   const picker = page.getByLabel('Page action', { exact: true });

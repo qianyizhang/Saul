@@ -1,6 +1,5 @@
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { CHATGPT_ORIGIN, DEEP_DIVE_MENU } from '../../src/deep-dives/model';
-import { reviewScreenshots } from './artifacts';
 import { expect, test } from './fixtures';
 
 test.use({ browserToolsFixtures: true, blockChatGPTNetwork: true });
@@ -129,9 +128,11 @@ async function publish(tab: Page, text?: string) {
 }
 
 test('deep dive verifies the first message, reuses the article, and saves both links across restart @capture-popup', async ({
+  reviewShot,
+  reviewScreenshots,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, worker, popup } = await sandbox.launch();
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
   await popup.getByRole('button', { name: 'Preferences', exact: true }).click();
@@ -148,8 +149,7 @@ test('deep dive verifies the first message, reuses the article, and saves both l
     popup.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
   await instruction.fill(customInstruction);
   expect(await canUnload()).toBe(false);
-  if (reviewScreenshots)
-    await popup.screenshot({ path: info.outputPath('deep-dive-settings.png'), fullPage: true });
+  await reviewShot(popup, 'deep-dive-settings.png', { fullPage: true });
   await dialog.getByRole('button', { name: 'Save instruction' }).click();
   await expect(dialog).toHaveCount(0);
   expect(await canUnload()).toBe(true);
@@ -208,7 +208,7 @@ test('deep dive verifies the first message, reuses the article, and saves both l
     expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    await popup.screenshot({ path: info.outputPath('deep-dives-dark-narrow.png'), fullPage: true });
+    await reviewShot(popup, 'deep-dives-dark-narrow.png', { fullPage: true });
   }
   const restarted = await sandbox.launch();
   const resumedSends = await mockChatGPT(restarted.context, restarted.worker, {
@@ -243,9 +243,10 @@ test('deep dive verifies the first message, reuses the article, and saves both l
 });
 
 test('unconfirmed sign-in leaves a reopenable manual draft and links it after the user sends @capture-popup', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, worker, popup } = await sandbox.launch();
   const sends = await mockChatGPT(context, worker, { signedIn: false });
   const article = await context.newPage();
@@ -257,8 +258,7 @@ test('unconfirmed sign-in leaves a reopenable manual draft and links it after th
   await expect(popup.getByRole('status')).toContainText('Send manually in ChatGPT');
   expect(sends).toHaveLength(0);
   await expect(chat.getByRole('textbox')).toContainText(article.url());
-  if (reviewScreenshots)
-    await popup.screenshot({ path: info.outputPath('deep-dive-manual-draft.png'), fullPage: true });
+  await reviewShot(popup, 'deep-dive-manual-draft.png', { fullPage: true });
   await chat.close();
   const reopening = context.waitForEvent('page');
   await popup.getByRole('button', { name: 'Open ChatGPT' }).click();

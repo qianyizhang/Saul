@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider, type ExtensionSandbox, type FixtureServer } from './support.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { summaryPanelDriver } from './summary-panel-driver.ts';
 import type {
   Annotation,
@@ -52,9 +51,10 @@ async function savePageComment(page: Page, text = 'A page comment') {
 }
 
 test('typing in an annotation stays out of the page chat composer @capture-reading', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, popup } = await sandbox.launch();
   const page = await context.newPage();
   await page.goto(fixtureServer.origin + '/article');
@@ -96,7 +96,7 @@ test('typing in an annotation stays out of the page chat composer @capture-readi
   await page.keyboard.press('Enter');
   await page.keyboard.type('Second line');
   await expect(composer).toHaveText('Page draft');
-  if (reviewScreenshots) await page.screenshot({ path: info.outputPath('annotation-typing.png') });
+  await reviewShot(page, 'annotation-typing.png');
 
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
@@ -119,9 +119,10 @@ test('typing in an annotation stays out of the page chat composer @capture-readi
 });
 
 test('annotation status recovers at startup and attaches an image at the same revision @capture-side-panel', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, popup, worker } = await sandbox.launch();
   const source = await context.newPage();
   await source.goto(fixtureServer.origin + '/article');
@@ -293,7 +294,7 @@ test('annotation status recovers at startup and attaches an image at the same re
         ),
       )
       .toBe(80);
-    await panel.screenshot(info.outputPath('annotation-late-image.png'));
+    await reviewShot(panel, 'annotation-late-image.png');
     await expect.poll(comment).toBe('Recovered unsaved comment');
     const snapshots = await worker.evaluate(
       () =>
@@ -420,9 +421,11 @@ test('reply submission admits one append and keeps the next draft', async ({
 });
 
 test('explicit edits preserve a concurrent comment and an older save cannot erase another editor’s draft @capture-side-panel', async ({
+  reviewShot,
+  reviewScreenshots,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { panel, popup, source } = await openSelectionEditor(sandbox, fixtureServer);
   try {
     const read = async () => (await listAnnotations(popup, source.url()))[0]!;
@@ -562,7 +565,7 @@ test('explicit edits preserve a concurrent comment and an older save cannot eras
       await panel.evaluate(() =>
         document.querySelector('.annotation-comment-body')?.scrollIntoView({ block: 'nearest' }),
       );
-      await panel.screenshot(info.outputPath('sidebar-review.png'));
+      await reviewShot(panel, 'sidebar-review.png');
     }
     await panel.click('Replace comment');
     await expect.poll(async () => (await read()).comment).toBe('Newest local draft');
@@ -679,9 +682,10 @@ test('explicit edits preserve a concurrent comment and an older save cannot eras
 });
 
 test('saves a text-only comment on the page, explicitly opens the index, and restores its Call reply after restart @smoke @capture-side-panel', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   let { context, popup, worker } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   await popup.evaluate(async () => {
@@ -805,9 +809,9 @@ test('saves a text-only comment on the page, explicitly opens the index, and res
     await panel.evaluate(() =>
       document.querySelector('.annotation-field')?.scrollIntoView({ block: 'center' }),
     );
-    await panel.screenshot(info.outputPath('annotation-light.png'));
+    await reviewShot(panel, 'annotation-light.png');
     await panel.appearance('dark');
-    await panel.screenshot(info.outputPath('annotation-dark.png'));
+    await reviewShot(panel, 'annotation-dark.png');
     await panel.evaluate(() =>
       document
         .querySelector<HTMLButtonElement>(
@@ -835,7 +839,7 @@ test('saves a text-only comment on the page, explicitly opens the index, and res
         .querySelector('.annotation-reply .saul-attempt-panel')
         ?.scrollIntoView({ block: 'start' }),
     );
-    await panel.screenshot(info.outputPath('annotation-inspect-dark.png'));
+    await reviewShot(panel, 'annotation-inspect-dark.png');
     await panel.click('Page evidence');
     const setMinimum = (minimum: boolean) =>
       popup.evaluate(
@@ -854,7 +858,7 @@ test('saves a text-only comment on the page, explicitly opens the index, and res
     await expect.poll(evidenceVisibility).toEqual({ technical: true, pageRead: true });
     await setMinimum(true);
     await expect.poll(evidenceVisibility).toEqual({ technical: false, pageRead: true });
-    await panel.screenshot(info.outputPath('annotation-minimum-dark.png'));
+    await reviewShot(panel, 'annotation-minimum-dark.png');
     await panel.click('Mark done');
     await expect
       .poll(async () => (await readAnnotation(popup, articleUrl, id, false)).state)
@@ -1081,9 +1085,10 @@ for (const race of ['navigation', 'scroll', 'zoom'] as const)
   });
 
 test('page index groups confirmed headings, preserves original IDs, and keeps unrelated routes separate @capture-reading', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, popup, worker } = await sandbox.launch();
   const source = await context.newPage();
   const base = fixtureServer.origin + '/heading-index';
@@ -1182,8 +1187,7 @@ test('page index groups confirmed headings, preserves original IDs, and keeps un
     await clickCard('Mark done');
     await expect.poll(async () => (await read()).state).toBe('done');
     expect((await read()).url).toBe(urls[1]);
-    if (reviewScreenshots)
-      await source.screenshot({ path: info.outputPath('page-index-card.png') });
+    await reviewShot(source, 'page-index-card.png');
     const externalEdit = async (text: string) => {
       const { id, revision, url } = await read();
       const result = await popup.evaluate(
@@ -1213,8 +1217,7 @@ test('page index groups confirmed headings, preserves original IDs, and keeps un
     await expect.poll(() => cardControl('Saved in another editor')).toBe(true);
     await expect.poll(() => cardControl('Your draft')).toBe(true);
     await expect.poll(() => cardControl('Your draft replaces the saved comment above.')).toBe(true);
-    if (reviewScreenshots)
-      await source.screenshot({ path: info.outputPath('page-card-review.png') });
+    await reviewShot(source, 'page-card-review.png');
     await externalEdit('Saved after review');
     await clickCard('Replace comment');
     expect((await read()).comment).toBe('Saved after review');
@@ -1246,9 +1249,10 @@ test('page index groups confirmed headings, preserves original IDs, and keeps un
 });
 
 test('closing and retrying an anchored draft retains the full comment and creates one record @capture-reading', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, popup, worker } = await sandbox.launch();
   const page = await context.newPage();
   await page.goto(fixtureServer.origin + '/article');
@@ -1381,16 +1385,18 @@ test('closing and retrying an anchored draft retains the full comment and create
         ),
       )
       .toBe(true);
-    if (reviewScreenshots) await page.screenshot({ path: info.outputPath('anchored-note.png') });
+    await reviewShot(page, 'anchored-note.png');
   } finally {
     await visibleCard.detach();
   }
 });
 
 test('corner dock groups explanations and annotations without overlap @capture-reading', async ({
+  reviewShot,
+  reviewScreenshots,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, popup } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   const page = await context.newPage();
@@ -1425,9 +1431,9 @@ test('corner dock groups explanations and annotations without overlap @capture-r
   if (noticeBox) expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(anBox!.y);
 
   if (reviewScreenshots) {
-    await page.screenshot({ path: info.outputPath('corner-dock-light.png') });
+    await reviewShot(page, 'corner-dock-light.png');
     await page.emulateMedia({ colorScheme: 'dark' });
-    await page.screenshot({ path: info.outputPath('corner-dock-dark.png') });
+    await reviewShot(page, 'corner-dock-dark.png');
     await page.emulateMedia({ colorScheme: 'light' });
   }
 

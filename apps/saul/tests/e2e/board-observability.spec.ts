@@ -1,5 +1,4 @@
 import { captureClipboard } from './clipboard.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { openWorkspace, matchWorkspaceWindow } from './workspace-fixture.ts';
 import { startBoardWeb } from '../../.build/native/board-http.mjs';
@@ -7,9 +6,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 test.use({ browserToolsFixtures: true });
 test('host receives the exact message while the live inspector and export retain only metadata @capture-tab-board', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { ui, host, messages, service } = await openWorkspace(sandbox, fixtureServer);
   expect(service.store.directory.startsWith(sandbox.diagnosticsRoot + sep)).toBe(true);
   await ui.getByRole('button', { name: 'App info', exact: true }).click();
@@ -60,16 +60,13 @@ test('host receives the exact message while the live inspector and export retain
   await matchWorkspaceWindow(host);
   await host.evaluate(() => window.fixtureHost.theme('dark'));
   expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-  if (reviewScreenshots)
-    await host.screenshot({
-      path: info.outputPath('saul-observability-dark-narrow.png'),
-      fullPage: true,
-    });
+  await reviewShot(host, 'saul-observability-dark-narrow.png', { fullPage: true });
 });
 test('standalone board edits real fixture tabs, copies a draft and inspects HTTP boundaries without a host @capture-tab-board', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, service, call } = await openWorkspace(sandbox, fixtureServer);
   const local = await startBoardWeb({ service });
   try {
@@ -117,11 +114,7 @@ test('standalone board edits real fixture tabs, copies a draft and inspects HTTP
     expect(JSON.stringify(service.store.events)).not.toMatch(
       /hi standalone|Standalone fixture group/,
     );
-    if (reviewScreenshots)
-      await page.screenshot({
-        path: info.outputPath('saul-standalone-observability.png'),
-        fullPage: true,
-      });
+    await reviewShot(page, 'saul-standalone-observability.png', { fullPage: true });
     await page.close();
   } finally {
     await new Promise<void>((resolve) => local.server.close(() => resolve()));

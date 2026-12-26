@@ -60,7 +60,7 @@ Verify live markup, account sign-in and background submission separately.
 ## Artifacts and debugging
 
 - **Location and retention** — [Artifact policy](../../../docs/artifacts.md#layout-and-retention).
-- **Review captures** — `SAUL_CAPTURE_REVIEW=1` enables named screenshots. Assertions and failure diagnostics always run. Successful traces are discarded. `make ss` keeps the JSON result and raw attachments. Direct browser runs also write an HTML report.
+- **Review captures** — Request the [`reviewShot` fixture](../tests/e2e/fixtures.ts) and call `await reviewShot(page, 'example.png')`. It captures only with `SAUL_CAPTURE_REVIEW=1` or an explicit test opt-in such as the supplied PDF example. Use `reviewScreenshots` for capture-only preparation. Keep image assertions in memory. Assertions and failure diagnostics always run. Successful traces are discarded. `make ss` keeps the JSON result and raw attachments. Direct browser runs also write an HTML report.
 
 ```sh
 pnpm exec playwright show-report ../../.artifacts/saul/e2e/latest/report

@@ -1,6 +1,5 @@
 import { captureClipboard } from './clipboard.ts';
 import { summaryMore } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { installDigestProvider, openDigestReader } from './digest-fixture.ts';
 import {
@@ -11,9 +10,10 @@ import {
 } from './driver.ts';
 
 test('summary reuse compares input without inference; inspection searches large captures and rerun preserves the old result', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { worker, context, popup } = await sandbox.launch();
   await installDigestProvider(worker);
   const source = await context.newPage();
@@ -117,8 +117,7 @@ test('summary reuse compares input without inference; inspection searches large 
     expect(await changed.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    if (reviewScreenshots)
-      await changed.screenshot({ path: info.outputPath(`summary-inspection-${colorScheme}.png`) });
+    await reviewShot(changed, `summary-inspection-${colorScheme}.png`);
   }
   expect(await requests()).toBe(initial);
   const sourceUrl = source.url();
@@ -166,9 +165,10 @@ test('summary reuse compares input without inference; inspection searches large 
 });
 
 test('repeated reading actions disclose reuse and input drift, then explicitly run fresh input', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, popup } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   const source = await context.newPage();
@@ -190,7 +190,7 @@ test('repeated reading actions disclose reuse and input drift, then explicitly r
   await explainSelection(source);
   await expect(notice).toContainText('Text changed');
   expect(fixtureServer.requests.length).toBe(initial + 1);
-  if (reviewScreenshots) await source.screenshot({ path: info.outputPath('reading-reuse.png') });
+  await reviewShot(source, 'reading-reuse.png');
   const runAgain = notice.getByRole('button', {
     name: 'Run again with current input',
     exact: true,

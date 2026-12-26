@@ -1,5 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-import { reviewScreenshots } from './artifacts.ts';
 import { explainSelection, openFirstPageExplanation } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider } from './support.ts';
@@ -80,9 +79,10 @@ test('Explain follows text layout changes inside an unchanged container', async 
 });
 
 test('the explanation card can move away from the text and reopens at its anchor @capture-reading', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, popup } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   const page = await context.newPage();
@@ -120,8 +120,7 @@ test('the explanation card can move away from the text and reopens at its anchor
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await expect(draft).toHaveCSS('color', await card.evaluate((el) => getComputedStyle(el).color));
-    if (reviewScreenshots)
-      await page.screenshot({ path: info.outputPath(`explanation-card-moved-${colorScheme}.png`) });
+    await reviewShot(page, `explanation-card-moved-${colorScheme}.png`);
   }
   await page.setViewportSize({ width: 440, height: 560 });
   const dock = page.getByRole('group', { name: 'Corner dock' });
@@ -161,7 +160,7 @@ test('the explanation card can move away from the text and reopens at its anchor
     el.style.minHeight = '5lh';
   });
   await expect.poll(gapAboveDock).toBeCloseTo(originalGap, 0);
-  if (reviewScreenshots) await page.screenshot({ path: info.outputPath('dock-expanded.png') });
+  await reviewShot(page, 'dock-expanded.png');
   await expect(draft).toHaveValue('Why does this work?');
   await dock.evaluate((el) => {
     el.style.removeProperty('min-height');

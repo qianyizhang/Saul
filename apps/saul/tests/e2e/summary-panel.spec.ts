@@ -3,9 +3,10 @@ import { installDigestProvider } from './digest-fixture.ts';
 import { summaryPanelDriver } from './summary-panel-driver.ts';
 
 test('summary side panel keeps the source active, survives tab switches and closure, and reopens saved work without regeneration @capture-side-panel', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { context, worker, popup } = await sandbox.launch();
   await installDigestProvider(worker, true);
   const source = await context.newPage();
@@ -65,14 +66,14 @@ test('summary side panel keeps the source active, survives tab switches and clos
     );
     expect(route).toContain('1 page · ChatGPT plan · gpt-6-luna');
     expect(route).not.toContain('Fixture summary');
-    await panel.screenshot(info.outputPath('summary-side-panel-picker.png'));
+    await reviewShot(panel, 'summary-side-panel-picker.png');
     await panel.click('Run');
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('[role="status"]')?.textContent))
       .toBe('Running…');
     // Optional headed acceptance leaves time to inspect the real browser chrome.
     if (manual) await new Promise((resolve) => setTimeout(resolve, 8000));
-    await panel.screenshot(info.outputPath('summary-side-panel-running.png'));
+    await reviewShot(panel, 'summary-side-panel-running.png');
     await context.pages()[0]!.bringToFront();
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('h2')?.textContent))
@@ -91,9 +92,9 @@ test('summary side panel keeps the source active, survives tab switches and clos
       .toBe('Saved');
     const readyRoute = await panel.evaluate(() => location.hash);
     await panel.appearance('light');
-    await panel.screenshot(info.outputPath('summary-side-panel-ready.png'));
+    await reviewShot(panel, 'summary-side-panel-ready.png');
     await panel.appearance('dark');
-    await panel.screenshot(info.outputPath('summary-side-panel-dark.png'));
+    await reviewShot(panel, 'summary-side-panel-dark.png');
     await panel.click('Inspect');
     await expect
       .poll(() =>
@@ -118,7 +119,7 @@ test('summary side panel keeps the source active, survives tab switches and clos
     ).toEqual({ captureClosed: true, compare: true });
     for (const theme of ['light', 'dark'] as const) {
       await panel.appearance(theme);
-      await panel.screenshot(info.outputPath('summary-side-panel-inspection-' + theme + '.png'));
+      await reviewShot(panel, 'summary-side-panel-inspection-' + theme + '.png');
     }
     const count = await worker.evaluate(
       () =>
@@ -233,7 +234,7 @@ test('summary side panel keeps the source active, survives tab switches and clos
       .toBe('Calculus reading fixture');
     for (const theme of ['light', 'dark'] as const) {
       await panel.appearance(theme);
-      await panel.screenshot(info.outputPath('saved-summaries-' + theme + '.png'));
+      await reviewShot(panel, 'saved-summaries-' + theme + '.png');
     }
     await panel.evaluate(() =>
       document.querySelector<HTMLButtonElement>('.summary-entry')!.click(),

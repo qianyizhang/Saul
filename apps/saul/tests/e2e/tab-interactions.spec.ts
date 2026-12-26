@@ -1,14 +1,14 @@
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
-import { openWorkspace, captureWorkspace, matchWorkspaceWindow } from './workspace-fixture.ts';
+import { openWorkspace, workspaceCapture, matchWorkspaceWindow } from './workspace-fixture.ts';
 import { installDigestProvider } from './digest-fixture.ts';
 import type { TabSnapshot } from '../../shared/protocol/protocol.mts';
 test.use({ browserToolsFixtures: true });
 
 test('both tab surfaces show readable titles while retaining original browser data', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { ui, host, popup, context, article, call } = await openWorkspace(sandbox, fixtureServer);
   await popup.goto(popup.url().replace('popup.html', 'library.html') + '#tabs');
   const snapshot = (await call('saul_tabs_list')) as TabSnapshot;
@@ -66,20 +66,19 @@ test('both tab surfaces show readable titles while retaining original browser da
   await host.setViewportSize({ width: 390, height: 850 });
   await host.evaluate(() => window.fixtureHost.theme('dark'));
   expect(await ui.locator('body').evaluate((body) => body.scrollWidth <= innerWidth)).toBe(true);
-  await captureWorkspace(host, ui, info.outputPath('readable-board-dark.png'));
-  if (reviewScreenshots)
-    await boardRow.screenshot({ path: info.outputPath('readable-tab-row.png') });
+  await reviewShot(workspaceCapture(host, ui), 'readable-board-dark.png');
+  await reviewShot(boardRow, 'readable-tab-row.png');
   await popup.setViewportSize({ width: 390, height: 850 });
   await expect(popup.getByRole('checkbox', { name: 'Select Research', exact: true })).toBeVisible();
-  if (reviewScreenshots)
-    await popup.screenshot({ path: info.outputPath('readable-window-light.png'), fullPage: true });
+  await reviewShot(popup, 'readable-window-light.png', { fullPage: true });
   expect(requests).toEqual([]);
 });
 
 test('Window scopes live selection, edits groups directly, preserves pins and offers guarded Undo', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { popup, context, worker } = await sandbox.launch();
   for (const name of ['Alpha', 'Beta', 'Gamma']) {
     const p = await context.newPage();
@@ -163,14 +162,14 @@ test('Window scopes live selection, edits groups directly, preserves pins and of
   expect(await worker.evaluate(async (id) => (await chrome.tabs.get(id)).pinned, initial.pin)).toBe(
     true,
   );
-  if (reviewScreenshots)
-    await popup.screenshot({ path: info.outputPath('window.png'), fullPage: true });
+  await reviewShot(popup, 'window.png', { fullPage: true });
 });
 
 test('Tab board groups across windows, moves directly without deduplication, and opens the shared summary reader @capture-tab-board', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { ui, host, worker, context, call, article, reader } = await openWorkspace(
     sandbox,
     fixtureServer,
@@ -242,10 +241,9 @@ test('Tab board groups across windows, moves directly without deduplication, and
   await ui.getByRole('button', { name: 'Summarize', exact: true }).click();
   const summary = await opening;
   await expect(summary.getByRole('status')).toContainText('2 pages summarized');
-  await captureWorkspace(host, ui, info.outputPath('tab-board.png'));
+  await reviewShot(workspaceCapture(host, ui), 'tab-board.png');
   await host.setViewportSize({ width: 440, height: 850 });
-  if (reviewScreenshots)
-    await host.screenshot({ path: info.outputPath('tab-board-narrow.png'), fullPage: true });
+  await reviewShot(host, 'tab-board-narrow.png', { fullPage: true });
   expect(
     await ui.locator('body').evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBe(true);

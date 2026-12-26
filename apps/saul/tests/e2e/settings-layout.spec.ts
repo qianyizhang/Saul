@@ -1,13 +1,13 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { openActionModal, openPresetModal, settingsSection } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { configureFixtureProvider } from './support.ts';
 
 test('permission effects follow access levels in both modes and helper setup repairs the bridge @capture-workspace', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { popup, worker } = await sandbox.launch();
   await worker.evaluate(() => {
     const original = chrome.runtime.connectNative.bind(chrome.runtime);
@@ -82,18 +82,15 @@ test('permission effects follow access levels in both modes and helper setup rep
   await expect(annotations).toHaveValue('write');
 
   const localTools = master.locator('xpath=ancestor::section[1]');
-  if (reviewScreenshots)
-    await localTools.screenshot({ path: info.outputPath('integrations-standard.png') });
+  await reviewShot(localTools, 'integrations-standard.png');
   await toggle.check();
-  if (reviewScreenshots)
-    await localTools.screenshot({ path: info.outputPath('integrations-min.png') });
+  await reviewShot(localTools, 'integrations-min.png');
   await popup.setViewportSize({ width: 390, height: 720 });
   await popup.emulateMedia({ colorScheme: 'dark' });
   expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(localTools.getByRole('alert')).toContainText('Chrome could not find the tab helper');
   await expect(localTools.getByRole('button', { name: 'Reconnect', exact: true })).toHaveCount(0);
-  if (reviewScreenshots)
-    await localTools.screenshot({ path: info.outputPath('integrations-min-narrow-dark.png') });
+  await reviewShot(localTools, 'integrations-min-narrow-dark.png');
   await localTools.getByRole('button', { name: 'Set up tab helper', exact: true }).press('Enter');
   const setup = localTools.locator('summary.preference-row').filter({ hasText: 'Helper setup' });
   await expect(setup).toBeFocused();
@@ -121,8 +118,7 @@ test('permission effects follow access levels in both modes and helper setup rep
         button.closest('.command-copy')!.getBoundingClientRect().right,
     ),
   ).toBe(true);
-  if (reviewScreenshots)
-    await localTools.screenshot({ path: info.outputPath('integrations-paired-narrow-dark.png') });
+  await reviewShot(localTools, 'integrations-paired-narrow-dark.png');
   await worker.evaluate(() => {
     (
       globalThis as unknown as { tabHelperFixture: { installed: boolean } }
@@ -134,9 +130,11 @@ test('permission effects follow access levels in both modes and helper setup rep
 });
 
 test('focused settings preserves drafts across sections and keeps Min Mode concise @smoke @capture-workspace', async ({
+  reviewShot,
+  reviewScreenshots,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { popup: toolbar, context } = await sandbox.launch();
   const popup = await context.newPage();
   await popup.goto(toolbar.url().replace('popup.html', 'library.html'));
@@ -239,12 +237,11 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
                 requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
               ),
           );
-          await popup.screenshot({
-            path: info.outputPath(
-              `settings-${section === 'Models' ? 'Presets' : section}-${width}-${colorScheme}.png`,
-            ),
-            animations: 'disabled',
-          });
+          await reviewShot(
+            popup,
+            `settings-${section === 'Models' ? 'Presets' : section}-${width}-${colorScheme}.png`,
+            { animations: 'disabled' },
+          );
         }
       }
     }
@@ -262,10 +259,7 @@ test('focused settings preserves drafts across sections and keeps Min Mode conci
   const missingPreset = popup.getByLabel(/^Default Model Preset for ReadingWithoutAUsefulBreak/);
   await expect(missingPreset.locator('option:checked')).toHaveText('Choose preset');
   expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  if (reviewScreenshots)
-    await popup.screenshot({
-      path: info.outputPath('settings-actions-missing-binding-390-dark.png'),
-    });
+  await reviewShot(popup, 'settings-actions-missing-binding-390-dark.png');
   await expect(popup.getByRole('region', { name: 'Actions', exact: true })).toBeVisible();
   await expect(
     popup.getByLabel(/^Default Model Preset for ReadingWithoutAUsefulBreak/),
@@ -313,9 +307,10 @@ test('short workspace keeps the settings navigation reachable and both editors c
 });
 
 test('long saved passages remain scannable until opened', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { popup, context } = await sandbox.launch();
   await configureFixtureProvider(popup, fixtureServer.origin);
   const article = await context.newPage();
@@ -342,8 +337,7 @@ test('long saved passages remain scannable until opened', async ({
     ).toBeLessThanOrEqual(3.1);
     const searchWidth = (await popup.getByLabel('Search history').boundingBox())!.width;
     expect(searchWidth).toBeGreaterThan(width === 360 ? 140 : 400);
-    if (reviewScreenshots)
-      await popup.screenshot({ path: info.outputPath(`history-${width}.png`) });
+    await reviewShot(popup, `history-${width}.png`);
     await popup.locator('.history-title').click();
     expect(
       await preview.evaluate(

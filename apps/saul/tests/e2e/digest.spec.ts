@@ -1,5 +1,4 @@
 import { summaryMore } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { installDigestProvider, openDigestReader } from './digest-fixture.ts';
 import type { PlanRequest } from '../../shared/protocol/credential-plan.mts';
@@ -122,9 +121,11 @@ test('a rejected summary result remains unavailable until the user retries', asy
 });
 
 test('programmatic summary opens immediately, runs two streams, survives closure and persists with export @smoke @capture-summaries @capture-popup', async ({
+  reviewShot,
+  reviewScreenshots,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { worker, context, popup } = await sandbox.launch();
   await installDigestProvider(worker, true);
   const sources = [];
@@ -221,14 +222,13 @@ test('programmatic summary opens immediately, runs two streams, survives closure
       (r) => r.action === 'generate' && r.userPrompt.includes('loaded discussion counterargument'),
     ),
   ).toBe(true);
-  if (reviewScreenshots)
-    await reopened.screenshot({ path: info.outputPath('summary-reader.png'), fullPage: true });
+  await reviewShot(reopened, 'summary-reader.png', { fullPage: true });
   await reopened.setViewportSize({ width: 420, height: 760 });
   await reopened.emulateMedia({ colorScheme: 'dark' });
   if (reviewScreenshots) {
     // The restored reader can repeat the viewport in a full-page capture.
     await reopened.bringToFront();
-    await reopened.screenshot({ path: info.outputPath('summary-reader-dark-narrow.png') });
+    await reviewShot(reopened, 'summary-reader-dark-narrow.png');
   }
   expect(await reopened.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
     true,
@@ -240,11 +240,7 @@ test('programmatic summary opens immediately, runs two streams, survives closure
     .getByRole('region', { name: 'Saved summaries' })
     .getByRole('button');
   await expect(savedEntry).toContainText(batchTitle);
-  if (reviewScreenshots)
-    await relaunched.popup.screenshot({
-      path: info.outputPath('popup-summaries.png'),
-      fullPage: true,
-    });
+  await reviewShot(relaunched.popup, 'popup-summaries.png', { fullPage: true });
   const batch = await relaunched.popup.evaluate(async (id) => {
     const reply = await chrome.runtime.sendMessage({
       target: 'saul-digest',
@@ -268,10 +264,7 @@ test('programmatic summary opens immediately, runs two streams, survives closure
   await summaryMore(restoredReader);
   await remove.click();
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  if (reviewScreenshots)
-    await restoredReader.screenshot({
-      path: info.outputPath('summary-reader-delete-confirmation-dark-narrow.png'),
-    });
+  await reviewShot(restoredReader, 'summary-reader-delete-confirmation-dark-narrow.png');
   await restoredReader.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(readerArticle.getByRole('heading', { name: batchTitle, exact: true })).toBeVisible();

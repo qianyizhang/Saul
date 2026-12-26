@@ -1,7 +1,6 @@
 import { sample } from '../helpers/shared-action.ts';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { summaryPanelDriver } from './summary-panel-driver.ts';
 import { settingsSection, summaryMore } from './driver.ts';
 import { openDigestReader } from './digest-fixture.ts';
@@ -15,9 +14,10 @@ import {
   type accounts,
 } from './summary-connection-fixture.ts';
 test('built-in summary reviews changed setup before starting and remembers its preset after restart', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   let browser = await sandbox.launch();
   await installSharedSummary(browser.worker, connections, [home]);
   let source = await browser.context.newPage();
@@ -27,8 +27,7 @@ test('built-in summary reviews changed setup before starting and remembers its p
   await expect(choice).toHaveValue('');
   await expect(choice.getByRole('option', { name: home.name, exact: true })).toHaveCount(1);
   await expect(choice.getByRole('option', { name: 'Current', exact: true })).toHaveCount(0);
-  if (reviewScreenshots)
-    await reader.screenshot({ path: info.outputPath('call-setup-picker.png') });
+  await reviewShot(reader, 'call-setup-picker.png');
   expect(await generations(browser.worker)).toEqual([]);
   await choice.selectOption(home.id);
   await source.goto(fixtureServer.origin + '/article#changed');
@@ -40,8 +39,7 @@ test('built-in summary reviews changed setup before starting and remembers its p
   await expect(reviewedStart).toHaveText('Summarize');
   await expect(reader.getByRole('region', { name: 'Call setup' })).toContainText('Saves preset');
   await expect(reviewedStart).toHaveAccessibleDescription(`${home.name} · Home · ${home.model}`);
-  if (reviewScreenshots)
-    await reader.screenshot({ path: info.outputPath('call-setup-changed.png') });
+  await reviewShot(reader, 'call-setup-changed.png');
   expect(await generations(browser.worker)).toEqual([]);
   await expect(choice).toHaveValue(home.id);
   await reviewedStart.click();
@@ -58,9 +56,10 @@ test('built-in summary reviews changed setup before starting and remembers its p
 });
 
 test('changed window setup shows the route and run order before summarizing two pages', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { worker, context, popup } = await sandbox.launch();
   await installSharedSummary(worker, connections, [home, work]);
   const first = await context.newPage();
@@ -92,8 +91,7 @@ test('changed window setup shows the route and run order before summarizing two 
   expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
     true,
   );
-  if (reviewScreenshots)
-    await reader.screenshot({ path: info.outputPath('call-setup-changed-window.png') });
+  await reviewShot(reader, 'call-setup-changed-window.png');
   await start.click();
   await expect(reader.getByRole('status')).toContainText('2 pages summarized');
   expect(await generations(worker)).toMatchObject([
@@ -103,9 +101,10 @@ test('changed window setup shows the route and run order before summarizing two 
 });
 
 test('Write setup retains the choice on save failure and opens the broken preset directly', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { worker, context, popup } = await sandbox.launch();
   await installSharedSummary(worker, connections, [home, work]);
   const source = await context.newPage();
@@ -126,8 +125,7 @@ test('Write setup retains the choice on save failure and opens the broken preset
   expect(await generations(worker)).toEqual([]);
   await expect(choice).toHaveValue(work.id);
   await reader.setViewportSize({ width: 390, height: 850 });
-  if (reviewScreenshots)
-    await reader.screenshot({ path: info.outputPath('summary-choice-save-error.png') });
+  await reviewShot(reader, 'summary-choice-save-error.png');
   await worker.evaluate(() => {
     (
       globalThis as unknown as { summaryConnectionFixture: Fixture }
@@ -155,13 +153,11 @@ test('Write setup retains the choice on save failure and opens the broken preset
   expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
     true,
   );
-  if (reviewScreenshots)
-    await reader.screenshot({ path: info.outputPath('summary-choice-unavailable-dark.png') });
+  await reviewShot(reader, 'summary-choice-unavailable-dark.png');
   await worker.evaluate(() => chrome.storage.local.set({ saul_minimum_mode: false }));
   await expect(reader.locator('main')).toHaveAttribute('data-minimum', 'false');
   await expect(reader.getByRole('link', { name: 'Edit preset' })).toBeVisible();
-  if (reviewScreenshots)
-    await reader.screenshot({ path: info.outputPath('call-setup-repair-standard.png') });
+  await reviewShot(reader, 'call-setup-repair-standard.png');
   const opened = context.waitForEvent('page');
   await reader.getByRole('link', { name: 'Edit preset' }).click();
   const settings = await opened;
@@ -258,9 +254,10 @@ test('reopening the same native panel restores pending setup after a preset beco
 });
 
 test('Calls saves the model and its bound connection; Retry stays frozen and Run again uses the new preset', async ({
+  reviewShot,
   sandbox,
   fixtureServer,
-}, info) => {
+}) => {
   const { worker, context, popup } = await sandbox.launch();
   await installSharedSummary(worker, connections, [home, work], true);
   await popup.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -290,8 +287,7 @@ test('Calls saves the model and its bound connection; Retry stays frozen and Run
   await expect(workspaceModel).toHaveValue(home.id);
   await workspaceModel.selectOption(work.id);
   await expect(workspaceModel).toHaveValue(work.id);
-  if (process.env.SAUL_CAPTURE_REVIEW === '1')
-    await workspace.screenshot({ path: info.outputPath('calls-workspace.png') });
+  await reviewShot(workspace, 'calls-workspace.png');
 
   await worker.evaluate(() => {
     (globalThis as unknown as { digestFixture: { hold: boolean } }).digestFixture.hold = false;

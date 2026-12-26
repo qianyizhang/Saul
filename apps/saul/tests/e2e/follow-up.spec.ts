@@ -10,8 +10,9 @@ import {
 } from './driver.ts';
 
 test('widget follow-ups preserve drafts, context, failures and saved history', async ({
+  reviewShot,
   sandbox,
-}, info) => {
+}) => {
   const fixtureServer = await createFixtureServer();
   try {
     let browser = await sandbox.launch();
@@ -131,11 +132,7 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
       earlierHistory.getByRole('region', { name: 'Prompt · user', exact: true }).locator('pre'),
     ).toHaveText(first.messages[1].content);
     expect(fixtureServer.requests).toHaveLength(3);
-    if (process.env.SAUL_CAPTURE_REVIEW === '1')
-      await browser.popup.screenshot({
-        path: info.outputPath('past-attempt-history.png'),
-        fullPage: true,
-      });
+    await reviewShot(browser.popup, 'past-attempt-history.png', { fullPage: true });
     await card.getByRole('button', { name: 'Past attempts', exact: true }).click();
     await card.getByRole('button', { name: 'More', exact: true }).click();
     for (const minimum of [true, false]) {
@@ -157,12 +154,10 @@ test('widget follow-ups preserve drafts, context, failures and saved history', a
           await page.setViewportSize({ width, height: 760 });
           await expect(send).toBeInViewport();
           await expect(question).toBeInViewport();
-          if (process.env.SAUL_CAPTURE_REVIEW === '1')
-            await page.screenshot({
-              path: info.outputPath(
-                `follow-up-${minimum ? 'min' : 'standard'}-${colorScheme}-${width}.png`,
-              ),
-            });
+          await reviewShot(
+            page,
+            `follow-up-${minimum ? 'min' : 'standard'}-${colorScheme}-${width}.png`,
+          );
         }
       }
       if (minimum) await more.click();

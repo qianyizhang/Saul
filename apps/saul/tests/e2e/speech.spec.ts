@@ -1,11 +1,11 @@
 import { apiConnections, getHistory, openPresetModal, settingsSection } from './driver.ts';
-import { reviewScreenshots } from './artifacts.ts';
 import { test, expect } from './fixtures.ts';
 import { DEFAULT_CONFIGURATION } from '../../src/configuration/definition';
 
 test('Speak preview uses its saved API preset, stops on navigation and retains no audio history', async ({
+  reviewShot,
   sandbox,
-}, info) => {
+}) => {
   const { worker, popup } = await sandbox.launch();
   await popup.route('https://api.openai.com/v1/models', (route) =>
     route.fulfill({ json: { data: [{ id: 'gpt-realtime-2.1-mini' }] } }),
@@ -123,11 +123,7 @@ test('Speak preview uses its saved API preset, stops on navigation and retains n
       expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
-      if (reviewScreenshots)
-        await popup.screenshot({
-          path: info.outputPath(`speech-${width}-${colorScheme}.png`),
-          fullPage: true,
-        });
+      await reviewShot(popup, `speech-${width}-${colorScheme}.png`, { fullPage: true });
     }
   await worker.evaluate(() => {
     (globalThis as unknown as { speechFixture: { mode: string } }).speechFixture.mode = 'error';
@@ -152,8 +148,9 @@ test('Speak preview uses its saved API preset, stops on navigation and retains n
 });
 
 test('creates a Speak preset through its editor and keeps API setup in Connections', async ({
+  reviewShot,
   sandbox,
-}, info) => {
+}) => {
   const { popup } = await sandbox.launch();
   await popup.route('https://api.openai.com/v1/models', (route) =>
     route.fulfill({ json: { data: [{ id: 'gpt-realtime-2.1-mini' }] } }),
@@ -196,11 +193,9 @@ test('creates a Speak preset through its editor and keeps API setup in Connectio
         expect(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
-        if (reviewScreenshots)
-          await popup.screenshot({
-            path: info.outputPath(`provider-api-${minimum}-${width}-${colorScheme}.png`),
-            fullPage: false,
-          });
+        await reviewShot(popup, `provider-api-${minimum}-${width}-${colorScheme}.png`, {
+          fullPage: false,
+        });
       }
   }
   await popup.reload();
