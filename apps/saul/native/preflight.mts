@@ -22,6 +22,20 @@ const nativeReport = z.strictObject({
     prepareDraft: flag,
     showWindow: flag,
   }),
+  // EZ exposes LookupSession's view and Workspace.draftBlocker codes, never the reason text.
+  lookupView: z.enum(['compose', 'read', 'editDraft']).optional(),
+  blocker: z
+    .enum([
+      'settings_open',
+      'busy',
+      'unsupported_draft',
+      'missing_inputs',
+      'preset_unavailable',
+      'connection',
+      'invalid_request',
+      'unavailable',
+    ])
+    .optional(),
   draft: z
     .strictObject({ occupied: flag, submitted: flag, ready: flag, busy: flag, settingsOpen: flag })
     .optional(),

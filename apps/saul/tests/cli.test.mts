@@ -64,6 +64,8 @@ describe('paired preflight', () => {
     integration: 'native',
     grants: nativeGrants,
     actions: browser.actions,
+    lookupView: 'compose',
+    blocker: 'settings_open',
     draft: { occupied: false, submitted: false, ready: false, busy: false, settingsOpen: true },
   };
   it('checks each integration name before contacting that app', async () => {
@@ -106,6 +108,25 @@ describe('paired preflight', () => {
     expect((await invoke(['settings', 'read', '--both'], { callTool, ezPreflight })).code).toBe(2);
     expect(ezPreflight).toHaveBeenCalledTimes(1);
   });
+  it('keeps shared bindings when EZ reports a ready draft without a blocker', async () => {
+    const ready = {
+      integration: native.integration,
+      grants: nativeGrants,
+      actions: native.actions,
+      lookupView: 'editDraft',
+      draft: { ...native.draft, occupied: true, ready: true, settingsOpen: false },
+    };
+    const result = await invoke(['preflight', '--both'], {
+      env,
+      callTool: async () => browser,
+      ezPreflight: async () => ready,
+    });
+    expect(JSON.parse(result.stdout)).toEqual({
+      saul: browser,
+      ez: ready,
+      sharedActionIds: ['one'],
+    });
+  });
   it('preserves partial results and never forwards raw diagnostics or draft text', async () => {
     const report = async (reply: unknown) => {
       const result = await invoke(['preflight', '--both'], {
@@ -120,6 +141,8 @@ describe('paired preflight', () => {
       ez: { code: 'app_not_running' },
     });
     const rejected = { saul: browser, ez: { code: 'unavailable' } };
+    expect(await report({ ...native, blocker: 'private error' })).toEqual(rejected);
+    expect(await report({ ...native, lookupView: 'private text' })).toEqual(rejected);
     expect(await report({ ...native, draft: { ...native.draft, text: 'secret' } })).toEqual(
       rejected,
     );
