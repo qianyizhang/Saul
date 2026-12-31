@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { checkSaulUI } from '../design/check-ui.mts';
 
-it('reports undefined tokens and literal colors at CSS and inline use sites', async () => {
+it('reports off-scale styles, undefined tokens and literal colors at CSS and inline use sites', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'saul-token-uses-'));
   try {
     const assets = path.join(root, 'assets');
@@ -21,6 +21,9 @@ it('reports undefined tokens and literal colors at CSS and inline use sites', as
         '#fff { border: 1px solid #aaa; }',
         '@media (pointer: coarse) { .view { min-height: 44px; } }',
         '.view { padding: 0; }',
+        '.rogue { font-weight: 570; font-size: 17px; line-height: 1.49; gap: 4px 7px; }',
+        '.chip { border-radius: 9px; opacity: .47; }',
+        '.other { font: 500 15px/1.45 system-ui; }',
       ].join('\n'),
     );
     await writeFile(
@@ -43,16 +46,25 @@ it('reports undefined tokens and literal colors at CSS and inline use sites', as
         '<p title="See #abcdef" />;',
       ].join('\n'),
     );
-    expect(await checkSaulUI(root)).toEqual([
-      'assets/board.ts:3: undefined design token --design-Ink',
-      'assets/board.ts:4: undefined design token --design-border',
-      'assets/board.ts:5: use a design color token in place of #1967d2',
-      'assets/example.tsx:1: use a design color token in place of #ff0000',
-      'assets/example.tsx:2: use a design color token in place of rgba(0, 0, 0, .5)',
-      'assets/view.css:5: undefined design token --design-missing',
-      'assets/view.css:6: use a design color token in place of #aaa',
-      'assets/view.css:8: duplicate CSS rule .view',
-    ]);
+    expect(await checkSaulUI(root)).toEqual(
+      [
+        'assets/board.ts:3: undefined design token --design-Ink',
+        'assets/board.ts:4: undefined design token --design-border',
+        'assets/board.ts:5: use a design color token in place of #1967d2',
+        'assets/example.tsx:1: use a design color token in place of #ff0000',
+        'assets/example.tsx:2: use a design color token in place of rgba(0, 0, 0, .5)',
+        'assets/view.css:5: undefined design token --design-missing',
+        'assets/view.css:6: use a design color token in place of #aaa',
+        'assets/view.css:8: duplicate CSS rule .view',
+        'assets/view.css:9: off-scale font-weight: 570',
+        'assets/view.css:9: off-scale font-size: 17px',
+        'assets/view.css:9: off-scale line-height: 1.49',
+        'assets/view.css:9: off-scale gap: 4px 7px',
+        'assets/view.css:10: off-scale border-radius: 9px',
+        'assets/view.css:10: off-scale opacity: .47',
+        'assets/view.css:11: off-scale font: 500 15px/1.45 system-ui',
+      ].sort(),
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

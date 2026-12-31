@@ -78,17 +78,30 @@ export function workspaceCapture(host: Page, ui: FrameLocator) {
         return document.documentElement.scrollHeight;
       });
       const frame = host.locator('iframe');
-      await frame.evaluate((node, height) => {
+      const viewport = host.viewportSize();
+      const originalHeight = await frame.evaluate((node, height) => {
+        const original = node.style.height;
         node.style.height = `${height}px`;
+        return original;
       }, height);
-      await ui.locator('body').evaluate(() => window.scrollTo(0, 0));
-      await host.evaluate(() => window.scrollTo(0, 0));
+      let expanded = false;
       try {
+        // Chrome can leave the bottom of an offscreen opaque iframe unpainted
+        // even in a full-page screenshot. Bring the whole frame into view.
+        const pageHeight = await host.evaluate(() => document.documentElement.scrollHeight);
+        if (viewport && pageHeight > viewport.height) {
+          await host.setViewportSize({ ...viewport, height: pageHeight });
+          expanded = true;
+          await expect(frame).toBeInViewport({ ratio: 1 });
+        }
+        await ui.locator('body').evaluate(() => window.scrollTo(0, 0));
+        await host.evaluate(() => window.scrollTo(0, 0));
         await host.screenshot({ path, fullPage: true });
       } finally {
-        await frame.evaluate((node) => {
-          node.style.height = '900px';
-        });
+        if (expanded && viewport) await host.setViewportSize(viewport);
+        await frame.evaluate((node, original) => {
+          node.style.height = original;
+        }, originalHeight);
       }
     },
   };

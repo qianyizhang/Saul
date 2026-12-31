@@ -170,6 +170,10 @@ enum DesignTokens {
         })
     static let `subjectSize`: CGFloat = 32
     static let `subject` = Font.system(size: `subjectSize`, weight: .semibold, design: .default)
+    static let `compactSubjectSize`: CGFloat = 24
+    static let `compactSubject` = Font.system(size: `compactSubjectSize`, weight: .semibold, design: .default)
+    static let `titleSize`: CGFloat = 20
+    static let `title` = Font.system(size: `titleSize`, weight: .semibold, design: .default)
     static let `bodySize`: CGFloat = 16
     static let `body` = Font.system(size: `bodySize`, weight: .regular, design: .default)
     static let `controlSize`: CGFloat = 14
@@ -179,6 +183,7 @@ enum DesignTokens {
     static let `radiusControl`: CGFloat = 5
     static let `radiusPanel`: CGFloat = 12
     static let `radiusPill`: CGFloat = 9999
+    static let `spaceXxs`: CGFloat = 2
     static let `spaceXs`: CGFloat = 4
     static let `spaceSm`: CGFloat = 8
     static let `spaceMd`: CGFloat = 12

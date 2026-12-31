@@ -227,6 +227,12 @@ test('summary side panel keeps the source active, survives tab switches and clos
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('h2')?.textContent))
       .toBe('Saved summaries');
+    expect(
+      await panel.evaluate(() => {
+        const title = getComputedStyle(document.querySelector('h2')!);
+        return [title.fontSize, title.marginBlockStart, title.marginBlockEnd];
+      }),
+    ).toEqual(['20px', '0px', '0px']);
     await expect
       .poll(() =>
         panel.evaluate(() => document.querySelector('.summary-entry strong')?.textContent),

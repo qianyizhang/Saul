@@ -29,6 +29,25 @@ Use images where they are part of the work: a source capture as evidence or a
 generated image as a result. Keep decorative imagery out of reading and lookup
 surfaces.
 
+## Grid and scale
+
+Align headings, rows and fields to one column edge. Stack fields when a second
+column would crowd the value. Keep short navigation labels and badges intact.
+Wrap the row before the label. Let names, prerequisites and errors wrap.
+
+| Role                      | Use                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| Subject / compact subject | Full reader / narrow reader                                                                      |
+| Title                     | Section heading, [Saved summaries](apps/saul/tests/e2e/summary-panel.spec.ts) or EZ Quick Lookup |
+| Body / control / caption  | Answer / action or board title / secondary fact                                                  |
+| Spacing                   | Use a 4 px grid, with half a step within a label pair and a full step between adjacent icons.    |
+| Shape                     | Control for fields and buttons, panel for containers, pill for badges and switches               |
+| Opacity in Saul           | Full strength for text, half for disabled controls and 35% for the source during drag            |
+
+Use the [token scales](design/tokens.md) in stylesheets and native type roles in
+EZ. Keep native symbol sizing and focus rings. [Web checks](design/check-ui.mts)
+and [native checks](apps/ez/scripts/check-ui-style.swift) enforce these choices.
+
 ## Layout and first read
 
 Make the subject, state and next useful action apparent. Separate the displayed
@@ -102,6 +121,11 @@ Reuse the [registered symbol](design/symbols.json) for the same meaning
 everywhere. Use its name for the tooltip and accessible name, adding the
 target when needed, such as **Add preset**. Saul uses SVGs and EZ uses native
 symbols. Add new mappings with their first product use.
+
+Center symbols with their labels or [counts](apps/saul/tests/e2e/browser-annotations.spec.ts). Use 16 px for Saul inspection icons and 20 px
+for standalone commands. Leave a visible gap between Pin and Close. Give enabled
+quiet buttons a hover fill. Keep concept notes open during pointer travel from
+term to note. Click or tap to pin. [Reader checks](apps/saul/tests/e2e/ui-layout.spec.ts)
 
 Reveal the name on hover and keyboard focus. Keep focus visible and let
 Escape dismiss the tooltip without moving focus. Keep selection, switch

@@ -237,7 +237,7 @@ private final class ChoiceResults: NSViewController, NSSearchFieldDelegate, NSTa
     override func loadView() {
         view = NSView(frame: NSRect(x: 0, y: 0, width: 354, height: 300))
         let title = NSTextField(labelWithString: "Choose \(role.lowercased())")
-        title.font = .systemFont(ofSize: 13, weight: .semibold)
+        title.font = .systemFont(ofSize: DesignTokens.controlSize, weight: .semibold)
         search.placeholderString = "Search \(role.lowercased())s"
         search.setAccessibilityLabel(search.placeholderString)
         search.delegate = self

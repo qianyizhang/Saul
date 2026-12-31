@@ -11,6 +11,36 @@ const styleDeclarations = /(?:^|[;{])\s*(?:--[\w-]+|[a-z][a-z-]*)\s*:\s*([^;{}]+
 const consumers =
   '{assets,board,browser,entrypoints,native,public,shared,src}/**/*.{css,mts,ts,tsx}';
 
+// Check the role as well as token existence. A valid radius is still a bad font size.
+function followsScale(property: string, value: string) {
+  if (value === 'inherit') return true;
+  const parts = value.split(/\s+/);
+  switch (property) {
+    case 'font':
+      return /^(?:var\(--design-weight-[\w-]+\)\s+)?var\(--design-size-[\w-]+\)\s*\/\s*var\(--design-leading-[\w-]+\)\s+/.test(
+        value,
+      );
+    case 'font-weight':
+      return /^var\(--design-weight-[\w-]+\)$/.test(value);
+    case 'font-size':
+      return /^var\(--design-size-[\w-]+\)$/.test(value);
+    case 'line-height':
+      return /^var\(--design-leading-[\w-]+\)$/.test(value);
+    case 'gap':
+    case 'row-gap':
+    case 'column-gap':
+      return parts.every((part) => /^(0|var\(--design-space-[\w-]+\))$/.test(part));
+    case 'opacity':
+      return ['0', '0.35', '0.5', '1'].includes(value);
+    default:
+      return (
+        !property.startsWith('border-') ||
+        !property.endsWith('-radius') ||
+        parts.every((part) => /^(0|50%|var\(--design-radius-[\w-]+\))$/.test(part))
+      );
+  }
+}
+
 function checkDuplicateRules(
   code: string,
   source: string,
@@ -78,7 +108,18 @@ export async function checkSaulUI(root: string): Promise<string[]> {
         report(start, `undefined design token ${name}`);
       }
       inspectColors(code, offset, styleSheet, inlineStyle);
-      if (file.endsWith('.css')) checkDuplicateRules(code, value, report);
+      if (file.endsWith('.css')) {
+        checkDuplicateRules(code, value, report);
+        for (const match of code.matchAll(/(?:^|[;{])\s*([a-z-]+)\s*:\s*([^;{}]+)(?=[;}])/gim)) {
+          const property = match[1].toLowerCase();
+          const declaration = match[2].trim().replace(/\s*!important$/i, '');
+          if (!followsScale(property, declaration))
+            report(
+              match.index + match[0].indexOf(match[1]),
+              'off-scale ' + property + ': ' + declaration,
+            );
+        }
+      }
     }
 
     function inspectColors(
@@ -137,5 +178,5 @@ if (import.meta.main) {
   if (failures.length) {
     console.error(failures.join('\n'));
     process.exitCode = 1;
-  } else console.log('Verified Saul design token references, color roles and CSS rule scopes.');
+  } else console.log('Verified Saul design tokens, style scales and CSS rule scopes.');
 }

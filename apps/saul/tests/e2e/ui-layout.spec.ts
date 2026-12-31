@@ -240,6 +240,47 @@ test('shared appearance supports concept notes, page lists, errors and reduced-m
       article.getByRole('region', { name: 'Saul explanation' }).getByRole('status'),
     ).toHaveText('Saved');
     const term = article.getByRole('button', { name: 'gradient', exact: true });
+    const actions = article.locator('.reading-card-header-actions');
+    const spacing = await actions.evaluate((group) => {
+      const [pin, close] = Array.from(group.children, (item) => item.getBoundingClientRect());
+      return close!.left - pin!.right;
+    });
+    expect(spacing).toBe(4);
+    for (const name of ['Details', 'Inspect']) {
+      const button = article.getByRole('button', { name, exact: true });
+      const fill = () => button.evaluate((el) => getComputedStyle(el).backgroundColor);
+      const idle = await fill();
+      await button.hover();
+      expect(await fill(), name).not.toEqual(idle);
+      const alignment = await button.evaluate((el) => {
+        const icon = el.querySelector('svg')!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el.lastChild!);
+        const label = range.getBoundingClientRect();
+        return {
+          size: icon.width,
+          delta: Math.abs(icon.y + icon.height / 2 - label.y - label.height / 2),
+        };
+      });
+      expect(alignment.size).toBe(16);
+      expect(alignment.delta).toBeLessThan(1);
+    }
+    await term.hover();
+    await expect(term).toHaveCSS('text-decoration-line', 'underline');
+    const note = article.locator('.saul-tooltip');
+    await expect(note).toBeVisible();
+    const box = (await note.boundingBox())!;
+    await article.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+    // Stay over the note beyond the pointer transfer grace period.
+    await expect(note).toBeVisible();
+    await article.waitForTimeout(350);
+    await expect(note).toBeVisible();
+    await article.keyboard.press('Escape');
+    await expect(note).toHaveCount(0);
+    await term.hover();
+    await expect(note).toBeVisible();
+    await article.mouse.move(1, 1);
+    await expect(note).toHaveCount(0);
     await term.focus();
     await expect(article.getByRole('tooltip')).toBeVisible();
     expect(

@@ -43,6 +43,16 @@ typography:
     fontSize: 32px
     fontWeight: 600
     lineHeight: '1.3'
+  compact-subject:
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
+    fontSize: 24px
+    fontWeight: 600
+    lineHeight: '1.3'
+  title:
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
+    fontSize: 20px
+    fontWeight: 600
+    lineHeight: '1.3'
   body:
     fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
     fontSize: 16px
@@ -63,6 +73,7 @@ rounded:
   panel: 12px
   pill: 9999px
 spacing:
+  xxs: 2px
   xs: 4px
   sm: 8px
   md: 12px

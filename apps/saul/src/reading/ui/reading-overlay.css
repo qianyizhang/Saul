@@ -27,10 +27,11 @@
 }
 .reading-card-header {
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--design-space-sm);
   padding: 8px 12px 0;
 }
 .reading-card-header-actions {
+  gap: var(--design-space-xs);
   flex-shrink: 0;
 }
 .reading-card-move {
@@ -103,7 +104,7 @@
 .reading-composer {
   display: flex;
   align-items: end;
-  gap: 8px;
+  gap: var(--design-space-sm);
   padding: 0 16px 8px;
 }
 .reading-composer .saul-draft {
@@ -175,7 +176,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--design-space-xs);
 }
 .selection-run svg {
   width: 14px;
@@ -282,7 +283,7 @@
 .reading-dock-action {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--design-space-xs);
   min-height: var(--design-space-control-row);
   padding: 6px 12px;
   border: 0;

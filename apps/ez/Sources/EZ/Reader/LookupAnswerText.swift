@@ -58,7 +58,7 @@ struct LookupAnswerText: View {
                         }.font(AppStyle.caption).foregroundStyle(AppStyle.secondaryText)
                     } else {
                         Text(entry.displayQuery)
-                            .font(compact ? .system(size: 18, weight: .medium) : AppStyle.subject)
+                            .font(compact ? AppStyle.title : AppStyle.subject)
                             .textSelection(.enabled)
                     }
                 }

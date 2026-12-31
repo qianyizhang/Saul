@@ -1421,6 +1421,15 @@ test('corner dock groups explanations and annotations without overlap @capture-r
   await expect(explanations).toBeVisible();
   await expect(annotations).toBeVisible();
 
+  const offset = await annotations.evaluate((button) => {
+    const icon = button.querySelector('svg')!.getBoundingClientRect();
+    const count = document.createRange();
+    count.selectNodeContents(button.lastElementChild!);
+    const text = count.getBoundingClientRect();
+    return Math.abs(icon.y + icon.height / 2 - text.y - text.height / 2);
+  });
+  expect(offset).toBeLessThan(1);
+
   const [exBox, anBox, noticeBox] = await Promise.all([
     explanations.boundingBox(),
     annotations.boundingBox(),

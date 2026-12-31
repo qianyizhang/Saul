@@ -545,6 +545,8 @@ test('compact board keeps tab controls discoverable and cancels rename and move 
   }, fixtureServer.origin);
   await ui.getByRole('button', { name: 'Refresh tabs', exact: true }).click();
   await expect(ui.locator('.window')).toHaveCount(3);
+  await expect(ui.locator('.tab-title').first()).toHaveCSS('font-size', '14px');
+  await expect(ui.locator('.tab-detail').first()).toHaveCSS('font-size', '12px');
   await expect(ui.getByRole('combobox', { name: 'Browser session' })).toBeHidden();
   await expect(ui.getByRole('textbox', { name: 'How would you like' })).toBeHidden();
   await expect(ui.locator('html')).toHaveAttribute('data-minimum', 'true');

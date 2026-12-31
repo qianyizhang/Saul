@@ -118,7 +118,7 @@ struct SettingsView: View {
     private var toolbar: some View {
         ZStack {
             HStack {
-                Text("Settings").font(.system(size: 16, weight: .semibold))
+                Text("Settings").font(AppStyle.body.weight(.semibold))
                 Spacer()
                 CommandButton(.close, "Done") {
                     if hasUnsavedChanges { confirmDiscard = true } else { dismiss() }

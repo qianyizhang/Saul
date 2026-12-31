@@ -9,7 +9,8 @@ enum AppStyle {
     static let caption = DesignTokens.caption
     static let secondaryText = DesignTokens.muted
     static let heading = Font.headline
-    static let wordmark = Font.system(size: 20, weight: .bold)
+    static let title = DesignTokens.title
+    static let wordmark = Font.system(size: DesignTokens.titleSize, weight: .bold)
     static let controlRadius = DesignTokens.radiusControl
 }
 
@@ -63,13 +64,13 @@ struct FullRowDisclosureStyle: DisclosureGroupStyle {
             Button {
                 configuration.isExpanded.toggle()
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(spacing: DesignTokens.spaceSm) {
                     (configuration.isExpanded ? NativeSymbol.chevronDown : .chevronRight).image
-                        .font(.system(size: 10, weight: .semibold)).frame(width: 12)
+                        .font(.caption2.weight(.semibold)).frame(width: DesignTokens.spaceMd)
                         .accessibilityHidden(true)
                     configuration.label
                 }
-                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: AppStyle.rowHeight, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

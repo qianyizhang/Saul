@@ -5,11 +5,15 @@ export function TooltipPopover({
   term,
   note,
   id,
+  onMouseEnter,
+  onMouseLeave,
 }: {
   anchorEl: HTMLElement | null;
   term: string;
   note: string;
   id?: string;
+  onMouseEnter: () => void;
+  onMouseLeave: () => void;
 }) {
   const { ref } = useOverlay(note ? anchorEl : null, 'top');
   if (!anchorEl || !note) return null;
@@ -20,6 +24,8 @@ export function TooltipPopover({
       id={id}
       role="tooltip"
       className="saul-tooltip saul-elevated"
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
       onMouseDown={(e) => e.stopPropagation()}
     >
       <strong>{term}</strong>

@@ -181,9 +181,8 @@ export function SaulRoot({ isContextValid }: { isContextValid: () => boolean }) 
                 }}
               >
                 <span className="reading-dock-dot" aria-hidden="true" />
-                <span>
-                  <ControlLabel symbol="annotations" /> {annotationCount}
-                </span>
+                <ControlLabel symbol="annotations" />
+                <span>{annotationCount}</span>
               </button>
             )}
           </div>

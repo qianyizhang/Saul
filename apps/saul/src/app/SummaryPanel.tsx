@@ -165,7 +165,7 @@ export function SummaryPanel() {
         ) : route ? (
           <section className="stack">
             <div className="row between">
-              <h2>Saved summaries</h2>
+              <h2 className="view-title">Saved summaries</h2>
               <button
                 className="btn icon quiet"
                 onClick={close}

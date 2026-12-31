@@ -30,6 +30,10 @@ ControlLabel(symbol: .run, iconOnly: false)
 Text("Quick Lookup")
 let savedID = "recipe1"
 Text("Settings → Preferences → Shortcuts")
+Text("Title").font(.system(size: 19, weight: .bold))
+title.font = .systemFont(ofSize: 13)
+Text("Title").font(AppStyle.title)
+title.font = .systemFont(ofSize: DesignTokens.controlSize)
 SWIFT
 cat > "$fixture/DesignTokens.swift" <<'SWIFT'
 let exempt = Color.blue
@@ -47,5 +51,6 @@ done
 for line in 17 18; do grep -q "/View.swift:$line: error: Keep destination" "$fixture/diagnostics"; done
 for line in 19 20; do grep -q "/View.swift:$line: error: Use current Settings" "$fixture/diagnostics"; done
 for line in 21 22; do grep -q "/View.swift:$line: error: Use Action" "$fixture/diagnostics"; done
-[[ "$(wc -l < "$fixture/diagnostics" | tr -d '[:space:]')" == 18 ]]
+for line in 27 28; do grep -q "/View.swift:$line: error: Use a type size" "$fixture/diagnostics"; done
+[[ "$(wc -l < "$fixture/diagnostics" | tr -d '[:space:]')" == 20 ]]
 printf '%s\n' 'Verified EZ UI style rule diagnostics.'

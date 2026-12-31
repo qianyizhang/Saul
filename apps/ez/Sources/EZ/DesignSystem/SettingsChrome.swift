@@ -6,7 +6,7 @@ struct SettingsPageHeader<Trailing: View>: View {
 
     var body: some View {
         HStack {
-            Text(title).font(.system(size: 22, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text(title).font(AppStyle.title).accessibilityAddTraits(.isHeader)
             trailing()
         }
         .frame(maxWidth: .infinity, minHeight: AppStyle.rowHeight, alignment: .leading)
@@ -197,7 +197,7 @@ struct SettingsRowLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            NativeSymbol.actionImage(named: icon).font(.system(size: 16)).frame(width: 34)
+            NativeSymbol.actionImage(named: icon).font(AppStyle.body).frame(width: 34)
                 .accessibilityHidden(true)
             Text(name).font(AppStyle.control)
             Spacer(minLength: 4)
@@ -220,7 +220,7 @@ struct SettingsDestination: View {
                 if !value.isEmpty {
                     Text(value).lineLimit(2).font(AppStyle.control).foregroundStyle(AppStyle.secondaryText)
                 }
-                trailing.image.font(.system(size: 14)).frame(width: 38)
+                trailing.image.font(.system(size: DesignTokens.controlSize)).frame(width: 38)
             }.frame(minHeight: SettingsRowLabel.height)
         }
         .controlHint(name, help: help)

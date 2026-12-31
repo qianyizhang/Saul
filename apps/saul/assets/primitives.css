@@ -61,11 +61,11 @@ a:hover {
 }
 .stack {
   display: grid;
-  gap: 16px;
+  gap: var(--design-space-lg);
 }
 .row {
   display: flex;
-  gap: 10px;
+  gap: var(--design-space-sm);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -86,7 +86,7 @@ a:hover {
   font-weight: var(--design-weight-control);
   text-decoration: none;
 }
-.btn:hover {
+.btn:not(:disabled):hover {
   background: var(--design-color-subtle);
   text-decoration: none;
 }
@@ -95,7 +95,7 @@ a:hover {
   border-color: var(--accent);
   color: var(--design-color-on-primary);
 }
-.btn.primary:hover {
+.btn.primary:not(:disabled):hover {
   background: var(--design-color-primary-hover);
 }
 .btn.danger {
@@ -114,8 +114,8 @@ a:hover {
 }
 .field {
   display: grid;
-  gap: 6px;
-  font-weight: 550;
+  gap: var(--design-space-xs);
+  font-weight: var(--design-weight-control);
 }
 .field input,
 .field select,
@@ -128,7 +128,7 @@ a:hover {
   min-height: var(--design-space-control-row);
   padding: 4px var(--design-space-sm);
   color: var(--ink);
-  font-weight: 400;
+  font-weight: var(--design-weight-body);
 }
 .field textarea {
   resize: vertical;
@@ -154,12 +154,13 @@ a:hover {
   border-radius: var(--design-radius-panel);
 }
 .badge {
+  white-space: nowrap;
   display: inline-block;
   background: var(--design-color-subtle);
   color: var(--ink);
   padding: 2px 8px;
-  border-radius: 20px;
-  font-size: 12px;
+  border-radius: var(--design-radius-pill);
+  font-size: var(--design-size-caption);
 }
 .grow {
   flex: 1;
@@ -167,7 +168,7 @@ a:hover {
 }
 .code {
   font:
-    12px ui-monospace,
+    var(--design-size-caption)/var(--design-leading-caption) ui-monospace,
     monospace;
   overflow-wrap: anywhere;
   background: var(--design-color-subtle);
@@ -180,7 +181,7 @@ a:hover {
 .saul-subject {
   font-family: var(--design-font-subject);
   font-weight: var(--design-weight-subject);
-  font-size: calc(var(--design-size-subject) * 0.75);
+  font-size: var(--design-size-compact-subject);
   line-height: var(--design-leading-subject);
 }
 .saul-reading {
@@ -210,7 +211,8 @@ a:hover {
 }
 .saul-tooltip strong {
   font-family: var(--design-font-subject);
-  font-size: calc(var(--design-size-subject) * 0.75);
+  font-size: var(--design-size-compact-subject);
+  line-height: var(--design-leading-compact-subject);
   font-weight: var(--design-weight-subject);
   display: block;
   margin-block-end: 4px;
@@ -315,7 +317,7 @@ textarea::placeholder,
 
 .saul-inspection-content {
   display: grid;
-  gap: 12px;
+  gap: var(--design-space-md);
   min-width: 0;
 }
 .saul-inspection-note {
@@ -332,7 +334,7 @@ textarea::placeholder,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--design-space-md);
 }
 .saul-inspection-heading button {
   font: inherit;
@@ -366,7 +368,7 @@ textarea::placeholder,
 /* Keep the same metadata hierarchy in page overlays and the history workspace. */
 .saul-metadata {
   display: grid;
-  gap: 8px;
+  gap: var(--design-space-sm);
   margin: 8px 0 12px;
   max-width: 420px;
   font-variant-numeric: tabular-nums;
@@ -374,7 +376,7 @@ textarea::placeholder,
 .saul-metadata > div {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--design-space-lg);
   align-items: baseline;
 }
 .saul-metadata dt {
@@ -390,7 +392,7 @@ textarea::placeholder,
 }
 .saul-inspection-search {
   display: grid;
-  gap: 4px;
+  gap: var(--design-space-xs);
   margin-top: 10px;
   color: var(--design-color-muted);
 }
@@ -409,7 +411,7 @@ textarea::placeholder,
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--design-space-sm);
   margin-top: 8px;
   font-variant-numeric: tabular-nums;
 }
@@ -423,7 +425,7 @@ textarea::placeholder,
   cursor: pointer;
 }
 .saul-inspection-pages button:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: default;
 }
 .saul-inspection-pages button[aria-pressed='true'] {
@@ -439,7 +441,7 @@ textarea::placeholder,
   background: var(--design-color-wash);
   padding: 10px 12px;
   margin-bottom: 12px;
-  font-size: 12px;
+  font-size: var(--design-size-caption);
 }
 .saul-reuse p {
   margin: 4px 0;
@@ -454,13 +456,14 @@ textarea::placeholder,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--design-space-xs);
   margin-block: 4px;
   white-space: normal;
   font: var(--design-size-control)/var(--design-leading-control) var(--design-font-control);
 }
 .attempt-tools > .btn.quiet {
-  gap: 5px;
+  white-space: nowrap;
+  gap: var(--design-space-xs);
   padding-inline: 7px;
   font: inherit;
 }
@@ -561,13 +564,13 @@ summary:focus-visible {
 }
 .confirmation-dialog h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--design-size-title);
   font-weight: var(--design-weight-subject);
   line-height: var(--design-leading-subject);
 }
 .copy-control {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--design-space-xs);
   align-items: center;
   flex-wrap: wrap;
   min-width: 0;
@@ -614,11 +617,14 @@ summary:focus-visible {
   font: inherit;
   border: 0;
   border-block-end: 1px solid var(--accent);
-  border-radius: 3px;
+  border-radius: var(--design-radius-control);
   padding-inline: 2px;
   color: var(--accent);
   background: var(--design-color-wash);
   cursor: help;
+}
+.reading-term:hover {
+  text-decoration: underline;
 }
 .reading-caret {
   display: inline-block;
@@ -656,7 +662,7 @@ summary:focus-visible {
   border-radius: var(--design-radius-control);
 }
 .selection-bar .row {
-  gap: 8px;
+  gap: var(--design-space-sm);
   flex-wrap: wrap;
 }
 
@@ -680,6 +686,7 @@ summary:focus-visible {
 }
 
 .control-label {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
@@ -705,5 +712,5 @@ summary:focus-visible {
   border-radius: var(--design-radius-control);
   background: var(--ink);
   color: var(--design-color-canvas);
-  font: var(--design-size-caption)/1.5 var(--design-font-control);
+  font: var(--design-size-caption)/var(--design-leading-caption) var(--design-font-control);
 }

@@ -23,6 +23,14 @@
   --design-size-subject: 32px;
   --design-leading-subject: 1.3;
   --design-weight-subject: 600;
+  --design-font-compact-subject: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --design-size-compact-subject: 24px;
+  --design-leading-compact-subject: 1.3;
+  --design-weight-compact-subject: 600;
+  --design-font-title: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --design-size-title: 20px;
+  --design-leading-title: 1.3;
+  --design-weight-title: 600;
   --design-font-body: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --design-size-body: 16px;
   --design-leading-body: 1.65;
@@ -38,6 +46,7 @@
   --design-radius-control: 5px;
   --design-radius-panel: 12px;
   --design-radius-pill: 9999px;
+  --design-space-xxs: 2px;
   --design-space-xs: 4px;
   --design-space-sm: 8px;
   --design-space-md: 12px;

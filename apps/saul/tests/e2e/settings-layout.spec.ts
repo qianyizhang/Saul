@@ -287,6 +287,23 @@ test('short workspace keeps the settings navigation reachable and both editors c
     .getByRole('list', { name: 'Model presets', exact: true })
     .getByRole('listitem');
   await expect(items).toHaveCount(32);
+  for (const width of [390, 820, 1100, 1440, 1920]) {
+    await workspace.setViewportSize({ width, height: 720 });
+    const tabs = await nav.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => ({
+        top: button.getBoundingClientRect().top,
+        fits:
+          button.scrollWidth <= button.clientWidth &&
+          getComputedStyle(button).whiteSpace === 'nowrap',
+      })),
+    );
+    expect(tabs).toHaveLength(4);
+    expect(new Set(tabs.map((tab) => tab.top)).size, String(width)).toBe(1);
+    expect(
+      tabs.every((tab) => tab.fits),
+      String(width),
+    ).toBe(true);
+  }
   for (const [width, count] of [
     [390, 33],
     [1000, 34],

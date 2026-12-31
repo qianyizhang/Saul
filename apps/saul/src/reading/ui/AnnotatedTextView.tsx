@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { TagSegment } from '../../../shared/model/reading.ts';
 import { TooltipPopover } from '../../ui/TooltipPopover';
 export function AnnotatedTextView({
@@ -16,6 +16,36 @@ export function AnnotatedTextView({
     pinned?: boolean;
   } | null>(null);
   const tooltipId = useId();
+  const pendingClose = useRef<number | undefined>(undefined);
+  function keepOpen() {
+    window.clearTimeout(pendingClose.current);
+  }
+  function leave() {
+    keepOpen();
+    if (!term || term.pinned || term.el.matches(':focus')) return;
+    // Leave time to cross the gap between the term and its portalled note.
+    pendingClose.current = window.setTimeout(() => {
+      setTerm((current) => (current === term ? null : current));
+    }, 250);
+  }
+  useEffect(() => {
+    if (!term) return;
+    const anchor = term.el;
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.isComposing || event.repeat || event.defaultPrevented)
+        return;
+      if (!anchor.getClientRects().length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setTerm(null);
+    }
+    // Hover leaves keyboard focus outside the term, sometimes on the host page.
+    document.addEventListener('keydown', escape, true);
+    return () => {
+      keepOpen();
+      document.removeEventListener('keydown', escape, true);
+    };
+  }, [term]);
   return (
     <div className="saul-reading">
       {segments.map((seg) =>
@@ -27,12 +57,13 @@ export function AnnotatedTextView({
             key={seg.id}
             aria-describedby={term?.id === seg.id ? tooltipId : undefined}
             onMouseEnter={(e) => {
+              keepOpen();
               const el = e.currentTarget;
               setTerm((current) =>
                 current?.pinned ? current : { el, id: seg.id, term: seg.term, note: seg.note },
               );
             }}
-            onMouseLeave={() => setTerm((current) => (current?.pinned ? current : null))}
+            onMouseLeave={leave}
             onFocus={(e) =>
               setTerm({ el: e.currentTarget, id: seg.id, term: seg.term, note: seg.note })
             }
@@ -51,12 +82,6 @@ export function AnnotatedTextView({
                     },
               );
             }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && term) {
-                e.stopPropagation();
-                setTerm(null);
-              }
-            }}
             className={`reading-term ${seg.complete ? '' : 'pulse'}`}
           >
             {seg.term || '…'}
@@ -65,7 +90,14 @@ export function AnnotatedTextView({
       )}
       {isStreaming && <span aria-hidden="true" className="reading-caret pulse" />}
       {term && (
-        <TooltipPopover id={tooltipId} anchorEl={term.el} term={term.term} note={term.note} />
+        <TooltipPopover
+          id={tooltipId}
+          anchorEl={term.el}
+          term={term.term}
+          note={term.note}
+          onMouseEnter={keepOpen}
+          onMouseLeave={leave}
+        />
       )}
     </div>
   );

@@ -14,6 +14,9 @@ let textFont = #"\.font\(\s*AppStyle\.(?:control|caption|body)\s*\)"#
 let secondary = #"\.foreground(?:Style|Color)\(\s*\.secondary\s*\)"#
 let rules = [
     Rule(
+        pattern: #"\.(?:system\(\s*size|systemFont\(\s*ofSize):\s*\d"#, except: nil,
+        message: "Use a type size from AppStyle or DesignTokens, or a native symbol style."),
+    Rule(
         pattern:
             #"ControlLabel\(\s*symbol:\s*(?:section\.symbol|item\.symbol|\.(?:minMode|run|stop|save|inspect|actions|models|connections|preferences))\s*,[^)]*?iconOnly:\s*(?!\s*false\b)\S+"#,
         except: nil, message: "Keep destination, preference and consequential command labels visible."),
