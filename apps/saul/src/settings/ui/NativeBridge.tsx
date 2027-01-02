@@ -155,6 +155,20 @@ export function NativeBridge() {
               onChange={(event) => void save('history', event.target.checked)}
             />
           </label>
+          <label className="toggle">
+            <span>
+              <strong>Trace Read</strong>
+              <span className="small muted">
+                {' '}
+                · Call timing, input sizes and failures in this profile
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={access.traces}
+              onChange={(event) => void save('traces', event.target.checked)}
+            />
+          </label>
           {permissions.map(({ key, name, effects }) => {
             const selectedLevel = access?.[key] ?? 'off';
             return (

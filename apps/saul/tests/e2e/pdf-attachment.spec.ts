@@ -48,58 +48,83 @@ async function waitForViewer(worker: Worker, source: Page) {
     .toBe('complete');
 }
 
-test('capture explains an unreadable viewer and a blocking dialog before PDF retry @capture-summaries', async ({
-  sandbox,
-  fixtureServer,
-  reviewShot,
-}) => {
-  const { context, worker, popup } = await sandbox.launch();
-  await installDigestProvider(worker);
-  const path = '/pdf/0000.00001';
-  fixtureServer.setDocument(path, {
-    type: 'text/html',
-    body: `<title>Research paper</title><iframe srcdoc="${evidence}"></iframe><dialog>Continue</dialog>`,
-  });
-  const source = await context.newPage();
-  await source.goto(fixtureServer.origin + path);
-  const reader = await openDigestReader(context, popup, worker, source.url());
-  const alert = reader.getByRole('alert');
-  const retry = reader.getByRole('button', { name: 'Retry unfinished' });
-  await expect(reader.getByRole('status')).toHaveText('Incomplete');
-  await expect(alert).toContainText('fewer than 100 readable characters');
-  await expect(alert).toContainText('direct .pdf link or the HTML version');
-  await reader.reload();
-  await expect(alert).toContainText('fewer than 100 readable characters');
-  await reader.setViewportSize({ width: 360, height: 760 });
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await reader.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-    await expect(alert).toBeVisible();
-    await expect(retry).toBeInViewport();
-    expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
+test.describe('Call trace recovery', () => {
+  test.use({ browserToolsFixtures: true });
+  test('capture explains an unreadable viewer and a blocking dialog before PDF retry @capture-summaries', async ({
+    sandbox,
+    fixtureServer,
+    reviewShot,
+  }) => {
+    const { context, worker, popup } = await sandbox.launch();
+    await installDigestProvider(worker);
+    const path = '/pdf/0000.00001';
+    fixtureServer.setDocument(path, {
+      type: 'text/html',
+      body: `<title>Research paper</title><iframe srcdoc="${evidence}"></iframe><dialog>Continue</dialog>`,
+    });
+    const source = await context.newPage();
+    await source.goto(fixtureServer.origin + path);
+    const reader = await openDigestReader(context, popup, worker, source.url());
+    const alert = reader.getByRole('alert');
+    const retry = reader.getByRole('button', { name: 'Retry unfinished' });
+    await expect(reader.getByRole('status')).toHaveText('Incomplete');
+    await expect(alert).toContainText('fewer than 100 readable characters');
+    await expect(alert).toContainText('direct .pdf link or the HTML version');
+    await reader.reload();
+    await expect(alert).toContainText('fewer than 100 readable characters');
+    await reader.setViewportSize({ width: 360, height: 760 });
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await reader.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await expect(alert).toBeVisible();
+      await expect(retry).toBeInViewport();
+      expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await reviewShot(reader, `capture-incomplete-${colorScheme}.png`);
+    }
+    await source.evaluate(() => document.querySelector('dialog')!.showModal());
+    await openSettings(popup, 'Preferences');
+    await popup.getByRole('checkbox', { name: 'Min Mode', exact: true }).uncheck();
+    await reader.setViewportSize({ width: 960, height: 760 });
+    await retry.press('Enter');
+    await expect(alert).toContainText('Dismiss it in the source tab and retry');
+    expect(await requests(worker)).toHaveLength(0);
+    expect((await inspect(reader)).saved).toBeUndefined();
+
+    fixtureServer.setDocument(path, { body: pdfFixture([evidence]) });
+    await source.reload();
+    await waitForViewer(worker, source);
+    await retry.click();
+    await expect(reader.getByRole('status')).toHaveText('Saved');
+    await expect(alert).toHaveCount(0);
+    expect(await requests(worker)).toMatchObject([
+      { attachments: [{ type: 'pdf-url', url: source.url() }] },
+    ]);
+    await popup.evaluate(() =>
+      chrome.storage.local.set({
+        saul_local_tools_enabled: true,
+        saul_local_tools_trace_read: true,
+      }),
     );
-    await reviewShot(reader, `capture-incomplete-${colorScheme}.png`);
-  }
-  await source.evaluate(() => document.querySelector('dialog')!.showModal());
-  await openSettings(popup, 'Preferences');
-  await popup.getByRole('checkbox', { name: 'Min Mode', exact: true }).uncheck();
-  await reader.setViewportSize({ width: 960, height: 760 });
-  await retry.press('Enter');
-  await expect(alert).toContainText('Dismiss it in the source tab and retry');
-  expect(await requests(worker)).toHaveLength(0);
-  expect((await inspect(reader)).saved).toBeUndefined();
-
-  fixtureServer.setDocument(path, { body: pdfFixture([evidence]) });
-  await source.reload();
-  await waitForViewer(worker, source);
-  await retry.click();
-  await expect(reader.getByRole('status')).toHaveText('Saved');
-  await expect(alert).toHaveCount(0);
-  expect(await requests(worker)).toMatchObject([
-    { attachments: [{ type: 'pdf-url', url: source.url() }] },
-  ]);
+    const trace = await popup.evaluate(
+      (runId: string) =>
+        chrome.runtime.sendMessage({
+          target: 'saul-fixture-history-bridge',
+          tool: 'saul_history_traces',
+          request: { runId },
+        }),
+      id(reader),
+    );
+    const events = trace.result.events as { kind: string; reason?: string }[];
+    expect(events.filter((e) => e.kind === 'capture.failed').map((e) => e.reason)).toEqual([
+      'short',
+      'dialog',
+    ]);
+    expect(events.filter((e) => e.kind === 'retry.accepted')).toHaveLength(2);
+    expect(events.filter((e) => e.kind === 'model.requested')).toHaveLength(1);
+    expect(events.some((e) => e.kind === 'page.saved')).toBe(true);
+  });
 });
-
 test('default PDF URL attachments never download bytes, do not claim text equality, and expose exact input', async ({
   reviewShot,
   sandbox,

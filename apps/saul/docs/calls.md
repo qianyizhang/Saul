@@ -66,10 +66,22 @@ limitations; disclose deeper material and intermediate output on demand.
 
 ## Source capture and PDFs
 
-Loaded HTTP(S) capture limits text to 120,000 characters and does not focus or
-reload the tab. It does not read video, audio, images, frames, linked pages or
-collapsed/unloaded content. Unavailable, changed or restricted sources report
-their limits; the original tab/URL is checked across capture.
+**Summarize** reads the loaded, visible text of the whole main document in
+page order, including discussion, navigation and sidebars. Expand comments and
+load more replies before starting. Saul does not focus or reload the tab, open
+links or read frames, images, audio, video, hidden or editable text. It checks
+the original tab and URL across capture. Shared Actions and Scripts retain
+article selection and the 120,000-character limit.
+
+One summary uses one model request per page. [Long inputs](../src/calls/execution/summary.ts)
+use ordered user messages. Inspect shows the messages and the original capture.
+The browser stops at 2,097,152 UTF-16 units of source text. The
+[request limits](../../../contracts/credentials.md#long-page-input) include
+formatting. If the full text exceeds a limit, the page fails before inference.
+The provider can still reject a smaller request. Saul never automatically
+retries with less text or a second generation. Older saved summaries retain
+their capture. Choose **Run again** for a new full-page capture.
+[Whole-page test](../tests/e2e/digest.spec.ts)
 
 If a dialog blocks capture, dismiss it in the source tab and choose **Retry**.
 Saul recognizes a PDF by its `.pdf` path or the browser’s PDF viewer. A viewer
@@ -123,6 +135,12 @@ is unavailable, Retry reports that failure. When launch settings, the chosen
 route, or any source tab changes after inspection, the reader shows the new
 route and ordered sources. The review shows the operation and page count beside
 the action. No age or change threshold starts generation.
+
+## Diagnosing a Call
+
+Find the **Run ID** in **Details**. An agent with [Trace Read](native-messaging.md#read-call-traces)
+can check launch, reuse, capture size, model activity and save results. A launch
+that never created a run can still have a trace. [History retention](../../../contracts/history.md#call-traces)
 
 ## Runtime owners
 

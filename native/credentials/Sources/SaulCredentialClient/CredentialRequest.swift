@@ -37,7 +37,8 @@ public struct CredentialRequest: Sendable {
       "connection-setup-hold": ["connectionKey", "accountId", "operationId", "previousToken"],
       "connection-setup-release": ["connectionKey", "token"],
       "generate": [
-        "accountId", "model", "effort", "fast", "systemPrompt", "userPrompt", "attachments",
+        "accountId", "model", "effort", "fast", "systemPrompt", "userPrompt",
+        "additionalUserMessages", "attachments",
         "images", "connectionKey", "runGeneration",
       ],
       "connection-status": ["connectionKey"],
@@ -46,7 +47,8 @@ public struct CredentialRequest: Sendable {
       "connection-key-remove": ["connectionKey", "endpoint", "setupToken"],
       "connection-key-status": ["connectionKey", "endpoint"],
       "api-chat": [
-        "model", "systemPrompt", "userPrompt", "temperature", "maxTokens", "connectionKey",
+        "model", "systemPrompt", "userPrompt", "additionalUserMessages", "temperature", "maxTokens",
+        "connectionKey",
         "images", "runGeneration",
       ],
       "api-realtime": ["model", "voice", "connectionKey", "runGeneration"],
@@ -128,6 +130,14 @@ public struct CredentialRequest: Sendable {
     if ["generate", "api-chat"].contains(action) {
       guard text("model", max: 256), text("systemPrompt", max: 400_000, empty: true),
         text("userPrompt", max: 800_000), text("effort", max: 64, required: false, empty: true)
+      else { throw invalid() }
+    }
+    if let raw = value["additionalUserMessages"] {
+      guard value["images"] == nil, value["attachments"] == nil,
+        let first = value["userPrompt"] as? String, first.utf16.count <= 200_000,
+        let rest = raw as? [String], (1...31).contains(rest.count),
+        rest.allSatisfy({ !$0.isEmpty && $0.utf16.count <= 200_000 }),
+        rest.reduce(first.utf8.count, { $0 + $1.utf8.count }) <= 2 * 1024 * 1024
       else { throw invalid() }
     }
     if let images = value["images"] {
@@ -268,6 +278,7 @@ public struct CredentialRequest: Sendable {
           accountID: string("accountId"), connectionKey: key, model: string("model"),
           effort: value["effort"] as? String, fast: value["fast"] as? Bool == true,
           systemPrompt: string("systemPrompt"), userPrompt: string("userPrompt"),
+          additionalUserMessages: value["additionalUserMessages"] as? [String] ?? [],
           images: value["images"] as? [String] ?? [],
           pdfURLs: (value["attachments"] as? [[String: String]] ?? []).compactMap { $0["url"] }))
     case "connection-status": return try .connectionStatus(key: string("connectionKey"))
@@ -287,6 +298,7 @@ public struct CredentialRequest: Sendable {
         .init(
           model: string("model"), connectionKey: key,
           systemPrompt: string("systemPrompt"), userPrompt: string("userPrompt"),
+          additionalUserMessages: value["additionalUserMessages"] as? [String] ?? [],
           images: value["images"] as? [String], temperature: value["temperature"] as? Double ?? 0.3,
           maxTokens: value["maxTokens"] as? Int ?? 1024))
     case "api-realtime":

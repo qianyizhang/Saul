@@ -1,3 +1,4 @@
+import { traceEvent, type TraceEvent } from '../../shared/protocol/call-traces.mts';
 import { isRecord } from '../../shared/model/value.mts';
 import { HISTORY_IDENTITY_TARGET, type HistoryIdentityReply } from './control-messages';
 import type { DbRequest } from '../../shared/protocol/history-types.ts';
@@ -25,9 +26,30 @@ function historyProfileId() {
     }));
 }
 
+const traceStorage = new StorageConnection();
+export function recordCall(traceId: string, kind: TraceEvent['kind'], runId?: string) {
+  const result = traceEvent.safeParse({ traceId, kind, runId, at: Date.now() });
+  if (!result.success) return;
+  void historyProfileId()
+    .then((owner) =>
+      traceStorage.request(
+        {
+          action: 'history',
+          request: createHistoryRequest(owner, crypto.randomUUID(), {
+            type: 'DB_CALL_TRACE',
+            payload: result.data,
+          }),
+        },
+        AbortSignal.timeout(5000),
+      ),
+    )
+    .catch(() => console.warn('[Saul] Could not save Call trace.'));
+}
+
 // Local tool reads bypass the offscreen runner, whose startup recovers unfinished jobs.
 export async function readToolHistory(
   message: DbRequest<
+    | 'DB_TOOL_CALL_TRACES'
     | 'DB_TOOL_LIBRARY_LIST'
     | 'DB_TOOL_HISTORY_SEARCH'
     | 'DB_TOOL_HISTORY_READ'

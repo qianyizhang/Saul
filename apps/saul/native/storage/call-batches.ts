@@ -1,3 +1,5 @@
+import { captureReason } from '../../shared/model/capture-errors.ts';
+import { recordTransition } from './call-traces.mts';
 import { callSchemas } from '../../shared/protocol/history-feature-schemas.mts';
 import { writableSnapshot } from './stored-snapshot.ts';
 import type { Row } from './sql.ts';
@@ -70,6 +72,37 @@ export function digestStore(
         ' WHERE batch_id=? AND position=?',
       bind: [JSON.stringify(item), ...(source ? [JSON.stringify(source)] : []), id, item.index],
     });
+    const previous = (JSON.parse(String(row.data)) as DigestItem).status;
+    if (previous === item.status) return;
+    const page = item.index;
+    switch (item.status) {
+      case 'capturing':
+        recordTransition(db, owner, id, { kind: 'capture.started', page });
+        break;
+      case 'running':
+        recordTransition(db, owner, id, {
+          kind: 'capture.ready',
+          page,
+          truncated: source?.truncated,
+          characters: source && source.kind !== 'pdf-url' ? source.text.length : undefined,
+        });
+        break;
+      case 'completed':
+        recordTransition(db, owner, id, { kind: 'page.saved', page });
+        break;
+      case 'failed':
+        recordTransition(db, owner, id, {
+          kind: previous === 'capturing' ? 'capture.failed' : 'page.failed',
+          ...(previous === 'capturing' && { reason: captureReason(item.error) }),
+          page,
+        });
+        break;
+      case 'interrupted':
+      case 'cancelled':
+      case 'skipped':
+        recordTransition(db, owner, id, { kind: `page.${item.status}`, page });
+        break;
+    }
   }
   switch (request.type) {
     case 'DB_DIGEST_FIND': {
@@ -103,6 +136,7 @@ export function digestStore(
           sql: 'INSERT INTO digest_batch(id,created_at,data,owner) VALUES (?,?,?,?)',
           bind: [meta.id, meta.createdAt, JSON.stringify(meta), owner],
         });
+        recordTransition(db, owner, meta.id, { kind: 'run.created' });
         for (const item of items)
           db.exec({
             sql: 'INSERT INTO digest_item(batch_id,position,data,source) VALUES (?,?,?,?)',
@@ -122,6 +156,7 @@ export function digestStore(
       return db.transaction(() => {
         const { id } = request.payload;
         const batch = get(id);
+        recordTransition(db, owner, id, { kind: 'retry.accepted' });
         for (const item of batch.items.filter(retryableItem)) writeItem(id, restartItem(item));
         db.exec({
           sql: "UPDATE digest_batch SET data=json_remove(data,'$.error') WHERE id=?",

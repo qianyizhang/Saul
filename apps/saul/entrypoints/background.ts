@@ -20,9 +20,9 @@ import {
 } from '../src/calls/messages';
 import { createCallAdmission, retryCallCredential } from '../src/calls/admission';
 import { initSummaryActions } from '../src/calls/summary-actions';
-import { pendingPanelCallKey, summaryPanelKey } from '../src/calls/panel-route';
+import { PANEL_EVENT, pendingPanelCallKey, summaryPanelKey } from '../src/calls/panel-route';
 import { initDeepDives } from '../src/deep-dives/background';
-import { initStorageBridge } from '../src/native/storage-bridge';
+import { initStorageBridge, recordCall } from '../src/native/storage-bridge';
 import { credentialErrorDetails, initCredentialBridge } from '../src/native/credentials';
 import { nativeCredentialAccess } from '../src/configuration/credentials';
 import { initSpeechBridge } from '../src/speech/bridge';
@@ -75,7 +75,16 @@ async function currentSettings() {
 }
 async function handleCallLaunch(message: unknown): Promise<CallLaunchReply> {
   validateCallLaunch(message);
-  return launchCall(message);
+  recordCall(message.id, 'launch.requested');
+  try {
+    const result = await launchCall(message);
+    if (result.kind === 'setup') recordCall(message.id, 'launch.setup');
+    if (result.kind === 'reused') recordCall(message.id, 'run.reused', result.batch.id);
+    return result;
+  } catch (error) {
+    recordCall(message.id, 'launch.failed');
+    throw error;
+  }
 }
 const captureHandlers: DigestCaptureHandlers = {
   capture: captureTab,
@@ -111,6 +120,7 @@ export default defineBackground(() => {
       !(
         typeof request.target === 'string' &&
         [
+          PANEL_EVENT,
           CALL_CONTROL,
           CALL_LAUNCH,
           CALL_EDIT,
@@ -166,9 +176,19 @@ export default defineBackground(() => {
         validateDigestCapture(capture);
         return capture.verifyOnly
           ? captureHandlers.verify(capture.item)
-          : captureHandlers.capture(capture.item);
+          : captureHandlers.capture(capture.item, capture.fullPage);
       }
       if (!workspaceSender(sender)) throw new Error('Extension workspace only');
+      if (request.target === PANEL_EVENT) {
+        const { traceId, kind } = request;
+        if (
+          typeof traceId !== 'string' ||
+          (kind !== 'panel.requested' && kind !== 'panel.opened' && kind !== 'panel.failed')
+        )
+          throw Error('Invalid panel event.');
+        recordCall(traceId, kind);
+        return;
+      }
       if (request.target === SETTINGS_TARGET)
         return settings(request.message) satisfies Promise<SettingsState>;
       if (request.target === CONNECTION_TARGET) return connections.request(request.message);
@@ -182,14 +202,21 @@ export default defineBackground(() => {
       if (request.target === CALL_CONTROL) {
         validateCallControl(request.message);
         const message = request.message;
-        const credential =
-          message.action === 'retry'
-            ? await retryCallCredential(
-                await db({ type: 'DB_DIGEST_GET', payload: { id: message.id } }),
-                currentSettings,
-              )
-            : undefined;
-        return runnerRequest({ operation: 'digest', message, credential });
+        if (message.action === 'stop') recordCall(message.id, 'stop.requested', message.id);
+        if (message.action === 'retry') recordCall(message.id, 'retry.requested', message.id);
+        try {
+          const credential =
+            message.action === 'retry'
+              ? await retryCallCredential(
+                  await db({ type: 'DB_DIGEST_GET', payload: { id: message.id } }),
+                  currentSettings,
+                )
+              : undefined;
+          return await runnerRequest({ operation: 'digest', message, credential });
+        } catch (error) {
+          if (message.action === 'retry') recordCall(message.id, 'retry.failed', message.id);
+          throw error;
+        }
       }
       if (request.type === WINDOW_TARGET) return workspaceCall(request);
     })().then(

@@ -45,7 +45,7 @@ sign in again. Saved attempts remain readable. Retry cannot switch the original 
 ### Chrome plan request
 
 The signed owner sends `model` and top-level `instructions`. The user `input`
-contains text and can also carry a [PDF URL](#pdf-url-attachments) and image
+contains text in one or more [ordered user messages](../../../contracts/credentials.md#long-page-input) and can also carry a [PDF URL](#pdf-url-attachments) and image
 evidence for an [annotation reply](annotations.md#records-and-replies). Requests use
 `store: false`, `stream: true`, and catalog-supported reasoning effort and
 service tier.

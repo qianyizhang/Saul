@@ -645,6 +645,7 @@ function SummaryDetails({ batch }: { batch: DigestBatch }) {
     ['Effort', effort && formatOption(effort, 'effort')],
     ['Requested speed', plan && requestedSpeed(plan.fast ? 'fast' : 'standard')],
     ['Created', new Date(batch.createdAt).toLocaleString()],
+    ['Run ID', batch.id],
   ];
   return (
     <>

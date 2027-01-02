@@ -55,6 +55,7 @@ const accessHelp = {
   'tabs-preview': 'Preview with Tabs Read. Applying requires Organize tabs and windows.',
   'pages-read': 'Requires Pages Read or Write.',
   'pages-preview': 'Preview with Pages Read. Applying requires Pages Write.',
+  'trace-read': 'Requires Trace Read in Local tool access.',
   'history-read': 'Requires History Read in Local tool access.',
   annotations:
     'List or read with Annotations Read. Create or change immediately with Annotations Write.',

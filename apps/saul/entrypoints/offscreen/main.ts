@@ -27,7 +27,17 @@ const annotations = new AnnotationRunner(db, undefined, undefined, (url) => {
     .sendMessage({ target: ANNOTATION_TARGET, action: 'updated', url } satisfies AnnotationMessage)
     .catch(() => undefined);
 });
-const calls = new CallBatchRunner(db, captureSummarySource, undefined, holdConnection);
+const calls = new CallBatchRunner(
+  db,
+  captureSummarySource,
+  undefined,
+  holdConnection,
+  (payload) => {
+    void db({ type: 'DB_CALL_TRACE', payload }).catch(() =>
+      console.warn('[Saul] Could not save Call trace.'),
+    );
+  },
+);
 // Chrome offscreen documents expose runtime only. Trusted storage stays behind the background.
 const callEditor = new CallEditor({ db, storage: callEditorStorage, prepare: prepareCallPreset });
 const runner = new ReadingRunner(db, changed);

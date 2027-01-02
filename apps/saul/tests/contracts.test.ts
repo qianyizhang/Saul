@@ -102,6 +102,7 @@ const fields = {
   saul_actions_stop: ['session', 'runId'],
   saul_shares_list: ['session'],
   saul_document_read: ['session', 'shareId', 'cursor', 'tabId', 'expectedUrl'],
+  saul_history_traces: ['session', 'traceId', 'runId', 'after', 'before', 'limit'],
   saul_history_search: ['session', 'query', 'limit', 'cursor'],
   saul_history_read: ['session', 'id', 'cursor', 'textCursor'],
   saul_annotations: ['session', 'scope', 'author', 'operation'],
@@ -168,6 +169,7 @@ const samples = {
   saul_actions_status: { runId: 'a'.repeat(64) },
   saul_actions_stop: { runId: 'a'.repeat(64) },
   saul_shares_list: {},
+  saul_history_traces: {},
   saul_history_search: { query: 'topic' },
   saul_history_read: { id: 'record' },
   saul_annotations: {

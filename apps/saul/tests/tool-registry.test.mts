@@ -40,6 +40,7 @@ const grants = {
   runActions: false,
 };
 const replies = {
+  saul_history_traces: { events: [], more: false },
   saul_history_search: { items: [] },
   saul_history_read: {
     id: 'r',
@@ -150,10 +151,11 @@ it('checks every operation result without stripping browser extension metadata',
         name.startsWith('saul_settings_') ||
         name.startsWith('saul_actions_') ||
         (name.startsWith('saul_library_') && name !== 'saul_library_read') ||
+        name === 'saul_history_traces' ||
         name === 'saul_preflight' ||
         name === 'saul_capabilities'
       ) {
-        // Only the explicitly public projection may cross the paired settings boundary.
+        // Traces and paired settings expose only their declared projections.
         expect(() => validateToolResult(name, extended)).toThrow('Invalid browser result');
       } else expect(validateToolResult(name, extended)).toBe(extended);
       for (const key of Object.keys(value))

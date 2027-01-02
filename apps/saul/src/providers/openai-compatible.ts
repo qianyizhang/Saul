@@ -10,6 +10,7 @@ interface OpenAICompatibleConfig {
   connectionKey?: string;
   runGeneration?: string;
   images?: string[];
+  additionalUserMessages?: string[];
   model: string;
   temperature?: number;
   maxTokens?: number;
@@ -32,6 +33,9 @@ export async function* streamOpenAICompatible(
         model: config.model,
         systemPrompt,
         userPrompt,
+        ...(config.additionalUserMessages && {
+          additionalUserMessages: config.additionalUserMessages,
+        }),
         ...(config.images ? { images: config.images } : {}),
         temperature: config.temperature,
         maxTokens: config.maxTokens,
@@ -67,6 +71,7 @@ export async function* streamOpenAICompatible(
             ]
           : userPrompt,
       },
+      ...(config.additionalUserMessages ?? []).map((content) => ({ role: 'user', content })),
     ],
     temperature: config.temperature ?? 0.3,
     stream: true,

@@ -24,6 +24,8 @@ import {
 } from './shared-presets-contract.mts';
 import {
   validatePlanRequest,
+  validMessageParts,
+  maxPromptUnits,
   validPlanAccount,
   validPlanAccounts,
   validPlanModels,
@@ -94,15 +96,22 @@ const credentialOperation = z.discriminatedUnion('action', [
     setupToken: token.optional(),
   }),
   z.strictObject({ action: z.literal('connection-key-status'), connectionKey, endpoint }),
-  z.strictObject({
-    action: z.literal('api-chat'),
-    ...generation,
-    systemPrompt: z.string().max(100_000),
-    userPrompt: z.string().min(1).max(200_000),
-    images: z.custom<string[]>(validVisionImages).optional(),
-    temperature: z.number().min(0).max(2).optional(),
-    maxTokens: z.int().min(1).max(1_000_000).optional(),
-  }),
+  z
+    .strictObject({
+      action: z.literal('api-chat'),
+      ...generation,
+      systemPrompt: z.string().max(100_000),
+      userPrompt: z.string().min(1).max(maxPromptUnits),
+      additionalUserMessages: z.array(z.string()).optional(),
+      images: z.custom<string[]>(validVisionImages).optional(),
+      temperature: z.number().min(0).max(2).optional(),
+      maxTokens: z.int().min(1).max(1_000_000).optional(),
+    })
+    .refine(
+      (v) =>
+        v.additionalUserMessages === undefined ||
+        (!v.images && validMessageParts(v.userPrompt, v.additionalUserMessages)),
+    ),
   z.strictObject({
     action: z.literal('api-realtime'),
     ...generation,

@@ -36,8 +36,18 @@ export function summaryPanelRoute(value: unknown): string {
   }
 }
 
+type PanelPhase = 'panel.requested' | 'panel.opened' | 'panel.failed';
+export const PANEL_EVENT = 'saul-panel-event';
+function reportPanel(traceId: string, kind: PanelPhase) {
+  void chrome.runtime.sendMessage({ target: PANEL_EVENT, traceId, kind }).catch(() => undefined);
+}
+
 // Invoke directly in the browser gesture, before awaiting any other API.
-export async function openSummaryPanel(windowId: number, args: { tabIds?: number[]; id?: string }) {
+export async function openSummaryPanel(
+  windowId: number,
+  args: { tabIds?: number[]; id?: string },
+  report: typeof reportPanel = reportPanel,
+) {
   validateCall('saul_summary_open', args);
   if (!Number.isSafeInteger(windowId) || windowId < 0)
     throw new Error('The browser window is unavailable.');
@@ -47,11 +57,27 @@ export async function openSummaryPanel(windowId: number, args: { tabIds?: number
   const route = summarySelectionRoute(id, args.tabIds);
   // Both requests are dispatched while the gesture is live. A popup can close
   // as the panel opens; routing must not depend on its later promise callbacks.
-  const routeWritten = chrome.storage.session.set({
-    [summaryPanelKey(windowId)]: route,
-    [pendingPanelCallKey(windowId)]: null,
-    [panelViewKey(windowId)]: { view: 'summary' },
-  });
-  const opened = chrome.sidePanel.open({ windowId });
-  return Promise.all([routeWritten, opened]).then(() => ({ id }));
+  const notify = (kind: PanelPhase) => {
+    if (args.id) return;
+    try {
+      report(id, kind);
+    } catch {
+      /* Diagnostics must never consume a browser gesture. */
+    }
+  };
+  notify('panel.requested');
+  try {
+    const routeWritten = chrome.storage.session.set({
+      [summaryPanelKey(windowId)]: route,
+      [pendingPanelCallKey(windowId)]: null,
+      [panelViewKey(windowId)]: { view: 'summary' },
+    });
+    const opened = chrome.sidePanel.open({ windowId });
+    await Promise.all([routeWritten, opened]);
+    notify('panel.opened');
+    return { id };
+  } catch (error) {
+    notify('panel.failed');
+    throw error;
+  }
 }

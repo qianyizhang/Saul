@@ -1,3 +1,4 @@
+import { captureErrors } from '../../../shared/model/capture-errors.ts';
 import { getWindowLabels } from '../../native/window-labels';
 import type { DigestBatch, DigestCapture } from '../../../shared/model/call-batch.ts';
 import type { CaptureTabSource } from '../messages';
@@ -39,7 +40,7 @@ export async function readCallSources(tabIds: number[]): Promise<CallSources> {
 }
 // Chrome can discard exceptions thrown in the isolated world. Return expected
 // failures as data and report them only after rechecking the source document.
-type PageExtraction = DigestCapture | { failure: 'navigated' | 'dialog' | 'short' };
+type PageExtraction = DigestCapture | { failure: 'navigated' | 'dialog' | 'short' | 'oversize' };
 
 export function requirePageCapture(
   result: PageExtraction | null | undefined,
@@ -49,23 +50,22 @@ export function requirePageCapture(
     purpose === 'call'
       ? 'For a PDF, open a direct .pdf link or the HTML version and start a new run.'
       : 'Open the full HTML article and try again.';
-  if (!result)
-    throw new Error(`Chrome returned no page content. Reload the tab and retry. ${alternative}`);
+  if (!result) throw new Error(`${captureErrors.empty} ${alternative}`);
   if (!('failure' in result)) return result;
   switch (result.failure) {
     case 'navigated':
-      throw new Error('The tab navigated. Check the current page and try again.');
+      throw new Error(captureErrors.navigation);
     case 'dialog':
-      throw new Error('A dialog is blocking the page. Dismiss it in the source tab and retry.');
+      throw new Error(captureErrors.dialog);
+    case 'oversize':
+      throw new Error(captureErrors.oversize);
     case 'short':
-      throw new Error(
-        `Saul found fewer than 100 readable characters. Let the page load and retry. ${alternative}`,
-      );
+      throw new Error(`${captureErrors.short} ${alternative}`);
   }
 }
 
 // Runs in the isolated page world. It must be self-contained for executeScript.
-export function extractPage(expectedUrl: string): PageExtraction {
+export function extractPage(expectedUrl: string, fullPage = false): PageExtraction {
   if (location.href !== expectedUrl) return { failure: 'navigated' };
   // Chrome's top-level PDF wrapper exposes an embed, not the document text.
   // Do not follow PDFs embedded alongside an ordinary article.
@@ -96,7 +96,7 @@ export function extractPage(expectedUrl: string): PageExtraction {
   if (Array.from(document.querySelectorAll(':modal,[aria-modal="true"]')).some(visible))
     return { failure: 'dialog' };
 
-  const limit = 120000;
+  const limit = fullPage ? 2 * 1024 * 1024 : 120000;
   const rendered = (root: HTMLElement) => {
     for (let el: Element | null = root; el; el = el.parentElement) {
       if (!eligible(el)) return { text: '', limited: false };
@@ -133,9 +133,11 @@ export function extractPage(expectedUrl: string): PageExtraction {
       .trim();
     return { text, limited: remaining <= 0 };
   };
-  const candidates = document.querySelectorAll<HTMLElement>(
-    'article, main, [role="main"], .entry-content, .post-content',
-  );
+  const candidates = fullPage
+    ? []
+    : document.querySelectorAll<HTMLElement>(
+        'article, main, [role="main"], .entry-content, .post-content',
+      );
   let root = document.body;
   let best = { text: '', limited: false };
   for (const candidate of candidates) {
@@ -146,7 +148,9 @@ export function extractPage(expectedUrl: string): PageExtraction {
     }
   }
   let { text, limited } = best.text ? best : rendered(root);
-  const comments = Array.from(document.querySelectorAll<HTMLElement>('#comments, .commentlist'));
+  const comments = fullPage
+    ? []
+    : Array.from(document.querySelectorAll<HTMLElement>('#comments, .commentlist'));
   for (const el of comments) {
     if (
       root.contains(el) ||
@@ -160,6 +164,7 @@ export function extractPage(expectedUrl: string): PageExtraction {
       limited ||= discussion.limited;
     }
   }
+  if (fullPage && (limited || text.length > limit)) return { failure: 'oversize' };
   if (text.trim().length < 100) return { failure: 'short' };
   const truncated = limited || text.length > limit;
   return {
@@ -173,12 +178,11 @@ export function extractPage(expectedUrl: string): PageExtraction {
 export async function verifyCaptureTab(item: CaptureTabSource) {
   const tab = await chrome.tabs.get(item.tabId);
   if (tab.pendingUrl || tab.incognito || tab.url !== item.url || !/^https?:\/\//.test(item.url))
-    throw new Error('Source tab changed or is unavailable. Try again.');
-  if (tab.discarded || tab.status !== 'complete')
-    throw new Error('Tab is unloaded or still loading. Load it, then retry.');
+    throw new Error(captureErrors.changed);
+  if (tab.discarded || tab.status !== 'complete') throw new Error(captureErrors.loading);
   return tab;
 }
-export async function captureTab(item: CaptureTabSource): Promise<DigestCapture> {
+export async function captureTab(item: CaptureTabSource, fullPage = false): Promise<DigestCapture> {
   await verifyCaptureTab(item);
   const pdf = { pdf: { url: item.url, title: item.title } };
   if (/\.pdf$/i.test(new URL(item.url).pathname)) return pdf;
@@ -187,7 +191,7 @@ export async function captureTab(item: CaptureTabSource): Promise<DigestCapture>
     const results = await chrome.scripting.executeScript({
       target: { tabId: item.tabId },
       func: extractPage,
-      args: [item.url],
+      args: [item.url, fullPage],
     });
     result = results[0]?.result;
   } catch {

@@ -4,6 +4,7 @@ import {
   SUMMARY_ACTION_ID,
   SUMMARY_CLOSE_ID,
 } from '../src/calls/summary-actions';
+import { recordCall } from '../src/native/storage-bridge';
 import { closeSummaryPanel, openSummaryPanel } from '../src/calls/panel-route';
 import { DEEP_DIVE_LABEL, DEEP_DIVE_MENU } from '../src/deep-dives/model';
 
@@ -73,7 +74,7 @@ it('opens the clicked tab even for selections or links, and ignores unrelated or
     },
     { id: 42, windowId: 9, url: 'https://source.test/article' },
   );
-  expect(openSummaryPanel).toHaveBeenCalledExactlyOnceWith(9, { tabIds: [42] });
+  expect(openSummaryPanel).toHaveBeenCalledExactlyOnceWith(9, { tabIds: [42] }, recordCall);
   f.click({ menuItemId: 'other' }, { id: 1 });
   f.click({ menuItemId: SUMMARY_ACTION_ID });
   f.click({ menuItemId: SUMMARY_ACTION_ID }, { id: 1, incognito: true });
@@ -114,7 +115,7 @@ it('summarizes the command event tab and ignores unknown commands and unsupporte
   const f = fixture();
   vi.mocked(openSummaryPanel).mockResolvedValue({ id: 'summary' });
   f.command(SUMMARY_ACTION_ID, { id: 42, windowId: 9, url: 'https://source.test/article' });
-  expect(openSummaryPanel).toHaveBeenCalledExactlyOnceWith(9, { tabIds: [42] });
+  expect(openSummaryPanel).toHaveBeenCalledExactlyOnceWith(9, { tabIds: [42] }, recordCall);
   f.command('other', { id: 7, url: 'https://other.test' });
   f.command(SUMMARY_ACTION_ID);
   f.command(SUMMARY_ACTION_ID, { id: 7, url: 'chrome://settings' });

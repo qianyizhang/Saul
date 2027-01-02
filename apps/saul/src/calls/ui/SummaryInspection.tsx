@@ -14,7 +14,22 @@ import type {
 import { sendDigestMessage } from '../client';
 import { InspectionText } from '../../ui/InspectionText';
 import { changeLabel } from '../../ui/text-change-label';
-import { SUMMARY_PROMPT, summaryUserPrompt } from '../execution/summary';
+import { SUMMARY_PROMPT, summaryMessages } from '../execution/summary';
+
+function savedPrompt(item: DigestItem, source: NonNullable<DigestInspection['saved']>) {
+  try {
+    const messages = summaryMessages(item, source);
+    return messages.length === 1
+      ? messages[0]!
+      : JSON.stringify(
+          messages.map((content) => ({ role: 'user', content })),
+          null,
+          2,
+        );
+  } catch {
+    return 'Full page exceeds the request limit. No prompt sent.';
+  }
+}
 
 export function ComparisonNote({ comparison }: { comparison: DigestComparison }) {
   return (
@@ -209,7 +224,7 @@ export function SummaryInspection({
               ? value.saved.kind === 'pdf-url'
                 ? 'No text sent'
                 : prepareText(batch.sharedAction, value.saved.text).userPrompt
-              : summaryUserPrompt(item, value.saved)
+              : savedPrompt(item, value.saved)
           }
         />
       )}

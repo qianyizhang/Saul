@@ -1,3 +1,8 @@
+import {
+  maxPromptUnits,
+  maxPromptBytes,
+  validMessageParts,
+} from '../../../shared/protocol/credential-plan.mts';
 import type { DigestItem, DigestSource } from '../../../shared/model/call-batch.ts';
 
 export function summaryUserPrompt(
@@ -11,9 +16,50 @@ export function summaryUserPrompt(
     ...(source.kind === 'pdf-url' ? { attachment: source.attachment } : { text: source.text }),
   });
 }
+export class SummaryTooLarge extends Error {}
+
+// Each message contains a contiguous slice. The model receives every slice together.
+export function summaryMessages(item: Pick<DigestItem, 'title' | 'url'>, source: DigestSource) {
+  const first = summaryUserPrompt(item, source);
+  if (first.length <= maxPromptUnits) return [first];
+  const tooLarge = () =>
+    new SummaryTooLarge(
+      'The full page is too large for one request. Open a smaller section and start a new run.',
+    );
+  if (source.kind === 'pdf-url' || new TextEncoder().encode(first).length > maxPromptBytes)
+    throw tooLarge();
+  const messages: string[] = [];
+  let start = 0;
+  while (start < source.text.length) {
+    const part = messages.length + 1;
+    const encode = (end: number) =>
+      JSON.stringify({
+        title: item.title,
+        url: item.url,
+        coverage: source.coverage,
+        part,
+        text: source.text.slice(start, end),
+      });
+    const room = maxPromptUnits - encode(start).length;
+    if (room < 1024 || part > 32) throw tooLarge();
+    let end = Math.min(source.text.length, start + room);
+    while (encode(end).length > maxPromptUnits) end = start + Math.floor((end - start) / 2);
+    if (end < source.text.length) {
+      const boundary = source.text.lastIndexOf('\n', end - 1) + 1;
+      if (boundary > (start + end) / 2) end = boundary;
+      if (/[\ud800-\udbff]/.test(source.text[end - 1]!)) end--;
+    }
+    messages.push(encode(end));
+    start = end;
+  }
+  if (!validMessageParts(messages[0]!, messages.slice(1))) throw tooLarge();
+  return messages;
+}
 export function summaryRequestInput(item: Pick<DigestItem, 'title' | 'url'>, source: DigestSource) {
+  const messages = summaryMessages(item, source);
   return {
-    userPrompt: summaryUserPrompt(item, source),
+    userPrompt: messages[0]!,
+    ...(messages.length > 1 && { additionalUserMessages: messages.slice(1) }),
     ...(source.kind === 'pdf-url' ? { attachments: [source.attachment] } : {}),
   };
 }

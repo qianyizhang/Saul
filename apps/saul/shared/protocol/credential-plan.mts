@@ -1,6 +1,23 @@
 import { validConnectionKey } from '../model/connection.ts';
 import { validVisionImages } from './vision.mts';
 import { isRecord } from '../model/value.mts';
+export const maxPromptUnits = 200_000;
+export const maxPromptBytes = 2 * 1024 * 1024;
+export function validMessageParts(first: string, rest: unknown): rest is string[] {
+  if (
+    !Array.isArray(rest) ||
+    rest.length < 1 ||
+    rest.length > 31 ||
+    !rest.every(
+      (part) => typeof part === 'string' && part.length > 0 && part.length <= maxPromptUnits,
+    )
+  )
+    return false;
+  const encoder = new TextEncoder();
+  return (
+    [first, ...rest].reduce((size, part) => size + encoder.encode(part).length, 0) <= maxPromptBytes
+  );
+}
 export interface PlanAccount {
   id: string;
   label: string;
@@ -49,6 +66,7 @@ export type PlanRequest =
       fast?: boolean;
       systemPrompt: string;
       userPrompt: string;
+      additionalUserMessages?: string[];
       attachments?: PdfUrlAttachment[];
       images?: string[];
     };
@@ -89,6 +107,7 @@ export function validatePlanRequest(v: unknown): asserts v is PlanRequest {
       'fast',
       'systemPrompt',
       'userPrompt',
+      'additionalUserMessages',
       'attachments',
       'images',
     ],
@@ -113,7 +132,11 @@ export function validatePlanRequest(v: unknown): asserts v is PlanRequest {
         (!text(v.connectionKey, 64) || !validConnectionKey(v.connectionKey))) ||
       typeof v.systemPrompt !== 'string' ||
       v.systemPrompt.length > 100000 ||
-      !text(v.userPrompt, 200000) ||
+      !text(v.userPrompt, maxPromptUnits) ||
+      (v.additionalUserMessages !== undefined &&
+        (v.attachments !== undefined ||
+          v.images !== undefined ||
+          !validMessageParts(v.userPrompt, v.additionalUserMessages))) ||
       (v.images !== undefined && !validVisionImages(v.images)) ||
       (v.attachments !== undefined &&
         (!Array.isArray(v.attachments) ||

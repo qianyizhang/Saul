@@ -1,9 +1,101 @@
-import { summaryMore } from './driver.ts';
+import { openSettings, summaryMore } from './driver.ts';
 import { test, expect } from './fixtures.ts';
 import { installDigestProvider, openDigestReader } from './digest-fixture.ts';
 import type { PlanRequest } from '../../shared/protocol/credential-plan.mts';
 import type { DigestBatch } from '../../shared/model/call-batch.ts';
 import { readFile } from 'node:fs/promises';
+
+test.describe('full-page History', () => {
+  test.use({ browserToolsFixtures: true });
+  test('one request includes the discussion tail and agents can read only granted trace metadata', async ({
+    sandbox,
+    fixtureServer,
+  }) => {
+    const { context, popup, worker } = await sandbox.launch();
+    await installDigestProvider(worker);
+    const page = await context.newPage();
+    await page.goto(fixtureServer.origin + '/article#private-fragment');
+    await page.setContent(
+      '<title>Private heading</title><article>First visible line</article><section>' +
+        'discussion 🐾 '.repeat(20000) +
+        '</section><footer>Last visible comment</footer><p hidden>private hidden</p>',
+    );
+    const reader = await openDigestReader(context, popup, worker, page.url());
+    await expect(reader.getByRole('status')).toHaveText('Saved');
+    const requests = await worker.evaluate(() =>
+      (
+        globalThis as unknown as { digestFixture: { requests: PlanRequest[] } }
+      ).digestFixture.requests.filter((r) => r.action === 'generate'),
+    );
+    expect(requests).toHaveLength(1);
+    const request = requests[0]!;
+    const parts = [request.userPrompt, ...(request.additionalUserMessages ?? [])];
+    expect(parts.length).toBeGreaterThan(1);
+    const full = parts.map((p) => (JSON.parse(p) as { text: string }).text).join('');
+    expect(full).toContain('First visible line');
+    expect(full).toContain('Last visible comment');
+    expect(full).not.toContain('private hidden');
+    const id = new URL(reader.url()).hash.slice('#summary/'.length).split('?')[0]!;
+    const traces = () =>
+      popup.evaluate(
+        (traceId: string) =>
+          chrome.runtime.sendMessage({
+            target: 'saul-fixture-history-bridge',
+            tool: 'saul_history_traces',
+            request: { traceId },
+          }),
+        id,
+      );
+    await openSettings(popup, 'Preferences');
+    await popup.getByRole('checkbox', { name: 'Local tool access', exact: true }).check();
+    const access = popup.getByRole('checkbox', { name: /Trace Read/ });
+    await expect(access).not.toBeChecked();
+    expect((await traces()).error).toContain('Enable Trace Read');
+    await access.check();
+    await expect
+      .poll(async () => (await traces()).result?.events)
+      .toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ kind: 'reader.requested' }),
+          expect.objectContaining({ kind: 'run.created' }),
+          expect.objectContaining({
+            kind: 'capture.ready',
+            characters: full.length,
+            truncated: false,
+          }),
+          expect.objectContaining({ kind: 'model.requested', messages: parts.length }),
+          expect.objectContaining({ kind: 'model.completed' }),
+          expect.objectContaining({ kind: 'page.saved' }),
+        ]),
+      );
+    expect(JSON.stringify(await traces())).not.toMatch(
+      /Private heading|private-fragment|discussion|visible comment/,
+    );
+    await reader.getByRole('button', { name: 'Details', exact: true }).click();
+    await expect(reader.getByText(id, { exact: true })).toBeVisible();
+    const reopened = await openDigestReader(context, popup, worker, page.url());
+    await expect(
+      reopened.getByRole('complementary', { name: 'Saved summary reused' }),
+    ).toBeVisible();
+    const runEvents = () =>
+      popup.evaluate(
+        (runId: string) =>
+          chrome.runtime.sendMessage({
+            target: 'saul-fixture-history-bridge',
+            tool: 'saul_history_traces',
+            request: { runId },
+          }),
+        id,
+      );
+    await expect
+      .poll(async () => (await runEvents()).result?.events)
+      .toEqual(
+        expect.arrayContaining([expect.objectContaining({ kind: 'run.reused', runId: id })]),
+      );
+    await access.uncheck();
+    await expect.poll(async () => (await traces()).error).toContain('Enable Trace Read');
+  });
+});
 
 test('summary status recovers from lost reads without repeating a start or inference', async ({
   sandbox,

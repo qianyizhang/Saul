@@ -1,3 +1,4 @@
+import { summaryMessages } from '../src/calls/execution/summary';
 import { sample } from './helpers/shared-action';
 import { describe, expect, it, vi } from 'vitest';
 import { type CallSnapshot } from '../shared/model/call-output.ts';
@@ -53,6 +54,14 @@ async function* success(): AsyncGenerator<TextEvent> {
   yield { type: 'complete' };
 }
 
+it('splits quoted and Unicode text losslessly within the encoded message limits', () => {
+  const text = 'quote " \\ 🐾 字\n'.repeat(30000);
+  const messages = summaryMessages(page, { ...page.source, text });
+  expect(messages.length).toBeGreaterThan(1);
+  expect(messages.every((message) => message.length <= 200000)).toBe(true);
+  expect(messages.map((m) => JSON.parse(m).text).join('')).toBe(text);
+});
+
 describe.each(['plan', 'preset'] as const)('%s Summarize execution', (route) => {
   const call: FrozenCall = {
     kind: 'summarize',
@@ -69,6 +78,19 @@ describe.each(['plan', 'preset'] as const)('%s Summarize execution', (route) => 
             connectionKey: 'gpt-plan',
           },
   };
+  it('does not generate a partial summary when the whole prompt exceeds the budget', async () => {
+    const generate = vi.fn(success);
+    const executor = createCallExecutor({ plan: generate, model: generate });
+    const result = await executor.execute(
+      { call, page: { ...page, source: { ...page.source, text: '界'.repeat(710000) } } },
+      options(),
+    );
+    expect(result).toMatchObject({
+      kind: 'failed',
+      message: expect.stringContaining('too large for one request'),
+    });
+    expect(generate).not.toHaveBeenCalled();
+  });
   it('uses the frozen route, reports detached output and validates completion', async () => {
     const generate = vi.fn(success);
     const unused = vi.fn(success);

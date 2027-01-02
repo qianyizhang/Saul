@@ -1,3 +1,4 @@
+import type { TraceEvent } from '../../../shared/protocol/call-traces.mts';
 import { SerialQueue, startRecovery } from '../../async';
 import type { holdConnection } from '../../connections/credential-hold';
 import type { DbCall } from '../../../shared/protocol/history-types.ts';
@@ -30,6 +31,7 @@ type Capture = (
   item: DigestItem,
   signal?: AbortSignal,
   pdfProcessing?: PdfProcessing,
+  fullPage?: boolean,
 ) => Promise<DigestSource>;
 interface ActiveCallBatch {
   batch: DigestBatch;
@@ -51,6 +53,7 @@ export class CallBatchRunner {
     private capture: Capture,
     private executor: CallExecutor = createCallExecutor(),
     private hold?: typeof holdConnection,
+    private observe?: (event: TraceEvent) => void,
   ) {
     this.recovery = startRecovery(() => this.db({ type: 'DB_DIGEST_RECOVER', payload: undefined }));
   }
@@ -213,6 +216,7 @@ export class CallBatchRunner {
     const controller = new AbortController();
     const task = this.run(batch, controller, credential)
       .catch(async (cause: unknown) => {
+        this.observe?.({ traceId: batch.id, runId: batch.id, at: Date.now(), kind: 'save.failed' });
         const error =
           'Could not save summary progress; processing stopped. ' +
           (cause instanceof Error ? cause.message : String(cause));
@@ -288,7 +292,12 @@ export class CallBatchRunner {
       comparison.fields.push('Instructions');
     if (currentItem && currentItem.title !== item.title) comparison.fields.push('Page title');
     try {
-      const current = await this.capture({ ...item, tabId }, undefined, currentProcessing);
+      const current = await this.capture(
+        { ...item, tabId },
+        undefined,
+        currentProcessing,
+        !batch.action && !batch.sharedAction,
+      );
       comparison.checkedAt = current.capturedAt;
       if (
         current.title !== undefined &&
@@ -415,7 +424,12 @@ export class CallBatchRunner {
     if (!source) {
       try {
         signal.throwIfAborted();
-        source = await this.capture(item, signal, batch.pdfProcessing ?? 'local');
+        source = await this.capture(
+          item,
+          signal,
+          batch.pdfProcessing ?? 'local',
+          !batch.action && !batch.sharedAction,
+        );
       } catch (error) {
         item.status = signal.aborted ? 'cancelled' : 'failed';
         item.error = String(error instanceof Error ? error.message : error);
@@ -485,7 +499,20 @@ export class CallBatchRunner {
     try {
       outcome = await this.executor.execute(
         { call, page: { title: item.title, url: item.url, source } },
-        { credential, admitGeneration, signal: executionSignal, onProgress: project },
+        {
+          credential,
+          admitGeneration,
+          signal: executionSignal,
+          onProgress: project,
+          observe: (event) =>
+            this.observe?.({
+              ...event,
+              traceId: batch.id,
+              runId: batch.id,
+              page: item.index,
+              at: Date.now(),
+            }),
+        },
       );
       // Keep the item in a live saving phase until the final row commits.
       if (!saveError) item.status = 'saving';

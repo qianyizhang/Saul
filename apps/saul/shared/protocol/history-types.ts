@@ -1,3 +1,4 @@
+import type { TraceOperations } from './call-traces.mts';
 import type { LibraryPayloads } from './library-history.mts';
 import type { LibraryToolOperations } from './history-tools.mts';
 import type { ReadingHistoryOperations } from './reading-history.mts';
@@ -90,6 +91,7 @@ type LibraryOperations = {
 
 export interface DbOperations
   extends
+    TraceOperations,
     LibraryOperations,
     LibraryToolOperations,
     DigestDbOperations,

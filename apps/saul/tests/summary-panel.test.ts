@@ -20,7 +20,10 @@ it('dispatches panel opening in the gesture without waiting for storage, and sco
   const set = vi.fn((_values: Record<string, unknown>) => written);
   const open = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal('chrome', { storage: { session: { set } }, sidePanel: { open } });
-  const result = openSummaryPanel(7, { tabIds: [42] });
+  const report = vi.fn(() => {
+    throw Error('Trace store unavailable');
+  });
+  const result = openSummaryPanel(7, { tabIds: [42] }, report);
   expect(open).toHaveBeenCalledExactlyOnceWith({ windowId: 7 });
   expect(set).toHaveBeenCalledExactlyOnceWith({
     [summaryPanelKey(7)]: expect.stringMatching(/^#summary\/[^?]+\?tabs=42$/),
@@ -41,6 +44,15 @@ it('reports a denied panel open without creating a fallback tab', async () => {
   await expect(openSummaryPanel(7, { id: 'saved-summary' })).rejects.toThrow(
     'User gesture required',
   );
+  const report = vi.fn();
+  await expect(openSummaryPanel(7, { tabIds: [42] }, report)).rejects.toThrow(
+    'User gesture required',
+  );
+  const id = report.mock.calls[0]![0];
+  expect(report.mock.calls).toEqual([
+    [id, 'panel.requested'],
+    [id, 'panel.failed'],
+  ]);
   expect(create).not.toHaveBeenCalled();
 });
 

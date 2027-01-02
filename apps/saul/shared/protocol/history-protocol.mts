@@ -1,3 +1,4 @@
+import { traceEvent, traceQuery, tracePage } from './call-traces.mts';
 import {
   historyVisibility as visibility,
   librarySnapshot,
@@ -331,6 +332,8 @@ const OPERATIONS = {
     noTargets,
   ),
   DB_TOOL_LIBRARY_LIST: read('list', 'library.paired-list', libraryList, libraryPage, noTargets),
+  DB_CALL_TRACE: commit('calls.trace', traceEvent, empty, noTargets),
+  DB_TOOL_CALL_TRACES: read('list', 'calls.traces', traceQuery, tracePage, noTargets),
   DB_TOOL_HISTORY_SEARCH: read(
     'list',
     'library.tool-search',
@@ -586,7 +589,8 @@ export function isHistoryToolRead({ command }: HistoryRequest): boolean {
     (command.view === OPERATIONS.DB_TOOL_READING_CONTEXT.name ||
       command.view === OPERATIONS.DB_TOOL_LIBRARY_LIST.name ||
       command.view === OPERATIONS.DB_TOOL_HISTORY_SEARCH.name ||
-      command.view === OPERATIONS.DB_TOOL_HISTORY_READ.name)
+      command.view === OPERATIONS.DB_TOOL_HISTORY_READ.name ||
+      command.view === OPERATIONS.DB_TOOL_CALL_TRACES.name)
   );
 }
 

@@ -14,6 +14,7 @@ import {
   validateGeneratedImage,
   type GeneratedImage,
 } from '../../shared/model/image.ts';
+import { appendTrace, readTraces } from './call-traces.mts';
 import { digestStore } from './call-batches.ts';
 import type { SqlDatabase, SqlValue, Row } from './sql.ts';
 import { searchableResponse } from './search.ts';
@@ -265,6 +266,10 @@ export class SaulDatabase {
         ]);
         return selectionId;
       }
+      case 'DB_CALL_TRACE':
+        return appendTrace(this.db, this.owner, message.payload);
+      case 'DB_TOOL_CALL_TRACES':
+        return readTraces(this.db, this.owner, message.payload);
       case 'DB_DIGEST_FIND':
       case 'DB_DIGEST_ACTION_REVISIONS':
       case 'DB_DIGEST_CREATE':

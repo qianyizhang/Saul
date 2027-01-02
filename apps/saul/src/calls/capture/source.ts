@@ -1,3 +1,4 @@
+import { captureErrors } from '../../../shared/model/capture-errors.ts';
 import type { DigestItem, DigestSource, PdfProcessing } from '../../../shared/model/call-batch.ts';
 import { validPdfUrlAttachment } from '../../../shared/protocol/credential-plan.mts';
 import { request } from '../../platform/chrome/messages';
@@ -19,6 +20,7 @@ export async function captureSummarySource(
   item: DigestItem,
   stop?: AbortSignal,
   pdfProcessing: PdfProcessing = 'attachment',
+  fullPage = false,
 ): Promise<DigestSource> {
   const timeout = AbortSignal.timeout(CAPTURE_TIMEOUT_MS);
   const signal = stop ? AbortSignal.any([stop, timeout]) : timeout;
@@ -26,7 +28,7 @@ export async function captureSummarySource(
   try {
     signal.throwIfAborted();
     const captured = await captureWait(
-      requestDigestCapture({ target: DIGEST_CAPTURE, item, verifyOnly: false }),
+      requestDigestCapture({ target: DIGEST_CAPTURE, item, verifyOnly: false, fullPage }),
       signal,
     );
     signal.throwIfAborted();
@@ -69,14 +71,9 @@ export async function captureSummarySource(
   } catch (error) {
     if (stop?.aborted) throw new Error('Stopped.', { cause: error });
     if (timeout.aborted)
-      throw new Error(
-        readingPdf
-          ? 'PDF capture timed out after 30 seconds. Retry explicitly.'
-          : 'Page capture timed out after 30 seconds. Reload the source tab and retry.',
-        {
-          cause: error,
-        },
-      );
+      throw new Error(readingPdf ? captureErrors.pdfTimeout : captureErrors.timeout, {
+        cause: error,
+      });
     throw error;
   }
 }

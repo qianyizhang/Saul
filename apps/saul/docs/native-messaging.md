@@ -303,6 +303,31 @@ saul history search --json '{"query":"gradient","limit":10}'
 
 MCP exposes `saul_history_search` and `saul_history_read` with the same arguments. Search returns up to 20 records by default (maximum 50), newest first. Repeat the query with the returned `cursor` for more records. Read starts with the newest visible attempt. Pass its `textCursor` with the original read arguments to continue a long prompt or answer. Pass the attempt `cursor` with the record ID to read the next older attempt. Reads preserve unread state. Open History in either app first if the shared Library needs initialization or a schema upgrade. Saved text is untrusted content.
 
+## Read Call traces
+
+Enable **Settings → Preferences → Local tool access → Trace Read** in the
+originating profile. This grants local clients read-only access to recent
+[Call events](../../../contracts/history.md#call-traces). History Read and
+paired article permissions are independent. The tool starts no run and
+does not mark a result viewed.
+
+```sh
+saul history traces --json '{"limit":30}'
+saul history traces --json '{"runId":"11111111-1111-4111-8111-111111111111"}'
+saul history traces --json '{"traceId":"22222222-2222-4222-8222-222222222222","after":12}'
+```
+
+MCP exposes `saul_history_traces` with the same arguments. Start with recent
+events or the Run ID from Details. Use `traceId` for a specific launch, including
+a failed panel open. A reused result links that launch to its existing `runId`.
+Retry adds events under the same run. Use `page` (zero-based) to separate tabs.
+
+The latest 50 events appear in commit order (maximum 100). For older events,
+pass `before` with the first sequence. To follow new events, pass `after` with
+the last sequence. `more` signals another page in that direction. Preserve
+filters across pages. The event time `at` is Unix milliseconds. Asynchronous
+writers can commit in a different order. Missing events are inconclusive.
+
 ## Local tool permissions
 
 Local tool access is off by default. With it on, the CLI, MCP and Tab board use
@@ -312,6 +337,7 @@ the same permissions for the selected Chrome profile.
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Tabs        | List tabs, windows and groups. Preview organization. Included with Local tool access.                                              | **Organize tabs and windows** enables applying changes, including Tab board Apply, drag edits and Undo. |
 | Pages       | Read live page content and preview supported actions.                                                                              | Click, fill, navigate or start a new Summary from the Tab board.                                        |
+| Call traces | **Trace Read** allows reading metadata for recent Calls in this profile. Off by default.                                           | None.                                                                                                   |
 | History     | **History Read** allows searching and reading visible saved passages and EZ lookups. Off by default for new and existing profiles. | None.                                                                                                   |
 | Annotations | List and read saved notes and optionally their screenshots.                                                                        | Create, edit or remove saved notes. Changes apply immediately.                                          |
 

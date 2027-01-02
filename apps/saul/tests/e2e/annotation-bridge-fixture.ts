@@ -5,7 +5,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     message?.target === 'saul-fixture-annotation-bridge'
       ? 'saul_annotations'
       : message?.target === 'saul-fixture-history-bridge' &&
-          ['saul_history_search', 'saul_history_read'].includes(message.tool)
+          ['saul_history_traces', 'saul_history_search', 'saul_history_read'].includes(message.tool)
         ? message.tool
         : undefined;
   if (!tool) return false;

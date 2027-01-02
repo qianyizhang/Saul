@@ -222,6 +222,30 @@ private let planUsageLimit = """
       try expectEqual(cancelled.requests.count, 1, "Cancelled Check cleared the usage pause")
       try expectEqual(changed.requests.count, 1, "Retargeted Check cleared the usage pause")
     },
+    CheckCase("Saul: long page stays in one ordered plan request") { directory in
+      let first = String(repeating: "a", count: 180_000)
+      let last = String(repeating: "界", count: 50_000)
+      let http = HTTPFixture { request in
+        if request.httpMethod == "GET" { return HTTPReply(planModels) }
+        let body = try JSONSerialization.jsonObject(with: requestData(request)) as? [String: Any]
+        let input = body?["input"] as? [[String: String]]
+        try expect(
+          input == [["role": "user", "content": first], ["role": "user", "content": last]],
+          "Page messages changed")
+        return HTTPReply(
+          "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n")
+      }
+      defer { http.close() }
+      let fixture = try PlanCatalogFixture(directory, http: http)
+      _ = try await fixture.catalog("plan-a", intent: "check")
+      _ = try await fixture.run(
+        [
+          "action": "generate", "accountId": "a", "model": "preferred", "systemPrompt": "",
+          "userPrompt": first, "additionalUserMessages": [last],
+        ], caller: .saul)
+      try expectEqual(
+        http.requests.filter { $0.httpMethod == "POST" }.count, 1, "Unexpected model request count")
+    },
     CheckCase("Saul: plan request fields, split refusal text and terminal status") { directory in
       let completed = #"{"type":"response.completed","response":{"status":"completed"}}"#
       var terminal = "data: \(completed)\n\n"

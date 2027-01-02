@@ -1,10 +1,11 @@
+import type { TraceEvent } from '../../../shared/protocol/call-traces.mts';
 import { prepareText, type SharedAction } from '../../../shared/model/action.ts';
 import type { CallSnapshot } from '../../../shared/model/call-output.ts';
 import { actionHost, type ActionRunHost } from '../../custom-actions/host-client';
 import { planEvents } from '../../providers/chatgpt-plan';
 import { localPdfRecovery } from '../../providers/pdf-attachment';
 import { streamModel } from '../../providers/stream';
-import { parseSummary, summaryRequestInput } from './summary';
+import { SummaryTooLarge, parseSummary, summaryRequestInput, summaryUserPrompt } from './summary';
 import type { DigestSource, Summary } from '../../../shared/model/call-batch.ts';
 import { originalSummaryPlan, type FrozenModel } from '../../../shared/model/execution-route.ts';
 
@@ -41,7 +42,7 @@ export type CallOutcome = { output: CallSnapshot } & (
       kind: 'completed';
       result: { kind: 'summary'; summary: Summary } | { kind: 'text'; text: string };
     }
-  | { kind: 'failed'; failure: 'execution' | 'summary-format'; message: string }
+  | { kind: 'failed'; failure: 'execution' | 'summary-format' | 'size'; message: string }
   | { kind: 'cancelled'; message: string }
 );
 
@@ -53,6 +54,7 @@ export interface CallExecutor {
       admitGeneration?: () => Promise<string | undefined>;
       signal: AbortSignal;
       onProgress: (snapshot: CallSnapshot) => void;
+      observe?: (event: Omit<TraceEvent, 'traceId' | 'at' | 'runId' | 'page'>) => void;
     },
   ): Promise<CallOutcome>;
 }
@@ -69,7 +71,10 @@ export function createCallExecutor(
   const plan = adapters.plan ?? planEvents;
   const script = adapters.script ?? actionHost;
   return {
-    async execute(request, { credential, signal: callerSignal, admitGeneration, onProgress }) {
+    async execute(
+      request,
+      { credential, signal: callerSignal, admitGeneration, onProgress, observe },
+    ) {
       // Caller edits cannot retarget an executing Call.
       const { call, page } = structuredClone(request);
       const { source } = page;
@@ -79,7 +84,8 @@ export function createCallExecutor(
       let publicationFailed = false;
       const output: CallSnapshot = { raw: '' };
       let active = true;
-      let failure: 'execution' | 'summary-format' = 'execution';
+      let failure: 'execution' | 'summary-format' | 'size' = 'execution';
+      let requested = false;
       let dirty = false;
       let lastPublished = -Infinity;
       let publication: ReturnType<typeof setTimeout> | undefined;
@@ -169,7 +175,7 @@ export function createCallExecutor(
                   generationSignal.throwIfAborted();
                   const transcript = {
                     instructions: request.instructions,
-                    input: request.input ?? summaryRequestInput(page, source).userPrompt,
+                    input: request.input ?? summaryUserPrompt(page, source),
                     output: '',
                     complete: false,
                   };
@@ -217,21 +223,38 @@ export function createCallExecutor(
             };
           }
 
-          const { systemPrompt, userPrompt, attachments } = (() => {
+          const { systemPrompt, userPrompt, attachments, additionalUserMessages } = (() => {
             if (call.kind === 'summarize')
               return { systemPrompt: call.instructions, ...summaryRequestInput(page, source) };
             if (source.kind === 'pdf-url')
               throw Error(
                 'Shared Actions require local PDF text. Choose local parsing and run again.',
               );
-            return { ...prepareText(call.definition, source.text), attachments: undefined };
+            return {
+              ...prepareText(call.definition, source.text),
+              attachments: undefined,
+              additionalUserMessages: undefined,
+            };
           })();
           const runGeneration = await admitGeneration?.();
           signal.throwIfAborted();
+          const parts = [userPrompt, ...(additionalUserMessages ?? [])];
+          const bytes = parts.reduce(
+            (sum, message) => sum + new TextEncoder().encode(message).length,
+            0,
+          );
+          requested = true;
+          observe?.({
+            kind: 'model.requested',
+            messages: parts.length,
+            bytes,
+            estimatedTokens: Math.ceil(bytes / 4),
+          });
           const events = (() => {
             if (call.model.kind === 'preset')
               return model({ ...call.model.input, systemPrompt, userPrompt }, credential, signal, {
                 attachments,
+                ...(additionalUserMessages && { additionalUserMessages }),
                 runGeneration,
               });
             const route = originalSummaryPlan(call.model);
@@ -244,6 +267,7 @@ export function createCallExecutor(
                   : {}),
                 systemPrompt,
                 userPrompt,
+                ...(additionalUserMessages && { additionalUserMessages }),
                 ...(attachments ? { attachments } : {}),
                 ...(runGeneration ? { runGeneration } : {}),
               },
@@ -255,6 +279,7 @@ export function createCallExecutor(
           for await (const event of events) {
             signal.throwIfAborted();
             if (event.type === 'delta') {
+              if (!output.raw && event.text) observe?.({ kind: 'model.output' });
               output.raw += event.text;
               publish();
               if (call.kind === 'shared' && output.raw.length > 60000)
@@ -266,6 +291,7 @@ export function createCallExecutor(
           }
           signal.throwIfAborted();
           if (!complete) throw new Error('Generation ended without a completed response.');
+          observe?.({ kind: 'model.completed' });
           if (call.kind === 'shared') {
             if (!output.raw.trim()) throw Error('The Action returned no text.');
             return {
@@ -285,6 +311,17 @@ export function createCallExecutor(
           let message = error instanceof Error ? error.message : String(error);
           if (callerSignal.aborted)
             return { kind: 'cancelled', output: terminalSnapshot(), message };
+          if (error instanceof SummaryTooLarge) failure = 'size';
+          if (call.kind !== 'script')
+            observe?.({
+              ...(failure === 'size' && { reason: 'oversize' as const }),
+              kind:
+                failure === 'summary-format'
+                  ? 'format.failed'
+                  : requested
+                    ? 'model.failed'
+                    : 'input.blocked',
+            });
           if (
             call.kind === 'summarize' &&
             source.kind === 'pdf-url' &&

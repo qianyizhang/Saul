@@ -318,6 +318,8 @@ describe('native transport', () => {
     };
     await host((message) => {
       if (!isRecord(message.params)) throw new Error('Missing History arguments');
+      if (message.method === 'saul_history_traces' && message.params.after === 7)
+        return { result: { events: [], more: false } };
       if (message.method === 'saul_history_search' && message.params.query === 'needle')
         return { result: { items: [hit] } };
       if (message.method === 'saul_history_read' && message.params.id === hit.id)
@@ -327,6 +329,7 @@ describe('native transport', () => {
     for (const [action, args, positional, expected] of [
       ['search', { query: 'needle' }, 'needle', { items: [hit] }],
       ['read', { id: hit.id }, hit.id, read],
+      ['traces', { after: 7 }, '{"after":7}', { events: [], more: false }],
     ] as const) {
       const cli = await subprocess('.build/native/cli.mjs', ['history', action, positional]);
       expect(cli.code).toBe(0);
@@ -589,6 +592,7 @@ describe('native transport', () => {
     const tools = await runProcess(cli, ['tools'], undefined, { cwd: unrelatedCwd });
     expect(tools).toMatchObject({ code: 0, stderr: '' });
     expect(JSON.parse(tools.stdout).map((tool: { name: string }) => tool.name)).toEqual([
+      'saul_history_traces',
       'saul_history_search',
       'saul_history_read',
       'saul_annotations',

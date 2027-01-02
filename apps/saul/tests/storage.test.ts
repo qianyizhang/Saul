@@ -34,6 +34,106 @@ afterEach(() => {
   for (const store of open.splice(0)) store.close();
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
+it('retains pre-launch events, deduplicates committed writes, scopes reads and follows Call deletion', async () => {
+  const store = history();
+  const traceId = randomUUID(),
+    other = randomUUID(),
+    owner = randomUUID();
+  const event = { kind: 'panel.failed', at: Date.now(), traceId } as const;
+  const command = createHistoryRequest(owner, randomUUID(), {
+    type: 'DB_CALL_TRACE',
+    payload: event,
+  });
+  const query = (profile = owner, after = 0) =>
+    executeHistory(store, { type: 'DB_TOOL_CALL_TRACES', payload: { traceId, after } }, profile);
+  expect((await query()).events).toEqual([]);
+  await store.run(command);
+  await store.run(command);
+  expect((await query(other)).events).toEqual([]);
+  const first = await query();
+  expect(first.events).toHaveLength(1);
+  await expect(
+    store.run({
+      ...command,
+      command: { ...command.command, input: { ...event, url: 'https://private.invalid' } },
+    }),
+  ).rejects.toThrow();
+  const write = async (kind: 'launch.requested' | 'launch.failed') =>
+    executeHistory(store, { type: 'DB_CALL_TRACE', payload: { ...event, kind } }, owner);
+  await write('launch.requested');
+  await write('launch.failed');
+  expect((await query(owner, first.events[0]!.sequence)).events.map((e) => e.kind)).toEqual([
+    'launch.requested',
+    'launch.failed',
+  ]);
+  const runId = randomUUID();
+  await executeHistory(
+    store,
+    {
+      type: 'DB_DIGEST_CREATE',
+      payload: {
+        id: runId,
+        createdAt: Date.now(),
+        windowId: 1,
+        windowTitle: 'window',
+        prompt: 'prompt',
+        items: [
+          {
+            index: 0,
+            tabId: 1,
+            url: 'https://example.test/',
+            title: 'test',
+            raw: '',
+            status: 'completed',
+          },
+        ],
+      },
+    },
+    owner,
+  );
+  await executeHistory(
+    store,
+    { type: 'DB_CALL_TRACE', payload: { ...event, kind: 'run.reused', runId } },
+    owner,
+  );
+  expect((await query()).events).toHaveLength(4);
+  await executeHistory(store, { type: 'DB_DIGEST_DELETE', payload: { id: runId } }, owner);
+  expect((await query()).events).toEqual([]);
+  store.connection.exec({ sql: 'DELETE FROM digest_batch WHERE id=?', bind: [runId] });
+  await write('launch.failed');
+  expect(
+    store.connection.selectValue('SELECT count(*) FROM saul_call_event WHERE run_id=?', [runId]),
+  ).toBe(0);
+});
+it('paginates trace events across reopen, enforces expiry on read and prunes on write', async () => {
+  const store = history();
+  const traceId = randomUUID();
+  const write = () =>
+    executeHistory(store, {
+      type: 'DB_CALL_TRACE',
+      payload: { traceId, kind: 'launch.requested', at: Date.now() },
+    });
+  await write();
+  await write();
+  await write();
+  const reopened = new SharedHistory(store.directory);
+  open.push(reopened);
+  const read = (before?: number) =>
+    executeHistory(reopened, {
+      type: 'DB_TOOL_CALL_TRACES',
+      payload: { limit: 2, ...(before && { before }) },
+    });
+  const latest = await read();
+  expect(latest.more).toBe(true);
+  expect(latest.events).toHaveLength(2);
+  const older = await read(latest.events[0]!.sequence);
+  expect(older.events).toHaveLength(1);
+  expect(older.more).toBe(false);
+  store.connection.exec('UPDATE saul_call_event SET recorded=0');
+  expect((await read()).events).toEqual([]);
+  await write();
+  expect(store.connection.selectValue('SELECT count(*) FROM saul_call_event')).toBe(1);
+});
 function submission(id = 'selection'): Submission {
   return {
     submissionId: id,

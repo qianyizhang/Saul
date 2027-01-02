@@ -88,6 +88,10 @@ import SaulNativeValues
     if let key { _ = try? await connectionCatalog(key, intent: .refresh) }
   }
 
+  private static func userMessages(_ first: Any, _ rest: [String]) -> [[String: Any]] {
+    [["role": "user", "content": first]] + rest.map { ["role": "user", "content": $0] }
+  }
+
   package static func planContent(_ input: CredentialOperation.PlanText) -> Any {
     guard !input.pdfURLs.isEmpty || !input.images.isEmpty else { return input.userPrompt }
     return [["type": "input_text", "text": input.userPrompt]]
@@ -263,7 +267,8 @@ import SaulNativeValues
         model: text.model, effort: text.effort, fast: text.fast)
       var body: [String: Any] = [
         "model": text.model, "instructions": text.systemPrompt,
-        "input": [["role": "user", "content": Self.planContent(text)]], "store": false,
+        "input": Self.userMessages(Self.planContent(text), text.additionalUserMessages),
+        "store": false,
         "stream": true, "service_tier": admission.tier,
       ]
       if let effort = text.effort, !effort.isEmpty { body["reasoning"] = ["effort": effort] }
@@ -283,9 +288,8 @@ import SaulNativeValues
       }
       let body: [String: Any] = [
         "model": chat.model,
-        "messages": [
-          ["role": "system", "content": chat.systemPrompt], ["role": "user", "content": content],
-        ],
+        "messages": [["role": "system", "content": chat.systemPrompt]]
+          + Self.userMessages(content, chat.additionalUserMessages),
         "temperature": chat.temperature, "max_tokens": chat.maxTokens, "stream": true,
       ]
       _ = try await streamChat(body, connection: connection) { text, _ in

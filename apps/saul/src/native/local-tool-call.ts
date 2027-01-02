@@ -15,6 +15,12 @@ export function handleLocalToolCall(name: string, input: unknown = {}, board = f
     if (!access.enabled) throw new Error(`Enable Local tool access in ${localAccessSettingsPath}.`);
 
     const policy = TOOL_OPERATIONS[name as ToolName].access;
+    if (name === 'saul_history_traces') {
+      if (!access.traces) throw new Error(`Enable Trace Read in ${localAccessSettingsPath}.`);
+      const { session, ...payload } = validateCall(name, input);
+      void session;
+      return readToolHistory({ type: 'DB_TOOL_CALL_TRACES', payload });
+    }
     if (policy === 'history-read') {
       if (!access.history) throw new Error(`Enable History Read in ${localAccessSettingsPath}.`);
       if (name === 'saul_history_search') {

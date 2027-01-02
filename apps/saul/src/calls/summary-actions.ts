@@ -1,3 +1,4 @@
+import { recordCall } from '../native/storage-bridge';
 import { closeSummaryPanel, openSummaryPanel } from './panel-route';
 import { DEEP_DIVE_LABEL, DEEP_DIVE_MENU } from '../deep-dives/model';
 
@@ -6,7 +7,7 @@ export const SUMMARY_CLOSE_ID = 'saul-summary-close';
 
 function summarizeTab(tab?: chrome.tabs.Tab) {
   if (tab?.id === undefined || tab.incognito || !/^https?:\/\//.test(tab.url || '')) return;
-  void openSummaryPanel(tab.windowId, { tabIds: [tab.id] }).catch((error) =>
+  void openSummaryPanel(tab.windowId, { tabIds: [tab.id] }, recordCall).catch((error) =>
     console.warn('[Saul] Could not open summary reader', error),
   );
 }

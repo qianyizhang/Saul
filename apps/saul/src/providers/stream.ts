@@ -23,6 +23,7 @@ export async function* streamModel(
     maxTokens?: number;
     attachments?: PdfUrlAttachment[];
     images?: string[];
+    additionalUserMessages?: string[];
     runGeneration?: string;
   } = {},
 ): AsyncGenerator<ModelEvent> {
@@ -41,6 +42,9 @@ export async function* streamModel(
         ...(options.runGeneration ? { runGeneration: options.runGeneration } : {}),
         systemPrompt: input.systemPrompt,
         userPrompt: input.userPrompt,
+        ...(options.additionalUserMessages && {
+          additionalUserMessages: options.additionalUserMessages,
+        }),
         ...(options.attachments ? { attachments: options.attachments } : {}),
         ...(options.images ? { images: options.images } : {}),
       },
@@ -82,6 +86,7 @@ export async function* streamModel(
       runGeneration: options.runGeneration,
       maxTokens: options.maxTokens,
       images: options.images,
+      additionalUserMessages: options.additionalUserMessages,
     },
     input.systemPrompt,
     input.userPrompt,

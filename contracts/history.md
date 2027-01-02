@@ -114,6 +114,32 @@ child masks. Masked items are excluded from automatic reuse. Restore never runs 
   Version breaking changes. Older writers must preserve unfamiliar fields or reject the write.
   Both runtimes reject unknown newer database versions.
 
+## Call traces
+
+Saul stores a profile-scoped [event stream](../apps/saul/shared/protocol/call-traces.mts)
+in History. [Why traces have a separate lifetime](../docs/adr/0012-call-traces.md). [Storage](../apps/saul/native/storage/call-traces.mts) adds its own
+table, indexes and purge trigger on first write to v5. An existing database
+without the table returns an empty page. No backfill or change to EZ's Library.
+
+The launch ID exists before a Call record. The reader or panel, admission and
+model emit best-effort observations. The store records Call creation, retry and
+page transitions inside the corresponding transaction. A failed trace write
+must not prevent a Call. Losing storage or a browser process can leave gaps.
+`model.requested` means the executor requested generation from its adapter.
+`model.output` marks first text, `model.completed` a completion signal and
+`page.saved` a committed result. Reuse and retry preserve earlier evidence.
+For Summarize and shared Actions, bytes count formatted user text and
+estimated tokens use bytes divided by four, rounded up. Neither measures
+provider usage. Script internals remain outside the trace.
+
+The [read-only agent view](../apps/saul/docs/native-messaging.md#read-call-traces)
+contains IDs, timestamps, event kinds, bounded reasons and counts. Exclude
+URLs, titles, page text, prompts, answers, credentials and free-form errors.
+Limit to the latest 4,096 events per profile and seven days. Reads enforce
+time expiry and writes prune old rows. Masking a linked Call hides its events
+and permanent deletion removes them. Existing payload-free receipt rules apply.
+[Storage tests](../apps/saul/tests/storage.test.ts) · [Retry test](../apps/saul/tests/e2e/pdf-attachment.spec.ts)
+
 ## Personal-data cutover
 
 Saul, its history helper and EZ require schema v5. Writers initialize an

@@ -30,6 +30,7 @@ public enum CredentialOperation: Sendable {
     public let fast: Bool
     public let systemPrompt: String
     public let userPrompt: String
+    public let additionalUserMessages: [String]
     public let images: [String]
     public let pdfURLs: [String]
   }
@@ -39,6 +40,7 @@ public enum CredentialOperation: Sendable {
     public let connectionKey: String?
     public let systemPrompt: String
     public let userPrompt: String
+    public let additionalUserMessages: [String]
     public let images: [String]?
     public let temperature: Double
     public let maxTokens: Int

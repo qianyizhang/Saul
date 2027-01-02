@@ -75,14 +75,17 @@ export function validateCallEditorBridge(value: unknown): asserts value is CallE
 export const DIGEST_CAPTURE = 'saul-digest-capture';
 export type CaptureTabSource = Pick<DigestItem, 'tabId' | 'url' | 'title'>;
 type CaptureMessage = { target: typeof DIGEST_CAPTURE; item: CaptureTabSource };
-type CaptureRequest = CaptureMessage & { verifyOnly?: false };
+type CaptureRequest = CaptureMessage & { verifyOnly?: false; fullPage?: boolean };
 type VerifyRequest = CaptureMessage & { verifyOnly: true };
 export type DigestCaptureMessage = CaptureRequest | VerifyRequest;
 export type DigestCaptureReply<T extends DigestCaptureMessage> = T extends VerifyRequest
   ? void
   : DigestCapture;
 export type DigestCaptureHandlers = {
-  capture: (item: CaptureTabSource) => Promise<DigestCaptureReply<CaptureRequest>>;
+  capture: (
+    item: CaptureTabSource,
+    fullPage?: boolean,
+  ) => Promise<DigestCaptureReply<CaptureRequest>>;
   verify: (item: CaptureTabSource) => Promise<DigestCaptureReply<VerifyRequest>>;
 };
 
@@ -91,6 +94,8 @@ export function validateDigestCapture(value: unknown): asserts value is DigestCa
     !isRecord(value) ||
     value.target !== DIGEST_CAPTURE ||
     (value.verifyOnly !== undefined && typeof value.verifyOnly !== 'boolean') ||
+    (value.fullPage !== undefined &&
+      (value.verifyOnly === true || typeof value.fullPage !== 'boolean')) ||
     !isRecord(value.item) ||
     typeof value.item.tabId !== 'number' ||
     !Number.isSafeInteger(value.item.tabId) ||

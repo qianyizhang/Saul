@@ -1,3 +1,4 @@
+import { traceQuery, tracePage } from './call-traces.mts';
 import { pairedTools } from './paired-tools.mts';
 import { articleTools } from './articles.mts';
 import {
@@ -60,6 +61,15 @@ export type TabEdit = z.infer<typeof tabEdit>;
 
 /** Each operation owns its wire schemas and catalog metadata. No schema interpreter or parallel type table. */
 export const TOOL_OPERATIONS = {
+  saul_history_traces: {
+    command: 'history traces',
+    access: 'trace-read',
+    readOnly: true,
+    description:
+      'Read recent Saul Call events in this profile. Requires Trace Read. Returns the latest page in ascending sequence order. Pass before the first sequence for older events or after the last sequence for newer ones. Filter by traceId or runId. No page content or model calls.',
+    input: traceQuery.safeExtend({ session: browserSession.optional() }),
+    output: tracePage,
+  },
   saul_history_search: {
     command: 'history search',
     cliShorthand: 'query',

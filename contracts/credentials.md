@@ -166,6 +166,20 @@ send these fields.
 [EZ Speak](../apps/ez/docs/design.md#speak-preview) use short-lived Realtime
 authorization, with no long-lived secret in preview state.
 
+## Long page input
+
+Saul's text-only `generate` and `api-chat` requests may include
+`additionalUserMessages` after `userPrompt`. The signed owner supplies the
+user role and preserves order in one request. No extra roles, attachments or
+images are accepted alongside continuations. Each of the 1–31 additional
+strings must be nonempty. The multipart limit is 200,000 UTF-16 units per
+message and 2 MiB of UTF-8 across all user messages, including their formatted
+fields. Instructions remain separate. These are transport limits. Provider
+context also includes instructions, message overhead, output and reasoning.
+The current catalog supplies no verified token budget for a plan account.
+Update the signed owner before sending multipart requests. Older owners reject
+unknown fields. [Wire fixtures](fixtures/credential-requests.json)
+
 ## Shared connection setup and execution
 
 When Saul starts replacing a shared API key, EZ can see who owns setup for
