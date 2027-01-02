@@ -272,6 +272,14 @@ it('requires reviewed edits per pairing and never admits a local write through l
   await expect(call(await request('saul_actions_status', { runId: review }))).rejects.toThrow(
     /Run Actions/,
   );
+  await expect(call(await request('saul_actions_traces', { runId: review }))).rejects.toThrow(
+    /Run Actions/,
+  );
+  await expect(call(await request('saul_library_traces', { scope: 'reading' }))).rejects.toThrow(
+    /Read Library/,
+  );
+  expect(() => validateCall('saul_library_traces', { scope: 'calls' })).toThrow();
+  expect(() => validateCall('saul_actions_traces', { runId: crypto.randomUUID() })).toThrow();
   expect(() =>
     validateCall('saul_library_preview', { edit: { id: 'one', change: 'purge' } }),
   ).toThrow();

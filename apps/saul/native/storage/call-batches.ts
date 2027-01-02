@@ -1,5 +1,5 @@
 import { captureReason } from '../../shared/model/capture-errors.ts';
-import { recordTransition } from './call-traces.mts';
+import { recordTransition } from './history-traces.mts';
 import { callSchemas } from '../../shared/protocol/history-feature-schemas.mts';
 import { writableSnapshot } from './stored-snapshot.ts';
 import type { Row } from './sql.ts';
@@ -56,7 +56,12 @@ export function digestStore(
         .map(projectItem),
     };
   };
-  function writeItem(id: string, item: DigestItem, source?: DigestSource) {
+  function writeItem(
+    id: string,
+    item: DigestItem,
+    source?: DigestSource,
+    trace?: DigestDbOperations['DB_DIGEST_ITEM']['payload']['trace'],
+  ) {
     const row = db.selectObject(
       `SELECT data${source ? ',source' : ''} FROM digest_item WHERE batch_id=? AND position=?
        AND ${itemVisibility} IS NULL`,
@@ -75,12 +80,20 @@ export function digestStore(
     const previous = (JSON.parse(String(row.data)) as DigestItem).status;
     if (previous === item.status) return;
     const page = item.index;
+    const timing = trace && {
+      traceId: trace.traceId,
+      attemptId: trace.attemptId,
+      spanId: trace.spanId,
+      parentSpanId: trace.parentSpanId,
+      ...(item.status !== 'capturing' && { durationMs: Math.max(0, Date.now() - trace.startedAt) }),
+    };
     switch (item.status) {
       case 'capturing':
-        recordTransition(db, owner, id, { kind: 'capture.started', page });
+        recordTransition(db, owner, id, { ...timing, kind: 'capture.started', page });
         break;
       case 'running':
         recordTransition(db, owner, id, {
+          ...timing,
           kind: 'capture.ready',
           page,
           truncated: source?.truncated,
@@ -88,10 +101,11 @@ export function digestStore(
         });
         break;
       case 'completed':
-        recordTransition(db, owner, id, { kind: 'page.saved', page });
+        recordTransition(db, owner, id, { ...timing, kind: 'page.saved', page });
         break;
       case 'failed':
         recordTransition(db, owner, id, {
+          ...timing,
           kind: previous === 'capturing' ? 'capture.failed' : 'page.failed',
           ...(previous === 'capturing' && { reason: captureReason(item.error) }),
           page,
@@ -100,7 +114,7 @@ export function digestStore(
       case 'interrupted':
       case 'cancelled':
       case 'skipped':
-        recordTransition(db, owner, id, { kind: `page.${item.status}`, page });
+        recordTransition(db, owner, id, { ...timing, kind: `page.${item.status}`, page });
         break;
     }
   }
@@ -156,7 +170,10 @@ export function digestStore(
       return db.transaction(() => {
         const { id } = request.payload;
         const batch = get(id);
-        recordTransition(db, owner, id, { kind: 'retry.accepted' });
+        recordTransition(db, owner, id, {
+          traceId: request.payload.traceId,
+          kind: 'retry.accepted',
+        });
         for (const item of batch.items.filter(retryableItem)) writeItem(id, restartItem(item));
         db.exec({
           sql: "UPDATE digest_batch SET data=json_remove(data,'$.error') WHERE id=?",
@@ -209,7 +226,7 @@ export function digestStore(
     }
     case 'DB_DIGEST_ITEM': {
       const { id, item, source } = request.payload;
-      writeItem(id, item, source);
+      writeItem(id, item, source, request.payload.trace);
       return;
     }
     case 'DB_DIGEST_SOURCE': {

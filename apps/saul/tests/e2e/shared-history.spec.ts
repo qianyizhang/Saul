@@ -64,6 +64,7 @@ test('History Read gates both tools on every call and can be revoked', async ({}
       );
     const search = () => call('saul_history_search', { query: 'Shared native' });
     const read = () => call('saul_history_read', { id });
+    const traces = () => call('saul_history_traces', { scope: 'ez', runId: id });
     expect((await read()).error).toContain('Local tool access');
     await openSettings(popup, 'Preferences');
     const master = popup.getByRole('checkbox', { name: 'Local tool access', exact: true });
@@ -73,6 +74,7 @@ test('History Read gates both tools on every call and can be revoked', async ({}
     await expect(history).not.toBeChecked();
     expect((await search()).error).toContain('Enable History Read');
     expect((await read()).error).toContain('Enable History Read');
+    expect((await traces()).error).toContain('Enable History Read');
     await history.check();
     await expect
       .poll(async () => (await search()).result?.items)
@@ -83,8 +85,19 @@ test('History Read gates both tools on every call and can be revoked', async ({}
       prompt: 'Frozen native prompt',
       answer: 'Shared native answer 你好',
     });
+    expect((await traces()).result.events).toMatchObject([
+      { kind: 'attempt.completed', runId: id },
+    ]);
+    expect((await call('saul_history_traces', { scope: 'calls' })).error).toContain(
+      'Enable Calls Read',
+    );
+    expect(
+      (await call('saul_history_trace_overview', { scope: 'annotations', annotationId: 'note' }))
+        .error,
+    ).toContain('Set Annotations');
     await history.uncheck();
     await expect.poll(async () => (await read()).error).toContain('Enable History Read');
+    expect((await traces()).error).toContain('Enable History Read');
     failed = false;
   } finally {
     await sandbox.close(failed);

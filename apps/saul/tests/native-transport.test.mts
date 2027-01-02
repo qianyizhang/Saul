@@ -592,6 +592,8 @@ describe('native transport', () => {
     const tools = await runProcess(cli, ['tools'], undefined, { cwd: unrelatedCwd });
     expect(tools).toMatchObject({ code: 0, stderr: '' });
     expect(JSON.parse(tools.stdout).map((tool: { name: string }) => tool.name)).toEqual([
+      'saul_history_call',
+      'saul_history_trace_overview',
       'saul_history_traces',
       'saul_history_search',
       'saul_history_read',
@@ -619,11 +621,13 @@ describe('native transport', () => {
       'saul_settings_preview',
       'saul_settings_apply',
       'saul_library_list',
+      'saul_library_traces',
       'saul_library_read',
       'saul_library_preview',
       'saul_library_apply',
       'saul_actions_preview',
       'saul_actions_run',
+      'saul_actions_traces',
       'saul_actions_status',
       'saul_actions_stop',
     ]);

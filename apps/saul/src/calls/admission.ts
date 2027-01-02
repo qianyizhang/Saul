@@ -1,4 +1,4 @@
-import type { LaunchStage } from '../../shared/protocol/call-traces.mts';
+import type { LaunchStage } from '../../shared/protocol/history-traces.mts';
 import { actionChoiceKey } from '../../shared/model/custom-action.ts';
 import { asSharedAction, sharedWrite } from '../../shared/model/action.ts';
 import { revisionOf } from '../../shared/model/revision.ts';

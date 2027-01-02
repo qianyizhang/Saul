@@ -22,7 +22,7 @@ let package = Package(
         .executableTarget(name: "EZCLI", dependencies: ["EZAgent"]),
         .target(
             name: "EZCore", dependencies: [sqlite, values, credentials, coordination],
-            resources: [.copy("Resources/history.sql")]),
+            resources: [.copy("Resources/history.sql"), .copy("Resources/traces.sql")]),
         .target(
             name: "EZApplication", dependencies: ["EZCore", "EZAgent", credentials, values],
             path: "Sources/EZ"),

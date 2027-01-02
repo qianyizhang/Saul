@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { panelViewKey } from '../platform/chrome/panel-view';
 import { validateCall } from '../../shared/protocol/protocol.mts';
 import { isCallBatchId } from './batch-messages';
@@ -36,9 +37,19 @@ export function summaryPanelRoute(value: unknown): string {
   }
 }
 
-type PanelPhase = 'panel.requested' | 'panel.opened' | 'panel.failed';
+export const readerEvent = z.enum([
+  'panel.requested',
+  'panel.opened',
+  'panel.failed',
+  'setup.confirmed',
+  'setup.dismissed',
+  'reader.displayed',
+  'reader.disconnected',
+  'reader.reconnected',
+]);
+type PanelPhase = z.infer<typeof readerEvent>;
 export const PANEL_EVENT = 'saul-panel-event';
-function reportPanel(traceId: string, kind: PanelPhase) {
+export function reportPanel(traceId: string, kind: PanelPhase) {
   void chrome.runtime.sendMessage({ target: PANEL_EVENT, traceId, kind }).catch(() => undefined);
 }
 

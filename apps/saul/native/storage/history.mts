@@ -9,13 +9,15 @@ import { HistoryRepository } from './history-repository.mts';
 // Freeze the schema with this loaded runtime, including during later checkout builds.
 const historySchema = readFileSync(new URL('./history.sql', import.meta.url), 'utf8');
 
+const traceSchema = readFileSync(new URL('./traces.sql', import.meta.url), 'utf8');
 export function initializeHistorySchema(connection: SqlDatabase): void {
   connection.transaction(() => {
     const version = Number(connection.selectValue('PRAGMA user_version'));
-    if (version === 5) return;
+    if (version === 5) return connection.exec(traceSchema);
     if (version !== 0 || connection.selectValue('SELECT 1 FROM sqlite_schema LIMIT 1'))
       throw new Error('Unsupported shared history version. History requires schema v5.');
     connection.exec(historySchema);
+    connection.exec(traceSchema);
     connection.exec('PRAGMA user_version=5');
   });
 }

@@ -334,11 +334,24 @@ import SaulTestSupport
             try expectEqual(count, 1, "Duplicate request")
             let key = try run.string("id")
             _ = try await cli.request("library read", ["id": key])
+            let trace = try await cli.request("library traces", ["id": key])
+            let actionTrace = try await cli.request("actions traces", ["runId": review])
+            for reply in [trace, actionTrace] {
+                try expectEqual(
+                    (reply["events"] as? [Object])?.last?["kind"] as? String, "attempt.completed",
+                    "Trace missing saved transition")
+                try expect(reply["output"] == nil && reply["answer"] == nil, "Trace contained text")
+            }
+            _ = try await cli.request("actions traces", ["runId": "other"], error: "not_found")
             for change in ["bookmark", "delete", "restore", "unbookmark"] {
                 let changeRequest = ["id": key, "change": change]
                 let preview = try await cli.request("library preview", ["edit": changeRequest])
                 let saved = try await cli.request(
                     "library apply", ["edit": changeRequest, "review": try preview.string("review")])
+                if change == "delete" {
+                    _ = try await cli.request("library traces", ["id": key], error: "not_found")
+                    _ = try await cli.request("actions traces", ["runId": review], error: "not_found")
+                }
                 if change == "bookmark" || change == "unbookmark" {
                     _ = try await cli.request(
                         "library preview", ["edit": changeRequest], error: "invalid_input")

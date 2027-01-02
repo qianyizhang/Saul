@@ -42,15 +42,28 @@ test.describe('full-page History', () => {
           chrome.runtime.sendMessage({
             target: 'saul-fixture-history-bridge',
             tool: 'saul_history_traces',
-            request: { traceId },
+            request: { traceId, limit: 100 },
           }),
         id,
       );
     await openSettings(popup, 'Preferences');
     await popup.getByRole('checkbox', { name: 'Local tool access', exact: true }).check();
-    const access = popup.getByRole('checkbox', { name: /Trace Read/ });
+    const read = (tool: string) =>
+      popup.evaluate(
+        ({ tool, runId }) =>
+          chrome.runtime.sendMessage({
+            target: 'saul-fixture-history-bridge',
+            tool,
+            request: { runId },
+          }),
+        { tool, runId: id },
+      );
+    await popup.evaluate(() => chrome.storage.local.set({ saul_local_tools_trace_read: true }));
+    const access = popup.getByRole('checkbox', { name: /Calls Read/ });
     await expect(access).not.toBeChecked();
-    expect((await traces()).error).toContain('Enable Trace Read');
+    expect((await traces()).error).toContain('Enable Calls Read');
+    expect((await read('saul_history_call')).error).toContain('Enable Calls Read');
+    expect((await read('saul_history_trace_overview')).error).toContain('Enable Calls Read');
     await access.check();
     await expect
       .poll(async () => (await traces()).result?.events)
@@ -71,6 +84,13 @@ test.describe('full-page History', () => {
           expect.objectContaining({ kind: 'page.saved' }),
         ]),
       );
+    expect((await read('saul_history_call')).result).toMatchObject({
+      status: 'completed',
+      output: expect.any(String),
+    });
+    expect((await read('saul_history_trace_overview')).result.traces).toMatchObject([
+      { runId: id, requests: 1, attempts: 1, failures: 0 },
+    ]);
     expect(JSON.stringify(await traces())).not.toMatch(
       /Private heading|private-fragment|discussion|visible comment/,
     );
@@ -96,7 +116,9 @@ test.describe('full-page History', () => {
         expect.arrayContaining([expect.objectContaining({ kind: 'run.reused', runId: id })]),
       );
     await access.uncheck();
-    await expect.poll(async () => (await traces()).error).toContain('Enable Trace Read');
+    await expect.poll(async () => (await traces()).error).toContain('Enable Calls Read');
+    expect((await read('saul_history_call')).error).toContain('Enable Calls Read');
+    expect((await read('saul_history_trace_overview')).error).toContain('Enable Calls Read');
   });
 });
 

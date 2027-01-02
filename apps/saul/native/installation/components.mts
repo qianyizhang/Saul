@@ -29,7 +29,10 @@ export const helperComponents = {
       'transport.mjs': 'native/transport.mts',
       'history.mjs': 'native/storage/history.mts',
     },
-    assets: { 'history.sql': '../../contracts/history.sql' },
+    assets: {
+      'history.sql': '../../contracts/history.sql',
+      'traces.sql': '../../contracts/traces.sql',
+    },
     generated: [],
   },
   actions: {

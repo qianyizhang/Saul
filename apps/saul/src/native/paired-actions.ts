@@ -11,7 +11,7 @@ import { capturedArticle, type Recipient } from './article-cache';
 
 type Run = ToolResults['saul_actions_run'];
 // The caller supplies a preview token, never an arbitrary Call ID.
-const batchId = (user: Recipient, runId: string) =>
+export const batchId = (user: Recipient, runId: string) =>
   revisionOf(['paired-call', user.revision, runId]);
 function result(batch: DigestBatch, runId: string): Run {
   const item = batch.items[0];

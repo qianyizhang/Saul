@@ -39,6 +39,53 @@ public actor HistoryReader {
         return try HistoryStore(reading: directory).get(id, visibility: visibility)
     }
 
+    public struct AttemptEvent: Sendable {
+        public let kind: String
+        public let at: Int64
+        public let durationMs: Int64?
+    }
+
+    // Only the attempt returned by Library read is eligible. Check both masks
+    // and the same revision in the event query in case visibility changed.
+    public func trace(_ id: HistoryStore.RecordID) throws -> [AttemptEvent]? {
+        let store = try HistoryStore(reading: directory)
+        guard let record = try store.get(id) else { return nil }
+        let collection: String
+        let key: String
+        switch id {
+        case .native(let uuid):
+            collection = "library-native"
+            key = uuid.uuidString.lowercased()
+        case .browser(let selectionID):
+            collection = "library-browser"
+            key = selectionID
+        }
+        let attempt = record.value.sourceRunID ?? record.value.id.uuidString.lowercased()
+        guard !(try store.rows("SELECT 1 FROM sqlite_schema WHERE name='history_attempt_event'")).isEmpty
+        else { return [] }
+        let rows = try store.rows(
+            """
+            SELECT e.status,e.recorded,e.duration_ms FROM history_attempt_event e
+            JOIN history_record r ON r.collection=e.collection AND r.owner='' AND r.id=e.record_id
+            JOIN history_entry i ON i.collection=r.collection AND i.owner='' AND i.record_id=r.id AND i.id=e.attempt_id
+            WHERE e.collection=? AND e.owner='' AND e.record_id=? AND e.attempt_id=? AND r.revision=?
+              AND r.masked_at IS NULL AND i.masked_at IS NULL AND e.recorded>=?
+            ORDER BY e.sequence DESC LIMIT 10
+            """,
+            [
+                collection, key, attempt, record.revision,
+                Int64(Date().timeIntervalSince1970 * 1000) - 604_800_000,
+            ])
+        return rows.reversed().compactMap { row in
+            guard let status = row["status"] as? String, let at = row["recorded"] as? Int64,
+                ["queued", "pending", "running", "saving", "completed", "failed", "cancelled", "interrupted"]
+                    .contains(status)
+            else { return nil }
+            let phase = ["pending", "running"].contains(status) ? "started" : status
+            return AttemptEvent(kind: "attempt." + phase, at: at, durationMs: row["duration_ms"] as? Int64)
+        }
+    }
+
     public func count(search: String, excluding identities: [HistoryStore.RecordID]) throws -> Int {
         try Task.checkCancellation()
         return try HistoryStore(reading: directory).count(search: search, excluding: identities)

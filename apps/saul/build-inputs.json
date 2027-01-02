@@ -15,6 +15,7 @@
   "apps/saul/tsconfig.board.json",
   "apps/saul/tsconfig.jxa.json",
   "contracts/history.sql",
+  "contracts/traces.sql",
   "apps/saul/entrypoints",
   "apps/saul/assets",
   "apps/saul/public",

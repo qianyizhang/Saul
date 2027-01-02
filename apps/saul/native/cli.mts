@@ -55,7 +55,9 @@ const accessHelp = {
   'tabs-preview': 'Preview with Tabs Read. Applying requires Organize tabs and windows.',
   'pages-read': 'Requires Pages Read or Write.',
   'pages-preview': 'Preview with Pages Read. Applying requires Pages Write.',
-  'trace-read': 'Requires Trace Read in Local tool access.',
+  'calls-read': 'Requires Calls Read in Local tool access.',
+  'source-read':
+    'Inherits access from the selected surface. Start with saul history trace-overview.',
   'history-read': 'Requires History Read in Local tool access.',
   annotations:
     'List or read with Annotations Read. Create or change immediately with Annotations Write.',
@@ -112,6 +114,7 @@ function overview() {
       'Examples',
       '  saul sessions',
       '  saul tabs sort \'{"windowId":123,"by":"domain"}\'',
+      '  saul history trace-overview',
       '  saul history search "gradient"',
     ].join('\n'),
     'Tab and page changes preview by default. Review visual tab organization in the Tab Board. Annotation writes apply immediately.',

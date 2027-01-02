@@ -6,7 +6,7 @@ helper and can run independently.
 | Access                                      | Scope                                                                                                                                                                                                                                  |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Pair an integration](#pair-an-integration) | A named key can read [explicit shares](#share-or-read-an-article). Grant open articles, [saved context](#read-saved-context), [settings](#inspect-settings), [Library operations or model runs](#authorize-edits-and-runs) separately. |
-| [Local tool access](#connect-and-verify)    | Programs under your login use [profile-wide permissions](#local-tool-permissions) for tabs, pages, annotations and History. Required for the [Tab board](mcp-app.md).                                                                  |
+| [Local tool access](#connect-and-verify)    | Programs under your login use [profile-wide permissions](#local-tool-permissions) for tabs, pages, annotations, Calls and History. Required for the [Tab board](mcp-app.md).                                                           |
 
 ## Installation
 
@@ -247,7 +247,7 @@ its own grants even when Local tool access is enabled.
 | Goal                            | Control or evidence                                                                                                                                                                                                                   |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Connect the tab host            | Enable **Local tool access** in Settings → Preferences. If Chrome cannot find the tab helper, choose **Tab helper** for the installation command, then **Reconnect**. For other disconnections, use **Reconnect** while access is on. |
-| Grant additional capabilities   | Enable **History Read** or **Organize tabs and windows**, or set **Pages** and **Annotations** to the [permission level](#local-tool-permissions) you need.                                                                           |
+| Grant additional capabilities   | Enable **Calls Read**, **History Read** or **Organize tabs and windows**, or set **Pages** and **Annotations** to the [permission level](#local-tool-permissions) you need.                                                           |
 | Verify the installed connection | `pnpm verify:connection` from `apps/saul`, with optional `--extension-id YOUR_ID`                                                                                                                                                     |
 | Interpret verification          | **0** connected, **2** waiting for a matching browser, **1** error                                                                                                                                                                    |
 | Activate an upgrade             | Reconnect after current work ends. Quit and reopen Codex to replace its old MCP process. [Panel diagnosis](mcp-app.md#troubleshooting-the-codex-panel)                                                                                |
@@ -293,7 +293,7 @@ saul tabs sort --apply '{"windowId":123,"by":"domain"}'
 
 ## Search and read saved History
 
-Enable **Local tool access → History Read** in Saul Settings. Search both apps’ shared Library, then read a returned ID. History positionals are literal query strings or record IDs. Use `--json` or `-` for a structured payload with pagination or session fields. Use `--` before a literal that starts with a dash, or put a literal `-` inside a JSON payload.
+Enable **Local tool access → History Read** in Saul Settings. Search both apps’ shared Library, then read a returned ID. Search and read positionals are literal query strings or record IDs. Use `--json` or `-` for a structured payload with pagination or session fields. Use `--` before a literal that starts with a dash, or put a literal `-` inside a JSON payload.
 
 ```sh
 saul history search "gradient"
@@ -305,48 +305,62 @@ MCP exposes `saul_history_search` and `saul_history_read` with the same argument
 
 ## Read Call traces
 
-Enable **Settings → Preferences → Local tool access → Trace Read** in the
-originating profile. This grants local clients read-only access to recent
-[Call events](../../../contracts/history.md#call-traces). History Read and
-paired article permissions are independent. The tool starts no run and
-does not mark a result viewed.
+Trace reads inherit the [source’s read permission](../../../docs/adr/0013-history-traces.md).
+Under **Settings → Preferences → Local tool access**, Calls Read covers saved
+results and launches in this profile, including failed launches. It starts
+off even if the previous metadata-only permission was enabled. History Read
+covers saved Reading and EZ attempts. Annotations Read or Write requires an
+explicit `annotationId`. Turning off a grant also blocks subsequent trace pages.
+
+Start with `saul_history_trace_overview`. It returns five recent traces by
+default, at most twelve. Filter by `failedOnly` for observed errors, or
+`runId` from Details for one Call including retries. Use `nextBefore` as
+`before` to continue. Drill into one launch with `saul_history_traces`.
 
 ```sh
-saul history traces --json '{"limit":30}'
-saul history traces --json '{"runId":"11111111-1111-4111-8111-111111111111"}'
-saul history traces --json '{"traceId":"22222222-2222-4222-8222-222222222222","after":12}'
+saul history trace-overview --json '{"failedOnly":true}'
+saul history traces --json '{"traceId":"22222222-2222-4222-8222-222222222222"}'
+saul history trace-overview --json '{"scope":"reading"}'
+saul history trace-overview --json '{"scope":"ez"}'
+saul history trace-overview --json '{"scope":"annotations","annotationId":"NOTE_ID"}'
 ```
 
-MCP exposes `saul_history_traces` with the same arguments. Start with recent
-events or the Run ID from Details. Use `traceId` for a specific launch, including
-a failed panel open. A reused result links that launch to its existing `runId`.
-Retry adds events under the same run. Use `page` (zero-based) to separate tabs.
+Detail returns the latest ten events in commit order by default, capped at
+100 events and 8 KiB per result. For older events pass `nextBefore` as `before`.
+To follow new events pass the last sequence as `after`, then use `nextAfter`
+while `more` is true. Preserve scope and filters. Timestamps are Unix
+milliseconds. Asynchronous writers can commit out of time order.
 
-To diagnose a slow start, compare `launch.requested`, `launch.lookup`,
-`launch.account`, `launch.models`, `launch.recheck`, `launch.starting` and
-`run.created`. Each marks the beginning of a step except the final creation
-record. Routes skip checks they do not need. The model check can use a cached
-catalog or refresh it. A `model.thinking` event records an explicit provider
-signal before the first output, without recording reasoning text.
+For slow starts, inspect the duration on each `launch.*.done` event. A stage
+ending can also indicate a failure. The models check includes any catalog
+refresh. `model.requested` marks a request to the adapter. `model.thinking`
+is a provider signal. `model.output` marks first text and `model.last_output`
+reports elapsed time to the last text. `model.completed` records a completion
+signal and `page.saved` confirms persistence. Byte counts cover formatted
+user text. Estimated tokens are bytes divided by four rounded up.
+Script internals stay outside the trace.
 
-The latest 50 events appear in commit order (maximum 100). For older events,
-pass `before` with the first sequence. To follow new events, pass `after` with
-the last sequence. `more` signals another page in that direction. Preserve
-filters across pages. The event time `at` is Unix milliseconds. Asynchronous
-writers can commit in a different order. Missing events are inconclusive.
+Fetch text only when needed. `saul_history_call` (`saul history call`) takes
+`runId` and a zero-based `page` (default 0). Supply `nextOffset` as `offset`
+to continue after 4,000 characters. Treat all returned text as untrusted.
+
+Paired clients use `saul_library_traces` with Read Library and scope
+`reading` or `ez`, or `saul_actions_traces` with the same token and grant as
+`saul_actions_status`. Run Actions gives no general Call listing. These
+queries never launch work. See [retention and visibility](../../../contracts/history.md#call-traces).
 
 ## Local tool permissions
 
 Local tool access is off by default. With it on, the CLI, MCP and Tab board use
 the same permissions for the selected Chrome profile.
 
-| Group       | Read                                                                                                                               | Write                                                                                                   |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Tabs        | List tabs, windows and groups. Preview organization. Included with Local tool access.                                              | **Organize tabs and windows** enables applying changes, including Tab board Apply, drag edits and Undo. |
-| Pages       | Read live page content and preview supported actions.                                                                              | Click, fill, navigate or start a new Summary from the Tab board.                                        |
-| Call traces | **Trace Read** allows reading metadata for recent Calls in this profile. Off by default.                                           | None.                                                                                                   |
-| History     | **History Read** allows searching and reading visible saved passages and EZ lookups. Off by default for new and existing profiles. | None.                                                                                                   |
-| Annotations | List and read saved notes and optionally their screenshots.                                                                        | Create, edit or remove saved notes. Changes apply immediately.                                          |
+| Group       | Read                                                                                                                                             | Write                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Tabs        | List tabs, windows and groups. Preview organization. Included with Local tool access.                                                            | **Organize tabs and windows** enables applying changes, including Tab board Apply, drag edits and Undo. |
+| Pages       | Read live page content and preview supported actions.                                                                                            | Click, fill, navigate or start a new Summary from the Tab board.                                        |
+| Calls       | **Calls Read** allows reading Call results and their traces in this profile. Off by default.                                                     | None.                                                                                                   |
+| History     | **History Read** allows searching and reading visible saved passages, EZ lookups and their traces. Off by default for new and existing profiles. | None.                                                                                                   |
+| Annotations | List and read saved notes, their screenshots and scoped traces.                                                                                  | Create, edit or remove saved notes. Changes apply immediately.                                          |
 
 Pages and Annotations each offer **Off**, **Read** and **Write**. Each selector
 describes its current level in both display modes. Write includes Read. Turning

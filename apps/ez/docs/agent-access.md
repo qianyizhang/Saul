@@ -72,6 +72,13 @@ lookup text. Bookmark, unbookmark, delete and restore are per record.
 Preview and apply reject a bookmark change that would leave the entry unchanged.
 Permanent deletion stays in the UI.
 
+For diagnostics, pass the same `id` to `ez library traces` or the same
+`runId` to `ez actions traces`. The MCP equivalents are `ez_library_traces`
+and `ez_actions_traces`. Each uses the corresponding read or run permission
+and returns up to ten [saved transitions](../../../contracts/history.md#call-traces)
+for that visible attempt without the prompt or answer. A missing or expired
+trace gives no evidence of whether a model ran.
+
 For an authorized model request use `actions preview` on the current draft.
 Check readiness and the effective model. Pass its `review` to `actions run`.
 Use the same token as `runId` for `actions status` or `actions stop`. If the

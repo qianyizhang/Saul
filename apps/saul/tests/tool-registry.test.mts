@@ -40,6 +40,10 @@ const grants = {
   runActions: false,
 };
 const replies = {
+  saul_history_trace_overview: { traces: [], more: false },
+  saul_history_call: { runId: review, page: 0, status: 'completed' },
+  saul_library_traces: { events: [], more: false },
+  saul_actions_traces: { events: [], more: false },
   saul_history_traces: { events: [], more: false },
   saul_history_search: { items: [] },
   saul_history_read: {
@@ -151,6 +155,8 @@ it('checks every operation result without stripping browser extension metadata',
         name.startsWith('saul_settings_') ||
         name.startsWith('saul_actions_') ||
         (name.startsWith('saul_library_') && name !== 'saul_library_read') ||
+        name === 'saul_history_call' ||
+        name === 'saul_history_trace_overview' ||
         name === 'saul_history_traces' ||
         name === 'saul_preflight' ||
         name === 'saul_capabilities'

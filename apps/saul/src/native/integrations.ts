@@ -9,7 +9,7 @@ import {
 } from '../../shared/protocol/paired-tools.mts';
 import type { SettingsState } from '../settings/contract';
 import { previewSettings, applySettings, type CommitSettings } from './settings-edit';
-import { articleRun, controlRun } from './paired-actions';
+import { articleRun, controlRun, batchId } from './paired-actions';
 import { changeLibrary } from './paired-library';
 import { inspectSettings, preflightActions } from './settings-inspection';
 import { z } from 'zod';
@@ -278,13 +278,19 @@ export function integrationChannel(
           ...(grants.settings ? ['saul_settings_read', 'saul_settings_preview'] : []),
           ...(canChangeSettings ? ['saul_settings_apply'] : []),
           ...(grants.library
-            ? ['saul_library_list', 'saul_library_read', 'saul_library_preview']
+            ? [
+                'saul_library_list',
+                'saul_library_traces',
+                'saul_library_read',
+                'saul_library_preview',
+              ]
             : []),
           ...(grants.library && grants.organizeLibrary ? ['saul_library_apply'] : []),
           ...(grants.runActions
             ? [
                 'saul_actions_preview',
                 'saul_actions_run',
+                'saul_actions_traces',
                 'saul_actions_status',
                 'saul_actions_stop',
               ]
@@ -326,6 +332,27 @@ export function integrationChannel(
         result = plan.preview;
         activityLabel = 'Previewed settings';
       }
+    } else if (method === 'saul_library_traces') {
+      if (!entry.library) throw Error('Enable Read Library.');
+      const { session, ...payload } = validateCall(method, params);
+      void session;
+      result = await readToolHistory({ type: 'DB_TOOL_TRACES', payload });
+      activityLabel = 'Read Library traces';
+    } else if (method === 'saul_actions_traces') {
+      if (!entry.runActions) throw Error('Enable Run Actions.');
+      const { session, runId, ...page } = validateCall(method, params);
+      void session;
+      await check();
+      const id = await batchId(entry, runId);
+      const traces = (await readToolHistory({
+        type: 'DB_TOOL_TRACES',
+        payload: { runId: id, ...page },
+      })) as ToolResults['saul_actions_traces'];
+      result = {
+        ...traces,
+        events: traces.events.map((event) => ({ ...event, traceId: runId, runId })),
+      };
+      activityLabel = 'Read Action traces';
     } else if (method === 'saul_library_list' || method === 'saul_library_read') {
       if (!entry.library) throw Error('Enable Read Library.');
       if (method === 'saul_library_list') {

@@ -79,11 +79,12 @@ extension AgentAccess {
         -> Object
     {
         let lookup = model.lookup
-        if op == .actionsStatus || op == .actionsStop {
+        if op == .actionsStatus || op == .actionsStop || op == .actionsTraces {
             guard let run = runs[pair.revision] else { throw AgentError.missing }
-            if op == .actionsStop || args["runId"] != nil {
+            if op != .actionsStatus || args["runId"] != nil {
                 guard try args.string("runId") == run.review else { throw AgentError.missing }
             }
+            if op == .actionsTraces { return try await trace(.native(run.id), model) }
             let runId = run.review
             var value: Object = ["runId": runId, "id": "ez:" + run.id.wireID, "submitted": true]
             if let current = lookup.runningAttempt, current.entry.id == run.id {

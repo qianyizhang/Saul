@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DigestItem, DigestBatch } from '../../../shared/model/call-batch';
-import type { LaunchStage } from '../../../shared/protocol/call-traces.mts';
+import type { LaunchStage } from '../../../shared/protocol/history-traces.mts';
 import { attemptStatus } from '../../ui/status';
 
 export const launchLabels: Record<LaunchStage | 'launch.requested', string> = {

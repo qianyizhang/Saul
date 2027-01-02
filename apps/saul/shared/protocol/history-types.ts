@@ -1,4 +1,4 @@
-import type { TraceOperations } from './call-traces.mts';
+import type { TraceOperations } from './history-traces.mts';
 import type { LibraryPayloads } from './library-history.mts';
 import type { LibraryToolOperations } from './history-tools.mts';
 import type { ReadingHistoryOperations } from './reading-history.mts';

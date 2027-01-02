@@ -1,4 +1,4 @@
-import { launchStages, type LaunchStage } from '../../shared/protocol/call-traces.mts';
+import { launchStages, type LaunchStage } from '../../shared/protocol/history-traces.mts';
 import { backgroundSender } from '../platform/chrome/sender';
 import { isRecord } from '../../shared/model/value.mts';
 import type { CallControl, CallLaunch } from '../../shared/model/call-batch.ts';

@@ -1,4 +1,4 @@
-import { traceEvent, type TraceEvent } from '../../shared/protocol/call-traces.mts';
+import { traceEvent, type TraceEvent } from '../../shared/protocol/history-traces.mts';
 import { isRecord } from '../../shared/model/value.mts';
 import { HISTORY_IDENTITY_TARGET, type HistoryIdentityReply } from './control-messages';
 import type { DbRequest } from '../../shared/protocol/history-types.ts';
@@ -27,8 +27,13 @@ function historyProfileId() {
 }
 
 const traceStorage = new StorageConnection();
-export function recordCall(traceId: string, kind: TraceEvent['kind'], runId?: string) {
-  const result = traceEvent.safeParse({ traceId, kind, runId, at: Date.now() });
+export function recordCall(
+  traceId: string,
+  kind: TraceEvent['kind'],
+  runId?: string,
+  timing?: Pick<TraceEvent, 'spanId' | 'durationMs'>,
+) {
+  const result = traceEvent.safeParse({ traceId, kind, runId, at: Date.now(), ...timing });
   if (!result.success) return;
   void historyProfileId()
     .then((owner) =>
@@ -49,7 +54,9 @@ export function recordCall(traceId: string, kind: TraceEvent['kind'], runId?: st
 // Local tool reads bypass the offscreen runner, whose startup recovers unfinished jobs.
 export async function readToolHistory(
   message: DbRequest<
-    | 'DB_TOOL_CALL_TRACES'
+    | 'DB_TOOL_CALL'
+    | 'DB_TOOL_TRACE_OVERVIEW'
+    | 'DB_TOOL_TRACES'
     | 'DB_TOOL_LIBRARY_LIST'
     | 'DB_TOOL_HISTORY_SEARCH'
     | 'DB_TOOL_HISTORY_READ'

@@ -1,4 +1,13 @@
-import { traceEvent, traceQuery, tracePage } from './call-traces.mts';
+import {
+  pageTrace,
+  traceEvent,
+  traceQuery,
+  tracePage,
+  traceOverviewQuery,
+  traceOverview,
+  callQuery,
+  callResult,
+} from './history-traces.mts';
 import {
   historyVisibility as visibility,
   librarySnapshot,
@@ -333,7 +342,15 @@ const OPERATIONS = {
   ),
   DB_TOOL_LIBRARY_LIST: read('list', 'library.paired-list', libraryList, libraryPage, noTargets),
   DB_CALL_TRACE: commit('calls.trace', traceEvent, empty, noTargets),
-  DB_TOOL_CALL_TRACES: read('list', 'calls.traces', traceQuery, tracePage, noTargets),
+  DB_TOOL_CALL: read('get', 'calls.result', callQuery, callResult, noTargets),
+  DB_TOOL_TRACE_OVERVIEW: read(
+    'list',
+    'traces.overview',
+    traceOverviewQuery,
+    traceOverview,
+    noTargets,
+  ),
+  DB_TOOL_TRACES: read('list', 'traces.events', traceQuery, tracePage, noTargets),
   DB_TOOL_HISTORY_SEARCH: read(
     'list',
     'library.tool-search',
@@ -378,7 +395,12 @@ const OPERATIONS = {
   ),
   DB_DIGEST_CREATE: commit('calls.create', callWriteSchemas.batch, callSchemas.batch, callsTarget),
   DB_DIGEST_GET: read('get', 'calls.run', z.strictObject({ id }), callSchemas.batch, callsTarget),
-  DB_DIGEST_RETRY: commit('calls.retry', z.strictObject({ id }), callSchemas.batch, callsTarget),
+  DB_DIGEST_RETRY: commit(
+    'calls.retry',
+    z.strictObject({ id, traceId: z.uuid() }),
+    callSchemas.batch,
+    callsTarget,
+  ),
   DB_DIGEST_INTERRUPT: commit(
     'calls.interrupt',
     z.strictObject({ id, error: text }),
@@ -388,7 +410,12 @@ const OPERATIONS = {
   DB_DIGEST_LIST: read('list', 'calls.runs', empty, callSchemas.overview.array(), noTargets),
   DB_DIGEST_ITEM: commit(
     'calls.update-item',
-    z.strictObject({ id, item: callWriteSchemas.item, source: callWriteSchemas.source.optional() }),
+    z.strictObject({
+      id,
+      item: callWriteSchemas.item,
+      source: callWriteSchemas.source.optional(),
+      trace: pageTrace.optional(),
+    }),
     empty,
     callsTarget,
   ),
@@ -590,7 +617,9 @@ export function isHistoryToolRead({ command }: HistoryRequest): boolean {
       command.view === OPERATIONS.DB_TOOL_LIBRARY_LIST.name ||
       command.view === OPERATIONS.DB_TOOL_HISTORY_SEARCH.name ||
       command.view === OPERATIONS.DB_TOOL_HISTORY_READ.name ||
-      command.view === OPERATIONS.DB_TOOL_CALL_TRACES.name)
+      command.view === OPERATIONS.DB_TOOL_CALL.name ||
+      command.view === OPERATIONS.DB_TOOL_TRACE_OVERVIEW.name ||
+      command.view === OPERATIONS.DB_TOOL_TRACES.name)
   );
 }
 

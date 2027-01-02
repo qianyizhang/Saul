@@ -55,6 +55,7 @@ public enum AgentOperation: String, CaseIterable, Sendable {
     case settingsPreview = "settings preview"
     case settingsApply = "settings apply"
     case libraryList = "library list"
+    case libraryTraces = "library traces"
     case libraryRead = "library read"
     case libraryPreview = "library preview"
     case libraryApply = "library apply"
@@ -63,6 +64,7 @@ public enum AgentOperation: String, CaseIterable, Sendable {
     case windowShow = "window show"
     case actionsPreview = "actions preview"
     case actionsRun = "actions run"
+    case actionsTraces = "actions traces"
     case actionsStatus = "actions status"
     case actionsStop = "actions stop"
     public var tool: String { "ez_" + rawValue.replacingOccurrences(of: " ", with: "_") }
@@ -81,7 +83,7 @@ public enum AgentOperation: String, CaseIterable, Sendable {
                 && !grants.isDisjoint(with: [
                     .createLocalActions, .createSharedActions, .editSettings, .editSharedActions,
                 ])
-        case .libraryList, .libraryRead, .libraryPreview: return grants.contains(.library)
+        case .libraryList, .libraryTraces, .libraryRead, .libraryPreview: return grants.contains(.library)
         case .libraryApply: return grants.isSuperset(of: [.library, .organizeLibrary])
         case .draftRead: return grants.contains(.draft)
         case .draftPrepare: return grants.isSuperset(of: [.draft, .prepareDraft])
@@ -103,6 +105,10 @@ public enum AgentOperation: String, CaseIterable, Sendable {
         case .settingsApply: return "Apply exactly the previewed edit with its review token."
         case .libraryList:
             return "List saved Saul and EZ records on this Mac. Continue with cursor and unchanged filters."
+        case .libraryTraces:
+            return "Read up to ten recent events for the same visible attempt as library read, without text."
+        case .actionsTraces:
+            return "Read up to ten saved events for this pairing’s runId from actions status, without output."
         case .libraryRead: return "Read saved text from a visible Library entry."
         case .libraryPreview: return "Review a bookmark or reversible deletion or restore."
         case .libraryApply:
@@ -152,6 +158,7 @@ public enum AgentOperation: String, CaseIterable, Sendable {
                 "id?": .text, "query?": .text, "deleted?": .boolean, "bookmarksOnly?": .boolean,
                 "cursor?": .text, "limit?": .limit,
             ]
+        case .libraryTraces: return ["id": .text]
         case .libraryRead: return ["id": .text, "textCursor?": .text]
         case .libraryPreview, .libraryApply:
             var fields: Fields = [
@@ -169,7 +176,7 @@ public enum AgentOperation: String, CaseIterable, Sendable {
         case .windowShow: return ["window": .choice(["quick", "main"])]
         case .actionsRun: return ["review": .text]
         case .actionsStatus: return ["runId?": .text]
-        case .actionsStop: return ["runId": .text]
+        case .actionsStop, .actionsTraces: return ["runId": .text]
         }
     }
     public var commandSchema: Object {

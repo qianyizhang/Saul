@@ -150,7 +150,7 @@ export interface DigestOperations {
   list: { request: { action: 'list' }; result: DigestOverview[] };
   get: { request: { action: 'get'; id: string }; result: DigestBatch };
   stop: { request: { action: 'stop'; id: string }; result: DigestBatch };
-  retry: { request: { action: 'retry'; id: string }; result: DigestBatch };
+  retry: { request: { action: 'retry'; id: string; traceId?: string }; result: DigestBatch };
   delete: { request: { action: 'delete'; id: string }; result: void };
 }
 export type DigestRequest = DigestOperations[keyof DigestOperations]['request'];
@@ -203,11 +203,16 @@ export interface DigestDbOperations {
     result: DigestBatch;
   };
   DB_DIGEST_GET: { payload: { id: string }; result: DigestBatch };
-  DB_DIGEST_RETRY: { payload: { id: string }; result: DigestBatch };
+  DB_DIGEST_RETRY: { payload: { id: string; traceId: string }; result: DigestBatch };
   DB_DIGEST_INTERRUPT: { payload: { id: string; error: string }; result: DigestBatch };
   DB_DIGEST_LIST: { payload: undefined; result: DigestOverview[] };
   DB_DIGEST_ITEM: {
-    payload: { id: string; item: DigestItem; source?: DigestSource };
+    payload: {
+      id: string;
+      item: DigestItem;
+      source?: DigestSource;
+      trace?: import('../protocol/history-traces.mts').PageTrace;
+    };
     result: void;
   };
   DB_DIGEST_SOURCE: { payload: { id: string; index: number }; result: DigestSource | undefined };

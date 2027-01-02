@@ -56,8 +56,8 @@ test('permission effects follow access levels in both modes and helper setup rep
   await expect(annotations).toHaveValue('off');
 
   const effects = [
-    ['off', /cannot access page content/, /cannot access saved notes or screenshots/],
-    ['read', /Read live page content and preview/, /Read saved notes and screenshots/],
+    ['off', /cannot access page content/, /cannot access saved notes, screenshots or traces/],
+    ['read', /Read live page content and preview/, /Read saved notes, screenshots and traces/],
     ['write', /Read and change pages.*sends page content/, /add, edit or remove notes/],
   ] as const;
   for (const minimum of [true, false]) {

@@ -1,4 +1,4 @@
-import type { LaunchStage } from '../../shared/protocol/call-traces.mts';
+import type { LaunchStage } from '../../shared/protocol/history-traces.mts';
 import type {
   CallLaunch,
   CallLaunchResult,

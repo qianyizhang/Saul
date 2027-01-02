@@ -634,7 +634,14 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     const record = await callMcp('saul_library_list', { query: 'Signed-in reader' });
     expect(record.items).toMatchObject([{ id: saved.selectionId, bookmarked: false }]);
     const libraryId = saved.selectionId;
-    expect((await callMcp('saul_library_read', { id: libraryId })).answer).toBe(saved.responseRaw);
+    const libraryResult = await callMcp('saul_library_read', { id: libraryId });
+    expect(libraryResult.answer).toBe(saved.responseRaw);
+    const readingTrace = () =>
+      callMcp('saul_library_traces', { scope: 'reading', runId: libraryResult.attemptId });
+    expect((await readingTrace()).events.at(-1)).toMatchObject({ kind: 'attempt.completed' });
+    await expect(cli('beta', 'library', 'traces', '{"scope":"reading"}')).rejects.toThrow(
+      /Read Library/,
+    );
     await expect(cli('beta', 'library', 'list')).rejects.toThrow(/Read Library/);
     const proposal = async (change: string) => {
       const edit = { change, id: libraryId };
@@ -652,6 +659,7 @@ test('paired CLI and MCP read an immutable article, isolate shares and stop on r
     expect((await callMcp('saul_library_list', { bookmarksOnly: true })).items).toHaveLength(1);
     expect(JSON.parse(await apply(await proposal('delete'))).deleted).toBe(true);
     expect((await callMcp('saul_library_list', {})).items).toHaveLength(0);
+    expect((await readingTrace()).events).toEqual([]);
     expect((await callMcp('saul_library_list', { deleted: true })).items).toHaveLength(1);
     await expect(
       cli('alpha', 'library', 'read', JSON.stringify({ id: libraryId })),
@@ -924,6 +932,11 @@ test('paired settings edits and authorized model calls use reviewed settings and
     await expect
       .poll(() => callMcp('saul_actions_status', { runId: run.runId }))
       .toMatchObject({ status: 'completed', output: expect.stringContaining('lead') });
+    const actionTrace = () => callMcp('saul_actions_traces', { runId: run.runId });
+    expect((await actionTrace()).events).toContainEqual(
+      expect.objectContaining({ runId: run.runId, kind: 'page.saved' }),
+    );
+    expect((await callMcp('saul_actions_traces', { runId: 'b'.repeat(64) })).events).toEqual([]);
     await callMcp('saul_actions_run', runArgs(sharedPreview));
     expect(await generations(worker)).toHaveLength(1);
     await grant(/^Read open articles/);
@@ -971,6 +984,9 @@ test('paired settings edits and authorized model calls use reviewed settings and
       ]);
     expect((await callMcp('saul_actions_stop', { runId: started.runId })).status).toBe('cancelled');
     await grant(/^Run Actions$/, false);
+    await expect(
+      cli('alpha', 'actions', 'traces', JSON.stringify({ runId: run.runId })),
+    ).rejects.toThrow(/Run Actions/);
     await expect(
       cli('alpha', 'actions', 'status', JSON.stringify({ runId: started.runId })),
     ).rejects.toThrow(/Run Actions/);

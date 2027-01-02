@@ -1,4 +1,4 @@
-import type { TraceEvent } from '../../../shared/protocol/call-traces.mts';
+import type { TraceEvent } from '../../../shared/protocol/history-traces.mts';
 import { prepareText, type SharedAction } from '../../../shared/model/action.ts';
 import type { CallSnapshot } from '../../../shared/model/call-output.ts';
 import { actionHost, type ActionRunHost } from '../../custom-actions/host-client';
@@ -86,6 +86,9 @@ export function createCallExecutor(
       let active = true;
       let failure: 'execution' | 'summary-format' | 'size' = 'execution';
       let requested = false;
+      let started = 0;
+      let lastOutput: number | undefined;
+      const elapsed = (end = performance.now()) => Math.max(0, Math.round(end - started));
       let dirty = false;
       let lastPublished = -Infinity;
       let publication: ReturnType<typeof setTimeout> | undefined;
@@ -244,6 +247,7 @@ export function createCallExecutor(
             0,
           );
           requested = true;
+          started = performance.now();
           observe?.({
             kind: 'model.requested',
             messages: parts.length,
@@ -289,7 +293,9 @@ export function createCallExecutor(
               observe?.({ kind: 'model.thinking' });
             }
             if (event.type === 'delta') {
-              if (!output.raw && event.text) observe?.({ kind: 'model.output' });
+              if (!output.raw && event.text)
+                observe?.({ kind: 'model.output', durationMs: elapsed() });
+              if (event.text) lastOutput = performance.now();
               output.raw += event.text;
               publish();
               if (call.kind === 'shared' && output.raw.length > 60000)
@@ -301,7 +307,13 @@ export function createCallExecutor(
           }
           signal.throwIfAborted();
           if (!complete) throw new Error('Generation ended without a completed response.');
-          observe?.({ kind: 'model.completed' });
+          if (lastOutput !== undefined)
+            observe?.({
+              kind: 'model.last_output',
+              durationMs: elapsed(lastOutput),
+              characters: output.raw.length,
+            });
+          observe?.({ kind: 'model.completed', durationMs: elapsed() });
           if (call.kind === 'shared') {
             if (!output.raw.trim()) throw Error('The Action returned no text.');
             return {
@@ -319,12 +331,15 @@ export function createCallExecutor(
           };
         } catch (error) {
           let message = error instanceof Error ? error.message : String(error);
-          if (callerSignal.aborted)
+          if (callerSignal.aborted) {
+            if (requested) observe?.({ kind: 'model.cancelled', durationMs: elapsed() });
             return { kind: 'cancelled', output: terminalSnapshot(), message };
+          }
           if (error instanceof SummaryTooLarge) failure = 'size';
           if (call.kind !== 'script')
             observe?.({
               ...(failure === 'size' && { reason: 'oversize' as const }),
+              ...(requested && { durationMs: elapsed() }),
               kind:
                 failure === 'summary-format'
                   ? 'format.failed'

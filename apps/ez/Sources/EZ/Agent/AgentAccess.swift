@@ -226,7 +226,7 @@ enum PermissionPreset: String, CaseIterable {
             show(window)
             return ["window": window, "submitted": false]
         case .settingsRead, .settingsPreview, .settingsApply: return try settings(op, args, pair, model)
-        case .libraryList, .libraryRead, .libraryPreview, .libraryApply:
+        case .libraryList, .libraryTraces, .libraryRead, .libraryPreview, .libraryApply:
             return try await library(op, args, pair, model)
         default: return try await workspace(op, args, pair, model)
         }

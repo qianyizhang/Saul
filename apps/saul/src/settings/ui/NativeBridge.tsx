@@ -26,9 +26,10 @@ const permissions = [
     key: 'annotations',
     name: 'Annotations',
     effects: {
-      off: 'Local tools cannot access saved notes or screenshots.',
-      read: 'Read saved notes and screenshots in the requested scope.',
-      write: 'Read notes and screenshots, and add, edit or remove notes in the requested scope.',
+      off: 'Local tools cannot access saved notes, screenshots or traces.',
+      read: 'Read saved notes, screenshots and traces in the requested scope.',
+      write:
+        'Read notes, screenshots and traces, and add, edit or remove notes in the requested scope.',
     },
   },
 ] as const;
@@ -147,7 +148,10 @@ export function NativeBridge() {
           <label className="toggle">
             <span>
               <strong>History Read</strong>
-              <span className="small muted"> · Saved Saul passages and EZ lookups</span>
+              <span className="small muted">
+                {' '}
+                · Saved Saul passages, EZ lookups and their traces
+              </span>
             </span>
             <input
               type="checkbox"
@@ -157,16 +161,16 @@ export function NativeBridge() {
           </label>
           <label className="toggle">
             <span>
-              <strong>Trace Read</strong>
+              <strong>Calls Read</strong>
               <span className="small muted">
                 {' '}
-                · Call timing, input sizes and failures in this profile
+                · Call results and traces, including failed launches in this profile
               </span>
             </span>
             <input
               type="checkbox"
-              checked={access.traces}
-              onChange={(event) => void save('traces', event.target.checked)}
+              checked={access.calls}
+              onChange={(event) => void save('calls', event.target.checked)}
             />
           </label>
           {permissions.map(({ key, name, effects }) => {

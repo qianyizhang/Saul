@@ -1,3 +1,4 @@
+import { traceQuery, tracePage } from './history-traces.mts';
 import { z } from 'zod';
 import {
   libraryList,
@@ -221,6 +222,21 @@ export const pairedTools = {
     input: libraryList.safeExtend(sessionField),
     output: libraryPage,
   },
+  saul_library_traces: {
+    command: 'library traces',
+    access: 'paired-read',
+    readOnly: true,
+    description:
+      'Read Library diagnostics with Read Library. Choose reading or ez and optionally pass the attemptId from saul_library_read as runId. Latest 10 events by default. Use nextBefore as before for older events.',
+    input: wireObject({
+      ...sessionField,
+      scope: z.enum(['reading', 'ez']),
+      runId: traceQuery.shape.runId,
+      before: traceQuery.shape.before,
+      limit: traceQuery.shape.limit,
+    }),
+    output: tracePage,
+  },
   saul_library_read: {
     command: 'library read',
     access: 'paired-read',
@@ -291,6 +307,20 @@ export const pairedTools = {
       'Send exactly the previewed article to the shared Action’s configured model and save it in Calls. May incur model usage. Requires Run Actions. Check status with the review token as runId after a lost reply.',
     input: wireObject({ ...sessionField, ...runInput }),
     output: runResult,
+  },
+  saul_actions_traces: {
+    command: 'actions traces',
+    access: 'paired-read',
+    readOnly: true,
+    description:
+      'Diagnose only this integration’s run with the same runId and Run Actions grant as saul_actions_status. Latest 10 events by default. Use nextBefore as before for older events.',
+    input: wireObject({
+      ...sessionField,
+      runId: review,
+      before: traceQuery.shape.before,
+      limit: traceQuery.shape.limit,
+    }),
+    output: tracePage,
   },
   saul_actions_status: {
     command: 'actions status',

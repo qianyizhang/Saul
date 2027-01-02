@@ -146,7 +146,7 @@ the action. No age or change threshold starts generation.
 
 ## Diagnosing a Call
 
-Find the **Run ID** in **Details**. An agent with [Trace Read](native-messaging.md#read-call-traces)
+Find the **Run ID** in **Details**. An agent with [Calls Read](native-messaging.md#read-call-traces)
 can check launch, reuse, capture size, model activity and save results. A launch
 that never created a run can still have a trace. [History retention](../../../contracts/history.md#call-traces)
 

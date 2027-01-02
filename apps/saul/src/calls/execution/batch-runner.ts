@@ -1,4 +1,4 @@
-import type { TraceEvent } from '../../../shared/protocol/call-traces.mts';
+import type { TraceEvent, PageTrace } from '../../../shared/protocol/history-traces.mts';
 import { SerialQueue, startRecovery } from '../../async';
 import type { holdConnection } from '../../connections/credential-hold';
 import type { DbCall } from '../../../shared/protocol/history-types.ts';
@@ -196,6 +196,7 @@ export class CallBatchRunner {
       const cached = await this.find(snapshot);
       if (cached) return structuredClone(cached);
     }
+    const traceId = r.action === 'retry' ? (r.traceId ?? crypto.randomUUID()) : r.id;
     let batch: DigestBatch;
     if (r.action === 'start') {
       if (!snapshot || !('createdAt' in snapshot)) throw new Error('Missing frozen Call.');
@@ -210,14 +211,14 @@ export class CallBatchRunner {
       if (this.runs.has(r.id)) throw new Error(sourceBusy);
       batch = await this.db({ type: 'DB_DIGEST_GET', payload: { id: r.id } });
       this.checkSources(batch.items.filter(retryableItem));
-      batch = await this.db({ type: 'DB_DIGEST_RETRY', payload: { id: r.id } });
+      batch = await this.db({ type: 'DB_DIGEST_RETRY', payload: { id: r.id, traceId } });
     }
     batch.live = { startedAt: Date.now(), pages: {} };
     this.writeFailures.delete(batch.id);
     const controller = new AbortController();
-    const task = this.run(batch, controller, credential)
+    const task = this.run(batch, controller, credential, traceId)
       .catch(async (cause: unknown) => {
-        this.observe?.({ traceId: batch.id, runId: batch.id, at: Date.now(), kind: 'save.failed' });
+        this.observe?.({ traceId, runId: batch.id, at: Date.now(), kind: 'save.failed' });
         const error =
           'Could not save summary progress; processing stopped. ' +
           (cause instanceof Error ? cause.message : String(cause));
@@ -326,13 +327,18 @@ export class CallBatchRunner {
       return { saved, comparison };
     }
   }
-  private save(batch: DigestBatch, item: DigestItem, source?: DigestSource) {
+  private save(batch: DigestBatch, item: DigestItem, source?: DigestSource, trace?: PageTrace) {
     return this.db({
       type: 'DB_DIGEST_ITEM',
-      payload: { id: batch.id, item: { ...item }, source },
+      payload: { id: batch.id, item: { ...item }, source, trace },
     });
   }
-  private async run(batch: DigestBatch, controller: AbortController, credential: string) {
+  private async run(
+    batch: DigestBatch,
+    controller: AbortController,
+    credential: string,
+    traceId: string,
+  ) {
     const signal = controller.signal;
     let connection: Awaited<ReturnType<typeof holdConnection>> | undefined;
     let admission: Promise<string | undefined> | undefined;
@@ -365,7 +371,7 @@ export class CallBatchRunner {
       return connection.evidence.generation;
     };
     try {
-      await this.runQueue(batch, controller, credential, () => (admission ??= admit()));
+      await this.runQueue(batch, controller, credential, traceId, () => (admission ??= admit()));
     } finally {
       connection?.signal.removeEventListener('abort', stopped);
       await connection?.close();
@@ -376,6 +382,7 @@ export class CallBatchRunner {
     batch: DigestBatch,
     controller: AbortController,
     credential: string,
+    traceId: string,
     admitGeneration: () => Promise<string | undefined>,
   ) {
     const signal = controller.signal;
@@ -386,7 +393,7 @@ export class CallBatchRunner {
         const item = queue.shift();
         if (!item) return;
         try {
-          await this.process(batch, item, signal, credential, admitGeneration, () => {
+          await this.process(batch, item, signal, credential, traceId, admitGeneration, () => {
             paused = true;
           });
         } catch (error) {
@@ -414,15 +421,30 @@ export class CallBatchRunner {
     item: DigestItem,
     signal: AbortSignal,
     credential: string,
+    traceId: string,
     admitGeneration: () => Promise<string | undefined>,
     pause: () => void,
   ) {
+    const attemptId = crypto.randomUUID();
+    const span = (): PageTrace => ({
+      traceId,
+      attemptId,
+      spanId: crypto.randomUUID(),
+      parentSpanId: attemptId,
+      startedAt: Date.now(),
+    });
+    const capture = span();
+    const emit = (
+      event: Omit<TraceEvent, 'traceId' | 'runId' | 'page' | 'attemptId' | 'at'>,
+      at = Date.now(),
+    ) => this.observe?.({ ...event, traceId, attemptId, runId: batch.id, page: item.index, at });
     item.status = 'capturing';
-    await this.save(batch, item);
+    await this.save(batch, item, undefined, capture);
     let source = await this.db({
       type: 'DB_DIGEST_SOURCE',
       payload: { id: batch.id, index: item.index },
     });
+    if (source) emit({ kind: 'source.reused', spanId: capture.spanId, parentSpanId: attemptId });
     if (!source) {
       try {
         signal.throwIfAborted();
@@ -435,7 +457,7 @@ export class CallBatchRunner {
       } catch (error) {
         item.status = signal.aborted ? 'cancelled' : 'failed';
         item.error = String(error instanceof Error ? error.message : error);
-        await this.save(batch, item);
+        await this.save(batch, item, undefined, capture);
         return;
       }
     }
@@ -449,7 +471,8 @@ export class CallBatchRunner {
     if (source.kind === 'pdf-url') item.sourceKind = 'pdf-url';
     else delete item.sourceKind;
     item.status = signal.aborted ? 'cancelled' : 'running';
-    await this.save(batch, item, source);
+    await this.save(batch, item, source, capture);
+    const model = span();
     if (signal.aborted) return;
     // Translate the existing saved representation; selection remains admission-owned.
     if (batch.sharedAction && !batch.summaryInput)
@@ -525,13 +548,7 @@ export class CallBatchRunner {
                   break;
               }
             }
-            this.observe?.({
-              ...event,
-              traceId: batch.id,
-              runId: batch.id,
-              page: item.index,
-              at: Date.now(),
-            });
+            emit({ ...event, spanId: model.spanId, parentSpanId: attemptId });
           },
         },
       );
@@ -556,7 +573,9 @@ export class CallBatchRunner {
       terminal.error = outcome.message;
     }
     delete terminal.progress;
-    await this.save(batch, terminal);
+    const save = span();
+    emit({ kind: 'save.started', spanId: save.spanId, parentSpanId: attemptId });
+    await this.save(batch, terminal, undefined, save);
     Object.assign(item, terminal);
   }
 }

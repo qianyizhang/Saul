@@ -1,6 +1,6 @@
 # Keep Call traces independently of summary revisions
 
-Accepted 2027-01-02.
+Accepted 2027-01-02. [ADR 0013](0013-history-traces.md) supersedes the separate read permission.
 
 A panel launch can fail before there is a Call. Reopening can reuse an earlier
 result, and retry replaces the page’s latest status. History revisions alone

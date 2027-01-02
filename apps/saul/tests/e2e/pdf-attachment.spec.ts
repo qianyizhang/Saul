@@ -103,23 +103,33 @@ test.describe('Call trace recovery', () => {
     await popup.evaluate(() =>
       chrome.storage.local.set({
         saul_local_tools_enabled: true,
-        saul_local_tools_trace_read: true,
+        saul_local_tools_calls_read: true,
       }),
     );
-    const trace = await popup.evaluate(
-      (runId: string) =>
-        chrome.runtime.sendMessage({
-          target: 'saul-fixture-history-bridge',
-          tool: 'saul_history_traces',
-          request: { runId },
-        }),
-      id(reader),
-    );
-    const events = trace.result.events as { kind: string; reason?: string }[];
+    const events: { kind: string; reason?: string; traceId: string; attemptId?: string }[] = [];
+    let after = 0;
+    for (;;) {
+      const trace = await popup.evaluate(
+        (request) =>
+          chrome.runtime.sendMessage({
+            target: 'saul-fixture-history-bridge',
+            tool: 'saul_history_traces',
+            request,
+          }),
+        { runId: id(reader), after },
+      );
+      events.push(...trace.result.events);
+      if (!trace.result.more) break;
+      expect(trace.result.nextAfter).toBeGreaterThan(after);
+      after = trace.result.nextAfter;
+    }
     expect(events.filter((e) => e.kind === 'capture.failed').map((e) => e.reason)).toEqual([
       'short',
       'dialog',
     ]);
+    const captures = events.filter((e) => e.kind === 'capture.started');
+    expect(new Set(captures.map((e) => e.traceId)).size).toBe(3);
+    expect(new Set(captures.map((e) => e.attemptId)).size).toBe(3);
     expect(events.filter((e) => e.kind === 'retry.accepted')).toHaveLength(2);
     expect(events.filter((e) => e.kind === 'model.requested')).toHaveLength(1);
     expect(events.some((e) => e.kind === 'page.saved')).toBe(true);

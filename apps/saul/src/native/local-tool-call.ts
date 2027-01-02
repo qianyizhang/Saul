@@ -15,14 +15,44 @@ export function handleLocalToolCall(name: string, input: unknown = {}, board = f
     if (!access.enabled) throw new Error(`Enable Local tool access in ${localAccessSettingsPath}.`);
 
     const policy = TOOL_OPERATIONS[name as ToolName].access;
-    if (name === 'saul_history_traces') {
-      if (!access.traces) throw new Error(`Enable Trace Read in ${localAccessSettingsPath}.`);
+    const scope = policy === 'source-read' && 'scope' in args ? args.scope : undefined;
+    const readPolicy =
+      policy === 'source-read'
+        ? scope === 'annotations'
+          ? 'annotations'
+          : scope === 'reading' || scope === 'ez'
+            ? 'history-read'
+            : 'calls-read'
+        : policy;
+    if (readPolicy === 'calls-read' && !access.calls)
+      throw new Error(`Enable Calls Read in ${localAccessSettingsPath}.`);
+    if (readPolicy === 'history-read' && !access.history)
+      throw new Error(`Enable History Read in ${localAccessSettingsPath}.`);
+    if (readPolicy === 'annotations') {
+      const write =
+        'operation' in args &&
+        (args.operation.action === 'create' || args.operation.action === 'change');
+      if (access.annotations === 'off' || (write && access.annotations !== 'write'))
+        throw new Error(
+          `Set Annotations to ${write ? 'Write' : 'Read or Write'} in ${localAccessSettingsPath}.`,
+        );
+    }
+    if (name === 'saul_history_call') {
       const { session, ...payload } = validateCall(name, input);
       void session;
-      return readToolHistory({ type: 'DB_TOOL_CALL_TRACES', payload });
+      return readToolHistory({ type: 'DB_TOOL_CALL', payload });
+    }
+    if (name === 'saul_history_trace_overview') {
+      const { session, ...payload } = validateCall(name, input);
+      void session;
+      return readToolHistory({ type: 'DB_TOOL_TRACE_OVERVIEW', payload });
+    }
+    if (name === 'saul_history_traces') {
+      const { session, ...payload } = validateCall(name, input);
+      void session;
+      return readToolHistory({ type: 'DB_TOOL_TRACES', payload });
     }
     if (policy === 'history-read') {
-      if (!access.history) throw new Error(`Enable History Read in ${localAccessSettingsPath}.`);
       if (name === 'saul_history_search') {
         const { session, ...payload } = validateCall(name, input);
         void session;
@@ -42,13 +72,6 @@ export function handleLocalToolCall(name: string, input: unknown = {}, board = f
       if (access.pages === 'off' || (write && access.pages !== 'write'))
         throw new Error(
           `Set Pages to ${write ? 'Write' : 'Read or Write'} in ${localAccessSettingsPath}.`,
-        );
-    }
-    if (policy === 'annotations' && 'operation' in args) {
-      const write = args.operation.action === 'create' || args.operation.action === 'change';
-      if (access.annotations === 'off' || (write && access.annotations !== 'write'))
-        throw new Error(
-          `Set Annotations to ${write ? 'Write' : 'Read or Write'} in ${localAccessSettingsPath}.`,
         );
     }
     if (policy === 'summary' && 'tabIds' in args && args.tabIds?.length && access.pages !== 'write')

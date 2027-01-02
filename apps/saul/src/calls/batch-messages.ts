@@ -1,9 +1,10 @@
+import { z } from 'zod';
 import { isRecord as record } from '../../shared/model/value.mts';
 import type { CallControl, CallLaunch } from '../../shared/model/call-batch.ts';
 export const isCallBatchId = (v: unknown): v is string =>
   typeof v === 'string' && v.length > 0 && v.length <= 128;
 
-export function validateCallControl(v: unknown): asserts v is CallControl {
+export function validateCallControl(v: unknown, fromBackground = false): asserts v is CallControl {
   if (!record(v)) throw new Error('Invalid Call command.');
   const keys: Record<string, string[]> = {
     list: [],
@@ -11,7 +12,7 @@ export function validateCallControl(v: unknown): asserts v is CallControl {
     inspect: ['id', 'index', 'tabId'],
     get: ['id'],
     stop: ['id'],
-    retry: ['id'],
+    retry: fromBackground ? ['id', 'traceId'] : ['id'],
     delete: ['id'],
   };
   if (
@@ -19,6 +20,7 @@ export function validateCallControl(v: unknown): asserts v is CallControl {
     !Object.hasOwn(keys, v.action) ||
     Object.keys(v).some((k) => k !== 'action' && !keys[v.action as string]!.includes(k)) ||
     (!['list', 'active'].includes(v.action) && !isCallBatchId(v.id)) ||
+    (v.action === 'retry' && fromBackground && !z.uuid().safeParse(v.traceId).success) ||
     (v.action === 'inspect' &&
       (!Number.isSafeInteger(v.index) ||
         (v.index as number) < 0 ||

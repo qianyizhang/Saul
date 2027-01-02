@@ -1,8 +1,13 @@
-import type { LaunchStage } from '../../shared/protocol/call-traces.mts';
+import type { LaunchStage } from '../../shared/protocol/history-traces.mts';
 import { actionChoiceKey } from '../../shared/model/custom-action.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { launchCall, sendDigestMessage } from './client';
-import { pendingPanelCallKey, summaryPanelKey, summarySelectionRoute } from './panel-route';
+import {
+  reportPanel,
+  pendingPanelCallKey,
+  summaryPanelKey,
+  summarySelectionRoute,
+} from './panel-route';
 import {
   activeItem,
   MISSING_CALL_BATCH,
@@ -247,6 +252,7 @@ export function useSummarySession({
   }
   function confirmSetup() {
     if (!setup) return;
+    reportPanel(setup.intent.id, 'setup.confirmed');
     return runCommand((current) =>
       launch(current, {
         ...setup.intent,
@@ -274,6 +280,7 @@ export function useSummarySession({
       }),
     );
   }
+  const observation = useRef<{ id: string; lost: boolean } | undefined>(undefined);
   const canObserve = !requestedTabIds?.length || Boolean(batch) || restoredSetup.current;
   useEffect(() => {
     if (!visible || !canObserve) return;
@@ -281,6 +288,15 @@ export function useSummarySession({
       read: () => readSummary(id),
       shouldPoll: (next) => next.kind === 'found' && next.batch.items.some(activeItem),
       onSnapshot: ({ value, error }) => {
+        const previous = observation.current;
+        if (error) {
+          if (previous?.id !== id || !previous.lost) reportPanel(id, 'reader.disconnected');
+          observation.current = { id, lost: true };
+        } else if (value?.kind === 'found') {
+          if (previous?.id !== id) reportPanel(id, 'reader.displayed');
+          else if (previous.lost) reportPanel(id, 'reader.reconnected');
+          observation.current = { id, lost: false };
+        }
         setReadError(error ?? '');
         if (error || !value) return;
         if (value.kind === 'missing') {
@@ -345,6 +361,7 @@ export function useSummarySession({
     chooseAction,
     confirmSetup,
     cancelSetup: () => {
+      if (setup) reportPanel(setup.intent.id, 'setup.dismissed');
       setSetup(undefined);
       setPreset('');
       setError('');

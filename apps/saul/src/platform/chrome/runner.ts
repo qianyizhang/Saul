@@ -197,7 +197,7 @@ export function validateRunnerRequest(value: unknown): asserts value is RunnerRe
           return;
         }
         if (value.snapshot !== undefined) break;
-        validateCallControl(request);
+        validateCallControl(request, true);
         return;
       }
       case 'annotation': {

@@ -143,7 +143,7 @@ it('ignores obsolete grants and respects explicit settings', async () => {
     saul_annotation_access: true,
   });
   expect(await readLocalAccess()).toEqual({
-    traces: false,
+    calls: false,
     history: false,
     enabled: false,
     organize: false,
@@ -157,7 +157,7 @@ it('ignores obsolete grants and respects explicit settings', async () => {
     [localAccessKeys.annotations]: 'off',
   });
   expect(await readLocalAccess()).toEqual({
-    traces: false,
+    calls: false,
     history: false,
     enabled: false,
     organize: false,

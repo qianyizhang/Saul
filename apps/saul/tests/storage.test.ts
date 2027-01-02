@@ -45,7 +45,7 @@ it('retains pre-launch events, deduplicates committed writes, scopes reads and f
     payload: event,
   });
   const query = (profile = owner, after = 0) =>
-    executeHistory(store, { type: 'DB_TOOL_CALL_TRACES', payload: { traceId, after } }, profile);
+    executeHistory(store, { type: 'DB_TOOL_TRACES', payload: { traceId, after } }, profile);
   expect((await query()).events).toEqual([]);
   await store.run(command);
   await store.run(command);
@@ -84,6 +84,15 @@ it('retains pre-launch events, deduplicates committed writes, scopes reads and f
             url: 'https://example.test/',
             title: 'test',
             raw: '',
+            finalText: 'x'.repeat(3999) + '🐾',
+            status: 'completed',
+          },
+          {
+            index: 1,
+            tabId: 2,
+            url: 'https://example.test/b',
+            title: 'b',
+            raw: '',
             status: 'completed',
           },
         ],
@@ -97,13 +106,146 @@ it('retains pre-launch events, deduplicates committed writes, scopes reads and f
     owner,
   );
   expect((await query()).events).toHaveLength(4);
+  const overview = () =>
+    executeHistory(
+      store,
+      { type: 'DB_TOOL_TRACE_OVERVIEW', payload: { runId, failedOnly: true } },
+      owner,
+    );
+  const result = (profile: string) =>
+    executeHistory(store, { type: 'DB_TOOL_CALL', payload: { runId } }, profile);
+  expect((await overview()).traces).toMatchObject([{ traceId, runId, failures: 2, events: 4 }]);
+  expect(await result(owner)).toMatchObject({ status: 'completed', nextOffset: 3999 });
+  expect(
+    (await executeHistory(store, { type: 'DB_TOOL_CALL', payload: { runId, offset: 3999 } }, owner))
+      .output,
+  ).toBe('🐾');
+  for (const page of [0, 1])
+    await executeHistory(
+      store,
+      {
+        type: 'DB_CALL_TRACE',
+        payload: { traceId: runId, runId, at: Date.now(), page, kind: 'page.saved' },
+      },
+      owner,
+    );
+  store.connection.exec("UPDATE history_entry SET masked_at=1 WHERE collection='calls' AND id='1'");
+  const visible = await executeHistory(
+    store,
+    { type: 'DB_TOOL_TRACES', payload: { runId } },
+    owner,
+  );
+  expect(visible.events.filter((e) => e.kind === 'page.saved').map((e) => e.page)).toEqual([0]);
+  await expect(
+    executeHistory(store, { type: 'DB_TOOL_CALL', payload: { runId, page: 1 } }, owner),
+  ).rejects.toThrow(/unavailable/);
+  await expect(result(other)).rejects.toThrow(/unavailable/);
   await executeHistory(store, { type: 'DB_DIGEST_DELETE', payload: { id: runId } }, owner);
   expect((await query()).events).toEqual([]);
+  expect((await overview()).traces).toEqual([]);
+  await expect(result(owner)).rejects.toThrow(/unavailable/);
   store.connection.exec({ sql: 'DELETE FROM digest_batch WHERE id=?', bind: [runId] });
   await write('launch.failed');
   expect(
     store.connection.selectValue('SELECT count(*) FROM saul_call_event WHERE run_id=?', [runId]),
   ).toBe(0);
+});
+it('bounds serialized trace pages and walks both directions without losing events', async () => {
+  const store = history(),
+    traceId = randomUUID();
+  for (let i = 0; i < 43; i++)
+    await executeHistory(store, {
+      type: 'DB_CALL_TRACE',
+      payload: {
+        traceId,
+        runId: traceId,
+        attemptId: randomUUID(),
+        spanId: randomUUID(),
+        parentSpanId: randomUUID(),
+        kind: 'model.completed',
+        at: Date.now(),
+        durationMs: i,
+      },
+    });
+  for (const direction of ['before', 'after'] as const) {
+    let cursor = direction === 'before' ? Number.MAX_SAFE_INTEGER : 0;
+    const ids: number[] = [];
+    for (;;) {
+      const page = await executeHistory(store, {
+        type: 'DB_TOOL_TRACES',
+        payload: { traceId, limit: 100, [direction]: cursor },
+      });
+      expect(Buffer.byteLength(JSON.stringify(page))).toBeLessThanOrEqual(8192);
+      ids.push(...page.events.map((e) => e.sequence));
+      if (!page.more) break;
+      const next = direction === 'before' ? page.nextBefore : page.nextAfter;
+      expect(next).toBeDefined();
+      expect(next).not.toBe(cursor);
+      cursor = next!;
+    }
+    expect(ids.length).toBe(43);
+    expect(new Set(ids).size).toBe(43);
+  }
+});
+it('reads saved Reading and Annotation transitions through their current parent and entry visibility', async () => {
+  const store = history(),
+    owner = randomUUID(),
+    note = randomUUID(),
+    attempt = randomUUID(),
+    run = randomUUID();
+  const db = store.connection;
+  db.exec(`INSERT INTO page(id,url,first_seen_at,last_seen_at) VALUES('p','private',1,2);
+    INSERT INTO selection(id,page_id,text,created_at) VALUES('s','p','private',1);`);
+  db.exec({
+    sql: "INSERT INTO llm_run(id,selection_id,widget_id,provider,model,prompt_version,prompt_raw,context_json,status,created_at) VALUES(?,'s','w','p','m','1','private','{}','queued',1)",
+    bind: [run],
+  });
+  db.exec(
+    "UPDATE llm_run SET status='running'; UPDATE llm_run SET response_raw='private'; UPDATE llm_run SET status='completed',latency_ms=304,input_tokens=30",
+  );
+  db.exec({
+    sql: "INSERT INTO browser_annotation(owner,id,url,body) VALUES(?,?,'private','{}')",
+    bind: [owner, note],
+  });
+  db.exec({
+    sql: 'INSERT INTO browser_annotation_attempt(owner,id,annotation_id,body) VALUES(?,?,?,?)',
+    bind: [owner, attempt, note, JSON.stringify({ status: 'queued' })],
+  });
+  db.exec(
+    "UPDATE browser_annotation_attempt SET body=json_set(body,'$.status','failed','$.error','private')",
+  );
+  const annotations = (profile: string) =>
+    executeHistory(
+      store,
+      {
+        type: 'DB_TOOL_TRACE_OVERVIEW',
+        payload: { scope: 'annotations', annotationId: note, failedOnly: true },
+      },
+      profile,
+    );
+  const reading = () =>
+    executeHistory(
+      store,
+      { type: 'DB_TOOL_TRACES', payload: { scope: 'reading', runId: run } },
+      owner,
+    );
+  expect((await reading()).events).toMatchObject([
+    { kind: 'attempt.queued' },
+    { kind: 'attempt.started' },
+    { kind: 'attempt.completed', durationMs: 304, inputTokens: 30 },
+  ]);
+  expect((await annotations(owner)).traces).toMatchObject([
+    { traceId: attempt, failures: 1, events: 2 },
+  ]);
+  expect((await annotations(randomUUID())).traces).toEqual([]);
+  expect(JSON.stringify([await reading(), await annotations(owner)])).not.toContain('private');
+  db.exec(
+    "UPDATE history_entry SET masked_at=1 WHERE collection='library-browser'; UPDATE history_record SET masked_at=1 WHERE collection='annotations'",
+  );
+  expect((await reading()).events).toEqual([]);
+  expect((await annotations(owner)).traces).toEqual([]);
+  db.exec('DELETE FROM llm_run; DELETE FROM browser_annotation_attempt');
+  expect(db.selectValue('SELECT count(*) FROM history_attempt_event')).toBe(0);
 });
 it('paginates trace events across reopen, enforces expiry on read and prunes on write', async () => {
   const store = history();
@@ -120,7 +262,7 @@ it('paginates trace events across reopen, enforces expiry on read and prunes on 
   open.push(reopened);
   const read = (before?: number) =>
     executeHistory(reopened, {
-      type: 'DB_TOOL_CALL_TRACES',
+      type: 'DB_TOOL_TRACES',
       payload: { limit: 2, ...(before && { before }) },
     });
   const latest = await read();

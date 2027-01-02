@@ -70,12 +70,27 @@ extension AgentAccess {
         else { throw AgentError.missing }
         return row
     }
+    func trace(_ id: HistoryStore.RecordID, _ model: AppModel) async throws -> Object {
+        guard let reader = model.library?.reader else { throw AgentError.busy }
+        guard let events = try await reader.trace(id) else { throw AgentError.missing }
+        return [
+            "id": id.wire,
+            "events": events.map { event -> Object in
+                var item: Object = ["kind": event.kind, "at": event.at]
+                item["durationMs"] = event.durationMs
+                return item
+            },
+        ]
+    }
     func library(_ op: AgentOperation, _ args: Object, _ pair: AgentPair, _ model: AppModel) async throws
         -> Object
     {
         guard let library = model.library else { throw AgentError.busy }
         let reader = library.reader
         if op == .libraryList { return try await list(reader, args, pair) }
+        if op == .libraryTraces {
+            return try await trace(HistoryStore.RecordID(wire: args.string("id")), model)
+        }
         if op == .libraryRead {
             let id = try HistoryStore.RecordID(wire: args.string("id"))
             guard let record = try await reader.get(id) else { throw AgentError.missing }

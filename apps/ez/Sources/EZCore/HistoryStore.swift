@@ -30,11 +30,13 @@ public final class HistoryStore {
             try execute("PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;")
             try transaction {
                 let version = try rows("PRAGMA user_version").first?["user_version"] as? Int64 ?? 0
-                if version == 5 { return }
+                if version == 5 { return try installSchema("traces") }
                 guard version == 0, try rows("SELECT 1 FROM sqlite_schema LIMIT 1").isEmpty else {
                     throw EZError("Unsupported shared history version. History requires schema v5.")
                 }
-                try createSchema()
+                try installSchema("history")
+                try installSchema("traces")
+                try execute("PRAGMA user_version=5")
             }
             try expireMasks()
         } catch {
@@ -80,14 +82,13 @@ public final class HistoryStore {
     }
     deinit { sqlite3_close(database) }
 
-    private func createSchema() throws {
+    private func installSchema(_ name: String) throws {
         let installed = Bundle.main.resourceURL.flatMap {
             Bundle(url: $0.appendingPathComponent("EZ_EZCore.bundle"))
         }
-        guard let schema = (installed ?? Bundle.module).url(forResource: "history", withExtension: "sql")
+        guard let schema = (installed ?? Bundle.module).url(forResource: name, withExtension: "sql")
         else { throw EZError("Shared history schema is missing.") }
         try execute(String(contentsOf: schema, encoding: .utf8))
-        try execute("PRAGMA user_version=5")
     }
 
     public func recoverInterrupted() throws {

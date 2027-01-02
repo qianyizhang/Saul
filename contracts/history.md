@@ -116,29 +116,36 @@ child masks. Masked items are excluded from automatic reuse. Restore never runs 
 
 ## Call traces
 
-Saul stores a profile-scoped [event stream](../apps/saul/shared/protocol/call-traces.mts)
-in History. [Why traces have a separate lifetime](../docs/adr/0012-call-traces.md). [Storage](../apps/saul/native/storage/call-traces.mts) adds its own
-table, indexes and purge trigger on first write to v5. An existing database
-without the table returns an empty page. No backfill or change to EZ's Library.
+[Trace reads inherit source access](../docs/adr/0013-history-traces.md).
+Apply the current grant, profile or pairing scope and visibility **before**
+pagination and aggregation, including on every continuation. Both parent and
+entry must be visible. Never promote the previous diagnostics grant to result access.
 
-The launch ID exists before a Call record. The reader or panel, admission and
-model emit best-effort observations. The store records Call creation, retry and
-page transitions inside the corresponding transaction. A failed trace write
-must not prevent a Call. Losing storage or a browser process can leave gaps.
-`model.requested` means the executor requested generation from its adapter.
-`model.output` marks first text, `model.completed` a completion signal and
-`page.saved` a committed result. Reuse and retry preserve earlier evidence.
-For Summarize and shared Actions, bytes count formatted user text and
-estimated tokens use bytes divided by four, rounded up. Neither measures
-provider usage. Script internals remain outside the trace.
+Saul assigns a `traceId` to each launch or retry. The `runId` identifies a saved
+Call and can span launches. Each page execution has an `attemptId` and its timed
+operations have a `spanId`. Launches without results require Calls Read in the
+originating profile. [Call storage](../apps/saul/native/storage/history-traces.mts)
+commits transitions with the owning write. Other observations are best effort.
+Missing events cannot establish whether a request was sent or saved.
 
-The [read-only agent view](../apps/saul/docs/native-messaging.md#read-call-traces)
-contains IDs, timestamps, event kinds, bounded reasons and counts. Exclude
-URLs, titles, page text, prompts, answers, credentials and free-form errors.
-Limit to the latest 4,096 events per profile and seven days. Reads enforce
-time expiry and writes prune old rows. Masking a linked Call hides its events
-and permanent deletion removes them. Existing payload-free receipt rules apply.
-[Storage tests](../apps/saul/tests/storage.test.ts) · [Retry test](../apps/saul/tests/e2e/pdf-attachment.spec.ts)
+The [shared v5 extension](traces.sql) records Reading, Annotation and EZ attempt
+status changes inside the writer’s transaction. Their attempt ID also identifies
+the trace. A writable open by either updated app installs the extension.
+Older databases return empty pages until observation begins. There is no backfill.
+The Library is shared on this Mac. Annotation reads require a specific
+annotation ID and the owning Chrome profile. Pending EZ entries stay out of
+the saved Library tool view. Purging entries removes their events.
+
+The [wire contract](../apps/saul/shared/protocol/history-traces.mts) admits IDs,
+timestamps, closed event and reason sets, and numeric or boolean measurements.
+Exclude URLs, titles, text, prompts, answers, credentials and free-form errors.
+Reads expire after seven days. Writes prune to 4,096 events per surface and
+owner. Expiry is independent of History revisions. Agent reads preserve unread
+state and never submit work.
+
+[Agent queries](../apps/saul/docs/native-messaging.md#read-call-traces) ·
+[Storage tests](../apps/saul/tests/storage.test.ts) ·
+[Retry test](../apps/saul/tests/e2e/pdf-attachment.spec.ts)
 
 ## Personal-data cutover
 

@@ -43,7 +43,9 @@ and the same schema library, without a second JSON-schema interpreter.
 
 The [local tool dispatcher](../src/native/local-tool-call.ts) checks the profile’s
 [Local tool permissions](native-messaging.md#local-tool-permissions) after a
-request reaches the tab operation queue. The bridge owns connection and retry. History tools read the existing shared Library or the profile’s separately authorized [Call traces](native-messaging.md#read-call-traces) through a read-only SQLite connection. They bypass offscreen job recovery.
+request reaches the tab operation queue. The bridge owns connection and retry. History tools use a read-only SQLite connection and bypass offscreen job recovery.
+[Trace reads](native-messaging.md#read-call-traces) inherit the source’s read
+permission, including profile, pairing and record visibility.
 The extension’s own Window view uses the same tab operations through its trusted
 workspace route.
 
