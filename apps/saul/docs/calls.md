@@ -43,6 +43,14 @@ Restart marks unfinished work interrupted. History separates **Passages** and
 The main **History** button opens Passages. [Return link test](../tests/e2e/summary-context-menu.spec.ts)
 Moving all Library history to **Recently deleted** leaves Call runs in their own collection. Saved summaries use
 the first selected page’s title and show how many more pages the batch contains.
+The [reader and side panel](../tests/e2e/summary-context-menu.spec.ts) show
+elapsed time and the current step, including account and model checks before
+a run exists. **Waiting for model** starts when the executor requests generation.
+**Thinking** requires a provider signal. The first text switches to **Writing
+summary** with the amount received, including structured formatting. Only a
+successful History write earns **Saved**. Multiple pages show settled progress
+and individual states. Short steps can finish between status reads.
+
 Keep progress, Stop, Retry unfinished, coverage, errors and Export HTML available
 in the reader. Open **More** beside the answer to export or delete a saved summary. The export is self-contained and includes incomplete
 states. Tab surfaces show a compact active link. Completion never moves focus.

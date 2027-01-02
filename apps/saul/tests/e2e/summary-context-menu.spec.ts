@@ -9,6 +9,11 @@ test('full reader links remain compatible and keep single-page reading clear @sm
 }) => {
   const { worker, context, popup } = await sandbox.launch();
   await installDigestProvider(worker, true);
+  await worker.evaluate(() => {
+    const gate = Promise.withResolvers<void>();
+    const { digestFixture } = globalThis as unknown as { digestFixture: object };
+    Object.assign(digestFixture, { modelsGate: gate.promise, release: gate.resolve });
+  });
   // Chrome rejects update if installation did not register this menu ID.
   await worker.evaluate(() => chrome.contextMenus.update('saul-summarize', { enabled: true }));
   const source = await context.newPage();
@@ -24,7 +29,15 @@ test('full reader links remain compatible and keep single-page reading clear @sm
   await expect(
     reader.getByRole('heading', { name: 'How gradient descent finds a minimum' }),
   ).toBeVisible();
-  await expect(reader.getByRole('status')).toHaveText('Running…');
+  const status = reader.getByRole('status');
+  await expect(status).toHaveText('Checking available models…');
+  await expect(reader.getByRole('timer')).toBeVisible();
+  await worker.evaluate(() =>
+    (globalThis as unknown as { digestFixture: { release: () => void } }).digestFixture.release(),
+  );
+  await expect(status).toHaveText('Waiting for model…');
+  await expect(reader.getByText(/characters captured/)).toBeVisible();
+  await expect(reader.getByRole('progressbar')).toHaveCount(0);
   await expect(reader.getByRole('link', { name: 'Open source · 127.0.0.1' })).toHaveAttribute(
     'href',
     source.url(),
@@ -37,7 +50,29 @@ test('full reader links remain compatible and keep single-page reading clear @sm
   expect(readerTab.index).toBe(sourceTab.index + 1);
   expect(readerTab.openerTabId).toBe(sourceTab.id);
   await reviewShot(reader, 'single-summary-running.png', { fullPage: true });
+  const signal = (phase: 'thinking' | 'output') =>
+    worker.evaluate(
+      (value) =>
+        (
+          globalThis as unknown as { digestFixture: { activity: (v: string) => void } }
+        ).digestFixture.activity(value),
+      phase,
+    );
+  await signal('thinking');
+  await expect(status).toHaveText('Thinking…');
+  await signal('output');
+  await expect(status).toHaveText('Writing summary…');
+  await expect(reader.getByText(/8 characters received/)).toBeVisible();
+  await expect(reader.getByRole('timer')).not.toHaveText('0:00');
+  await reader.setViewportSize({ width: 360, height: 760 });
+  await reader.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+    true,
+  );
   await reader.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(reader.getByRole('timer')).toHaveCount(0);
+  await reader.setViewportSize({ width: 1100, height: 800 });
+  await reader.emulateMedia({ colorScheme: 'light' });
   await expect(reader.getByRole('status')).toHaveText('Stopped');
   await worker.evaluate(() => {
     const state = (globalThis as unknown as { digestFixture: { hold: boolean } }).digestFixture;

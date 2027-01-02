@@ -1,3 +1,4 @@
+import type { LaunchStage } from '../../shared/protocol/call-traces.mts';
 import { actionChoiceKey } from '../../shared/model/custom-action.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { launchCall, sendDigestMessage } from './client';
@@ -89,6 +90,11 @@ export function useSummarySession({
   const [preset, setPreset] = useState('');
   const [error, setError] = useState('');
   const [readError, setReadError] = useState('');
+  const [launching, setLaunching] = useState<{
+    stage: LaunchStage | 'launch.requested';
+    startedAt: number;
+  }>();
+  const [startedAt, setStartedAt] = useState<number>();
   const [busy, setBusy] = useState(false);
   const initialized = useRef(false);
   const status = useRef<{ id: string; observer: StatusObserver<SummaryLookup> } | null>(null);
@@ -127,13 +133,18 @@ export function useSummarySession({
     } finally {
       if (current()) {
         pending.current = undefined;
+        setLaunching(undefined);
         setBusy(false);
       }
     }
   }, []);
   const launch = useCallback(
     async (current: () => boolean, intent: LaunchRequest) => {
-      const result = await launchCall(intent);
+      const start = Date.now();
+      setLaunching({ stage: 'launch.requested', startedAt: start });
+      const result = await launchCall(intent, (stage) => {
+        if (current()) setLaunching({ stage, startedAt: start });
+      });
       if (!current()) return;
       if (result.kind === 'setup') {
         const next = {
@@ -178,6 +189,8 @@ export function useSummarySession({
       restoredSetup.current = false;
       setSetup(undefined);
       setPreset('');
+      setLaunching(undefined);
+      setStartedAt(result.kind === 'started' ? start : undefined);
       adoptBatch(result.batch);
       setReused(result.kind === 'reused');
       setComparisons(result.comparisons);
@@ -310,6 +323,7 @@ export function useSummarySession({
           status.current?.observer.dispose();
           location.hash = 'summaries';
         } else {
+          if (action === 'retry') setStartedAt(Date.now());
           const next = await sendDigestMessage({ action, id });
           if (current()) adoptBatch(next);
         }
@@ -341,6 +355,8 @@ export function useSummarySession({
     tabIds: sourceTabIds,
     runAgain,
     running,
+    launching,
+    startedAt: startedAt ?? batch?.live?.startedAt,
     control,
     refresh: () => status.current?.observer.refresh(),
   };

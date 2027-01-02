@@ -109,7 +109,7 @@ test('PDF source persists across restart; retry uses frozen text after its tab c
   const source = await context.newPage();
   await source.goto(fixtureServer.origin + '/retry.pdf');
   const reader = await openReader(context, popup, worker, source.url());
-  await expect(reader.getByRole('status')).toHaveText('Running…');
+  await expect(reader.getByRole('status')).toHaveText('Waiting for model…');
   const frozen = (await inspect(reader)).saved!;
   if (frozen.kind === 'pdf-url') throw new Error('Expected captured local text');
   await reader.getByRole('button', { name: 'Stop', exact: true }).click();

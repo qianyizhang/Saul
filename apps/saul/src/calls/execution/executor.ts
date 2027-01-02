@@ -276,8 +276,18 @@ export function createCallExecutor(
             );
           })();
           let complete = false;
+          let thinking = false;
           for await (const event of events) {
             signal.throwIfAborted();
+            if (
+              event.type === 'activity' &&
+              event.phase === 'thinking' &&
+              !thinking &&
+              !output.raw
+            ) {
+              thinking = true;
+              observe?.({ kind: 'model.thinking' });
+            }
             if (event.type === 'delta') {
               if (!output.raw && event.text) observe?.({ kind: 'model.output' });
               output.raw += event.text;

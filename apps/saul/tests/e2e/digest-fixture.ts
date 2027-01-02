@@ -88,6 +88,8 @@ export async function installDigestProvider(
         requests: [] as CredentialRequest[],
         accounts,
         hold,
+        modelsGate: undefined as Promise<void> | undefined,
+        activity: undefined as ((phase: 'thinking' | 'output') => void) | undefined,
         active: 0,
         maxActive: 0,
         finishes: new Map<string, () => void>(),
@@ -121,22 +123,25 @@ export async function installDigestProvider(
                 type: 'result',
                 accounts: state.accounts,
               });
-            else if (request.action === 'models')
-              emit({
-                type: 'result',
-                models: models.map((slug) => ({
-                  slug,
-                  display_name: slug,
-                  supportedReasoningEfforts: [
-                    { effort: 'medium', description: 'Medium' },
-                    { effort: 'high', description: 'High' },
-                  ],
-                  defaultReasoningEffort: 'medium',
-                  isDefault: slug === 'gpt-6-luna',
-                  ...(slug === 'fixture-work-model' ? { fastTier: 'fast' } : {}),
-                })),
-              });
-            else if (message.request.action === 'generate') {
+            else if (request.action === 'models') {
+              const reply = () =>
+                emit({
+                  type: 'result',
+                  models: models.map((slug) => ({
+                    slug,
+                    display_name: slug,
+                    supportedReasoningEfforts: [
+                      { effort: 'medium', description: 'Medium' },
+                      { effort: 'high', description: 'High' },
+                    ],
+                    defaultReasoningEffort: 'medium',
+                    isDefault: slug === 'gpt-6-luna',
+                    ...(slug === 'fixture-work-model' ? { fastTier: 'fast' } : {}),
+                  })),
+                });
+              if (state.modelsGate) void state.modelsGate.then(reply);
+              else reply();
+            } else if (message.request.action === 'generate') {
               if (failure) {
                 emit({ type: 'error', message: failure });
                 return;
@@ -144,6 +149,14 @@ export async function installDigestProvider(
               state.active++;
               state.maxActive = Math.max(state.maxActive, state.active);
               const p = { en: 'A concise source-backed finding.', zh: '简明且基于来源的结论。' };
+              let prefix = '';
+              state.activity = (phase) => {
+                if (phase === 'thinking') emit({ type: 'activity', phase });
+                else if (!prefix) {
+                  prefix = '{"lead":';
+                  emit({ type: 'delta', text: prefix });
+                }
+              };
               const finish = () => {
                 if (!state.finishes.delete(message.id)) return;
                 state.active--;
@@ -156,7 +169,7 @@ export async function installDigestProvider(
                     flow: [],
                     terms: [],
                     question: null,
-                  }),
+                  }).slice(prefix.length),
                 });
                 emit({ type: 'complete' });
               };

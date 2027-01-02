@@ -769,6 +769,20 @@ progress::-webkit-progress-value {
 .call-setup-sources a {
   display: block;
 }
+.call-activity {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-inline-start: var(--design-space-md);
+  border-inline-start: 3px solid var(--accent);
+}
+.call-activity strong {
+  color: var(--accent);
+  font-weight: var(--design-weight-title);
+}
+.call-activity [role='timer'] {
+  font-variant-numeric: tabular-nums;
+}
 .summary-state > p {
   margin: 0;
 }

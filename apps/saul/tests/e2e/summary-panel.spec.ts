@@ -70,7 +70,7 @@ test('summary side panel keeps the source active, survives tab switches and clos
     await panel.click('Run');
     await expect
       .poll(() => panel.evaluate(() => document.querySelector('[role="status"]')?.textContent))
-      .toBe('Running…');
+      .toBe('Waiting for model…');
     // Optional headed acceptance leaves time to inspect the real browser chrome.
     if (manual) await new Promise((resolve) => setTimeout(resolve, 8000));
     await reviewShot(panel, 'summary-side-panel-running.png');

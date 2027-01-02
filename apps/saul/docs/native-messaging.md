@@ -322,6 +322,13 @@ events or the Run ID from Details. Use `traceId` for a specific launch, includin
 a failed panel open. A reused result links that launch to its existing `runId`.
 Retry adds events under the same run. Use `page` (zero-based) to separate tabs.
 
+To diagnose a slow start, compare `launch.requested`, `launch.lookup`,
+`launch.account`, `launch.models`, `launch.recheck`, `launch.starting` and
+`run.created`. Each marks the beginning of a step except the final creation
+record. Routes skip checks they do not need. The model check can use a cached
+catalog or refresh it. A `model.thinking` event records an explicit provider
+signal before the first output, without recording reasoning text.
+
 The latest 50 events appear in commit order (maximum 100). For older events,
 pass `before` with the first sequence. To follow new events, pass `after` with
 the last sequence. `more` signals another page in that direction. Preserve

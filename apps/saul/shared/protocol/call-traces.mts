@@ -1,6 +1,15 @@
 import { z } from 'zod';
 import { wireObject } from './tool-schema.mts';
 
+export const launchStages = [
+  'launch.lookup',
+  'launch.account',
+  'launch.models',
+  'launch.recheck',
+  'launch.starting',
+] as const;
+export type LaunchStage = (typeof launchStages)[number];
+
 // Only bounded measurements and closed vocabularies cross this boundary.
 export const traceEvent = z.strictObject({
   traceId: z.uuid(),
@@ -15,6 +24,7 @@ export const traceEvent = z.strictObject({
     'reader.opened',
     'reader.failed',
     'launch.requested',
+    ...launchStages,
     'launch.setup',
     'launch.failed',
     'run.reused',
@@ -28,6 +38,7 @@ export const traceEvent = z.strictObject({
     'capture.failed',
     'input.blocked',
     'model.requested',
+    'model.thinking',
     'model.output',
     'model.completed',
     'model.failed',

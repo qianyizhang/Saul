@@ -212,6 +212,7 @@ export class CallBatchRunner {
       this.checkSources(batch.items.filter(retryableItem));
       batch = await this.db({ type: 'DB_DIGEST_RETRY', payload: { id: r.id } });
     }
+    batch.live = { startedAt: Date.now(), pages: {} };
     this.writeFailures.delete(batch.id);
     const controller = new AbortController();
     const task = this.run(batch, controller, credential)
@@ -238,6 +239,7 @@ export class CallBatchRunner {
         }
       })
       .finally(() => {
+        delete batch.live;
         this.runs.delete(batch.id);
       });
     this.runs.set(batch.id, { batch, controller, task });
@@ -437,6 +439,10 @@ export class CallBatchRunner {
         return;
       }
     }
+    if (batch.live)
+      batch.live.pages[item.index] = {
+        characters: source.kind === 'pdf-url' ? undefined : source.text.length,
+      };
     item.coverage = source.coverage;
     item.truncated = source.truncated;
     item.capturedAt = source.capturedAt;
@@ -504,14 +510,29 @@ export class CallBatchRunner {
           admitGeneration,
           signal: executionSignal,
           onProgress: project,
-          observe: (event) =>
+          observe: (event) => {
+            const page = batch.live?.pages[item.index];
+            if (page) {
+              switch (event.kind) {
+                case 'model.requested':
+                  page.messages = event.messages;
+                  page.phase = event.kind;
+                  break;
+                case 'model.thinking':
+                case 'model.output':
+                case 'model.completed':
+                  page.phase = event.kind;
+                  break;
+              }
+            }
             this.observe?.({
               ...event,
               traceId: batch.id,
               runId: batch.id,
               page: item.index,
               at: Date.now(),
-            }),
+            });
+          },
         },
       );
       // Keep the item in a live saving phase until the final row commits.

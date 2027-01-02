@@ -1,3 +1,4 @@
+import { pageStatus } from './CallActivity';
 import { ActionLabel } from '../../ui/ActionLabel';
 import { activeItem, type DigestBatch, type Pair } from '../../../shared/model/call-batch.ts';
 import { sourceUrl } from './summary-html';
@@ -28,7 +29,7 @@ export function CallResults({ batch }: { batch: DigestBatch }) {
             {!single && (
               <div className="small muted">
                 {multipleWindows ? (item.windowTitle || batch.windowTitle) + ' · ' : ''}
-                {attemptStatus(item.status).label}
+                {pageStatus(batch, item)}
               </div>
             )}
             {!single && (

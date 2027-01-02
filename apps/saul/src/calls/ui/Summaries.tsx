@@ -24,6 +24,7 @@ import {
 import { digestHtml, sourceUrl } from './summary-html';
 import { openSummaryPanel } from '../panel-route';
 import { ComparisonNote, SummaryInspection } from './SummaryInspection';
+import { CallActivity, launchLabels, pageStatus } from './CallActivity';
 import { CallResults } from './CallResults';
 import { createStatusObserver } from '../../observation/status-observer';
 import { useSummarySession } from '../summary-session';
@@ -165,6 +166,8 @@ export function SummaryReader({
     tabIds,
     runAgain,
     running,
+    launching,
+    startedAt,
     control,
     refresh,
   } = useSummarySession({ route, panelWindowId, visible, onResolved });
@@ -253,15 +256,18 @@ export function SummaryReader({
     }
   };
   const requestConfirmation = useConfirmation();
-  const statusLabel = singleItem
-    ? attemptStatus(singleItem.status).label
-    : batch && done === batch.items.length
-      ? `${done} pages ${completion}`
-      : [
-          `${done} of ${batch?.items.length ?? 0} ${completion}`,
-          ...outcomes,
-          ...(running ? ['Working…'] : []),
-        ].join(' · ');
+  const statusLabel =
+    singleItem && batch
+      ? pageStatus(batch, singleItem)
+      : batch && done === batch.items.length
+        ? `${done} pages ${completion}`
+        : [
+            `${done} of ${batch?.items.length ?? 0} ${completion}`,
+            ...outcomes,
+            ...(running
+              ? [...new Set(batch?.items.filter(activeItem).map((item) => pageStatus(batch, item)))]
+              : []),
+          ].join(' · ');
   const issue = [batch?.error, singleItem?.error].filter(
     (message) =>
       message && message.trim().replace(/[.!]$/, '').toLowerCase() !== statusLabel.toLowerCase(),
@@ -324,7 +330,7 @@ export function SummaryReader({
         <section className="panel stack call-setup" aria-label="Call setup">
           <p
             className={setup.reason === 'repair' ? 'notice error' : undefined}
-            role={brokenPreset ? 'alert' : batch ? undefined : 'status'}
+            role={brokenPreset ? 'alert' : batch || launching ? undefined : 'status'}
             aria-live={batch && !brokenPreset ? 'polite' : undefined}
           >
             {brokenPreset && setup.presetName && (
@@ -426,6 +432,9 @@ export function SummaryReader({
                 {savesPreset && (reviewScope || reviewedRoute ? ' · Saves preset' : 'Saves preset')}
               </p>
             )}
+            {launching && (
+              <CallActivity label={launchLabels[launching.stage]} start={launching.startedAt} />
+            )}
             <div className="row">
               {canConfirmSetup && (
                 <button
@@ -470,7 +479,9 @@ export function SummaryReader({
           )}
         </section>
       )}
-      {!batch && !setup && busy && <p role="status">Starting…</p>}
+      {!setup && launching && (
+        <CallActivity label={launchLabels[launching.stage]} start={launching.startedAt} />
+      )}
       {!batch && !setup && error && (
         <a href={chrome.runtime.getURL('/library.html#settings')} target="_blank" rel="noreferrer">
           Open Settings
@@ -506,7 +517,11 @@ export function SummaryReader({
             </aside>
           )}
           <div className="row between summary-state">
-            <p role="status">{statusLabel}</p>
+            {running ? (
+              <CallActivity label={statusLabel} start={startedAt} batch={batch} />
+            ) : (
+              <p role={launching ? undefined : 'status'}>{statusLabel}</p>
+            )}
             {running && (
               <button className="btn" disabled={busy} onClick={() => void control('stop')}>
                 <ControlLabel symbol="stop" />
@@ -527,7 +542,7 @@ export function SummaryReader({
                 </button>
               )}
           </div>
-          {running && (
+          {running && !single && (
             <progress aria-label="Summary progress" value={settled} max={batch.items.length} />
           )}
           {[...new Set(issue)].map((message) => (

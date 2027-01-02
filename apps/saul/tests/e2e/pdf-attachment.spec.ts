@@ -326,7 +326,7 @@ test('attachment Retry preserves the saved URL and method after restart, prefere
   const source = await context.newPage();
   await source.goto(fixtureServer.origin + '/retry-attachment.pdf');
   const reader = await openDigestReader(context, popup, worker, source.url());
-  await expect(reader.getByRole('status')).toHaveText('Running…');
+  await expect(reader.getByRole('status')).toHaveText('Waiting for model…');
   await reader.getByRole('button', { name: 'Stop', exact: true }).click();
   const saved = (await inspect(reader)).saved;
   await choosePdfProcessing(popup, 'local');

@@ -218,12 +218,12 @@ test('different pages summarize together while repeated actions reopen the match
   );
   const openReader = () => openDigestReader(context, popup, worker, source.url());
   const first = await openReader();
-  await expect(first.getByRole('status')).toHaveText('Running…');
+  await expect(first.getByRole('status')).toHaveText('Waiting for model…');
   const id = new URL(first.url()).hash;
   const otherSource = await context.newPage();
   await otherSource.goto(fixtureServer.origin + '/anchors');
   const other = await openDigestReader(context, popup, worker, otherSource.url());
-  await expect(other.getByRole('status')).toHaveText('Running…');
+  await expect(other.getByRole('status')).toHaveText('Waiting for model…');
   expect(new URL(other.url()).hash).not.toBe(id);
   const activeStreams = () =>
     worker.evaluate(
@@ -238,7 +238,7 @@ test('different pages summarize together while repeated actions reopen the match
     );
   const beforeReuse = await planRequests();
   const active = await openReader();
-  await expect(active.getByRole('status')).toHaveText('Running…');
+  await expect(active.getByRole('status')).toHaveText('Waiting for model…');
   await expect(active.getByRole('complementary', { name: 'Saved summary reused' })).toContainText(
     'Existing summary reopened',
   );
@@ -262,7 +262,7 @@ test('different pages summarize together while repeated actions reopen the match
   await expect(active.getByRole('status')).toHaveText('Stopped');
   await expect(first.getByRole('status')).toHaveText('Stopped');
   await expect.poll(activeStreams).toBe(1);
-  await expect(other.getByRole('status')).toHaveText('Running…');
+  await expect(other.getByRole('status')).toHaveText('Waiting for model…');
   const stopped = await openReader();
   await expect(stopped.getByRole('status')).toHaveText('Stopped');
   await expect(stopped.getByRole('complementary', { name: 'Saved summary reused' })).toContainText(

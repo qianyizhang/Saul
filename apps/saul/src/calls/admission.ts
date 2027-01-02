@@ -1,3 +1,4 @@
+import type { LaunchStage } from '../../shared/protocol/call-traces.mts';
 import { actionChoiceKey } from '../../shared/model/custom-action.ts';
 import { asSharedAction, sharedWrite } from '../../shared/model/action.ts';
 import { revisionOf } from '../../shared/model/revision.ts';
@@ -75,15 +76,17 @@ export async function retryCallCredential(
   }
 }
 
-export async function checkCallModel(input: FrozenModel) {
+export async function checkCallModel(input: FrozenModel, stage?: (stage: LaunchStage) => void) {
   const route = executionModel(input);
   if (route.provider === 'chatgpt-plan') {
+    stage?.('launch.account');
     const accounts = await nativeCredentialCall({ action: 'accounts' });
     validatePlanResult({ action: 'accounts' }, accounts);
     if (
       !accounts.accounts.some((a) => a.id === route.plan.accountId && a.signedIn && a.planEnabled)
     )
       throw new Error('The saved account is unavailable for plan use.');
+    stage?.('launch.models');
     const request = { action: 'models' as const, accountId: route.plan.accountId };
     const reply = await nativeCredentialCall(request);
     validatePlanResult(request, reply);
@@ -96,6 +99,7 @@ export async function checkCallModel(input: FrozenModel) {
     )
       throw new Error('The saved model or its options are unavailable on this account.');
   } else if (route.owner === 'saul' && route.binding.kind === 'connection') {
+    stage?.('launch.models');
     const result = await nativeCredentialCall({
       action: 'connection-catalog',
       connectionKey: route.binding.key,
@@ -290,7 +294,10 @@ export function createCallAdmission({
       'The source or Call settings changed. Review the current selection before starting.',
     );
 
-  return async function launch(request: CallLaunch): Promise<CallLaunchResult> {
+  return async function launch(
+    request: CallLaunch,
+    stage?: (stage: LaunchStage) => void,
+  ): Promise<CallLaunchResult> {
     // The reader can reload after the runner accepted a batch but before the URL was updated.
     try {
       const existing = await readBatch(request.id);
@@ -336,6 +343,7 @@ export function createCallAdmission({
           }
         }
       }
+      stage?.('launch.lookup');
       const resolved = await lookup(request.id, {
         items: view.sources.items,
         // A saved choice still identifies its batch when the model settings are offline.
@@ -372,7 +380,7 @@ export function createCallAdmission({
       )
         throw Error('Choose an available shared Write Model Preset.');
       prepared = prepareWritePreset(view.settings.settings, id);
-      await checkModel(prepared.choices);
+      await checkModel(prepared.choices, stage);
     } catch (error) {
       return prompt(
         { ...view, presetId: id },
@@ -382,6 +390,7 @@ export function createCallAdmission({
     }
     // A catalog check or live page comparison may yield to navigation or a settings edit.
     // Review the new inputs before saving a default or handing a frozen batch to the runner.
+    stage?.('launch.recheck');
     let latest = await inspect(request);
     if (latest.settings.state !== 'ready') throw new Error(latest.settings.error);
     if (latest.stamp !== view.stamp) return changed(latest);
@@ -407,6 +416,7 @@ export function createCallAdmission({
             }
           : { prompt: SUMMARY_PROMPT, summaryInput: input }),
     };
+    stage?.('launch.starting');
     const accepted = await start(batch, prepared.credential, !!request.previousBatchId);
     return {
       kind: accepted.id === batch.id ? 'started' : 'reused',

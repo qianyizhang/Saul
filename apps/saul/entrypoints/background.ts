@@ -11,11 +11,13 @@ import {
   CALL_EDIT,
   CALL_EDITOR_STORAGE,
   CALL_LAUNCH,
+  CALL_STAGE,
   DIGEST_CAPTURE,
   validateCallEditorBridge,
   validateDigestCapture,
   type CallEditorStorageReplies,
   type CallLaunchReply,
+  type CallStageMessage,
   type DigestCaptureHandlers,
 } from '../src/calls/messages';
 import { createCallAdmission, retryCallCredential } from '../src/calls/admission';
@@ -77,7 +79,12 @@ async function handleCallLaunch(message: unknown): Promise<CallLaunchReply> {
   validateCallLaunch(message);
   recordCall(message.id, 'launch.requested');
   try {
-    const result = await launchCall(message);
+    const result = await launchCall(message, (stage) => {
+      recordCall(message.id, stage);
+      void chrome.runtime
+        .sendMessage({ target: CALL_STAGE, id: message.id, stage } satisfies CallStageMessage)
+        .catch(() => undefined);
+    });
     if (result.kind === 'setup') recordCall(message.id, 'launch.setup');
     if (result.kind === 'reused') recordCall(message.id, 'run.reused', result.batch.id);
     return result;

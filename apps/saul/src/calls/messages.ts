@@ -1,3 +1,4 @@
+import type { LaunchStage } from '../../shared/protocol/call-traces.mts';
 import type {
   CallLaunch,
   CallLaunchResult,
@@ -17,6 +18,8 @@ import {
 } from '../custom-actions/contract';
 import type { CallEditRequest, CallEditorState } from './contract';
 
+export const CALL_STAGE = 'saul-call-stage';
+export type CallStageMessage = { target: typeof CALL_STAGE; id: string; stage: LaunchStage };
 export const CALL_LAUNCH = 'saul-call-launch';
 export type CallLaunchMessage = { target: typeof CALL_LAUNCH; message: CallLaunch };
 export type CallLaunchReply = CallLaunchResult;

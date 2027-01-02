@@ -57,6 +57,9 @@ test.describe('full-page History', () => {
       .toEqual(
         expect.arrayContaining([
           expect.objectContaining({ kind: 'reader.requested' }),
+          expect.objectContaining({ kind: 'launch.account' }),
+          expect.objectContaining({ kind: 'launch.models' }),
+          expect.objectContaining({ kind: 'launch.recheck' }),
           expect.objectContaining({ kind: 'run.created' }),
           expect.objectContaining({
             kind: 'capture.ready',

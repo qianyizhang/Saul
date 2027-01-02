@@ -86,7 +86,14 @@ export type DigestMeta = {
 );
 // Existing storage helpers report absence with this wire error.
 export const MISSING_CALL_BATCH = 'This digest no longer exists.';
+// Runtime projection only. The runner saves items independently of this snapshot.
+export interface LiveCallPage {
+  characters?: number;
+  messages?: number;
+  phase?: 'model.requested' | 'model.thinking' | 'model.output' | 'model.completed';
+}
 export type DigestBatch = DigestMeta & {
+  live?: { startedAt: number; pages: Record<number, LiveCallPage> };
   maskedAt?: number;
   error?: string;
   items: DigestItem[];
