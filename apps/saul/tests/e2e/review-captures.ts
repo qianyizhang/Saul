@@ -49,6 +49,7 @@ export const browserCaptures = [
   ["summaries", "digest", "summary-reader", "review-batch-summary", "reader", "unknown", "unknown", "default", null],
   ["summaries", "digest", "summary-reader-dark-narrow", "review-batch-summary", "reader", "dark", "unknown", "narrow", [420, 760]],
   ["summaries", "digest", "summary-reader-delete-confirmation-dark-narrow", "review-batch-summary", "delete", "dark", "unknown", "narrow", null],
+  ["summaries", "pdf-attachment", "capture-incomplete", "read-pdf-summary", "incomplete", "both", "min", "narrow", [360, 760]],
   ["summaries", "pdf-summary", "pdf-summary", "read-pdf-summary", "answer", "unknown", "unknown", "default", null],
   ["summaries", "summary-context-menu", "single-summary-dark-narrow", "summarize-single-page", "answer", "dark", "unknown", "narrow", [360, 760]],
   ["summaries", "summary-context-menu", "single-summary-ready", "summarize-single-page", "answer", "unknown", "unknown", "default", null],

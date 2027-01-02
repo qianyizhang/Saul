@@ -1,4 +1,4 @@
-import { extractPage, verifyCaptureTab } from '../calls/capture/capture';
+import { extractPage, requirePageCapture, verifyCaptureTab } from '../calls/capture/capture';
 import { handleTabCallUnlocked, withTabLock } from './tabs';
 import type { TabSnapshot } from '../../shared/protocol/protocol.mts';
 
@@ -34,14 +34,14 @@ export async function articleFromTab(tabId: number, url: string, documentId: str
     args: [url],
   });
   if (
-    !frame?.result ||
-    frame.documentId !== documentId ||
+    frame?.documentId !== documentId ||
     frame.frameId !== 0 ||
     (await currentDocument(tabId, url)) !== documentId
   )
     throw new Error('Article unavailable or changed. Refresh the tab list.');
-  if ('pdf' in frame.result) throw new Error('Article capture supports rendered HTML only.');
-  return { ...frame.result, title: (frame.result.title ?? '').slice(0, 1000), url };
+  const article = requirePageCapture(frame.result, 'article');
+  if ('pdf' in article) throw new Error('Article capture supports rendered HTML only.');
+  return { ...article, title: (article.title ?? '').slice(0, 1000), url };
 }
 export async function articleInventory(input: unknown): Promise<TabSnapshot> {
   const snapshot = await withTabLock(() => handleTabCallUnlocked('saul_tabs_list', input));

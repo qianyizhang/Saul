@@ -173,7 +173,37 @@ describe('summary capture routing', () => {
     f.executeScript.mockRejectedValue(new Error('Cannot access page'));
     const source = { ...item, url: 'https://example.com/download' };
     f.get.mockResolvedValue({ id: 1, url: source.url, status: 'complete' });
-    expect(await captureTab(source)).toHaveProperty('pdf.url', source.url);
+    expect(await captureTab(source)).toMatchObject({ pdf: { url: source.url, unverified: true } });
+  });
+  it('distinguishes a missing script result from denied injection and rechecks navigation first', async () => {
+    const f = browser();
+    const source = { ...item, url: 'https://example.com/download' };
+    const tab = { id: 1, url: source.url, status: 'complete' };
+    f.get.mockResolvedValue(tab);
+    f.executeScript.mockResolvedValue([{ result: null }]);
+    await expect(captureTab(source)).rejects.toThrow(/Chrome returned no page content.*Reload/);
+    f.executeScript.mockResolvedValue([{ result: { failure: 'dialog' } }]);
+    f.get.mockResolvedValueOnce(tab).mockResolvedValueOnce({ ...tab, url: item.url });
+    await expect(captureTab(source)).rejects.toThrow(/Source tab changed/);
+  });
+  it('reports a missing capture reply without trying a PDF download', async () => {
+    const f = browser();
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    f.sendMessage.mockResolvedValueOnce(undefined).mockResolvedValueOnce({ success: true });
+    await expect(captureSummarySource(item)).rejects.toThrow(/Reload the extension/);
+    await expect(captureSummarySource(item, undefined, 'local')).rejects.toThrow(
+      /Reload the source tab/,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('does not blame PDF processing when page detection times out', async () => {
+    const timeout = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timeout.signal);
+    browser().sendMessage.mockReturnValue(new Promise(() => undefined));
+    const pending = captureSummarySource(item);
+    timeout.abort();
+    await expect(pending).rejects.toThrow(/Page capture timed out.*Reload/);
   });
   it('rejects closed, navigated and unloaded source tabs', async () => {
     const f = browser();

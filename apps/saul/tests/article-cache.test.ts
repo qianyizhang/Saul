@@ -134,6 +134,22 @@ it('rejects a same-URL document replacement during extraction', async () => {
   await expect(articleFromTab(2, url, 'before')).rejects.toThrow(/changed/);
 });
 
+it('rejects short article captures with HTML guidance after verifying the document', async () => {
+  const url = 'https://fixture.invalid/';
+  const frame = { frameId: 0, documentId: 'same' };
+  const executeScript = vi
+    .fn()
+    .mockResolvedValueOnce([{ ...frame, result: { failure: 'short' } }])
+    .mockResolvedValueOnce([{ ...frame, result: url }]);
+  vi.stubGlobal('chrome', {
+    tabs: { get: async () => ({ url, status: 'complete', windowId: 1 }) },
+    windows: { get: async () => ({ type: 'normal' }) },
+    scripting: { executeScript },
+  });
+  await expect(articleFromTab(2, url, 'same')).rejects.toThrow(/Open the full HTML article/);
+  expect(executeScript).toHaveBeenCalledTimes(2);
+});
+
 it('lists regular web metadata without touching individual tabs', async () => {
   const browserWindow = { id: 1, type: 'normal', focused: true };
   const get = vi.fn(),

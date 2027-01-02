@@ -140,7 +140,8 @@ const journeys = [
     ['moved', 2, 'Check the folded window and undo the move'],
   ]),
   journey('read-pdf-summary', 'Summaries', 'Review a PDF summary', [
-    ['answer', 0, 'Read captured PDF text'],
+    ['incomplete', 0, 'Recover from an unreadable viewer'],
+    ['answer', 1, 'Read captured PDF text'],
   ]),
   journey('read-with-concept-notes', 'Reading', 'Follow concepts while reading', [
     ['streaming', 0, 'Read while the answer arrives'],

@@ -6,6 +6,7 @@ import {
 } from '../../shared/model/execution-route.ts';
 import { streamOpenAICompatible } from './openai-compatible';
 import { planEvents } from './chatgpt-plan';
+import { localPdfRecovery } from './pdf-attachment';
 import type { ModelEvent } from '../../shared/model/model-events.ts';
 import { credentialCall } from '../native/credentials';
 import {
@@ -29,9 +30,7 @@ export async function* streamModel(
   const route = executionModel(input);
   validateModelPrompts(input);
   if (options.attachments?.length && route.provider !== 'chatgpt-plan')
-    throw new Error(
-      'PDF URL attachments need a ChatGPT plan preset. Choose Local parsing in Settings → Calls and Run again to send text.',
-    );
+    throw new Error(`PDF URL attachments need a ChatGPT plan preset. ${localPdfRecovery}`);
   const connectionKey = route.binding.kind === 'connection' ? route.binding.key : undefined;
   if (route.provider === 'chatgpt-plan') {
     for await (const event of planEvents(

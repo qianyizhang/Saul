@@ -71,6 +71,12 @@ reload the tab. It does not read video, audio, images, frames, linked pages or
 collapsed/unloaded content. Unavailable, changed or restricted sources report
 their limits; the original tab/URL is checked across capture.
 
+If a dialog blocks capture, dismiss it in the source tab and choose **Retry**.
+Saul recognizes a PDF by its `.pdf` path or the browser’s PDF viewer. A viewer
+without those signals can look like a page with fewer than 100 readable
+characters. If loading the page fully and retrying still fails, open a direct
+`.pdf` link or the HTML article and start a new run. [Capture and retry test](../tests/e2e/pdf-attachment.spec.ts)
+
 Settings → Actions → Page → **PDF processing** is independent of model presets. Saving
 changes the default for new runs and Run again; Retry retains the saved method.
 

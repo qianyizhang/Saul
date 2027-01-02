@@ -38,6 +38,67 @@ async function choosePdfProcessing(settings: Page, mode: 'local' | 'attachment')
   await settings.getByLabel('PDF processing', { exact: true }).selectOption(mode);
   await expect(settings.getByLabel('PDF processing', { exact: true })).toHaveValue(mode);
 }
+async function waitForViewer(worker: Worker, source: Page) {
+  const tabId = await worker.evaluate(
+    async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)!.id!,
+    source.url(),
+  );
+  await expect
+    .poll(() => worker.evaluate(async (id) => (await chrome.tabs.get(id)).status, tabId))
+    .toBe('complete');
+}
+
+test('capture explains an unreadable viewer and a blocking dialog before PDF retry @capture-summaries', async ({
+  sandbox,
+  fixtureServer,
+  reviewShot,
+}) => {
+  const { context, worker, popup } = await sandbox.launch();
+  await installDigestProvider(worker);
+  const path = '/pdf/0000.00001';
+  fixtureServer.setDocument(path, {
+    type: 'text/html',
+    body: `<title>Research paper</title><iframe srcdoc="${evidence}"></iframe><dialog>Continue</dialog>`,
+  });
+  const source = await context.newPage();
+  await source.goto(fixtureServer.origin + path);
+  const reader = await openDigestReader(context, popup, worker, source.url());
+  const alert = reader.getByRole('alert');
+  const retry = reader.getByRole('button', { name: 'Retry unfinished' });
+  await expect(reader.getByRole('status')).toHaveText('Incomplete');
+  await expect(alert).toContainText('fewer than 100 readable characters');
+  await expect(alert).toContainText('direct .pdf link or the HTML version');
+  await reader.reload();
+  await expect(alert).toContainText('fewer than 100 readable characters');
+  await reader.setViewportSize({ width: 360, height: 760 });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await reader.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await expect(alert).toBeVisible();
+    await expect(retry).toBeInViewport();
+    expect(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await reviewShot(reader, `capture-incomplete-${colorScheme}.png`);
+  }
+  await source.evaluate(() => document.querySelector('dialog')!.showModal());
+  await openSettings(popup, 'Preferences');
+  await popup.getByRole('checkbox', { name: 'Min Mode', exact: true }).uncheck();
+  await reader.setViewportSize({ width: 960, height: 760 });
+  await retry.press('Enter');
+  await expect(alert).toContainText('Dismiss it in the source tab and retry');
+  expect(await requests(worker)).toHaveLength(0);
+  expect((await inspect(reader)).saved).toBeUndefined();
+
+  fixtureServer.setDocument(path, { body: pdfFixture([evidence]) });
+  await source.reload();
+  await waitForViewer(worker, source);
+  await retry.click();
+  await expect(reader.getByRole('status')).toHaveText('Saved');
+  await expect(alert).toHaveCount(0);
+  expect(await requests(worker)).toMatchObject([
+    { attachments: [{ type: 'pdf-url', url: source.url() }] },
+  ]);
+});
 
 test('default PDF URL attachments never download bytes, do not claim text equality, and expose exact input', async ({
   reviewShot,
@@ -51,13 +112,7 @@ test('default PDF URL attachments never download bytes, do not claim text equali
     const source = await context.newPage();
     await source.goto(fixtureServer.origin + path);
     // Waiting for Chrome's viewer before measuring excludes its own requests.
-    const tabId = await worker.evaluate(
-      async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)!.id!,
-      source.url(),
-    );
-    await expect
-      .poll(() => worker.evaluate(async (id) => (await chrome.tabs.get(id)).status, tabId))
-      .toBe('complete');
+    await waitForViewer(worker, source);
     const downloads = fixtureServer.documentRequests.length;
     const reader = await openDigestReader(context, popup, worker, source.url());
     await expect(reader.getByRole('status')).toHaveText('Saved');
@@ -202,6 +257,10 @@ test('a saved API preset needs local PDF parsing and receives the extracted text
   await expect(
     reader.getByText('PDF URL attachments need a ChatGPT plan preset', { exact: false }),
   ).toBeVisible();
+  await expect(reader.getByRole('alert')).toContainText(
+    'Settings → Actions → Page → PDF processing',
+  );
+  await expect(reader.getByRole('alert')).toContainText('Run again');
   expect(calls).toHaveLength(0);
 
   await choosePdfProcessing(popup, 'local');

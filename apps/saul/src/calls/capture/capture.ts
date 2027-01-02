@@ -37,10 +37,36 @@ export async function readCallSources(tabIds: number[]): Promise<CallSources> {
     })),
   };
 }
+// Chrome can discard exceptions thrown in the isolated world. Return expected
+// failures as data and report them only after rechecking the source document.
+type PageExtraction = DigestCapture | { failure: 'navigated' | 'dialog' | 'short' };
+
+export function requirePageCapture(
+  result: PageExtraction | null | undefined,
+  purpose: 'call' | 'article',
+): DigestCapture {
+  const alternative =
+    purpose === 'call'
+      ? 'For a PDF, open a direct .pdf link or the HTML version and start a new run.'
+      : 'Open the full HTML article and try again.';
+  if (!result)
+    throw new Error(`Chrome returned no page content. Reload the tab and retry. ${alternative}`);
+  if (!('failure' in result)) return result;
+  switch (result.failure) {
+    case 'navigated':
+      throw new Error('The tab navigated. Check the current page and try again.');
+    case 'dialog':
+      throw new Error('A dialog is blocking the page. Dismiss it in the source tab and retry.');
+    case 'short':
+      throw new Error(
+        `Saul found fewer than 100 readable characters. Let the page load and retry. ${alternative}`,
+      );
+  }
+}
+
 // Runs in the isolated page world. It must be self-contained for executeScript.
-export function extractPage(expectedUrl: string): DigestCapture {
-  if (location.href !== expectedUrl)
-    throw new Error('The tab navigated. Check the current page and try again.');
+export function extractPage(expectedUrl: string): PageExtraction {
+  if (location.href !== expectedUrl) return { failure: 'navigated' };
   // Chrome's top-level PDF wrapper exposes an embed, not the document text.
   // Do not follow PDFs embedded alongside an ordinary article.
   if (
@@ -68,7 +94,7 @@ export function extractPage(expectedUrl: string): DigestCapture {
     return !(['hidden', 'clip'].includes(style.overflowY) && el.scrollHeight > el.clientHeight);
   };
   if (Array.from(document.querySelectorAll(':modal,[aria-modal="true"]')).some(visible))
-    throw new Error('Dismiss the open dialog before capturing the article.');
+    return { failure: 'dialog' };
 
   const limit = 120000;
   const rendered = (root: HTMLElement) => {
@@ -134,8 +160,7 @@ export function extractPage(expectedUrl: string): DigestCapture {
       limited ||= discussion.limited;
     }
   }
-  if (text.trim().length < 100)
-    throw new Error('Not enough readable text. Load the page and try again.');
+  if (text.trim().length < 100) return { failure: 'short' };
   const truncated = limited || text.length > limit;
   return {
     title: document.title,
@@ -157,7 +182,7 @@ export async function captureTab(item: CaptureTabSource): Promise<DigestCapture>
   await verifyCaptureTab(item);
   const pdf = { pdf: { url: item.url, title: item.title } };
   if (/\.pdf$/i.test(new URL(item.url).pathname)) return pdf;
-  let result: DigestCapture | undefined;
+  let result: PageExtraction | undefined;
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId: item.tabId },
@@ -171,6 +196,5 @@ export async function captureTab(item: CaptureTabSource): Promise<DigestCapture>
     result = { pdf: { ...pdf.pdf, unverified: true } };
   }
   await verifyCaptureTab(item);
-  if (!result) throw new Error('Page text could not be read.');
-  return result;
+  return requirePageCapture(result, 'call');
 }

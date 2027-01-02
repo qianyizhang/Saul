@@ -2,6 +2,7 @@ import { prepareText, type SharedAction } from '../../../shared/model/action.ts'
 import type { CallSnapshot } from '../../../shared/model/call-output.ts';
 import { actionHost, type ActionRunHost } from '../../custom-actions/host-client';
 import { planEvents } from '../../providers/chatgpt-plan';
+import { localPdfRecovery } from '../../providers/pdf-attachment';
 import { streamModel } from '../../providers/stream';
 import { parseSummary, summaryRequestInput } from './summary';
 import type { DigestSource, Summary } from '../../../shared/model/call-batch.ts';
@@ -290,8 +291,7 @@ export function createCallExecutor(
             failure === 'execution' &&
             (call.model.kind === 'plan' || call.model.input.provider === 'chatgpt-plan')
           )
-            message +=
-              ' PDF URL attachment failed; OpenAI must be able to fetch the URL and the model must support PDF input. No local fallback was used. Choose Local PDF processing in Settings and Run again to send extracted text instead.';
+            message += ` PDF URL attachment failed. OpenAI needs access to the URL and a model that supports PDF input. No local fallback was used. ${localPdfRecovery}`;
           return { kind: 'failed', output: terminalSnapshot(), failure, message };
         }
       };
